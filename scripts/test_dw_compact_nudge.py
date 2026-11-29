@@ -199,6 +199,21 @@ class TestCompactNudgeSmallOrNoSession(unittest.TestCase):
 class TestCompactNudgeSlugDerivation(unittest.TestCase):
     """Slug derivation matches Claude Code's ~/.claude/projects/<slug>/ naming."""
 
+    def test_the_hook_finds_a_worktree_sessions_transcript(self):
+        """Every character but letters and digits becomes '-' in the folder name."""
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / ".claude" / "projects" / "-w-repo--claude-worktrees-a-b"
+            folder.mkdir(parents=True)
+            _make_large_jsonl(folder / "s1.jsonl", n=450)
+            proc = subprocess.run(
+                [sys.executable, str(_HOOK_SCRIPT)], text=True, capture_output=True,
+                input=json.dumps({"cwd": "/w/repo/.claude/worktrees/a_b"}),
+                env={**{k: v for k, v in os.environ.items()
+                        if k not in ("CLAUDE_CONTEXT_USAGE_PERCENTAGE", "COMPACT_NUDGE_JSONL_PATH")},
+                     "HOME": tmp, "USERPROFILE": tmp, "CLAUDE_SESSION_ID": "s1"})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("additionalContext", proc.stdout)
+
     def test_slug_retains_leading_dash(self):
         """Claude Code project slugs start with '-'; replace-only (no lstrip) preserves it."""
         from pathlib import Path as P

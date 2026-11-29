@@ -381,6 +381,12 @@ class AntigravityEmitter(HostEmitter):
                                     for m, hs in handlers_by_matcher]
             else:
                 events[ag_event] = [h for _, hs in handlers_by_matcher for h in hs]
+        if "PostToolUse" in events:
+            # agy drops a PostToolUse hook's output; the adapter queues it and
+            # this handler gives it to the next model call.
+            events.setdefault("PreInvocation", []).append(
+                {"type": "command", "command": f"python3 ./{_ADAPTER_REL} PostToolUseFeedback",
+                 "timeout": 5})
         if events:
             ag_hooks[prim.name] = {"enabled": True, **events}
 

@@ -33,6 +33,11 @@ from pathlib import Path
 
 _FIVE_HOURS_SECONDS = 5 * 3600
 _WEEK_SECONDS = 7 * 24 * 3600
+# How many recent messages to remember between calls. Claude Code writes one
+# transcript line per content block, all carrying the same message.id and the
+# same usage, so a later line must replace its message's cost, not add to it.
+# Lines of one message sit close together; this is far more than they span.
+_RECENT_MESSAGES = 64
 
 # ---------------------------------------------------------------------------
 # pricing.py is a same-directory sibling since the status-line-meter fold
@@ -100,7 +105,9 @@ def _get_session_stats(data: dict) -> dict | None:
         if cache.exists():
             try:
                 state = json.loads(cache.read_text(encoding="utf-8"))
-                if state.get("transcript_path") == transcript_path:
+                # A cache without `recent` predates message dedupe: its totals
+                # count each message once per line, so start over.
+                if state.get("transcript_path") == transcript_path and isinstance(state.get("recent"), dict):
                     last_pos = int(state.get("last_pos", 0))
                 else:
                     state = {}
@@ -122,6 +129,7 @@ def _get_session_stats(data: dict) -> dict | None:
 
         total_cost: float = state.get("total_cost", 0.0)
         floor_cost: float = state.get("floor_cost", 0.0)
+        recent: dict = state.get("recent", {})  # message.id -> [cost, floor cost]
         fallback_model: str = (data.get("model") or {}).get("id", "")
 
         for raw in new_bytes.decode("utf-8", errors="replace").splitlines():
@@ -139,16 +147,25 @@ def _get_session_stats(data: dict) -> dict | None:
                 continue
             msg_model = rec.get("message", {}).get("model") or fallback_model
             c = cost_usd(usage, msg_model)
-            total_cost += c
             _, cw, cr, _ = _read_usage(rec)
-            if cr == 0 and cw == 0:
-                floor_cost += c
+            f = c if cr == 0 and cw == 0 else 0.0
+            msg_id = rec.get("message", {}).get("id")
+            if isinstance(msg_id, str) and msg_id:
+                old_c, old_f = recent.pop(msg_id, (0.0, 0.0))
+                total_cost -= old_c
+                floor_cost -= old_f
+                recent[msg_id] = [c, f]  # re-inserted last, so eviction drops the stalest
+                if len(recent) > _RECENT_MESSAGES:
+                    del recent[next(iter(recent))]
+            total_cost += c
+            floor_cost += f
 
         new_state = {
             "transcript_path": transcript_path,
             "last_pos": current_size,
             "total_cost": total_cost,
             "floor_cost": floor_cost,
+            "recent": recent,
         }
         cache.write_text(json.dumps(new_state), encoding="utf-8")
         return new_state

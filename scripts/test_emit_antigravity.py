@@ -149,6 +149,25 @@ class TestAntigravityEmitter(unittest.TestCase):
         self.assertTrue((pd / "hooks" / "kill-switch" / "kill-switch.sh").exists())
         self.assertTrue((pd / "hooks" / "steer" / "steer.sh").exists())
 
+    def test_a_post_tool_use_hook_also_gets_the_feedback_handler(self):
+        # agy drops what a PostToolUse hook says, so a PreInvocation handler
+        # delivers it. No shipped agy hook uses PostToolUse yet; build one.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "src" / "checker"
+            root.mkdir(parents=True)
+            (root / "checker.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+            (root / "settings-fragment-bash.json").write_text(json.dumps({"hooks": {"PostToolUse": [
+                {"matcher": "Write|Edit", "hooks": [
+                    {"type": "command", "command": "bash .claude/hooks/checker.sh"}]}]}}), encoding="utf-8")
+            prim = emit_antigravity.Primitive(
+                name="checker", kind="hook", supported_hosts=["antigravity"],
+                manifest=root / "hook.md", root=root, frontmatter={})
+            hooks: dict = {}
+            emit_antigravity.AntigravityEmitter()._emit_hook(prim, Path(td) / "plugin", hooks)
+        self.assertEqual(
+            [h["command"] for h in hooks["checker"]["PreInvocation"]],
+            ["python3 ./hooks/_agy_hook_adapter.py PostToolUseFeedback"])
+
     def test_adapter_is_bundled_only_where_there_are_hooks(self):
         plugins = self.agdist / "plugins"
         self.assertTrue((plugins / "development-lifecycle" / "hooks" / "_agy_hook_adapter.py").exists())

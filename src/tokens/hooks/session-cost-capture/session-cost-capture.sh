@@ -73,10 +73,10 @@ if [[ -z "$CWD" ]]; then
 fi
 
 # Compute transcript path: ~/.claude/projects/<cwd-slug>/<session_id>.jsonl
-# NOTE: Claude Code replaces both `/` and `.` with `-` (so `.claude/worktrees/x`
-# becomes `-claude-worktrees-x`), and `tr '/.' '-'` already turns the cwd's own
-# leading `/` into the slug's single leading `-`.
-CWD_SLUG="$(printf '%s' "$CWD" | tr '/.' '-')"
+# NOTE: Claude Code replaces every character but letters and digits with `-`
+# (so `.claude/worktrees/a_b` becomes `-claude-worktrees-a-b`). That already
+# turns the cwd's own leading `/` into the slug's single leading `-`.
+CWD_SLUG="$(printf '%s' "$CWD" | sed 's/[^A-Za-z0-9]/-/g')"
 TRANSCRIPT="$HOME/.claude/projects/${CWD_SLUG}/${SESSION_ID}.jsonl"
 
 if [[ ! -f "$TRANSCRIPT" ]]; then

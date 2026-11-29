@@ -28,10 +28,12 @@ A **hook** is a script crickets runs at a fixed point in an agent session — be
   | Claude hook event | `agy` event | A hook that exits 2 | A hook that prints text or `additionalContext` |
   |---|---|---|---|
   | `PreToolUse` | `PreToolUse` | `{"decision": "deny", "reason": <stderr>}` | — |
-  | `PostToolUse` | `PostToolUse` | ignored | ignored |
+  | `PostToolUse` | `PostToolUse`, then `PreInvocation` | its output reaches the next model call | its output reaches the next model call |
   | `SessionStart` | `SessionStart` | ignored | a system message that stays in the conversation |
   | `UserPromptSubmit` | `PreInvocation`, once per user message | stops the turn and shows the user the message | a one-turn message |
   | `Stop` | `Stop` | keeps the agent going (`"decision": "continue"`) | — |
+
+  `agy` rejects any answer but `{}` from a `PostToolUse` hook, so the adapter queues the text per conversation and a second handler (`_agy_hook_adapter.py PostToolUseFeedback`, which the emitter adds on `PreInvocation`) hands it over once. Each message keeps its last 8,000 characters.
 
   With nothing to say, a `PreToolUse` hook prints nothing (`agy` reads `{}` there as a deny); every other event answers `{}`. If the adapter itself breaks, it answers the same "nothing to say" and exits 0, so a broken hook never stalls the agent. That also means a guard fails open, so the adapter's tests are what keep `kill-switch` honest.
 - **Matchers.** `agy` names tools differently (`run_command`, `view_file`). The adapter hands the script Claude's names (`Bash`, `Read`) and the emitter rewrites a hook's matcher to match.

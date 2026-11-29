@@ -56,16 +56,14 @@ class TranslateTests(unittest.TestCase):
         self.assertEqual(adapter.translate("PreToolUse", 0, stdout, ""),
                          {"decision": "ask", "reason": "check this"})
 
-    def test_post_tool_use_surfaces_output_and_stays_empty_when_silent(self):
-        self.assertEqual(adapter.translate("PostToolUse", 0, "", "  \n"), {})
-        self.assertEqual(
-            adapter.translate("PostToolUse", 2, "text", "err"),
-            {"injectSteps": [{"ephemeralMessage": "text\nerr"}]},
-        )
-        self.assertEqual(
-            adapter.translate("PostToolUse", 1, "", ""),
-            {"injectSteps": [{"ephemeralMessage": "hook exited with status 1"}]},
-        )
+    def test_post_tool_use_answers_empty_because_agy_rejects_anything_else(self):
+        for code, out, err in ((0, "", ""), (2, "text", "err"), (1, "", "")):
+            self.assertEqual(adapter.translate("PostToolUse", code, out, err), {})
+
+    def test_post_tool_use_text_names_a_silent_failure(self):
+        self.assertEqual(adapter.feedback_text(0, "", "  \n"), "")
+        self.assertEqual(adapter.feedback_text(2, "text", "err"), "text\nerr")
+        self.assertEqual(adapter.feedback_text(1, "", ""), "hook exited with status 1")
 
     def test_session_start_stdout_becomes_a_system_message(self):
         out = adapter.translate("SessionStart", 0, "brief for the agent\n", "")
@@ -211,6 +209,53 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(a, {"injectSteps": [{"ephemeralMessage": "ran"}]})
         self.assertEqual(b, {})
         self.assertEqual(c, {"injectSteps": [{"ephemeralMessage": "ran"}]})
+
+    def _post_tool(self, conversation, message, code=1):
+        script = self.plugin / "hooks" / "check.sh"
+        script.write_text(f'#!/usr/bin/env bash\necho "{message}" >&2\nexit {code}\n', encoding="utf-8")
+        return self._run("PostToolUse", {
+            "conversationId": conversation, "workspacePaths": [str(self.ws)],
+            "toolCall": {"name": "write_file", "args": {"Path": "/ws/a"}}}, "bash", "./hooks/check.sh")
+
+    def _feedback(self, conversation):
+        return self._run(adapter.FEEDBACK_EVENT, {"conversationId": conversation, "invocationNum": 2})
+
+    def test_post_tool_use_text_reaches_the_next_model_call_once(self):
+        # The answer itself is empty: agy rejects any field on PostToolUse.
+        self.assertEqual(self._post_tool("c-post", "first failed"), {})
+        self.assertEqual(self._post_tool("c-post", "second failed"), {})
+        self.assertEqual(self._feedback("c-post"),
+                         {"injectSteps": [{"ephemeralMessage": "first failed\nsecond failed"}]})
+        self.assertEqual(self._feedback("c-post"), {})
+
+    def test_post_tool_use_text_stays_in_its_conversation(self):
+        self._post_tool("c-a", "for a")
+        self.assertEqual(self._feedback("c-b"), {})
+        self.assertEqual(self._feedback(""), {})
+        self.assertEqual(self._feedback("c-a"), {"injectSteps": [{"ephemeralMessage": "for a"}]})
+
+    def test_post_tool_use_without_a_conversation_is_not_queued(self):
+        self.assertEqual(self._post_tool("", "nobody's"), {})
+        self.assertEqual(self._feedback(""), {})
+
+    def test_a_silent_post_tool_use_hook_queues_nothing(self):
+        script = self.plugin / "hooks" / "quiet.sh"
+        script.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+        self._run("PostToolUse", {"conversationId": "c-q", "workspacePaths": [str(self.ws)]},
+                  "bash", "./hooks/quiet.sh")
+        self.assertEqual(self._feedback("c-q"), {})
+
+    def test_long_post_tool_use_text_keeps_its_end(self):
+        self._post_tool("c-long", "x" * 9000 + " VERDICT")
+        text = self._feedback("c-long")["injectSteps"][0]["ephemeralMessage"]
+        self.assertTrue(text.endswith("VERDICT"))
+        self.assertLess(len(text), adapter.FEEDBACK_MAX_CHARS + 100)
+
+    def test_a_queue_others_can_write_to_is_not_read(self):
+        self._post_tool("c-open", "kept")
+        base = Path(self.tmp.name) / f"crickets-agy-feedback-{os.getuid()}"
+        base.chmod(0o777)
+        self.assertEqual(self._feedback("c-open"), {})
 
     def test_the_script_runs_from_the_workspace_with_claude_env(self):
         script = self.plugin / "hooks" / "where.sh"

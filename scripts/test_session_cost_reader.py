@@ -31,6 +31,7 @@ reader = _load("session_cost_reader_under_test", _SRC / "session_cost_reader.py"
 event_log = sys.modules["event_log"]
 writer = _load("session_cost_writer_for_reader_test", _SRC / "session_cost_writer.py")
 
+gate = _load("fanout_cost_gate_for_reader_test", _SRC / "fanout_cost_gate.py")
 
 class LoadObservedRecordsGracefulEmptyTests(unittest.TestCase):
     def setUp(self):
@@ -112,6 +113,41 @@ class LoadObservedRecordsRealDataTests(unittest.TestCase):
         records = reader.load_observed_records(telemetry_root=self.telemetry_root)
         self.assertEqual(len(records), 3)
         self.assertEqual(sum(1 for r in records if r["model"] == "claude-sonnet-5"), 2)
+
+    def test_malformed_session_ts_and_model_never_raise(self):
+        self.telemetry_root.mkdir(parents=True)
+        base = {"event": "session-cost", "model": "claude-sonnet-5", "cost_usd": 1.0,
+                "session_id": "s1", "ts": "2026-07-06T10:00:00Z"}
+        lines = [base, {**base, "ts": 1783335600}, {**base, "session_id": ["s1"]},
+                 {**base, "model": ["m"]}]
+        (self.telemetry_root / "events-202607.jsonl").write_text(
+            "".join(json.dumps(r) + "\n" for r in lines), encoding="utf-8")
+        # s1 once (its dated capture wins), the unmatched session on its own.
+        self.assertEqual(len(reader.load_observed_records(telemetry_root=self.telemetry_root)), 2)
+
+    def test_a_sessions_repeated_captures_are_one_observation(self):
+        for ts, cost in (("2026-07-06T10:00:00Z", 1.0), ("2026-07-06T11:00:00Z", 4.0)):
+            event_log.append_event(
+                event_log.build_event("session-cost", session_id="s1", ts=ts,
+                                      model="claude-sonnet-5", cost_usd=cost),
+                telemetry_root=self.telemetry_root)
+        event_log.append_event(
+            event_log.build_event("session-cost", session_id="s2", ts="2026-07-06T09:00:00Z",
+                                  model="claude-sonnet-5", cost_usd=2.0),
+            telemetry_root=self.telemetry_root)
+        records = reader.load_observed_records(telemetry_root=self.telemetry_root)
+        self.assertEqual(sorted(r["cost_usd"] for r in records), [2.0, 4.0])
+
+    def test_gate_ignores_unpriced_sessions_read_from_the_real_log(self):
+        """Reader and gate together: the gate's $0 filter needs the reader's tokens."""
+        for sid, cost in (("s1", 0.0), ("s2", 0.0), ("s3", 3.0)):
+            event_log.append_event(
+                event_log.build_event("session-cost", session_id=sid, model="claude-opus-5-5",
+                                      tokens_by_kind={"input": 1000, "output": 50}, cost_usd=cost),
+                telemetry_root=self.telemetry_root)
+        records = reader.load_observed_records(telemetry_root=self.telemetry_root)
+        self.assertAlmostEqual(
+            gate.estimate_per_agent_cost("claude-opus-5-5", observed_records=records), 3.0)
 
     def test_default_telemetry_root_reads_env_override(self, *, monkeypatch=None):
         import os

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -54,7 +55,7 @@ class TestSessionCostCaptureHook(unittest.TestCase):
         self.tmp.cleanup()
 
     def _transcript_path(self, sid: str, cwd: Path) -> Path:
-        # Single leading dash: `tr '/' '-'` already turns the cwd's own
+        # Single leading dash: the replacement already turns the cwd's own
         # leading "/" into it (matches a real ~/.claude/projects/-Users-...
         # dir name). This helper used to prepend an *extra* literal "-" --
         # the same bug the hook itself had -- which made the two sides
@@ -62,7 +63,7 @@ class TestSessionCostCaptureHook(unittest.TestCase):
         # the bug in test_fires_and_writes_telemetry_event below. See
         # test_slug_uses_single_leading_dash_convention for a check that
         # doesn't share a formula with the hook.
-        slug = str(cwd).replace("/", "-")
+        slug = re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
         return self.fake_home / ".claude" / "projects" / slug / f"{sid}.jsonl"
 
     def _place_transcript(self, sid: str, cwd: Path) -> Path:
@@ -163,10 +164,11 @@ class TestSessionCostCaptureHook(unittest.TestCase):
         self.assertEqual(list(self.telemetry_dir.glob("events-*.jsonl")), [])
 
     def test_worktree_dot_in_cwd_maps_to_single_dash(self) -> None:
-        """`.claude/worktrees/<name>` must map `.` -> `-` (`-claude-worktrees-<name>`)."""
-        wt_cwd = self.root / "proj" / "agentm" / ".claude" / "worktrees" / "demo"
+        """`.claude/worktrees/a_b c` must become `--claude-worktrees-a-b-c`."""
+        wt_cwd = self.root / "proj" / "agentm" / ".claude" / "worktrees" / "a_b c"
         wt_cwd.mkdir(parents=True)
-        slug = str(wt_cwd).replace("/", "-").replace(".", "-")
+        slug = re.sub(r"[^A-Za-z0-9]", "-", str(wt_cwd))
+        self.assertTrue(slug.endswith("-agentm--claude-worktrees-a-b-c"), slug)
         tp = self.fake_home / ".claude" / "projects" / slug / "s-wt.jsonl"
         tp.parent.mkdir(parents=True, exist_ok=True)
         tp.write_text(_TRANSCRIPT, encoding="utf-8")
