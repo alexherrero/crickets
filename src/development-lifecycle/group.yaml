@@ -821,5 +821,7 @@ standalone: true
 # review_material.py with --design, found by vault_designs.py find.
 # 2.3.2 = Antigravity: rewrite CLAUDE_PLUGIN_ROOT path refs with a plugin-dir fallback,
 # drop hardcoded view_file in long-skill stub, and support read_file in hook adapter.
-version: 2.3.2
+# 2.3.3 = compact-nudge-resume finds the transcript of a session in a worktree;
+# Antigravity: the hook adapter delivers what a PostToolUse hook says.
+version: 2.3.3
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]

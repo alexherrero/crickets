@@ -35,4 +35,6 @@ capabilities: [storage-backend]
 # too, not only on Claude Code.
 # 0.4.1 = Antigravity: rewrite CLAUDE_PLUGIN_ROOT path refs with a plugin-dir fallback
 # and support read_file in hook adapter.
-version: 0.4.1
+# 0.4.2 = Antigravity: the hook adapter maps the write and edit tools, and delivers
+# what a PostToolUse hook says to the next model call.
+version: 0.4.2

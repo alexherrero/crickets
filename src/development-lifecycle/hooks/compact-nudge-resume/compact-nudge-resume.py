@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -72,7 +73,8 @@ def main() -> None:
         session_id = os.environ.get("CLAUDE_SESSION_ID", "")
         cwd = payload.get("cwd", "") or os.getcwd()
         if session_id and cwd:
-            slug = Path(cwd).as_posix().replace("/", "-")
+            # Claude Code replaces every character but letters and digits.
+            slug = re.sub(r"[^A-Za-z0-9]", "-", cwd)
             jsonl_path = Path.home() / ".claude" / "projects" / slug / f"{session_id}.jsonl"
 
     # ── Resumed-session gate — must have at least one prior assistant turn ───────

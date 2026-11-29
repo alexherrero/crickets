@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Token spend is counted once, and an unknown price is no longer free** (task 208; `tokens` 0.10.0 and 0.10.1, `3d465b41`). Claude Code writes one transcript line per content block and repeats the message's usage on each, so `analyzer.py` counted about twice the tokens; it now counts each `message.id` once, and so does the status-line meter. `pricing.py` strips a `-YYYYMMDD` suffix and can answer "no price" instead of $0. `session_cost_reader.py` returns one record per session with its tokens, so `fanout_cost_gate.py` can leave unpriced sessions out of its average; a model with no price and no priced session now asks for confirmation instead of passing as $0.
+- **A session in a worktree has its cost captured** (`tokens` 0.10.1, `development-lifecycle` 2.3.3). Claude Code names a transcript folder by replacing every character but letters and digits; `session-cost-capture` (both scripts) and `compact-nudge-resume` replaced only some of them.
+- **A `PostToolUse` hook's output reaches the model on Antigravity** (`developer-safety` 0.7.5, `development-lifecycle` 2.3.3, `obsidian-vault` 0.4.2). `agy` rejects the answer that carried it. The hook adapter queues the text and hands it to the next model call. The adapter also maps `agy`'s write and edit tools to `Write` and `Edit`.
+
+### Removed
+
+- **`session-cost-capture` on Antigravity** (`tokens` 0.10.0). It reads `~/.claude/projects`, so it never captured anything there.
+
 ## [v8.2.0] — 2026-11-26 — Minor: Antigravity cross-review and workflow support, and design-governed reviews
 
 Cross-model review on Antigravity asks Claude through `agy` and falls back to local `claude -p`, reviewers read the designs governing each changed file, and Antigravity plugins rewrite `${CLAUDE_PLUGIN_ROOT}` to a `$HOME/.gemini/config/plugins/<slug>` fallback and support `read_file` alongside `view_file`. Minor because `code-review` 2.2.0 and 2.3.0 add new user-visible capabilities: `code-review` 2.3.1, `development-lifecycle` 2.3.2, `design` 2.0.2, `developer-safety` 0.7.4, `diagnostics` 0.1.9, `github-projects` 0.6.3, `maintenance` 0.3.1, `obsidian-vault` 0.4.1, `privacy` 1.0.1, `tokens` 0.9.2, and `wiki` 1.0.1. Lands in [PR #295](https://github.com/alexherrero/crickets/pull/295), [#296](https://github.com/alexherrero/crickets/pull/296), [#297](https://github.com/alexherrero/crickets/pull/297), and task 106 (`ced019e4`, `7514160c`).

@@ -15,7 +15,7 @@ You are running `/token-audit` — a deterministic cost analyzer for Claude Code
 
 1. **Resolve the session JSONL path.**
 
-   - If `--session <id>` is given, look for the JSONL at `~/.claude/projects/<cwd-slug>/<id>.jsonl` where `<cwd-slug>` is the current working directory with `/` → `-` (same convention Claude Code uses for project storage).
+   - If `--session <id>` is given, look for the JSONL at `~/.claude/projects/<cwd-slug>/<id>.jsonl` where `<cwd-slug>` is the current working directory with every character but letters and digits → `-` (same convention Claude Code uses for project storage).
    - Otherwise, check the `CLAUDE_SESSION_ID` environment variable.
    - If neither is present, scan `~/.claude/projects/<cwd-slug>/` for the most-recently modified `.jsonl` file and use it. Print a note: `Using most-recent session: <id>`.
    - If no JSONL is found, print: `No session transcript found. Pass --session <id> to specify one.` and stop.

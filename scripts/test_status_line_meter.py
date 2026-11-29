@@ -206,6 +206,63 @@ class TestIncrementalTranscriptReader(unittest.TestCase):
             tmp.unlink(missing_ok=True)
             _cache.unlink(missing_ok=True)
 
+    def _line(self, msg_id: str, output: int) -> bytes:
+        return (json.dumps({"type": "assistant", "message": {
+            "id": msg_id, "model": "claude-opus-4-8",
+            "usage": {"input_tokens": 1000, "output_tokens": output}}}) + "\n").encode()
+
+    def test_a_message_split_over_several_lines_counts_once(self):
+        """Within one read and across two, with the last line's usage winning."""
+        with tempfile.NamedTemporaryFile(mode="wb", suffix=".jsonl", delete=False) as f:
+            tmp = Path(f.name)
+            f.write(self._line("m1", 100) + self._line("m1", 100) + self._line("m2", 100))
+        sid = "test-split-message-001"
+        slm._cache_path(sid).unlink(missing_ok=True)
+        try:
+            data = self._make_data(str(tmp), session_id=sid)
+            one = 0.005 + 0.0025  # 1000 input + 100 output
+            stats = slm._get_session_stats(data)
+            self.assertAlmostEqual(stats["total_cost"], 2 * one, places=9)
+            self.assertAlmostEqual(stats["floor_cost"], 2 * one, places=9)
+            with open(tmp, "ab") as f:
+                f.write(self._line("m2", 300) + self._line("m3", 100))
+            stats = slm._get_session_stats(data)
+            self.assertAlmostEqual(stats["total_cost"], 3 * one + 0.005, places=9)
+            self.assertAlmostEqual(stats["floor_cost"], 3 * one + 0.005, places=9)
+        finally:
+            tmp.unlink(missing_ok=True)
+            slm._cache_path(sid).unlink(missing_ok=True)
+
+    def test_a_cache_from_before_message_dedupe_is_discarded(self):
+        with tempfile.NamedTemporaryFile(mode="wb", suffix=".jsonl", delete=False) as f:
+            tmp = Path(f.name)
+            f.write(self._line("m1", 100))
+        sid = "test-old-cache-001"
+        size = tmp.stat().st_size
+        slm._cache_path(sid).write_text(json.dumps({
+            "transcript_path": str(tmp), "last_pos": size, "total_cost": 99.0, "floor_cost": 99.0}))
+        try:
+            stats = slm._get_session_stats(self._make_data(str(tmp), session_id=sid))
+            self.assertAlmostEqual(stats["total_cost"], 0.0075, places=9)
+        finally:
+            tmp.unlink(missing_ok=True)
+            slm._cache_path(sid).unlink(missing_ok=True)
+
+    def test_remembered_messages_stay_bounded(self):
+        with tempfile.NamedTemporaryFile(mode="wb", suffix=".jsonl", delete=False) as f:
+            tmp = Path(f.name)
+            for i in range(slm._RECENT_MESSAGES * 2):
+                f.write(self._line(f"m{i}", 100))
+        sid = "test-bounded-001"
+        slm._cache_path(sid).unlink(missing_ok=True)
+        try:
+            stats = slm._get_session_stats(self._make_data(str(tmp), session_id=sid))
+            self.assertEqual(len(stats["recent"]), slm._RECENT_MESSAGES)
+            self.assertAlmostEqual(stats["total_cost"], 0.0075 * slm._RECENT_MESSAGES * 2, places=6)
+        finally:
+            tmp.unlink(missing_ok=True)
+            slm._cache_path(sid).unlink(missing_ok=True)
+
     def test_truncated_transcript_resets_cache(self):
         """Regression: transcript truncation (e.g. /compact) must not return stale cost."""
         line1 = (

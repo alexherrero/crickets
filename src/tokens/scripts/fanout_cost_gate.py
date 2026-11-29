@@ -73,13 +73,14 @@ def estimate_per_agent_cost(
     *,
     observed_records: list[dict] | None = None,
     usage_profile: dict | None = None,
-) -> float:
+) -> float | None:
     """Per-agent cost estimate for `model_id`.
 
     Prefers the mean `cost_usd` of `observed_records` matching this model
     (drawn from token-audit's own session-cost records, task 4/5), excluding
     unpriced or $0 token-bearing records. Falls back to `pricing.cost_usd`
-    over a fixed usage profile when no priced observed record exists.
+    over a fixed usage profile when no priced observed record exists. Returns
+    None when the model has no price either: unknown is not free.
     """
     if observed_records:
         matching = [
@@ -91,7 +92,7 @@ def estimate_per_agent_cost(
         if matching:
             return sum(matching) / len(matching)
     profile = usage_profile or DEFAULT_AGENT_USAGE_PROFILE
-    return pricing.cost_usd(profile, model_id)
+    return pricing.cost_usd_or_none(profile, model_id)
 
 
 @dataclass(frozen=True)
@@ -123,6 +124,17 @@ def fanout_cost_gate(
         per_agent_cost if per_agent_cost is not None
         else estimate_per_agent_cost(model_id, observed_records=observed_records)
     )
+    if cost_per_agent is None:
+        return GateResult(
+            proceed=False,
+            message=(
+                f"CONFIRM-OR-BLOCK: fan-out of {agent_count} agent(s) at {model_id!r} "
+                f"can't be estimated — no price for this model in pricing.py and no "
+                f"priced session to average. Add a row to PRICING, or pass "
+                f"per_agent_cost. {_ESTIMATE_DISCLAIMER}."
+            ),
+            estimated_cost_usd=0.0, agent_count=agent_count, model_id=model_id,
+        )
     estimated_total = agent_count * cost_per_agent
     share = budget_share_usd if budget_share_usd is not None else DEFAULT_BUDGET_SHARE_USD
 

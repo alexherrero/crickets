@@ -94,6 +94,16 @@ class TestEstimatePerAgentCost(unittest.TestCase):
         est = fcg.estimate_per_agent_cost("claude-opus-5-5", observed_records=records)
         self.assertAlmostEqual(est, 2.50, places=6)
 
+    def test_a_model_with_no_price_is_unknown_not_free(self):
+        self.assertIsNone(fcg.estimate_per_agent_cost("claude-nonesuch-9"))
+        result = fcg.fanout_cost_gate(
+            3, "claude-nonesuch-9",
+            observed_records=[{"model": "claude-nonesuch-9", "cost_usd": 0.0,
+                               "tokens_by_kind": {"input": 5}}])
+        self.assertFalse(result.proceed)
+        self.assertIn("no price for this model", result.message)
+        self.assertTrue(fcg.fanout_cost_gate(3, "claude-nonesuch-9", per_agent_cost=1.0).proceed)
+
 
 class TestMythosFixtureBlocksByDefault(unittest.TestCase):
     """The Mythos shape: 112 agents inheriting claude-fable-5, no budget config."""
