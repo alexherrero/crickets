@@ -2,7 +2,7 @@
 name: session-cost-capture
 description: "Stop-hook capture of a closing session's token cost. Runs analyzer.py over the session transcript and appends one `session-cost` telemetry event per model observed ({model, tokens_by_kind, cost_usd, tags}) to the device-local event log. Capture-half only — graceful no-op when the event log is unwritable; never blocks session close."
 kind: hook
-supported_hosts: [claude-code, antigravity]
+supported_hosts: [claude-code]
 version: 0.2.0
 ---
 

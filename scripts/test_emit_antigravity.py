@@ -151,7 +151,8 @@ class TestAntigravityEmitter(unittest.TestCase):
 
     def test_adapter_is_bundled_only_where_there_are_hooks(self):
         plugins = self.agdist / "plugins"
-        self.assertTrue((plugins / "tokens" / "hooks" / "_agy_hook_adapter.py").exists())
+        self.assertTrue((plugins / "development-lifecycle" / "hooks" / "_agy_hook_adapter.py").exists())
+        self.assertFalse((plugins / "tokens" / "hooks").exists())
         self.assertFalse((plugins / "privacy" / "hooks").exists())
 
     def test_synthetic_event_gap_snippet_mcp(self):

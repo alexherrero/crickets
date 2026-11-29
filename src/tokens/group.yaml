@@ -165,6 +165,7 @@ standalone: true
 # 0.9.1 = pricing.py's note on claude-sonnet-5 says its $2/$10 rate is current;
 # the note predicting a $3/$15 rate from 2026-09-01 is retired.
 # 0.9.2 = Antigravity: hook adapter supports read_file alongside view_file and maps Path/AbsolutePath to file_path.
-version: 0.9.2
+# 0.10.0 = task 208 pricing & capture integrity: deduplicate streaming message.id usage lines in analyzer.py, replace `.` with `-` in session-cost-capture.sh for worktree transcripts, scope session-cost-capture hook to claude-code only, strip -YYYYMMDD suffixes and add cost_usd_or_none() in pricing.py, and exclude unpriced/$0 token observations from fanout_cost_gate.py.
+version: 0.10.0
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]

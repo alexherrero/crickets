@@ -56,8 +56,16 @@ class TranslateTests(unittest.TestCase):
         self.assertEqual(adapter.translate("PreToolUse", 0, stdout, ""),
                          {"decision": "ask", "reason": "check this"})
 
-    def test_post_tool_use_always_answers_empty(self):
-        self.assertEqual(adapter.translate("PostToolUse", 2, "text", "err"), {})
+    def test_post_tool_use_surfaces_output_and_stays_empty_when_silent(self):
+        self.assertEqual(adapter.translate("PostToolUse", 0, "", "  \n"), {})
+        self.assertEqual(
+            adapter.translate("PostToolUse", 2, "text", "err"),
+            {"injectSteps": [{"ephemeralMessage": "text\nerr"}]},
+        )
+        self.assertEqual(
+            adapter.translate("PostToolUse", 1, "", ""),
+            {"injectSteps": [{"ephemeralMessage": "hook exited with status 1"}]},
+        )
 
     def test_session_start_stdout_becomes_a_system_message(self):
         out = adapter.translate("SessionStart", 0, "brief for the agent\n", "")
@@ -113,6 +121,19 @@ class PayloadTests(unittest.TestCase):
         c_view = adapter.claude_payload("PreToolUse", p_view, "/ws")
         self.assertEqual(c_view["tool_name"], "Read")
         self.assertEqual(c_view["tool_input"]["file_path"], "/ws/b.md")
+
+    def test_write_and_edit_tools_become_write_or_edit_with_file_path(self):
+        for agy_name, claude_name, key in (
+            ("write_file", "Write", "Path"),
+            ("write_to_file", "Write", "TargetFile"),
+            ("edit_file", "Edit", "Path"),
+            ("replace_file_content", "Edit", "TargetFile"),
+            ("multi_replace_file_content", "Edit", "TargetFile"),
+        ):
+            p = {"toolCall": {"name": agy_name, "args": {key: "/ws/x.py"}}}
+            c = adapter.claude_payload("PostToolUse", p, "/ws")
+            self.assertEqual(c["tool_name"], claude_name, agy_name)
+            self.assertEqual(c["tool_input"]["file_path"], "/ws/x.py", agy_name)
 
     def test_last_user_input_becomes_the_prompt(self):
         c = adapter.claude_payload("UserPromptSubmit", {"lastUserInput": "fix it"}, "/ws")

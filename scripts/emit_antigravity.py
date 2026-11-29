@@ -61,7 +61,12 @@ _SKILL_BODY_LIMIT_BYTES = 23_000
 # Rule trigger by source kind (agy: always_on | model_decision | glob | manual).
 _RULE_TRIGGER = {"snippet": "always_on", "output-style": "always_on", "rule": "model_decision"}
 # Claude tool names agy knows under another name, for hook matchers.
-_AG_TOOL = {"Bash": "run_command", "Read": "read_file|view_file"}
+_AG_TOOL = {
+    "Bash": "run_command",
+    "Read": "read_file|view_file",
+    "Write": "write_file|write_to_file",
+    "Edit": "edit_file|replace_file_content|multi_replace_file_content",
+}
 _SCRIPT_RE = re.compile(r"(?:\S*/)?([\w.-]+\.(?:sh|ps1|py))")
 # Rewrite path-bearing, non-ellipsis CLAUDE_PLUGIN_ROOT refs in AG skills/agents/rules
 # because Antigravity does not export CLAUDE_PLUGIN_ROOT in the agent shell.

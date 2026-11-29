@@ -55,6 +55,19 @@ _ESTIMATE_DISCLAIMER = (
 )
 
 
+def _is_zero_priced_observation(record: dict) -> bool:
+    """Return True when an observed session-cost record carries tokens at $0 or
+    is explicitly flagged unpriced — averaging those in pulls estimates toward zero."""
+    if record.get("unpriced"):
+        return True
+    cost = record.get("cost_usd")
+    if isinstance(cost, (int, float)) and cost <= 0.0:
+        tokens = record.get("tokens_by_kind")
+        if isinstance(tokens, dict) and sum(int(v or 0) for v in tokens.values()) > 0:
+            return True
+    return False
+
+
 def estimate_per_agent_cost(
     model_id: str,
     *,
@@ -64,14 +77,16 @@ def estimate_per_agent_cost(
     """Per-agent cost estimate for `model_id`.
 
     Prefers the mean `cost_usd` of `observed_records` matching this model
-    (drawn from token-audit's own session-cost records, task 4/5). Falls back
-    to `pricing.cost_usd` over a fixed usage profile when no matching
-    observed record exists.
+    (drawn from token-audit's own session-cost records, task 4/5), excluding
+    unpriced or $0 token-bearing records. Falls back to `pricing.cost_usd`
+    over a fixed usage profile when no priced observed record exists.
     """
     if observed_records:
         matching = [
             r["cost_usd"] for r in observed_records
-            if r.get("model") == model_id and isinstance(r.get("cost_usd"), (int, float))
+            if r.get("model") == model_id
+            and isinstance(r.get("cost_usd"), (int, float))
+            and not _is_zero_priced_observation(r)
         ]
         if matching:
             return sum(matching) / len(matching)

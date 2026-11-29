@@ -162,6 +162,20 @@ class TestSessionCostCaptureHook(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(list(self.telemetry_dir.glob("events-*.jsonl")), [])
 
+    def test_worktree_dot_in_cwd_maps_to_single_dash(self) -> None:
+        """`.claude/worktrees/<name>` must map `.` -> `-` (`-claude-worktrees-<name>`)."""
+        wt_cwd = self.root / "proj" / "agentm" / ".claude" / "worktrees" / "demo"
+        wt_cwd.mkdir(parents=True)
+        slug = str(wt_cwd).replace("/", "-").replace(".", "-")
+        tp = self.fake_home / ".claude" / "projects" / slug / "s-wt.jsonl"
+        tp.parent.mkdir(parents=True, exist_ok=True)
+        tp.write_text(_TRANSCRIPT, encoding="utf-8")
+
+        r = self._run_hook(self._env(), sid="s-wt", cwd=wt_cwd)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        files = list(self.telemetry_dir.glob("events-*.jsonl"))
+        self.assertEqual(len(files), 1, f"stderr: {r.stderr}")
+
 
 if __name__ == "__main__":
     unittest.main()

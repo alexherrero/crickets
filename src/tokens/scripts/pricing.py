@@ -21,7 +21,10 @@ retired.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+
+_DATE_SUFFIX_RE = re.compile(r"-\d{8}$")
 
 
 @dataclass(frozen=True)
@@ -90,17 +93,24 @@ PRICING: dict[str, ModelPricing] = {
 }
 
 
-def cost_usd(usage: dict, model: str) -> float:
-    """Return total cost in USD for one message's usage dict.
-
-    Returns 0.0 and prints a WARNING for unknown models so the caller doesn't
-    crash; the operator can add a row to PRICING.
-    """
+def lookup_pricing(model: str) -> ModelPricing | None:
+    """Return ModelPricing for `model`, stripping a trailing `-YYYYMMDD` date
+    suffix when the exact versioned ID is not listed explicitly."""
     p = PRICING.get(model)
+    if p is not None:
+        return p
+    stripped = _DATE_SUFFIX_RE.sub("", model)
+    if stripped != model:
+        return PRICING.get(stripped)
+    return None
+
+
+def cost_usd_or_none(usage: dict, model: str) -> float | None:
+    """Return total cost in USD for one message's usage dict, or None when
+    `model` has no pricing row (explicitly unpriced rather than $0)."""
+    p = lookup_pricing(model)
     if p is None:
-        import sys
-        print(f"WARNING: unknown model {model!r} — priced at $0. Add a row to pricing.py.", file=sys.stderr)
-        return 0.0
+        return None
     it = int(usage.get("input_tokens", 0))
     cw = int(usage.get("cache_creation_input_tokens", 0))
     cr = int(usage.get("cache_read_input_tokens", 0))
@@ -111,3 +121,17 @@ def cost_usd(usage: dict, model: str) -> float:
         + cr * p.cache_read_per_mtok / 1_000_000
         + ot * p.output_per_mtok / 1_000_000
     )
+
+
+def cost_usd(usage: dict, model: str) -> float:
+    """Return total cost in USD for one message's usage dict.
+
+    Returns 0.0 and prints a WARNING for unknown models so the caller doesn't
+    crash; the operator can add a row to PRICING.
+    """
+    cost = cost_usd_or_none(usage, model)
+    if cost is None:
+        import sys
+        print(f"WARNING: unknown model {model!r} — priced at $0. Add a row to pricing.py.", file=sys.stderr)
+        return 0.0
+    return cost

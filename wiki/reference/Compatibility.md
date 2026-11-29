@@ -31,7 +31,7 @@ Claude Code supports every plugin fully; the **Support** column reflects Antigra
 | `github-projects` | ✅ Supported | — |
 | `obsidian-vault` | ✅ Supported | — |
 | `conventions` | ✅ Supported | — |
-| `tokens` | ⚠️ Partial | `status-line-meter` is Claude Code only (no status-line surface on Antigravity); `token-audit`'s `/token-audit` command is Claude-only; `session-cost-capture` runs on both |
+| `tokens` | ⚠️ Partial | `status-line-meter` is Claude Code only (no status-line surface on Antigravity); `token-audit`'s `/token-audit` command and `session-cost-capture` (reads `~/.claude/projects`) are Claude-only |
 | `diagnostics` | ✅ Supported | — |
 | `research` | ✅ Supported | — |
 
@@ -47,7 +47,7 @@ Claude Code supports every plugin fully; the **Support** column reflects Antigra
 | `coauthor-guard` | `developer-safety` | ✅ effective | ✅ effective | `SessionStart`; whatever it prints reaches the model as a system message |
 | `harness-context` | `development-lifecycle` | ✅ effective | ✅ effective | `SessionStart`; the `.harness/` paths reach the model |
 | `conflict-merger-session-start` | `obsidian-vault` | ✅ effective | ✅ effective | `SessionStart` |
-| `session-cost-capture` | `tokens` | ✅ effective | ✅ effective | a side effect on `Stop` |
+| `session-cost-capture` | `tokens` | ✅ effective | ❌ Claude-only | reads `~/.claude/projects` transcripts; removed from Antigravity |
 | `evidence-tracker` | `code-review` | ✅ effective | ❌ Claude-only | built around Claude's tool payloads; not ported |
 | `compact-nudge-resume` | `development-lifecycle` | ✅ effective | ❌ Claude-only | reads Claude Code's session file |
 

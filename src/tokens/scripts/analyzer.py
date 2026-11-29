@@ -30,7 +30,7 @@ from typing import Iterator
 # from the installed dist/ plugin dir (both land the scripts/ folder alongside).
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
-from pricing import PRICING, cost_usd  # noqa: E402
+from pricing import PRICING, cost_usd, cost_usd_or_none  # noqa: E402
 
 _WINDOW = timedelta(hours=5)
 _PHASE_CMDS = {"/plan", "/work", "/review", "/release", "/bugfix"}
@@ -57,6 +57,7 @@ class MessageRecord:
     cost_usd: float
     is_floor: bool   # True when cache_read==0 and cache_write==0 (always-load surface)
     phase: str = "unknown"
+    unpriced: bool = False
 
 
 @dataclass
@@ -110,12 +111,17 @@ def iter_messages(path: Path | str, *, track_phases: bool = False) -> Iterator[M
     """Stream MessageRecord objects from a Claude Code JSONL transcript.
 
     Reads line-by-line (never slurps) — safe for large files.
+    Deduplicates streaming assistant lines sharing a non-empty `message.id`
+    (keeping the final line per API message so cumulative usage is counted
+    once rather than once per content block).
     When track_phases=True, user lines are scanned for /plan|/work|/review|
     /release|/bugfix and the current phase is attached to subsequent assistant
     messages.
     """
     path = Path(path)
     current_phase = "unknown"
+    entries: list[tuple[int, dict, str]] = []
+    by_msg_id: dict[str, int] = {}
     with open(path, encoding="utf-8") as fh:
         for raw in fh:
             raw = raw.strip()
@@ -144,24 +150,42 @@ def iter_messages(path: Path | str, *, track_phases: bool = False) -> Iterator[M
             usage = msg.get("usage")
             if not usage:
                 continue
-            model = msg.get("model", "unknown")
-            ts = rec.get("timestamp", "")
-            it = int(usage.get("input_tokens", 0))
-            cw = int(usage.get("cache_creation_input_tokens", 0))
-            cr = int(usage.get("cache_read_input_tokens", 0))
-            ot = int(usage.get("output_tokens", 0))
-            c = cost_usd(usage, model)
-            yield MessageRecord(
-                timestamp=ts,
-                model=model,
-                input_tokens=it,
-                cache_write_tokens=cw,
-                cache_read_tokens=cr,
-                output_tokens=ot,
-                cost_usd=c,
-                is_floor=(cr == 0 and cw == 0),
-                phase=current_phase,
-            )
+            msg_id = msg.get("id")
+            if isinstance(msg_id, str) and msg_id:
+                if msg_id in by_msg_id:
+                    slot = by_msg_id[msg_id]
+                    first_seq, _, first_phase = entries[slot]
+                    entries[slot] = (first_seq, rec, first_phase)
+                else:
+                    by_msg_id[msg_id] = len(entries)
+                    entries.append((len(entries), rec, current_phase))
+            else:
+                entries.append((len(entries), rec, current_phase))
+
+    for _, rec, phase in entries:
+        msg = rec.get("message", {})
+        usage = msg.get("usage") or {}
+        model = msg.get("model", "unknown")
+        ts = rec.get("timestamp", "")
+        it = int(usage.get("input_tokens", 0))
+        cw = int(usage.get("cache_creation_input_tokens", 0))
+        cr = int(usage.get("cache_read_input_tokens", 0))
+        ot = int(usage.get("output_tokens", 0))
+        c_opt = cost_usd_or_none(usage, model)
+        is_unpriced = c_opt is None and model != "<synthetic>" and (it + cw + cr + ot) > 0
+        c = c_opt if c_opt is not None else 0.0
+        yield MessageRecord(
+            timestamp=ts,
+            model=model,
+            input_tokens=it,
+            cache_write_tokens=cw,
+            cache_read_tokens=cr,
+            output_tokens=ot,
+            cost_usd=c,
+            is_floor=(cr == 0 and cw == 0),
+            phase=phase,
+            unpriced=is_unpriced,
+        )
 
 
 def cache_split(messages: list[MessageRecord]) -> CacheSplitResult:

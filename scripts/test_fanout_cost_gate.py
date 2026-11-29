@@ -85,6 +85,15 @@ class TestEstimatePerAgentCost(unittest.TestCase):
         expected = pricing.cost_usd(fcg.DEFAULT_AGENT_USAGE_PROFILE, "claude-sonnet-5")
         self.assertAlmostEqual(est, expected, places=6)
 
+    def test_excludes_zero_priced_token_bearing_and_unpriced_records(self):
+        records = [
+            {"model": "claude-opus-5-5", "cost_usd": 0.0, "tokens_by_kind": {"input": 1000, "output": 50}},
+            {"model": "claude-opus-5-5", "cost_usd": 0.0, "unpriced": True},
+            {"model": "claude-opus-5-5", "cost_usd": 2.50, "tokens_by_kind": {"input": 1000, "output": 50}},
+        ]
+        est = fcg.estimate_per_agent_cost("claude-opus-5-5", observed_records=records)
+        self.assertAlmostEqual(est, 2.50, places=6)
+
 
 class TestMythosFixtureBlocksByDefault(unittest.TestCase):
     """The Mythos shape: 112 agents inheriting claude-fable-5, no budget config."""

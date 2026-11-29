@@ -95,6 +95,15 @@ class TestCostUsd(unittest.TestCase):
         c = pricing.cost_usd(self._usage(it=1000), "claude-unknown-99")
         self.assertEqual(c, 0.0)
 
+    def test_date_suffix_resolves_to_base_pricing(self):
+        self.assertIsNotNone(pricing.lookup_pricing("claude-haiku-4-5-20251001"))
+        c = pricing.cost_usd(self._usage(it=1_000_000), "claude-haiku-4-5-20251001")
+        self.assertAlmostEqual(c, 1.00, places=6)
+
+    def test_cost_usd_or_none_distinguishes_unpriced_from_zero(self):
+        self.assertIsNone(pricing.cost_usd_or_none(self._usage(it=1000), "claude-unknown-99"))
+        self.assertEqual(pricing.cost_usd_or_none(self._usage(), "claude-sonnet-5"), 0.0)
+
     def test_msg1_exact(self):
         # input=1000 write=2000 read=0 out=100 — Opus 4.8
         c = pricing.cost_usd(
@@ -307,6 +316,63 @@ class TestPhaseAttributionRealEncoding(unittest.TestCase):
 
     def test_total_cost_nonzero(self):
         self.assertAlmostEqual(self.report.total_cost_usd, 0.01316, places=6)
+
+
+class TestMessageIdDeduplication(unittest.TestCase):
+    """Streaming assistant lines sharing `message.id` must be counted once
+    (using the final line's usage), not multiplied by content-block count."""
+
+    def test_repeated_message_id_counted_once_keeping_final_output(self):
+        import json
+        import tempfile
+
+        lines = [
+            json.dumps({
+                "type": "assistant",
+                "timestamp": "2026-11-28T10:00:00Z",
+                "message": {
+                    "id": "msg_abc",
+                    "model": "claude-sonnet-5",
+                    "usage": {"input_tokens": 100, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000, "output_tokens": 10},
+                },
+            }),
+            json.dumps({
+                "type": "assistant",
+                "timestamp": "2026-11-28T10:00:01Z",
+                "message": {
+                    "id": "msg_abc",
+                    "model": "claude-sonnet-5",
+                    "usage": {"input_tokens": 100, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000, "output_tokens": 250},
+                },
+            }),
+            json.dumps({
+                "type": "assistant",
+                "timestamp": "2026-11-28T10:00:02Z",
+                "message": {
+                    "id": "msg_unpriced",
+                    "model": "claude-opus-future",
+                    "usage": {"input_tokens": 50, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 20},
+                },
+            }),
+            json.dumps({
+                "type": "assistant",
+                "timestamp": "2026-11-28T10:00:03Z",
+                "message": {
+                    "id": "msg_synth",
+                    "model": "<synthetic>",
+                    "usage": {"input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0},
+                },
+            }),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "stream.jsonl"
+            p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            report = analyzer.analyze_session(p)
+        self.assertEqual(len(report.messages), 3)
+        self.assertEqual(report.messages[0].output_tokens, 250)
+        self.assertFalse(report.messages[0].unpriced)
+        self.assertTrue(report.messages[1].unpriced)
+        self.assertFalse(report.messages[2].unpriced)
 
 
 if __name__ == "__main__":
