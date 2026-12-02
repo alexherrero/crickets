@@ -307,6 +307,35 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  mixed-versions:
+    # Each repo's change against the other's latest release (agentm task 210):
+    # this change against agentm's latest published release, installed the way
+    # a release is. An agentm older than MIN_AGENTM must be refused by the
+    # bridge, naming the minimum; a newer one runs the real-agentm suites.
+    # agentm's CI runs the other direction, against crickets `stable`.
+    name: mixed versions (agentm latest release)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || inputs.full_battery
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - name: Install Python deps
+        run: pip install pyyaml
+      - name: agentm's latest release, as a release installs it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$(gh release view --repo alexherrero/agentm --json tagName --jq .tagName)"
+          git clone --quiet --depth 1 --branch "$tag" https://github.com/alexherrero/agentm.git "$RUNNER_TEMP/agentm"
+          # A release package carries VERSION (version, then commit); a tag's tree does not.
+          printf '%s\n%s\n' "${tag#v}" "$(git -C "$RUNNER_TEMP/agentm" rev-parse HEAD)" > "$RUNNER_TEMP/agentm/VERSION"
+          echo "agentm latest release: $tag"
+      - name: This crickets against it
+        run: python3 scripts/mixed_version_test.py --agentm "$RUNNER_TEMP/agentm"
+
   obsidian-vault-conformance:
     # The obsidian-vault plugin's conformance/discovery/doctor suites hold the
     # plugin to agentm's StorageBackend contract — they need the agentm kernel
