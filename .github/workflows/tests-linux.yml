@@ -128,6 +128,14 @@ jobs:
         env:
           VERSION_BUMP_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 scripts/check-version-bump.py
+      - name: Plugin version above the last release when its dist/ changed (check-release-version-bump)
+        # Installs follow the `stable` branch, which only sits on a release
+        # (crickets task 107), and a host updates a plugin only when its version
+        # moves. So a plugin whose dist/ differs from the last vX.Y.Z tag's must
+        # carry a higher version than it had there. This catches what the guard
+        # above cannot: dist/ changes with no src/<slug>/ change, such as a
+        # generator change. fetch-depth: 0 above brings the tags.
+        run: python3 scripts/check-release-version-bump.py
       - name: Lint wiki (Diátaxis)
         # Mirrors agentm's tests-linux.yml step. Linux-only (Diátaxis lint is
         # deterministic; no need to run per OS). Added 2026-05-29 to close
@@ -204,6 +212,66 @@ jobs:
           for d in dist/claude-code/plugins/*/; do
             claude plugin validate "$d"
           done
+
+  bootstrap-from-github:
+    # crickets task 107: install from GitHub into an empty HOME, with no
+    # checkout anywhere. The job never runs actions/checkout. It fetches
+    # bootstrap.sh at the PR's head commit and installs the PR's branch the
+    # way an operator installs `stable`: Claude Code adds the GitHub
+    # marketplace at that ref and installs into its plugin cache. Then it
+    # checks that every plugin landed in that cache at the commit and that
+    # no clone was left behind. Antigravity is not on the runner, so its
+    # half is covered by the unit tests. A fork's branch is not in this
+    # repo, so the job runs for same-repo PRs only.
+    name: bootstrap from GitHub (no clone)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Bootstrap into an empty HOME
+        env:
+          REPO: ${{ github.repository }}
+          REF: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          home="$(mktemp -d)"
+          echo "SCRATCH_HOME=$home" >> "$GITHUB_ENV"
+          curl -fsSL "https://raw.githubusercontent.com/$REPO/$SHA/bootstrap.sh" -o "$RUNNER_TEMP/bootstrap.sh"
+          HOME="$home" TMPDIR="$RUNNER_TEMP" CRICKETS_GITHUB_REPO="$REPO" bash "$RUNNER_TEMP/bootstrap.sh" "$REF"
+      - name: Every plugin is in the plugin cache, and both checks agree
+        env:
+          REPO: ${{ github.repository }}
+          REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          home="$SCRATCH_HOME"
+          HOME="$home" claude plugin list
+          HOME="$home" TMPDIR="$RUNNER_TEMP" CRICKETS_GITHUB_REPO="$REPO" "$home/.local/bin/crickets-update" --check "$REF"
+          python3 - "$home" <<'PY'
+          import json, sys
+          from pathlib import Path
+          home = Path(sys.argv[1])
+          reg = json.loads((home / ".claude/plugins/installed_plugins.json").read_text())
+          cache = (home / ".claude/plugins/cache").resolve()
+          crickets = {k: v for k, v in reg["plugins"].items() if k.endswith("@crickets")}
+          assert crickets, "no crickets plugin installed"
+          for key, entries in crickets.items():
+              path = Path(entries[0]["installPath"]).resolve()
+              assert path.is_relative_to(cache), f"{key} is at {path}, outside {cache}"
+          print(f"{len(crickets)} crickets plugins, all under {cache}")
+          PY
+      - name: No clone was left behind
+        run: |
+          set -euo pipefail
+          home="$SCRATCH_HOME"
+          # Claude Code keeps its marketplace as a git checkout in its own
+          # folder; nothing else in HOME may be a clone, and the temporary
+          # checkout must be gone.
+          left="$(find "$home" -name .git -not -path "$home/.claude/plugins/marketplaces/*" -print)"
+          if [ -n "$left" ]; then echo "clone(s) left behind:"; echo "$left"; exit 1; fi
+          if ls -d "$RUNNER_TEMP"/crickets.* 2>/dev/null; then echo "temporary checkout not removed"; exit 1; fi
 
   syntax:
     name: syntax

@@ -58,6 +58,23 @@ DEFAULT_NARRATIVE_PAGE = Path("wiki/reference/Completed-Features.md")
 DEFAULT_HARNESS_DIRNAME = ".harness"
 
 
+def _agentm_dirs(rel) -> "list[Path]":
+    """[<agentm tree>/<rel>] from agentm_home.py beside this file, the one
+    agentm locator (task 107); [] when it or agentm is absent."""
+    import importlib.util
+    import sys
+    module = sys.modules.get("crickets_agentm_home")
+    if module is None:
+        helper = Path(__file__).resolve().parent / "agentm_home.py"
+        if not helper.is_file():
+            return []
+        spec = importlib.util.spec_from_file_location("crickets_agentm_home", helper)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["crickets_agentm_home"] = module
+    return module.dirs(rel)
+
+
 @dataclass
 class CheckResult:
     name: str
@@ -69,7 +86,7 @@ class CheckResult:
 
 def find_agentm_narrative_page() -> "Path | None":
     """Locate agentm's Completed-Features.md via the same env-var /
-    conventional-clone path-fallback cascade `find_agentm_scripts_dir` (this
+    agentm_home.py path-fallback cascade `find_agentm_scripts_dir` (this
     repo's `scripts/src_model.py`) and `agentm_bridge.py` already use —
     reused here rather than imported, since this file ships inside the
     distributed `conventions` plugin and must not depend on crickets' own
@@ -80,9 +97,7 @@ def find_agentm_narrative_page() -> "Path | None":
         candidates.append(
             Path(os.path.expanduser(env_dir)).parent / "wiki" / "reference" / "Completed-Features.md"
         )
-    candidates.append(
-        Path.home() / "Antigravity" / "agentm" / "wiki" / "reference" / "Completed-Features.md"
-    )
+    candidates += [d / "Completed-Features.md" for d in _agentm_dirs(Path("wiki") / "reference")]
     for c in candidates:
         if c.is_file():
             return c.resolve()

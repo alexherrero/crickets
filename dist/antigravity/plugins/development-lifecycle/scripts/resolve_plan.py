@@ -183,8 +183,9 @@ def resolve(name: str, root: str, *, seam=_AUTO, resolver=_AUTO) -> tuple[int, s
         return (NO_SEAM, "", (
             "[resolve_plan] no plan: development-lifecycle keeps its plans through "
             "agentm, and no agentm process seam was found (checked $AGENTM_SCRIPTS_DIR, "
-            "this script's own directory, and ~/Antigravity/agentm/scripts). Install "
-            "agentm, or set $AGENTM_SCRIPTS_DIR to its scripts/ directory.\n"
+            "this script's own directory, and $AGENTM_HOME or the installed release at "
+            "~/.local/share/agentm/current). Install agentm, or set $AGENTM_HOME to an "
+            "agentm tree.\n"
         ))
     return _delegate(seam, name, root)
 

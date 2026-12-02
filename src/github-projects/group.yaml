@@ -181,5 +181,10 @@ standalone: false
 # /release call it: it runs on its own or on the report-board-drift loop
 # (crickets plan 104 step 3).
 # 0.6.3 = Antigravity: rewrite CLAUDE_PLUGIN_ROOT path refs with a plugin-dir fallback.
-version: 0.6.3
+# 0.6.4 = agentm is found through scripts/agentm_home.py (new, byte-identical in every plugin
+# that looks agentm up; pinned by scripts/test_agentm_home.py): AGENTM_HOME, then
+# ~/.local/share/agentm/current, then the recorded clone, then the conventional
+# clone, the last two until agentm task 211 (crickets task 107). An installed agentm
+# older than 10.12.0 (agentm_home.MIN_AGENTM) is refused, with the minimum named.
+version: 0.6.4
 capabilities: [board-sync]

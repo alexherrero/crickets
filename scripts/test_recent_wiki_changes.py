@@ -58,10 +58,17 @@ def _find_bash() -> str:
 _BASH = _find_bash()
 
 
+_EMPTY_HOME = tempfile.mkdtemp(prefix="rwc-home-")
+
+
 def _run(env_overrides: dict) -> subprocess.CompletedProcess:
+    # An empty HOME and no AGENTM_HOME: agentm_home.py finds no agentm on this
+    # machine, so only what a test plants is reachable (task 107).
     env = dict(os.environ)
-    for k in ("MEMORY_ROOT", "MEMORY_VAULT_PATH", "AGENTM_SCRIPTS_DIR"):
+    for k in ("MEMORY_ROOT", "MEMORY_VAULT_PATH", "AGENTM_SCRIPTS_DIR",
+              "AGENTM_HOME", "AGENTM_INSTALL_PREFIX"):
         env.pop(k, None)
+    env["HOME"] = _EMPTY_HOME
     env.update(env_overrides)
     return subprocess.run(
         [_BASH, str(_SCRIPT)], env=env, capture_output=True, text=True, timeout=30,

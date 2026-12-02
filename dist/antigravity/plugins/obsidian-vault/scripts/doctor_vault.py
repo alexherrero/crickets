@@ -66,6 +66,23 @@ _HERE = Path(__file__).resolve().parent
 _PROTOCOL = "vault"
 
 
+def _agentm_dirs(rel) -> "list[Path]":
+    """[<agentm tree>/<rel>] from agentm_home.py beside this file, the one
+    agentm locator (task 107); [] when it or agentm is absent."""
+    import importlib.util
+    import sys
+    module = sys.modules.get("crickets_agentm_home")
+    if module is None:
+        helper = Path(__file__).resolve().parent / "agentm_home.py"
+        if not helper.is_file():
+            return []
+        spec = importlib.util.spec_from_file_location("crickets_agentm_home", helper)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["crickets_agentm_home"] = module
+    return module.dirs(rel)
+
+
 class Check(NamedTuple):
     """One classified doctor row (mutually exclusive status; printed verbatim)."""
 
@@ -79,9 +96,8 @@ class Check(NamedTuple):
 def locate_kernel_scripts() -> Optional[Path]:
     """The present agentm engine's ``scripts/`` dir, or None when none is reachable.
 
-    Order (first hit wins): ``$AGENTM_SCRIPTS`` override → ``~/Antigravity/agentm/
-    scripts`` → the cwd-relative sibling ``../agentm/scripts`` / ``../../agentm/
-    scripts``. Mirrors the conflict-merger hook's search so the two share one
+    Order (first hit wins): ``$AGENTM_SCRIPTS`` override → agentm's ``scripts/``
+    as ``agentm_home.py`` finds it (task 107). Mirrors the conflict-merger hook's search so the two share one
     present-engine contract. A dir only counts if it carries ``harness_memory.py``
     (the engine module ``vault_conflicts`` / ``backend_selection`` import from).
     """
@@ -89,11 +105,7 @@ def locate_kernel_scripts() -> Optional[Path]:
     override = os.environ.get("AGENTM_SCRIPTS")
     if override:
         candidates.append(Path(override).expanduser())
-    candidates += [
-        Path.home() / "Antigravity" / "agentm" / "scripts",
-        Path("../agentm/scripts"),
-        Path("../../agentm/scripts"),
-    ]
+    candidates += _agentm_dirs("scripts")
     for cand in candidates:
         try:
             if (cand / "harness_memory.py").is_file():

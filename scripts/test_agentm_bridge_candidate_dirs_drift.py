@@ -40,6 +40,7 @@ import inspect
 import os
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -116,17 +117,22 @@ class TestCandidateDirsBehaviorParity(unittest.TestCase):
             f"candidate-dir counts diverge across plugins with $AGENTM_SCRIPTS_DIR unset: {counts}",
         )
 
-    def test_same_conventional_clone_fallback(self):
-        # The final candidate ("conventional clone") is always
-        # ~/Antigravity/agentm/harness/skills/memory/scripts across all three.
-        expected = Path.home() / "Antigravity" / "agentm" / "harness" / "skills" / "memory" / "scripts"
-        for plugin, module in _PLUGIN_MODULES.items():
-            with self.subTest(plugin=plugin):
-                candidates = module._candidate_dirs()
-                self.assertEqual(
-                    candidates[-1], expected,
-                    f"{plugin}'s _candidate_dirs() conventional-clone fallback diverged from the shared convention",
-                )
+    def test_same_agentm_fallback(self):
+        # The final candidate is agentm's harness/skills/memory/scripts as
+        # agentm_home.py finds it (task 107) — here, the tree AGENTM_HOME names.
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "scripts").mkdir()
+            (Path(td) / "scripts" / "harness_memory.py").write_text("", encoding="utf-8")
+            expected = Path(td) / "harness" / "skills" / "memory" / "scripts"
+            with mock.patch.dict(os.environ, {"AGENTM_HOME": td}):
+                for plugin, module in _PLUGIN_MODULES.items():
+                    with self.subTest(plugin=plugin):
+                        candidates = module._candidate_dirs()
+                        self.assertEqual(
+                            candidates[-1], expected,
+                            f"{plugin}'s _candidate_dirs() agentm fallback diverged from the shared convention",
+                        )
 
     def test_env_var_honored_identically(self):
         os.environ["AGENTM_SCRIPTS_DIR"] = "/tmp/fake-agentm-scripts-dir"

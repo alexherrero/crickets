@@ -4,37 +4,58 @@
 # No automated installer copies this in yet — an operator installs it once
 # manually: `cp src/privacy/templates/hooks/pre-push .git/hooks/ && chmod +x
 # .git/hooks/pre-push` (or `git config core.hooksPath` to a dir containing it).
-# Runs `check-no-pii.sh` against the push range. Blocks the push on any finding.
+# Runs `check-no-pii.sh` against the push range. Blocks the push on any finding,
+# and blocks it when the scanner cannot be found (fail closed, crickets task 107).
 #
 # Receives on stdin lines of the form: <local_ref> <local_sha> <remote_ref> <remote_sha>
 # (one per ref being pushed).
 
 set -uo pipefail
 
-# ── locate the crickets scanner ──────────────────────────────────────
-# Try, in order:
-#   1. $AGENT_TOOLKIT_PATH/scripts/check-no-pii.sh
-#   2. Common dev-machine layouts (~/Antigravity/crickets, ~/dev/crickets)
-#   3. Sibling-of-current-repo (../crickets/scripts/check-no-pii.sh)
-SCRIPT="${AGENT_TOOLKIT_PATH:-}/scripts/check-no-pii.sh"
-if [[ -z "${AGENT_TOOLKIT_PATH:-}" || ! -x "$SCRIPT" ]]; then
-    for candidate in \
-        "$HOME/Antigravity/crickets/scripts/check-no-pii.sh" \
-        "$HOME/dev/crickets/scripts/check-no-pii.sh" \
-        "../crickets/scripts/check-no-pii.sh"
-    do
-        if [[ -x "$candidate" ]]; then
-            SCRIPT="$candidate"
-            break
-        fi
-    done
+# ── locate the PII scanner ──────────────────────────────────────────────────
+# The scanner ships in the installed privacy plugin; no clone of crickets is
+# looked up (task 107). First hit wins:
+#   1. $AGENT_TOOLKIT_PATH/scripts/check-no-pii.sh — an explicit override, for
+#      a checkout or a plugin folder you name yourself
+#   2. Claude Code: the installPath recorded for privacy@crickets in
+#      ${CLAUDE_CONFIG_DIR:-~/.claude}/plugins/installed_plugins.json
+#   3. Antigravity: ~/.gemini/config/plugins/privacy, agy's copy
+# None found → the push is blocked (fail closed) and the fix is named.
+_installed_claude_scanner() {
+    local reg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
+    [[ -f "$reg" ]] || return 1
+    command -v python3 >/dev/null 2>&1 || return 1
+    python3 -c '
+import json, os, sys
+try:
+    entries = json.load(open(sys.argv[1], encoding="utf-8"))["plugins"]["privacy@crickets"]
+except Exception:
+    sys.exit(1)
+for e in entries:
+    p = os.path.join(e.get("installPath") or "", "scripts", "check-no-pii.sh")
+    if os.path.isfile(p):
+        print(p)
+        sys.exit(0)
+sys.exit(1)
+' "$reg" 2>/dev/null
+}
+
+SCRIPT=""
+if [[ -n "${AGENT_TOOLKIT_PATH:-}" && -f "${AGENT_TOOLKIT_PATH%/}/scripts/check-no-pii.sh" ]]; then
+    SCRIPT="${AGENT_TOOLKIT_PATH%/}/scripts/check-no-pii.sh"
+elif found="$(_installed_claude_scanner)" && [[ -n "$found" ]]; then
+    SCRIPT="$found"
+elif [[ -f "$HOME/.gemini/config/plugins/privacy/scripts/check-no-pii.sh" ]]; then
+    SCRIPT="$HOME/.gemini/config/plugins/privacy/scripts/check-no-pii.sh"
 fi
 
-if [[ ! -x "$SCRIPT" ]]; then
-    echo "pre-push: WARNING — crickets/scripts/check-no-pii.sh not found." >&2
-    echo "  Searched: \$AGENT_TOOLKIT_PATH, ~/Antigravity/crickets, ~/dev/crickets, ../crickets" >&2
-    echo "  PII guardrail SKIPPED (degraded gracefully). To enforce, set AGENT_TOOLKIT_PATH to a crickets checkout, or clone crickets alongside this repo." >&2
-    exit 0
+if [[ -z "$SCRIPT" ]]; then
+    echo "pre-push: BLOCKED — the PII scanner (check-no-pii.sh) was not found." >&2
+    echo "  Looked in: \$AGENT_TOOLKIT_PATH, the privacy@crickets plugin Claude Code" >&2
+    echo "  installed, and Antigravity's ~/.gemini/config/plugins/privacy." >&2
+    echo "  Fix: claude plugin install privacy@crickets (or run crickets-update)," >&2
+    echo "  or point AGENT_TOOLKIT_PATH at a folder holding scripts/check-no-pii.sh." >&2
+    exit 1
 fi
 
 # ── scan each ref being pushed ────────────────────────────────────────────

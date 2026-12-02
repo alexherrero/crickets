@@ -38,23 +38,24 @@ _BRANCH_PREFIX = "worker/"
 _PII_SCANNER_NAME = "check-no-pii.sh"
 
 
+def _installed_scanner() -> "Path | None":
+    """check-no-pii.sh in the installed privacy plugin, through
+    sibling_plugin.py (task 107: no clone of crickets is looked up)."""
+    from sibling_plugin import resolve_sibling
+    return resolve_sibling("privacy", f"scripts/{_PII_SCANNER_NAME}")
+
+
 def _find_pii_scanner(repo_root: str) -> "Path | None":
-    """Locate crickets' check-no-pii.sh via the same discovery cascade
-    `templates/hooks/pre-push` uses, or None. Candidates, first hit wins:
+    """Locate crickets' check-no-pii.sh, or None. Candidates, first hit wins:
       1. $AGENT_TOOLKIT_PATH/scripts/check-no-pii.sh  (explicit override)
-      2. ~/Antigravity/crickets/scripts/check-no-pii.sh  (conventional clone)
-      3. <repo_root>/../crickets/scripts/check-no-pii.sh  (sibling-of-repo)
-    """
-    candidates: list[Path] = []
+      2. the installed privacy plugin's scripts/check-no-pii.sh
+    `repo_root` is unused since task 107 and kept for callers."""
     toolkit = os.environ.get("AGENT_TOOLKIT_PATH", "").strip()
     if toolkit:
-        candidates.append(Path(os.path.expanduser(toolkit)) / "scripts" / _PII_SCANNER_NAME)
-    candidates.append(Path.home() / "Antigravity" / "crickets" / "scripts" / _PII_SCANNER_NAME)
-    candidates.append(Path(repo_root) / ".." / "crickets" / "scripts" / _PII_SCANNER_NAME)
-    for c in candidates:
+        c = Path(os.path.expanduser(toolkit)) / "scripts" / _PII_SCANNER_NAME
         if c.is_file():
             return c.resolve()
-    return None
+    return _installed_scanner()
 
 
 def _bash_works() -> bool:

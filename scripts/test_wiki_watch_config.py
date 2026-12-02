@@ -264,6 +264,34 @@ class TestWikiTargetResolver(unittest.TestCase):
 # ----------------------------------------------------------------------------
 
 class TestRegistryLocator(unittest.TestCase):
+    def setUp(self):
+        # No agentm reachable through agentm_home.py: an empty HOME and no
+        # AGENTM_HOME (task 107), so "nothing located" means nothing.
+        from unittest import mock
+        import os
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(home, ignore_errors=True))
+        for patcher in (mock.patch.object(Path, "home", return_value=home),
+                        mock.patch.dict(os.environ, {"AGENTM_HOME": "", "AGENTM_INSTALL_PREFIX": ""})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_find_registry_script_through_agentm_home(self):
+        import os
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "scripts").mkdir()
+            (Path(td) / "scripts" / "harness_memory.py").write_text("", encoding="utf-8")
+            reg = Path(td) / "scripts" / "repo_registry.py"
+            reg.write_text("# stub\n", encoding="utf-8")
+            saved = os.environ.pop("AGENTM_SCRIPTS_DIR", None)
+            os.environ["AGENTM_HOME"] = td
+            try:
+                self.assertEqual(cfg.find_registry_script(), reg)
+            finally:
+                os.environ["AGENTM_HOME"] = ""
+                if saved is not None:
+                    os.environ["AGENTM_SCRIPTS_DIR"] = saved
+
     def test_find_registry_script_none_without_env_or_colocated(self):
         # In the crickets dev tree nothing is co-located and the env is unset; the
         # locator must return None (=> caller graceful-skips), never raise.

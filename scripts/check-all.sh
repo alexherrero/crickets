@@ -17,7 +17,8 @@
 # agy plugin shape (the Antigravity plugins have the shape `agy` loads: skills
 # not commands, rules with a trigger, list-style agent tools, well-formed
 # hooks.json — the checkable half of `agy plugin validate`) ·
-# version bump · check-wiki --strict · check-slop --strict (CONS-3, flipped
+# version bump · release version bump (a plugin whose dist/ changed since the
+# last vX.Y.Z tag has a higher version than it had there) · check-wiki --strict · check-slop --strict (CONS-3, flipped
 # from report-only 2026-07-10 — blocks on warning-tier+; suggestion-tier
 # never fails, by the gate's own design) · check-syntax · hook-parity ·
 # check-no-pii · opinion-snapshot-parity + opinion-self-provider-drift +
@@ -82,6 +83,7 @@ run "generate drift" python3 scripts/generate.py check
 run "dist-references" python3 scripts/check-dist-references.py
 run "agy plugin shape" python3 scripts/check-agy-plugin-shape.py
 run "version bump"   python3 scripts/check-version-bump.py
+run "release version bump" python3 scripts/check-release-version-bump.py
 run "check-wiki"     python3 src/wiki/scripts/check-wiki.py --strict
 run "check-slop"     python3 scripts/check-slop.py --strict wiki
 run "voice-floor-parity" python3 scripts/check-voice-floor-parity.py --report

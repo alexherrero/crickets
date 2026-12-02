@@ -170,6 +170,11 @@ standalone: true
 # passes tokens and one record per session, so fanout_cost_gate.py's $0 filter
 # works on real data and an unpriced model blocks instead of reading as free;
 # session-cost-capture finds transcripts under folders with any punctuation.
-version: 0.10.1
+# 0.10.2 = agentm is found through scripts/agentm_home.py (new, byte-identical in every plugin
+# that looks agentm up; pinned by scripts/test_agentm_home.py): AGENTM_HOME, then
+# ~/.local/share/agentm/current, then the recorded clone, then the conventional
+# clone, the last two until agentm task 211 (crickets task 107). An installed agentm
+# older than 10.12.0 (agentm_home.MIN_AGENTM) is refused, with the minimum named.
+version: 0.10.2
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]

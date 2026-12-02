@@ -27,6 +27,7 @@ bash scripts/check-all.sh
 | `generate drift` | `generate.py check` — committed `dist/` matches a fresh generation, byte-for-byte |
 | `dist-references` | `check-dist-references.py` — every emitted plugin payload's relative links + `${CLAUDE_PLUGIN_ROOT}` paths resolve inside its own dist tree (grandfathers known pre-existing gaps) |
 | `version bump` | each plugin whose `src/<slug>/**` changed must bump its `group.yaml` `version:` (compares against `origin/main`; graceful-skips when that ref is unresolvable) |
+| `release version bump` | `check-release-version-bump.py` — each plugin whose `dist/<host>/plugins/<slug>/` differs from the last `vX.Y.Z` tag must carry a higher version than it had there, so `crickets-update` can reach the change; catches `dist/`-only changes such as a generator edit; skips when no release tag is merged into HEAD |
 | `check-wiki` | the wiki linter, `--strict` (Diátaxis modes, links, sidebars, basename collisions) |
 | `check-slop` | the deterministic anti-slop voice gate, `--strict` (blocking on error- or warning-tier findings since 2026-07-10, CONS-3 — the verdict's ruling 2; suggestion-tier findings, e.g. term-of-art words with a documented carve-out, never fail by the gate's own design) against the versioned rule pack (`src/wiki/skills/wiki-author/style/voice-rules.json`) |
 | `voice-floor-parity` | `check-voice-floor-parity.py --report` — the overlay→floor promotion parity gate: keeps `base-style-guide.md`'s `banned:` line honest against the rule pack; report-only, same posture as the opinion-parity gates below |

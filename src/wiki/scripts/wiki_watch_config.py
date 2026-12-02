@@ -293,6 +293,7 @@ def find_agentm_script(name: str) -> Optional[Path]:
       1. $AGENTM_SCRIPTS_DIR/<name>          (explicit operator override)
       2. <this-script-dir>/<name>            (co-located install)
       3. <this-script-dir>/../lib/install/python/<name>
+      4. agentm's scripts/<name>, as agentm_home.py finds it (task 107)
 
     Kernel infra is NOT folded into crickets (bucket B): when none resolve, the
     caller graceful-skips (the watcher no-ops / falls back to repo-local state
@@ -305,10 +306,28 @@ def find_agentm_script(name: str) -> Optional[Path]:
         candidates.append(Path(os.path.expanduser(env_dir)) / name)
     candidates.append(here / name)
     candidates.append(here / ".." / "lib" / "install" / "python" / name)
+    candidates += [d / name for d in _agentm_dirs("scripts")]
     for c in candidates:
         if c.is_file():
             return c
     return None
+
+
+def _agentm_dirs(rel) -> "list[Path]":
+    """[<agentm tree>/<rel>] from agentm_home.py beside this file, the one
+    agentm locator (task 107); [] when it or agentm is absent."""
+    import importlib.util
+    import sys
+    module = sys.modules.get("crickets_agentm_home")
+    if module is None:
+        helper = Path(__file__).resolve().parent / "agentm_home.py"
+        if not helper.is_file():
+            return []
+        spec = importlib.util.spec_from_file_location("crickets_agentm_home", helper)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["crickets_agentm_home"] = module
+    return module.dirs(rel)
 
 
 def find_registry_script() -> Optional[Path]:

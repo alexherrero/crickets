@@ -70,17 +70,14 @@ fi
 
 # Resolve the present engine's scripts/ dir (where harness_memory.py lives).
 # vault_conflicts.py imports _conflict_family from it at module load, so the dir
-# must be on sys.path before the module execs. Search the standard locations.
+# must be on sys.path before the module execs. agentm_home.py beside this
+# plugin's scripts is the one agentm locator (task 107).
 KERNEL_SCRIPTS=""
-for candidate in \
-    "$HOME/Antigravity/agentm/scripts/harness_memory.py" \
-    "../agentm/scripts/harness_memory.py" \
-    "../../agentm/scripts/harness_memory.py"; do
-    if [[ -f "$candidate" ]]; then
-        KERNEL_SCRIPTS="$(cd "$(dirname "$candidate")" && pwd)"
-        break
-    fi
-done
+# Its stderr is left alone: it speaks only when AGENTM_HOME names no agentm tree.
+HM_PY="$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_home.py" find scripts/harness_memory.py || true)"
+if [[ -n "$HM_PY" && -f "$HM_PY" ]]; then
+    KERNEL_SCRIPTS="$(cd "$(dirname "$HM_PY")" && pwd)"
+fi
 if [[ -z "$KERNEL_SCRIPTS" ]]; then
     # No present engine on this device — nothing to import, graceful-skip.
     exit 0
