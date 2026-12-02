@@ -411,10 +411,21 @@ class TestDefaultPiiGuard(unittest.TestCase):
         repo_root.mkdir()
         home = self.tmp / "empty_home"
         home.mkdir()
+        # Absent everywhere: no override, and no installed privacy plugin.
         with mock.patch.dict(os.environ, {"AGENT_TOOLKIT_PATH": ""}, clear=False):
-            with mock.patch.object(Path, "home", return_value=home):
+            with mock.patch.object(Path, "home", return_value=home), \
+                    mock.patch.object(fu, "_installed_scanner", return_value=None):
                 result = fu._pii_guard(str(repo_root))
         self.assertTrue(result, "scanner absent must fail OPEN (pass), not closed")
+
+    def test_scanner_found_in_the_installed_privacy_plugin(self):
+        # No override: the privacy plugin beside this one is the scanner, and
+        # no clone of crickets is consulted (task 107).
+        with mock.patch.dict(os.environ, {"AGENT_TOOLKIT_PATH": ""}, clear=False):
+            found = fu._find_pii_scanner(str(self.tmp))
+        self.assertEqual(
+            found, (Path(fu.__file__).resolve().parents[2] / "privacy" / "scripts"
+                    / "check-no-pii.sh").resolve())
 
     @unittest.skipUnless(fu._bash_works(), "functional bash required (Windows WSL stub)")
     def test_scanner_present_and_clean_passes(self):

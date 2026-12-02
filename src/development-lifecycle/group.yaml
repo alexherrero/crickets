@@ -823,5 +823,9 @@ standalone: true
 # drop hardcoded view_file in long-skill stub, and support read_file in hook adapter.
 # 2.3.3 = compact-nudge-resume finds the transcript of a session in a worktree;
 # Antigravity: the hook adapter delivers what a PostToolUse hook says.
-version: 2.3.3
+# 2.3.4 = agentm is found through scripts/agentm_home.py (new, byte-identical in every plugin
+# that looks agentm up; pinned by scripts/test_agentm_home.py): AGENTM_HOME, then
+# ~/.local/share/agentm/current, then the recorded clone, then the conventional
+# clone, the last two until agentm task 211 (crickets task 107).
+version: 2.3.4
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]

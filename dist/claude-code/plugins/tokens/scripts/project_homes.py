@@ -54,17 +54,34 @@ _SEAM_NAME = "process_seam.py"
 _HARNESS_MEMORY_NAME = "harness_memory.py"
 
 
+def _agentm_dirs(rel: str) -> "list[Path]":
+    """[<agentm tree>/<rel>] from agentm_home.py beside this file, the one
+    agentm locator (task 107); [] when it or agentm is absent."""
+    import importlib.util
+    import sys
+    module = sys.modules.get("crickets_agentm_home")
+    if module is None:
+        helper = Path(__file__).resolve().parent / "agentm_home.py"
+        if not helper.is_file():
+            return []
+        spec = importlib.util.spec_from_file_location("crickets_agentm_home", helper)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["crickets_agentm_home"] = module
+    return module.dirs(rel)
+
+
 def _default_candidate_dirs() -> "list[Path]":
     """$AGENTM_SCRIPTS_DIR (explicit override), this script's own directory
-    (co-located install), then the conventional ~/Antigravity/agentm/scripts
-    clone — first hit (per target filename) wins."""
+    (co-located install), then agentm's scripts/ as agentm_home.py finds it —
+    first hit (per target filename) wins."""
     here = Path(__file__).resolve().parent
     candidates: list[Path] = []
     env_dir = os.environ.get("AGENTM_SCRIPTS_DIR", "").strip()
     if env_dir:
         candidates.append(Path(os.path.expanduser(env_dir)))
     candidates.append(here)
-    candidates.append(Path.home() / "Antigravity" / "agentm" / "scripts")
+    candidates += _agentm_dirs("scripts")
     return candidates
 
 

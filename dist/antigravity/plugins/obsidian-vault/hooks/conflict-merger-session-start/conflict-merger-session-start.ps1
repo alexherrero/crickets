@@ -45,18 +45,18 @@ if (-not $env:CLAUDE_PLUGIN_ROOT) { exit 0 }
 $vcPy = Join-Path $env:CLAUDE_PLUGIN_ROOT 'scripts/vault_conflicts.py'
 if (-not (Test-Path -LiteralPath $vcPy -PathType Leaf)) { exit 0 }
 
-# Resolve the present engine's scripts/ dir (where harness_memory.py lives).
-$candidates = @(
-    (Join-Path $HOME 'Antigravity/agentm/scripts/harness_memory.py'),
-    '../agentm/scripts/harness_memory.py',
-    '../../agentm/scripts/harness_memory.py'
-)
+# Resolve the present engine's scripts/ dir (where harness_memory.py lives)
+# through agentm_home.py beside this plugin's scripts, the one agentm locator
+# (task 107).
+# Its stderr is left alone: it speaks only when AGENTM_HOME names no agentm tree.
+$locator = Join-Path $env:CLAUDE_PLUGIN_ROOT 'scripts/agentm_home.py'
 $kernelScripts = $null
-foreach ($c in $candidates) {
-    if (Test-Path -LiteralPath $c -PathType Leaf) {
-        $kernelScripts = (Resolve-Path -LiteralPath (Split-Path -Parent $c)).Path
-        break
-    }
+$hmPy = ''
+if (Get-Command python3 -ErrorAction SilentlyContinue) {
+    try { $hmPy = (& python3 $locator find 'scripts/harness_memory.py' | Out-String).Trim() } catch { $hmPy = '' }
+}
+if ($hmPy -and (Test-Path -LiteralPath $hmPy -PathType Leaf)) {
+    $kernelScripts = (Resolve-Path -LiteralPath (Split-Path -Parent $hmPy)).Path
 }
 if (-not $kernelScripts) { exit 0 }
 

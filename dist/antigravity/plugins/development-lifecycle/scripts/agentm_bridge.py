@@ -77,17 +77,34 @@ from pathlib import Path
 # ── shared 3-tier cascade (governing-design / process-seam) ─
 # find_capability's own cascade has a 4th tier and keeps its own function, below.
 
+def _agentm_dirs(rel: str) -> "list[Path]":
+    """[<agentm tree>/<rel>] from agentm_home.py beside this file, the one
+    agentm locator (task 107); [] when it or agentm is absent."""
+    import importlib.util
+    import sys
+    module = sys.modules.get("crickets_agentm_home")
+    if module is None:
+        helper = Path(__file__).resolve().parent / "agentm_home.py"
+        if not helper.is_file():
+            return []
+        spec = importlib.util.spec_from_file_location("crickets_agentm_home", helper)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["crickets_agentm_home"] = module
+    return module.dirs(rel)
+
+
 def _default_candidate_dirs() -> "list[Path]":
     """$AGENTM_SCRIPTS_DIR (explicit override), this script's own directory
-    (co-located install), then the conventional ~/Antigravity/agentm/scripts
-    clone — first hit (per target filename) wins."""
+    (co-located install), then agentm's scripts/ as agentm_home.py finds it —
+    first hit (per target filename) wins."""
     here = Path(__file__).resolve().parent
     candidates: list[Path] = []
     env_dir = os.environ.get("AGENTM_SCRIPTS_DIR", "").strip()
     if env_dir:
         candidates.append(Path(os.path.expanduser(env_dir)))
     candidates.append(here)
-    candidates.append(Path.home() / "Antigravity" / "agentm" / "scripts")
+    candidates += _agentm_dirs("scripts")
     return candidates
 
 
@@ -114,7 +131,7 @@ def _find_capability_resolver() -> "Path | None":
       1. $AGENTM_SCRIPTS_DIR/capability_resolver.py  (explicit override)
       2. <this-script-dir>/capability_resolver.py    (co-located install)
       3. <this-script-dir>/../lib/install/python/capability_resolver.py
-      4. ~/Antigravity/agentm/scripts/capability_resolver.py  (conventional clone)
+      4. agentm's scripts/capability_resolver.py, found by agentm_home.py
     """
     here = Path(__file__).resolve().parent
     name = "capability_resolver.py"
@@ -124,7 +141,7 @@ def _find_capability_resolver() -> "Path | None":
         candidates.append(Path(os.path.expanduser(env_dir)) / name)
     candidates.append(here / name)
     candidates.append(here / ".." / "lib" / "install" / "python" / name)
-    candidates.append(Path.home() / "Antigravity" / "agentm" / "scripts" / name)
+    candidates += [d / name for d in _agentm_dirs("scripts")]
     for c in candidates:
         if c.is_file():
             return c.resolve()
@@ -174,7 +191,7 @@ def find_governing_design_resolver() -> "Path | None":
     Candidates, first hit wins:
       1. $AGENTM_SCRIPTS_DIR/governs_resolver.py         (explicit override)
       2. <this-script-dir>/governs_resolver.py           (co-located install)
-      3. ~/Antigravity/agentm/scripts/governs_resolver.py (conventional clone)
+      3. agentm's scripts/governs_resolver.py, found by agentm_home.py
     """
     return _first_candidate(_GOVERNS_RESOLVER_NAME)
 
@@ -270,7 +287,7 @@ def find_seam() -> "Path | None":
     Candidates, first hit wins:
       1. $AGENTM_SCRIPTS_DIR/process_seam.py    (explicit override)
       2. <this-script-dir>/process_seam.py      (co-located install)
-      3. ~/Antigravity/agentm/scripts/process_seam.py  (conventional clone)
+      3. agentm's scripts/process_seam.py, found by agentm_home.py
     """
     return _first_candidate(_SEAM_NAME)
 
@@ -334,7 +351,7 @@ def find_repo_registry() -> "Path | None":
     Candidates, first hit wins:
       1. $AGENTM_SCRIPTS_DIR/repo_registry.py         (explicit override)
       2. <this-script-dir>/repo_registry.py           (co-located install)
-      3. ~/Antigravity/agentm/scripts/repo_registry.py (conventional clone)
+      3. agentm's scripts/repo_registry.py, found by agentm_home.py
     """
     return _first_candidate(_REPO_REGISTRY_NAME)
 
@@ -406,7 +423,7 @@ def find_harness_memory() -> "Path | None":
     Candidates, first hit wins:
       1. $AGENTM_SCRIPTS_DIR/harness_memory.py         (explicit override)
       2. <this-script-dir>/harness_memory.py           (co-located install)
-      3. ~/Antigravity/agentm/scripts/harness_memory.py (conventional clone)
+      3. agentm's scripts/harness_memory.py, found by agentm_home.py
     """
     return _first_candidate(_HARNESS_MEMORY_NAME)
 
@@ -504,7 +521,7 @@ def find_tracker() -> "Path | None":
     Candidates, first hit wins:
       1. $AGENTM_SCRIPTS_DIR/tracker.py         (explicit override)
       2. <this-script-dir>/tracker.py           (co-located install)
-      3. ~/Antigravity/agentm/scripts/tracker.py (conventional clone)
+      3. agentm's scripts/tracker.py, found by agentm_home.py
     """
     return _first_candidate(_TRACKER_NAME)
 
@@ -562,7 +579,7 @@ def find_project_brief() -> "Path | None":
     Candidates, first hit wins:
       1. $AGENTM_SCRIPTS_DIR/project_brief.py         (explicit override)
       2. <this-script-dir>/project_brief.py           (co-located install)
-      3. ~/Antigravity/agentm/scripts/project_brief.py (conventional clone)
+      3. agentm's scripts/project_brief.py, found by agentm_home.py
     """
     return _first_candidate(_PROJECT_BRIEF_NAME)
 

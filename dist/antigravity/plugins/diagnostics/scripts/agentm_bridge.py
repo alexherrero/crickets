@@ -46,6 +46,23 @@ _opinion_loaded = False
 _agentm_siblings: dict = {}
 
 
+def _agentm_dirs(rel) -> "list[Path]":
+    """[<agentm tree>/<rel>] from agentm_home.py beside this file, the one
+    agentm locator (task 107); [] when it or agentm is absent."""
+    import importlib.util
+    import sys
+    module = sys.modules.get("crickets_agentm_home")
+    if module is None:
+        helper = Path(__file__).resolve().parent / "agentm_home.py"
+        if not helper.is_file():
+            return []
+        spec = importlib.util.spec_from_file_location("crickets_agentm_home", helper)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["crickets_agentm_home"] = module
+    return module.dirs(rel)
+
+
 def _candidate_dirs() -> list[Path]:
     here = Path(__file__).resolve().parent
     candidates = []
@@ -53,7 +70,7 @@ def _candidate_dirs() -> list[Path]:
     if env_dir:
         candidates.append(Path(os.path.expanduser(env_dir)))
     candidates.append(here / _MEMORY_SCRIPTS_REL)  # co-located install
-    candidates.append(Path.home() / "Antigravity" / "agentm" / _MEMORY_SCRIPTS_REL)  # conventional clone
+    candidates += _agentm_dirs(_MEMORY_SCRIPTS_REL)  # agentm, per agentm_home.py
     return candidates
 
 
@@ -64,7 +81,7 @@ def _opinion_candidate_dirs() -> list[Path]:
     if env_dir:
         candidates.append(Path(os.path.expanduser(env_dir)))
     candidates.append(here / _OPINION_SCRIPTS_REL)  # co-located install
-    candidates.append(Path.home() / "Antigravity" / "agentm" / _OPINION_SCRIPTS_REL)  # conventional clone
+    candidates += _agentm_dirs(_OPINION_SCRIPTS_REL)  # agentm, per agentm_home.py
     return candidates
 
 

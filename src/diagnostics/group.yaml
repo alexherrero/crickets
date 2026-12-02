@@ -48,5 +48,9 @@ enhances:
 #          agentm.
 # 0.1.8 = Antigravity: /diagnose ships as a skill.
 # 0.1.9 = Antigravity: rewrite CLAUDE_PLUGIN_ROOT path refs with a plugin-dir fallback.
-version: 0.1.9
+# 0.1.10 = agentm is found through scripts/agentm_home.py (new, byte-identical in every plugin
+# that looks agentm up; pinned by scripts/test_agentm_home.py): AGENTM_HOME, then
+# ~/.local/share/agentm/current, then the recorded clone, then the conventional
+# clone, the last two until agentm task 211 (crickets task 107).
+version: 0.1.10
 capabilities: [diagnostics]

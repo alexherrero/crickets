@@ -31,7 +31,8 @@ $scriptDir = Split-Path -Parent $PSCommandPath
 
 # Locate an agentm kernel script (mirrors wiki_watch_config.py's
 # find_agentm_script — candidates, first hit wins): $env:AGENTM_SCRIPTS_DIR ->
-# co-located install -> ../lib/install/python/. Returns $null (not found) —
+# co-located install -> ../lib/install/python/ -> agentm's scripts/ as
+# agentm_home.py finds it (task 107). Returns $null (not found) —
 # the dist-installed plugin ships none of these by default, so an unresolved
 # script is an expected, graceful-skip case, not a crash.
 function Find-AgentmScript {
@@ -44,6 +45,11 @@ function Find-AgentmScript {
     if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
     $candidate = Join-Path (Join-Path $scriptDir '..') "lib/install/python/$Name"
     if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    $locator = Join-Path $scriptDir 'agentm_home.py'
+    if (Test-Path -LiteralPath $locator -PathType Leaf) {
+        try { $candidate = (& python3 $locator find "scripts/$Name" | Out-String).Trim() } catch { $candidate = '' }
+        if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) { return $candidate }
+    }
     return $null
 }
 

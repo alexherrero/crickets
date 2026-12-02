@@ -45,6 +45,23 @@ _HERE = Path(__file__).resolve().parent
 
 # ── source (a): repo-registry, via agentm_bridge.py's new verb ─────────────────
 
+def _agentm_dirs(rel) -> "list[Path]":
+    """[<agentm tree>/<rel>] from agentm_home.py beside this file, the one
+    agentm locator (task 107); [] when it or agentm is absent."""
+    import importlib.util
+    import sys
+    module = sys.modules.get("crickets_agentm_home")
+    if module is None:
+        helper = Path(__file__).resolve().parent / "agentm_home.py"
+        if not helper.is_file():
+            return []
+        spec = importlib.util.spec_from_file_location("crickets_agentm_home", helper)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["crickets_agentm_home"] = module
+    return module.dirs(rel)
+
+
 def list_registered_repos(*, bridge: "Path | None" = None) -> "list[dict]":
     """[{'slug', 'root_path', 'wiki_path'}, ...], or [] on any failure.
 
@@ -93,7 +110,7 @@ def _bridge_candidate_dirs() -> "list[Path]":
     if env_dir:
         candidates.append(Path(os.path.expanduser(env_dir)))
     candidates.append(_HERE)
-    candidates.append(Path.home() / "Antigravity" / "agentm" / "scripts")
+    candidates += _agentm_dirs("scripts")
     return candidates
 
 
@@ -347,7 +364,7 @@ def _recall_candidate_dirs() -> "list[Path]":
     if env_dir:
         candidates.append(Path(os.path.expanduser(env_dir)))
     candidates.append(_HERE / _MEMORY_SCRIPTS_REL)
-    candidates.append(Path.home() / "Antigravity" / "agentm" / _MEMORY_SCRIPTS_REL)
+    candidates += _agentm_dirs(_MEMORY_SCRIPTS_REL)
     return candidates
 
 

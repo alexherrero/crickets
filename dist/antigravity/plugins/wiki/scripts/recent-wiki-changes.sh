@@ -55,6 +55,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 #   1. $AGENTM_SCRIPTS_DIR/<name>          (explicit operator override)
 #   2. <this-script-dir>/<name>            (co-located install, e.g. this repo's src/)
 #   3. <this-script-dir>/../lib/install/python/<name>
+#   4. agentm's scripts/<name>, as agentm_home.py finds it (task 107)
 # Prints the resolved path and returns 0, or returns 1 with nothing printed —
 # the dist-installed plugin ships none of these by default, so an unresolved
 # script is an expected, graceful-skip case, not a crash.
@@ -68,6 +69,8 @@ _find_agentm_script() {
     [[ -f "$candidate" ]] && { printf '%s' "$candidate"; return 0; }
     candidate="$SCRIPT_DIR/../lib/install/python/$name"
     [[ -f "$candidate" ]] && { printf '%s' "$candidate"; return 0; }
+    candidate="$(python3 "$SCRIPT_DIR/agentm_home.py" find "scripts/$name")" \
+        && [[ -f "$candidate" ]] && { printf '%s' "$candidate"; return 0; }
     return 1
 }
 
