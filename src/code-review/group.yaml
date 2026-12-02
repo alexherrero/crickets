@@ -142,7 +142,8 @@ description: Standalone adversarial code review of any diff or PR — the advers
 # 2.3.3 = agentm is found through scripts/agentm_home.py (new, byte-identical in every plugin
 # that looks agentm up; pinned by scripts/test_agentm_home.py): AGENTM_HOME, then
 # ~/.local/share/agentm/current, then the recorded clone, then the conventional
-# clone, the last two until agentm task 211 (crickets task 107).
+# clone, the last two until agentm task 211 (crickets task 107). An installed agentm
+# older than 10.12.0 (agentm_home.MIN_AGENTM) is refused, with the minimum named.
 version: 2.3.3
 category: Coding
 requires: []

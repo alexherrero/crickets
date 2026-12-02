@@ -26,7 +26,10 @@ DC-2: siblings not layers. Every verb's discovery is best-effort via
 path-fallback; when agentm is absent (the target script undiscoverable) each
 verb degrades to its own documented graceful-skip exit code — never an error,
 never a hang. Exit 2 is reserved for a usage error, either on the dispatcher
-itself (no/unknown verb) or within a verb's own argument parsing:
+itself (no/unknown verb) or within a verb's own argument parsing. Exit 5, on
+every verb, means the installed agentm is older than agentm_home.MIN_AGENTM;
+stderr names the minimum (crickets task 107). An agentm that is too old is not
+the same as an absent one, so it is not skipped quietly:
 
     capability:        exit 0 available       / 1 unavailable or agentm absent / 2 usage
     governing-design:  exit 0 governed        / 1 greenfield or agentm absent  / 2 usage
@@ -768,10 +771,37 @@ _USAGE = (
 )
 
 
+AGENTM_TOO_OLD = 5
+
+
+def agentm_too_old() -> "str | None":
+    """The message naming the minimum when the agentm agentm_home.py finds is
+    an installed release older than crickets supports, else None. An explicit
+    $AGENTM_SCRIPTS_DIR is a developer's choice and is not judged."""
+    if os.environ.get("AGENTM_SCRIPTS_DIR", "").strip():
+        return None
+    import importlib.util
+    helper = Path(__file__).resolve().parent / "agentm_home.py"
+    if not helper.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("crickets_agentm_home_version", helper)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        root = module.locate()
+    except module.AgentmHomeError:
+        return None  # said by the lookup itself
+    return module.too_old(root) if root is not None else None
+
+
 def main(argv: "list[str]") -> int:
     if len(argv) < 2 or argv[1] not in _VERBS:
         print(_USAGE, file=sys.stderr)
         return 2
+    problem = agentm_too_old()
+    if problem:
+        print(problem, file=sys.stderr)
+        return AGENTM_TOO_OLD
     return _VERBS[argv[1]](argv[2:])
 
 

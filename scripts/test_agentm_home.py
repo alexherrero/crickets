@@ -81,6 +81,8 @@ class _Home(unittest.TestCase):
         home_patch = mock.patch.object(Path, "home", return_value=self.home)
         home_patch.start()
         self.addCleanup(home_patch.stop)
+        # Each test is its own "process" for the say-it-once guard.
+        ah._warned = False
 
     @property
     def current(self) -> Path:
@@ -254,6 +256,115 @@ class ThroughAConsumer(_Home):
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(r.stdout, "")
         self.assertIn("not an agentm tree", r.stderr)
+
+
+class TheMinimumVersion(_Home):
+    """An installed agentm older than MIN_AGENTM is refused, with the minimum
+    named; equal, newer and unversioned (a clone) trees are used; an absent
+    agentm stays a quiet skip (crickets task 107, step 7)."""
+
+    def release(self, v: "str | None") -> Path:
+        root = _tree(self.current)
+        if v is not None:
+            (root / "VERSION").write_text(f"{v}\n{'c' * 40}\n", encoding="utf-8")
+        (root / "scripts" / "process_seam.py").write_text("", encoding="utf-8")
+        return root
+
+    def older(self) -> str:
+        major, minor, patch = (int(x) for x in ah.MIN_AGENTM.split("."))
+        return f"{major}.{minor - 1}.{patch}" if minor else f"{major - 1}.99.0"
+
+    def newer(self) -> str:
+        major, minor, patch = (int(x) for x in ah.MIN_AGENTM.split("."))
+        return f"{major}.{minor}.{patch + 1}"
+
+    def bridge_main(self, *argv) -> "tuple[int, str]":
+        path = ROOT / "src" / "development-lifecycle" / "scripts" / "agentm_bridge.py"
+        os.environ.pop("AGENTM_SCRIPTS_DIR", None)
+        r = subprocess.run([sys.executable, str(path), *argv], capture_output=True, text=True,
+                           env=dict(os.environ), timeout=60)
+        return r.returncode, r.stderr
+
+    def test_older_is_refused_naming_the_minimum(self):
+        root = self.release(self.older())
+        self.assertIn(f"needs agentm {ah.MIN_AGENTM} or newer", ah.too_old(root))
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(ah.dirs("scripts"), [])
+        self.assertIn(ah.MIN_AGENTM, err.getvalue())
+
+    def test_the_bridge_exits_non_zero_naming_the_minimum(self):
+        self.release(self.older())
+        rc, err = self.bridge_main("capability", "adversarial-review")
+        self.assertEqual(rc, 5)
+        self.assertIn(f"crickets needs agentm {ah.MIN_AGENTM} or newer", err)
+
+    def test_every_verb_is_refused(self):
+        self.release(self.older())
+        rc, _ = self.bridge_main("phase-dispatch", "post-work")
+        self.assertEqual(rc, 5)
+
+    def test_equal_is_used(self):
+        root = self.release(ah.MIN_AGENTM)
+        self.assertIsNone(ah.too_old(root))
+        self.assertEqual(ah.dirs("scripts"), [root / "scripts"])
+        rc, err = self.bridge_main("capability", "adversarial-review")
+        self.assertNotEqual(rc, 5, err)
+
+    def test_newer_is_used(self):
+        root = self.release(self.newer())
+        self.assertIsNone(ah.too_old(root))
+        self.assertEqual(ah.dirs("scripts"), [root / "scripts"])
+        self.assertEqual(TheCli.run_cli(self, "version"), (0, self.newer(), ""))
+
+    def test_a_tree_without_version_is_a_clone_and_is_used(self):
+        root = self.release(None)
+        self.assertIsNone(ah.too_old(root))
+        self.assertEqual(TheCli.run_cli(self, "version"), (0, "unknown", ""))
+
+    def test_an_unreadable_version_is_too_old(self):
+        root = self.release("not-a-version")
+        self.assertIsNotNone(ah.too_old(root))
+
+    def test_absent_agentm_is_still_a_quiet_skip(self):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(ah.dirs("scripts"), [])
+        self.assertEqual(err.getvalue(), "")
+        rc, err = self.bridge_main("capability", "adversarial-review")
+        self.assertEqual(rc, 1, err)
+
+    def test_the_library_bridges_treat_it_as_absent_and_say_why(self):
+        root = self.release(self.older())
+        (root / "harness" / "skills" / "memory" / "scripts").mkdir(parents=True)
+        (root / "harness" / "skills" / "memory" / "scripts" / "recall.py").write_text("")
+        os.environ.pop("AGENTM_SCRIPTS_DIR", None)
+        for plugin in ("diagnostics", "research"):
+            with self.subTest(plugin=plugin):
+                sys.modules.pop("crickets_agentm_home", None)
+                self.addCleanup(sys.modules.pop, "crickets_agentm_home", None)
+                path = ROOT / "src" / plugin / "scripts" / "agentm_bridge.py"
+                spec = importlib.util.spec_from_file_location(f"{plugin}_bridge_version", path)
+                bridge = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(bridge)
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    self.assertIsNone(bridge._find_memory_scripts_dir())
+                self.assertIn(ah.MIN_AGENTM, err.getvalue())
+
+    def test_the_cli_version_verb_exits_5_when_too_old(self):
+        self.release(self.older())
+        rc, out, err = TheCli.run_cli(self, "version")
+        self.assertEqual((rc, out), (5, ""))
+        self.assertIn(ah.MIN_AGENTM, err)
+
+    def test_an_explicit_scripts_dir_is_not_judged(self):
+        self.release(self.older())
+        path = ROOT / "src" / "development-lifecycle" / "scripts" / "agentm_bridge.py"
+        env = dict(os.environ, AGENTM_SCRIPTS_DIR=str(self.home / "nowhere"))
+        r = subprocess.run([sys.executable, str(path), "capability", "x"],
+                           capture_output=True, text=True, env=env, timeout=60)
+        self.assertNotEqual(r.returncode, 5, r.stderr)
 
 
 class NoClonePathOutsideTheHelper(unittest.TestCase):
