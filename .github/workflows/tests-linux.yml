@@ -128,6 +128,14 @@ jobs:
         env:
           VERSION_BUMP_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 scripts/check-version-bump.py
+      - name: Plugin version above the last release when its dist/ changed (check-release-version-bump)
+        # Installs follow the `stable` branch, which only sits on a release
+        # (crickets task 107), and a host updates a plugin only when its version
+        # moves. So a plugin whose dist/ differs from the last vX.Y.Z tag's must
+        # carry a higher version than it had there. This catches what the guard
+        # above cannot: dist/ changes with no src/<slug>/ change, such as a
+        # generator change. fetch-depth: 0 above brings the tags.
+        run: python3 scripts/check-release-version-bump.py
       - name: Lint wiki (Diátaxis)
         # Mirrors agentm's tests-linux.yml step. Linux-only (Diátaxis lint is
         # deterministic; no need to run per OS). Added 2026-05-29 to close
