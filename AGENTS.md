@@ -17,12 +17,12 @@ This repo is a sibling to [`agentm`](https://github.com/alexherrero/agentm). The
 
 ## How to install
 
-Crickets ships as **native host plugins** generated from `src/` into committed `dist/`. Install with the one-liner, the marketplace, or a manual `--plugin-dir`:
+Crickets ships as **native host plugins** generated from `src/` into committed `dist/`. Installs follow the `stable` branch, which only holds released commits (`scripts/promote.py` moves `rc` and `stable`). The one-liner installs on both hosts with no clone and leaves `crickets-update` behind for updates and rollbacks:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/alexherrero/crickets/main/bootstrap.sh | bash
-# or one word from GitHub on Claude Code:
-claude plugin marketplace add alexherrero/crickets && claude plugin install developer@crickets
+curl -fsSL https://raw.githubusercontent.com/alexherrero/crickets/stable/bootstrap.sh | bash
+# or one plugin on Claude Code:
+claude plugin marketplace add alexherrero/crickets#stable && claude plugin install privacy@crickets
 ```
 
 Full detail (three modes × both hosts): [Install crickets plugins](https://github.com/alexherrero/crickets/wiki/Install-Crickets-Plugins). The v2.x `install.sh` dispatcher was retired in v3.0.
