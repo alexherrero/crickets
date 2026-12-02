@@ -63,6 +63,8 @@ You do not need to configure anything. The plugin works out of the box. The cros
 
 An unknown tier, or any unknown argument, exits 2 before `agy` is called and prints no `CROSS-REVIEW-DEGRADED` line.
 
+The reviewer sees only the material. Each `agy` call runs from a fresh empty temp folder, not your repo, and a `PreToolUse` hook in that folder denies every tool, so `agy` cannot run commands or read files.
+
 #### Cross-review on Antigravity
 
 On Antigravity the host model is Gemini, so the cross-model reviewer is Claude. The script tries, in order:
