@@ -5,8 +5,8 @@ covered it at all.
 
 `bootstrap.sh` is a THIN wrapper over each host's NATIVE `plugin install` — it
 never parses manifests or copies primitives itself. So the thing worth proving
-end-to-end is bootstrap.sh's OWN logic: `CRICKETS_REPO` resolution (skip the
-clone when a checkout already exists), `default-set.json` parsing, the
+end-to-end is bootstrap.sh's OWN logic: `CRICKETS_SOURCE` (a test's stand-in
+for the temporary checkout of the ref it installs), `default-set.json` parsing, the
 per-plugin install loop for each host (continue-on-WARN), and the graceful
 "neither host found" exit path.
 
@@ -74,7 +74,9 @@ class TestBootstrapSmoke(unittest.TestCase):
     def _env(self, repo: Path = _REPO) -> dict:
         env = dict(os.environ)
         env["HOME"] = str(self.home)
-        env["CRICKETS_REPO"] = str(repo)  # skip the network clone — use this checkout
+        env["CRICKETS_SOURCE"] = str(repo)  # skip the network fetch — use this checkout
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        env.pop("XDG_STATE_HOME", None)
         # Stub dir first, then a minimal real PATH for python3/git/bash the
         # script itself needs — deliberately NOT the real claude/agy location.
         env["PATH"] = f"{self.bin}:/usr/bin:/bin"
@@ -138,8 +140,7 @@ class TestBootstrapSmoke(unittest.TestCase):
         capability name matches neither directory, as a renamed plugin's would.
         """
         repo = self.root / "fixture-repo"
-        (repo / ".git").mkdir(parents=True)          # present ⇒ bootstrap skips the clone
-        (repo / "scripts").mkdir()
+        (repo / "scripts").mkdir(parents=True)
         (repo / "scripts" / "resolve_install_order.py").write_bytes(
             (_REPO / "scripts" / "resolve_install_order.py").read_bytes())
         dist = repo / "dist"
@@ -163,7 +164,7 @@ class TestBootstrapSmoke(unittest.TestCase):
         """The fallback is catalog order — but it says so, rather than looking
         like a resolved order."""
         repo = self.root / "no-order-script"
-        (repo / ".git").mkdir(parents=True)
+        repo.mkdir(parents=True)
         dist = repo / "dist"
         dist.mkdir()
         (dist / "default-set.json").write_text(
@@ -184,6 +185,98 @@ class TestBootstrapSmoke(unittest.TestCase):
         lines = self._log_lines()
         self.assertTrue(any(ln.startswith("claude plugin install ") for ln in lines))
         self.assertFalse(any(ln.startswith("agy ") for ln in lines))
+
+    # ── crickets-update (task 107) ──────────────────────────────────────────
+
+    def _marketplace(self, source: dict, installed=()) -> None:
+        plugins = self.home / ".claude" / "plugins"
+        plugins.mkdir(parents=True, exist_ok=True)
+        (plugins / "known_marketplaces.json").write_text(
+            json.dumps({"crickets": {"source": source}}), encoding="utf-8")
+        (plugins / "installed_plugins.json").write_text(json.dumps({"version": 2, "plugins": {
+            f"{p}@crickets": [{"scope": "user", "version": "0.0.1",
+                               "installPath": str(plugins / "cache" / "crickets" / p / "0.0.1")}]
+            for p in installed}}), encoding="utf-8")
+
+    def _run_args(self, *args) -> subprocess.CompletedProcess:
+        return subprocess.run(["bash", str(_BOOTSTRAP), *args], env=self._env(),
+                              cwd=str(self.home), capture_output=True, text=True, timeout=60)
+
+    def test_adds_the_github_marketplace_at_stable(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        self.assertEqual(self._run().returncode, 0)
+        self.assertIn("claude plugin marketplace add alexherrero/crickets#stable", self._log_lines())
+
+    def test_a_release_tag_is_the_ref(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        self.assertEqual(self._run_args("v8.2.0").returncode, 0)
+        self.assertIn("claude plugin marketplace add alexherrero/crickets#v8.2.0", self._log_lines())
+
+    def test_a_bad_ref_is_refused(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        r = self._run_args("stable;rm")
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(self._log_lines(), [])
+
+    def test_same_source_updates_in_place(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        first = self.plugins[0]
+        self._marketplace({"source": "github", "repo": "alexherrero/crickets", "ref": "stable"},
+                          installed=[first])
+        self.assertEqual(self._run().returncode, 0)
+        lines = self._log_lines()
+        self.assertIn("claude plugin marketplace update crickets", lines)
+        self.assertFalse(any("marketplace remove" in ln for ln in lines), lines)
+        self.assertIn(f"claude plugin update {first}@crickets --scope user", lines)
+        self.assertTrue(all(f"install {first}@" not in ln for ln in lines), lines)
+
+    def test_another_source_is_removed_then_added(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        self._marketplace({"source": "directory", "path": "/somewhere/crickets-live/dist/claude-code"},
+                          installed=self.plugins)
+        r = self._run_args("v8.2.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = self._log_lines()
+        remove = lines.index("claude plugin marketplace remove crickets")
+        add = lines.index("claude plugin marketplace add alexherrero/crickets#v8.2.0")
+        self.assertLess(remove, add)
+        installs = [ln for ln in lines[add:] if ln.startswith("claude plugin install ")]
+        self.assertEqual(len(installs), len(self.plugins), lines)
+        self.assertIn("options saved for them are reset", r.stdout)
+
+    def test_installs_crickets_update(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        self.assertEqual(self._run().returncode, 0)
+        tool = self.home / ".local" / "bin" / "crickets-update"
+        self.assertTrue(tool.is_file())
+        self.assertTrue(os.access(tool, os.X_OK))
+        self.assertEqual(tool.read_bytes(), _BOOTSTRAP.read_bytes())
+
+    def test_records_the_commit_agy_got(self) -> None:
+        _write_stub(self.bin / "agy", self.log)
+        self.assertEqual(self._run().returncode, 0)
+        rec = json.loads((self.home / ".local" / "state" / "crickets" / "antigravity.json")
+                         .read_text(encoding="utf-8"))
+        self.assertEqual(rec["ref"], "stable")
+        self.assertRegex(rec["commit"], r"^([0-9a-f]{40}|unknown)$")
+
+    def test_check_changes_nothing(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        _write_stub(self.bin / "agy", self.log)
+        r = self._run_args("--check")
+        self.assertIn("claude-code: no crickets plugins", r.stdout)
+        self.assertEqual(self._log_lines(), [])
+        self.assertFalse((self.home / ".local" / "bin" / "crickets-update").exists())
+
+    def test_the_checkout_is_removed(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        tmpdir = self.root / "tmp"
+        tmpdir.mkdir()
+        env = self._env()
+        env["TMPDIR"] = str(tmpdir)
+        subprocess.run(["bash", str(_BOOTSTRAP)], env=env, cwd=str(self.home),
+                       capture_output=True, text=True, timeout=60)
+        self.assertEqual(list(tmpdir.iterdir()), [])
 
 
 if __name__ == "__main__":

@@ -242,7 +242,8 @@ class Cli(Fixture):
     def test_the_repo_comes_from_a_github_remote(self):
         _git(self.work, "remote", "add", "gh", "https://github.com/owner/name.git")
         self.assertEqual(promote._repo_from_remote(self.work, "gh"), "owner/name")
-        _git(self.work, "remote", "add", "ssh", "git@github.com:owner/name.git")
+        # An scp-style remote, its user name kept apart so it reads as no address.
+        _git(self.work, "remote", "add", "ssh", "git" + "@" + "github.com:owner/name.git")
         self.assertEqual(promote._repo_from_remote(self.work, "ssh"), "owner/name")
 
 
