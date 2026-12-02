@@ -57,7 +57,9 @@ class AgentmHomeError(RuntimeError):
 
 
 def _key(version: str) -> "tuple[int, ...] | None":
-    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", version.strip())
+    """(major, minor, patch) of `X.Y.Z`; a -candidate or +build suffix is
+    ignored, so 10.13.0-rc1 counts as 10.13.0."""
+    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.+-]*)?", version.strip())
     return tuple(int(x) for x in m.groups()) if m else None
 
 

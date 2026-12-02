@@ -116,6 +116,15 @@ class Rc(Fixture):
         self.move("rc", "v1.1.0")
         self.refused("already at", "rc", "v1.1.0")
 
+    def test_refuses_a_ref_that_looks_like_an_option(self):
+        self.refused("not a commit name", "rc", "--all")
+
+    def test_a_stale_local_tag_is_replaced_by_the_remote_one(self):
+        # Someone moved v1.1.0 on the remote; the local copy points elsewhere.
+        _git(self.work, "tag", "-f", "v1.1.0", self.c[2])
+        target, _, _ = self.plan("rc", "v1.1.0")
+        self.assertEqual(target, self.c[3])
+
     def test_needs_a_ref(self):
         self.refused("needs the commit", "rc")
 

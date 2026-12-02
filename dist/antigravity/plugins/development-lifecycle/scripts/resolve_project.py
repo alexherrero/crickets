@@ -80,6 +80,10 @@ def list_registered_repos(*, bridge: "Path | None" = None) -> "list[dict]":
         )
     except (OSError, subprocess.SubprocessError):
         return []
+    if res.returncode == 5:
+        # agentm is installed but older than crickets supports: say so.
+        sys.stderr.write(res.stderr)
+        return []
     if res.returncode != 0 or not res.stdout.strip():
         return []
     try:

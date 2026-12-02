@@ -49,20 +49,24 @@ def agy_record() -> Path:
     return (Path(base) if base else Path.home() / ".local" / "state") / "crickets" / "antigravity.json"
 
 
-def _json(path: Path):
+def _json(path: Path) -> dict:
+    """The JSON object in `path`, or {} when it is missing, unreadable or not
+    an object."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def claude_installed() -> "dict[str, dict]":
     """{plugin: its installed_plugins.json entry} for each crickets plugin."""
-    data = _json(claude_dir() / "plugins" / "installed_plugins.json") or {}
+    plugins = _json(claude_dir() / "plugins" / "installed_plugins.json").get("plugins")
     out = {}
-    for key, entries in (data.get("plugins") or {}).items():
-        name, _, market = key.partition("@")
-        if market == MARKETPLACE and entries:
+    for key, entries in (plugins if isinstance(plugins, dict) else {}).items():
+        name, _, market = str(key).partition("@")
+        if market == MARKETPLACE and isinstance(entries, list) and entries \
+                and isinstance(entries[0], dict):
             out[name] = entries[0]
     return out
 
@@ -73,7 +77,7 @@ def dist_versions(dist: Path, host: str) -> "dict[str, str]":
     root = dist / host / "plugins"
     if root.is_dir():
         for d in sorted(root.iterdir()):
-            v = (_json(d / manifest) or {}).get("version")
+            v = _json(d / manifest).get("version")
             if v:
                 out[d.name] = v
     return out
@@ -83,7 +87,7 @@ def agy_installed(names) -> "dict[str, str]":
     """{plugin: version} for each crickets plugin agy holds a copy of."""
     out = {}
     for name in names:
-        v = (_json(agy_dir() / name / "plugin.json") or {}).get("version")
+        v = _json(agy_dir() / name / "plugin.json").get("version")
         if v:
             out[name] = v
     return out
@@ -117,7 +121,7 @@ def report(dist: Path, commit: str) -> "tuple[list[str], list[str]]":
         lines.append("claude-code: no crickets plugins")
 
     agy = agy_installed(want_agy)
-    rec = _json(agy_record()) or {}
+    rec = _json(agy_record())
     if agy:
         lines.append(f"antigravity: {len(agy)} plugins, commit {(rec.get('commit') or 'unrecorded')[:12]}")
         if rec.get("commit") != commit:

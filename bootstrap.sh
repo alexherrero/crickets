@@ -31,13 +31,27 @@
 #                         of fetching one
 set -euo pipefail
 
+usage() {
+    cat <<'USAGE'
+crickets installer and updater.
+  bootstrap.sh | crickets-update            bring each host to the stable branch
+  crickets-update vX.Y.Z                     go back to (or hold at) that release
+  crickets-update --check [REF]              report each host's commit and versions
+Environment: CRICKETS_GITHUB_REPO, CRICKETS_REF, CRICKETS_BIN, CRICKETS_LIB.
+USAGE
+}
+
+# The whole run is one function, called on the last line. Bash reads all of it
+# before it starts, so `curl | bash` cannot hand a later line to a command that
+# reads stdin, and crickets-update can replace its own file mid-run.
+main() {
 REPO="${CRICKETS_GITHUB_REPO:-alexherrero/crickets}"
 REF="${CRICKETS_REF:-stable}"
 CHECK=0
 for arg in "$@"; do
     case "$arg" in
         --check) CHECK=1 ;;
-        -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) usage; exit 0 ;;
         -*) echo "bootstrap: unknown option $arg" >&2; exit 2 ;;
         *) REF="$arg" ;;
     esac
@@ -45,6 +59,8 @@ done
 case "$REF" in
     *[!A-Za-z0-9._/-]*|-*|"") echo "bootstrap: not a branch or tag name: $REF" >&2; exit 2 ;;
 esac
+# Nothing below reads the terminal or the piped script.
+exec </dev/null
 
 # ── the commit to install, checked out where nothing keeps it ───────────────
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/crickets.XXXXXX")"
@@ -103,10 +119,10 @@ echo "==> recommended plugins (install order): $DEFAULT_SET"
 installed_any=0
 
 # ── Claude Code ─────────────────────────────────────────────────────────────
-# What Claude Code has now: line 1 the crickets marketplace source as
-# `owner/name#ref` (or `other:...` for any other kind), line 2 the crickets
-# plugins it has installed. Read here, not by a helper, so a ref of any age can
-# answer it.
+# What Claude Code has now: line 1 the crickets marketplace source, in the
+# form `claude plugin marketplace add` takes back (`owner/name#ref`, `url#ref`
+# or a folder), line 2 the crickets plugins it has installed. Read here, not by
+# a helper, so a ref of any age can answer it.
 claude_now() {
     python3 - "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins" <<'PY'
 import json, sys
@@ -114,18 +130,21 @@ from pathlib import Path
 d = Path(sys.argv[1])
 def load(name):
     try:
-        return json.loads((d / name).read_text(encoding="utf-8"))
+        data = json.loads((d / name).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-src = ((load("known_marketplaces.json").get("crickets") or {}).get("source") or {})
-if src.get("source") == "github":
-    print(src.get("repo", "") + ("#" + src["ref"] if src.get("ref") else ""))
-elif src:
-    print("other:" + json.dumps(src, sort_keys=True))
-else:
-    print("")
-names = [k.split("@")[0] for k in (load("installed_plugins.json").get("plugins") or {})
-         if k.endswith("@crickets")]
+    return data if isinstance(data, dict) else {}
+def obj(v):
+    return v if isinstance(v, dict) else {}
+src = obj(obj(load("known_marketplaces.json").get("crickets")).get("source"))
+kind, ref = src.get("source"), src.get("ref")
+where = {"github": src.get("repo"), "git": src.get("url"), "url": src.get("url"),
+         "directory": src.get("path")}.get(kind) or ""
+if kind == "directory" or not isinstance(ref, str):
+    ref = ""
+print(f"{where}#{ref}" if where and ref else where)
+names = [k.split("@")[0] for k in obj(load("installed_plugins.json").get("plugins"))
+         if isinstance(k, str) and k.endswith("@crickets")]
 print(" ".join(sorted(names)))
 PY
 }
@@ -148,7 +167,18 @@ if command -v claude >/dev/null 2>&1; then
         echo "==> Claude Code: moving the crickets marketplace from $HAVE to $WANT"
         echo "    (its plugins are reinstalled; options saved for them are reset)"
         claude plugin marketplace remove crickets
-        claude plugin marketplace add "$WANT"
+        if ! claude plugin marketplace add "$WANT"; then
+            echo "bootstrap: could not add $WANT; putting $HAVE back" >&2
+            if claude plugin marketplace add "$HAVE"; then
+                for p in $INSTALLED; do
+                    claude plugin install "${p}@crickets" --scope user || \
+                        echo "    WARN: could not reinstall ${p}" >&2
+                done
+            else
+                echo "bootstrap: could not put $HAVE back either; run: claude plugin marketplace add $HAVE" >&2
+            fi
+            exit 1
+        fi
         INSTALLED=""
     fi
     for p in $DEFAULT_SET; do
@@ -168,11 +198,15 @@ fi
 # in the dependency-first order resolved above; agy keeps its own copy.
 if command -v agy >/dev/null 2>&1; then
     echo "==> Antigravity: installing copies of $COMMIT"
+    agy_failed=0
     for p in $DEFAULT_SET; do
         agy plugin install "$DIST/antigravity/plugins/${p}" \
-            || echo "    WARN: agy install ${p} failed (continuing)" >&2
+            || { echo "    WARN: agy install ${p} failed (continuing)" >&2; agy_failed=1; }
     done
-    if [ -f "$CHECKER" ]; then
+    # Record the commit only when every copy came from it.
+    if [ "$agy_failed" -ne 0 ]; then
+        echo "    WARN: not recording $COMMIT for Antigravity: an install failed" >&2
+    elif [ -f "$CHECKER" ]; then
         python3 "$CHECKER" record-agy --dist "$DIST" --commit "$COMMIT" --ref "$REF" >/dev/null \
             || echo "    WARN: could not record the Antigravity commit" >&2
     fi
@@ -189,10 +223,13 @@ BIN="${CRICKETS_BIN:-$HOME/.local/bin}"
 # Only a ref that has the updater's helper replaces it: going back to an older
 # release keeps the newer crickets-update, which can still come forward.
 if [ -f "$SRC/scripts/install_check.py" ]; then
+    # Copy beside, then rename over: a running crickets-update keeps reading
+    # its own file, which a plain cp would rewrite under it.
     if mkdir -p "$BIN" "$LIB" 2>/dev/null \
-            && cp "$SRC/bootstrap.sh" "$BIN/crickets-update" 2>/dev/null \
+            && cp "$SRC/bootstrap.sh" "$BIN/.crickets-update.$$" 2>/dev/null \
+            && chmod +x "$BIN/.crickets-update.$$" \
+            && mv -f "$BIN/.crickets-update.$$" "$BIN/crickets-update" \
             && cp "$SRC/scripts/install_check.py" "$LIB/install_check.py" 2>/dev/null; then
-        chmod +x "$BIN/crickets-update"
         echo "==> crickets-update installed at $BIN/crickets-update"
         case ":$PATH:" in *":$BIN:"*) ;; *) echo "    (add $BIN to PATH to run it by name)" ;; esac
     else
@@ -213,3 +250,6 @@ if [ -f "$CHECKER" ]; then
 fi
 
 echo "==> done. Installed crickets plugins for the detected host(s)."
+}
+
+main "$@"

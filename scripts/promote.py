@@ -76,7 +76,8 @@ def _fetch(root: Path, remote: str) -> None:
     """main, rc, stable and the tags, as the remote holds them now."""
     specs = [f"+refs/heads/{b}:refs/remotes/{remote}/{b}" for b in ("main", *BRANCHES)
              if b == "main" or remote_tip(root, remote, b)]
-    _git(root, "fetch", "--quiet", "--tags", remote, *specs)
+    # Tags too, forced: a local tag that differs from the remote's is not trusted.
+    _git(root, "fetch", "--quiet", remote, *specs, "+refs/tags/*:refs/tags/*")
 
 
 def _is_ancestor(root: Path, a: str, b: str) -> bool:
@@ -88,6 +89,8 @@ def _is_ancestor(root: Path, a: str, b: str) -> bool:
 
 
 def _commit(root: Path, ref: str) -> str:
+    if ref.startswith("-"):
+        raise Refused(f"{ref} is not a commit name")
     sha = _git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False)
     if not sha:
         raise Refused(f"{ref} is not a commit here (fetch it first?)")

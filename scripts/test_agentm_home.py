@@ -322,6 +322,24 @@ class TheMinimumVersion(_Home):
         self.assertIsNone(ah.too_old(root))
         self.assertEqual(TheCli.run_cli(self, "version"), (0, "unknown", ""))
 
+    def test_a_candidate_or_build_suffix_counts_as_its_release(self):
+        for v in (f"{ah.MIN_AGENTM}-rc1", f"{self.newer()}+build.7"):
+            with self.subTest(version=v):
+                self.assertIsNone(ah.too_old(self.release(v)))
+        self.assertIsNotNone(ah.too_old(self.release(f"{self.older()}-rc9")))
+
+    def test_resolve_project_passes_the_too_old_message_on(self):
+        path = ROOT / "src" / "development-lifecycle" / "scripts" / "resolve_project.py"
+        spec = importlib.util.spec_from_file_location("resolve_project_version_test", path)
+        rp = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rp)
+        bridge = self.home / "bridge.py"
+        bridge.write_text("import sys\nsys.stderr.write('agentm: needs 10.12.0\\n')\nsys.exit(5)\n")
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(rp.list_registered_repos(bridge=bridge), [])
+        self.assertIn("needs 10.12.0", err.getvalue())
+
     def test_an_unreadable_version_is_too_old(self):
         root = self.release("not-a-version")
         self.assertIsNotNone(ah.too_old(root))

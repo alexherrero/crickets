@@ -130,6 +130,16 @@ class Differences(Hosts):
         self.assertEqual(rc, 1)
         self.assertIn("2 difference(s)", out.getvalue())
 
+    def test_odd_json_shapes_are_read_as_nothing(self):
+        reg = self.home / ".claude" / "plugins"
+        reg.mkdir(parents=True)
+        for body in ("[]", '{"plugins": []}', '{"plugins": {"privacy@crickets": "x"}}',
+                     '{"plugins": {"privacy@crickets": [1]}}'):
+            with self.subTest(body=body):
+                (reg / "installed_plugins.json").write_text(body)
+                self.assertEqual(ic.claude_installed(), {})
+                self.assertEqual(ic.report(self.dist, SHA)[1], [])
+
     def test_other_marketplaces_are_ignored(self):
         self.claude()
         reg = self.home / ".claude" / "plugins" / "installed_plugins.json"

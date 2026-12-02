@@ -267,6 +267,88 @@ class TestBootstrapSmoke(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("claude plugin marketplace remove crickets", self._log_lines())
 
+    def _failing_stub(self, name: str, fail_on: str) -> None:
+        """A host stub that logs like the others and exits 1 when its argv
+        contains `fail_on`."""
+        path = self.bin / name
+        path.write_text(
+            "#!/usr/bin/env bash\n"
+            f'echo "$(basename "$0") $*" >> "{self.log}"\n'
+            f'case "$*" in *"{fail_on}"*) exit 1 ;; esac\n'
+            "exit 0\n", encoding="utf-8")
+        path.chmod(0o755)
+
+    def test_a_failed_add_puts_the_old_source_back(self) -> None:
+        self._failing_stub("claude", "add alexherrero/crickets#v9.9.9")
+        self._marketplace({"source": "github", "repo": "alexherrero/crickets", "ref": "stable"},
+                          installed=["privacy", "wiki"])
+        r = self._run_args("v9.9.9")
+        self.assertEqual(r.returncode, 1)
+        lines = self._log_lines()
+        i = lines.index("claude plugin marketplace add alexherrero/crickets#v9.9.9")
+        self.assertEqual(lines[i + 1], "claude plugin marketplace add alexherrero/crickets#stable")
+        self.assertIn("claude plugin install privacy@crickets --scope user", lines[i + 2:])
+        self.assertIn("claude plugin install wiki@crickets --scope user", lines[i + 2:])
+        self.assertIn("putting alexherrero/crickets#stable back", r.stderr)
+
+    def test_a_folder_source_is_put_back_as_a_folder(self) -> None:
+        self._failing_stub("claude", "add alexherrero/crickets#stable")
+        self._marketplace({"source": "directory", "path": "/somewhere/crickets-live/dist/claude-code"})
+        self.assertEqual(self._run().returncode, 1)
+        self.assertIn("claude plugin marketplace add /somewhere/crickets-live/dist/claude-code",
+                      self._log_lines())
+
+    def test_odd_registry_json_does_not_stop_the_run(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        plugins = self.home / ".claude" / "plugins"
+        plugins.mkdir(parents=True)
+        (plugins / "known_marketplaces.json").write_text("[]")
+        (plugins / "installed_plugins.json").write_text('{"plugins": {"a@crickets": "x"}}')
+        r = self._run()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("claude plugin marketplace add alexherrero/crickets#stable", self._log_lines())
+
+    def test_a_failed_agy_install_records_no_commit(self) -> None:
+        self._failing_stub("agy", "plugins/privacy")
+        r = self._run()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("not recording", r.stderr)
+        self.assertFalse((self.home / ".local" / "state" / "crickets" / "antigravity.json").exists())
+
+    def test_help_works_through_a_pipe(self) -> None:
+        r = subprocess.run(["bash", "-s", "--", "--help"], input=_BOOTSTRAP.read_text(),
+                           env=self._env(), cwd=str(self.home), capture_output=True,
+                           text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("crickets-update --check", r.stdout)
+
+    def test_a_piped_run_keeps_its_script_from_the_hosts(self) -> None:
+        # Under `curl | bash` the script is stdin; a host CLI that reads stdin
+        # must not eat the rest of it.
+        stub = self.bin / "claude"
+        stub.write_text("#!/usr/bin/env bash\n"
+                        f'echo "claude $*" >> "{self.log}"\ncat >/dev/null\nexit 0\n')
+        stub.chmod(0o755)
+        r = subprocess.run(["bash", "-s"], input=_BOOTSTRAP.read_text(), env=self._env(),
+                           cwd=str(self.home), capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("==> done.", r.stdout)
+
+    def test_crickets_update_replaces_itself_mid_run(self) -> None:
+        # The installed updater is longer than the one it installs; bash must
+        # not read the rest of the run from the new file.
+        _write_stub(self.bin / "claude", self.log)
+        tool = self.home / ".local" / "bin" / "crickets-update"
+        tool.parent.mkdir(parents=True)
+        tool.write_text("#!/usr/bin/env bash\n" + "# padding\n" * 400
+                        + _BOOTSTRAP.read_text().split("\n", 1)[1])
+        tool.chmod(0o755)
+        r = subprocess.run(["bash", str(tool)], env=self._env(), cwd=str(self.home),
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("==> done.", r.stdout)
+        self.assertEqual(tool.read_bytes(), _BOOTSTRAP.read_bytes())
+
     def test_installs_crickets_update(self) -> None:
         _write_stub(self.bin / "claude", self.log)
         self.assertEqual(self._run().returncode, 0)

@@ -7,7 +7,7 @@
 crickets ships as **native host plugins** generated from one source ([Build system design](crickets-build-system)). Installs follow the **`stable`** branch on GitHub, which only ever holds a released commit. A candidate is tried on the **`rc`** branch first. The default set is thirteen ([the full roster](Plugins)).
 
 > [!IMPORTANT]
-> `stable` and `rc` are created at the first release after crickets task 107. Until then, install from `main` by adding the ref: `curl -fsSL https://raw.githubusercontent.com/alexherrero/crickets/main/bootstrap.sh | bash -s -- main`.
+> `stable` and `rc` start at v8.2.0. That release's `bootstrap.sh` predates this page and still clones crickets. The installer described here reaches `stable` with the next release.
 
 ## Steps
 
