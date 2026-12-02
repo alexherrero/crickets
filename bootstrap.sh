@@ -25,6 +25,8 @@
 #   CRICKETS_REF          the branch or tag to install (default stable; an
 #                         argument wins)
 #   CRICKETS_BIN          where crickets-update goes (default ~/.local/bin)
+#   CRICKETS_LIB          where its helper install_check.py goes (default
+#                         ~/.local/share/crickets), for a ref that predates it
 #   CRICKETS_SOURCE       tests only: use this folder as the checkout instead
 #                         of fetching one
 set -euo pipefail
@@ -60,7 +62,11 @@ echo "==> $REPO $REF is commit $COMMIT"
 
 DIST="$SRC/dist"
 SET_FILE="$DIST/default-set.json"
+# The ref's own checker, else the copy kept from the last install: a release
+# from before crickets task 107 ships none, and going back to one still needs it.
+LIB="${CRICKETS_LIB:-$HOME/.local/share/crickets}"
 CHECKER="$SRC/scripts/install_check.py"
+[ -f "$CHECKER" ] || CHECKER="$LIB/install_check.py"
 if [ ! -f "$SET_FILE" ]; then
     echo "bootstrap: $SET_FILE missing — $REF holds no generated dist/" >&2
     exit 1
@@ -154,12 +160,18 @@ fi
 
 # ── crickets-update ─────────────────────────────────────────────────────────
 BIN="${CRICKETS_BIN:-$HOME/.local/bin}"
-if mkdir -p "$BIN" 2>/dev/null && cp "$SRC/bootstrap.sh" "$BIN/crickets-update" 2>/dev/null; then
-    chmod +x "$BIN/crickets-update"
-    echo "==> crickets-update installed at $BIN/crickets-update"
-    case ":$PATH:" in *":$BIN:"*) ;; *) echo "    (add $BIN to PATH to run it by name)" ;; esac
-else
-    echo "    WARN: could not install crickets-update into $BIN" >&2
+# Only a ref that has the updater's helper replaces it: going back to an older
+# release keeps the newer crickets-update, which can still come forward.
+if [ -f "$SRC/scripts/install_check.py" ]; then
+    if mkdir -p "$BIN" "$LIB" 2>/dev/null \
+            && cp "$SRC/bootstrap.sh" "$BIN/crickets-update" 2>/dev/null \
+            && cp "$SRC/scripts/install_check.py" "$LIB/install_check.py" 2>/dev/null; then
+        chmod +x "$BIN/crickets-update"
+        echo "==> crickets-update installed at $BIN/crickets-update"
+        case ":$PATH:" in *":$BIN:"*) ;; *) echo "    (add $BIN to PATH to run it by name)" ;; esac
+    else
+        echo "    WARN: could not install crickets-update into $BIN" >&2
+    fi
 fi
 
 # ── Enhancer suggestions (soft composition) ─────────────────────────────────

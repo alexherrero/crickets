@@ -252,6 +252,29 @@ class TestBootstrapSmoke(unittest.TestCase):
         self.assertTrue(os.access(tool, os.X_OK))
         self.assertEqual(tool.read_bytes(), _BOOTSTRAP.read_bytes())
 
+    def test_keeps_the_checker_for_an_older_release(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        self.assertEqual(self._run().returncode, 0)
+        kept = self.home / ".local" / "share" / "crickets" / "install_check.py"
+        self.assertEqual(kept.read_bytes(), (_REPO / "scripts" / "install_check.py").read_bytes())
+        # A release that predates the checker: the kept copy answers, and the
+        # newer crickets-update stays.
+        old = self.root / "old-release"
+        (old / "dist").mkdir(parents=True)
+        (old / "dist" / "default-set.json").write_text(json.dumps({"plugins": ["privacy"]}))
+        (old / "bootstrap.sh").write_text("# an older bootstrap\n")
+        self._marketplace({"source": "github", "repo": "alexherrero/crickets", "ref": "stable"},
+                          installed=["privacy"])
+        r = subprocess.run(
+            ["bash", str(_BOOTSTRAP), "v8.2.0"], env=self._env(old), cwd=str(self.home),
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = self._log_lines()
+        self.assertIn("claude plugin marketplace remove crickets", lines)
+        self.assertIn("claude plugin marketplace add alexherrero/crickets#v8.2.0", lines)
+        self.assertEqual((self.home / ".local" / "bin" / "crickets-update").read_bytes(),
+                         _BOOTSTRAP.read_bytes())
+
     def test_records_the_commit_agy_got(self) -> None:
         _write_stub(self.bin / "agy", self.log)
         self.assertEqual(self._run().returncode, 0)
