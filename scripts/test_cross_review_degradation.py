@@ -353,6 +353,88 @@ class AgentmRecallTests(unittest.TestCase):
             self.assertEqual(log.read_text(encoding="utf-8").split(), ["off"])
 
 
+class NoToolsTests(unittest.TestCase):
+    """`agy -p` is a full agent. On 2026-12-01 it spent a 300s print timeout
+    running git and reading files in the caller's worktree instead of
+    answering. So every call opens with a no-tools line, runs from a fresh
+    empty folder (removed afterwards), and that folder holds a hook that
+    denies every tool."""
+
+    # The fake copies the folder it was run in, records where that was and
+    # the prompt's first line, then answers. One numbered record per call.
+    _RECORDING_AGY = (
+        'n=$(ls "{rec}" | wc -l | tr -d " ")\n'
+        'd="{rec}/call$n"\n'
+        'mkdir -p "$d"\n'
+        'cp -R . "$d/folder"\n'
+        'pwd -P > "$d/cwd"\n'
+        'printf "%s" "$2" | head -n 1 > "$d/first_line"\n'
+        '{answer}\n'
+    )
+
+    def _run(self, answer: str):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        bin_dir, rec = Path(tmp) / "bin", Path(tmp) / "rec"
+        bin_dir.mkdir()
+        rec.mkdir()
+        _write_fake_agy(bin_dir, self._RECORDING_AGY.format(rec=rec.as_posix(), answer=answer))
+        result = _run_cross_review("=== DIFF ===\nsrc/foo.py changed\n", path_prefix=bin_dir)
+        return result, sorted(rec.iterdir())
+
+    def test_the_prompt_opens_with_the_no_tools_line(self):
+        result, calls = self._run('echo "NO ISSUES FOUND"')
+        self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+        self.assertEqual(len(calls), 1)
+        first = (calls[0] / "first_line").read_text(encoding="utf-8").strip()
+        self.assertTrue(first.startswith("Answer from the review material below alone."), first)
+        self.assertIn("Do not run commands, read files, search, or call any tool", first)
+
+    def test_agy_runs_in_a_fresh_empty_folder_that_is_removed_after(self):
+        result, calls = self._run('echo "NO ISSUES FOUND"')
+        self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+        cwd = (calls[0] / "cwd").read_text(encoding="utf-8").strip()
+        self.assertNotEqual(Path(cwd).resolve(), Path.cwd().resolve())
+        self.assertTrue(Path(cwd).name.startswith("cross-review-agy."), cwd)
+        # Nothing in it but the hook that denies tools.
+        folder = calls[0] / "folder"
+        found = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*"))
+        self.assertEqual(found, [".agents", ".agents/deny.json", ".agents/hooks.json"])
+        self.assertFalse(Path(cwd).exists(), f"{cwd} was left behind")
+
+    def test_the_retry_gets_its_own_fresh_folder(self):
+        result, calls = self._run('echo "This looks fine overall."')
+        self.assertEqual(result.returncode, 2, f"stdout={result.stdout!r}")
+        self.assertEqual(len(calls), 2)
+        cwds = [(c / "cwd").read_text(encoding="utf-8").strip() for c in calls]
+        self.assertNotEqual(cwds[0], cwds[1])
+        for c in calls:
+            self.assertEqual(sorted(p.name for p in (c / "folder").iterdir()), [".agents"])
+        for cwd in cwds:
+            self.assertFalse(Path(cwd).exists(), f"{cwd} was left behind")
+
+    def test_the_hook_denies_every_tool(self):
+        _, calls = self._run('echo "NO ISSUES FOUND"')
+        agents = calls[0] / "folder" / ".agents"
+        hooks = __import__("json").loads((agents / "hooks.json").read_text(encoding="utf-8"))
+        (group,) = hooks["cross-review-no-tools"]["PreToolUse"]
+        self.assertEqual(group["matcher"], "*")
+        (handler,) = group["hooks"]
+        self.assertEqual(handler["type"], "command")
+        if os.name == "nt":
+            self.assertIn("type deny.json", handler["command"])
+            return
+        # Run it the way agy does: sh -c, in the folder holding hooks.json,
+        # the hook input on stdin. The input carries the whole prompt, so make
+        # it bigger than a pipe buffer: the hook must drain it and still answer.
+        payload = '{"toolCall":{"name":"run_command"},"lastUserInput":"' + "x" * 200_000 + '"}'
+        ran = subprocess.run(["sh", "-c", handler["command"]], cwd=agents, input=payload,
+                             capture_output=True, text=True, timeout=10)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        answer = __import__("json").loads(ran.stdout)
+        self.assertEqual(answer["decision"], "deny")
+
+
 class ModelTests(unittest.TestCase):
     """The model cross-review.sh asks agy for. agy 1.4.0 rejects a name it no
     longer serves, so on 2026-10-16 the old "Gemini 3.1 Pro (High)" pin sent

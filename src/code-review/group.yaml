@@ -136,7 +136,10 @@ description: Standalone adversarial code review of any diff or PR — the advers
 # then the local claude CLI (claude -p, safe mode, no tools) when agy gives
 # none, then the degrade marker. Claude Code is unchanged.
 # 2.3.1 = Antigravity: rewrite CLAUDE_PLUGIN_ROOT path refs with a plugin-dir fallback.
-version: 2.3.1
+# 2.3.2 = cross-review.sh's agy call answers from the material: the prompt
+# opens with a no-tools line, agy runs from a fresh empty folder, and a
+# PreToolUse hook there denies every tool.
+version: 2.3.2
 category: Coding
 requires: []
 standalone: true

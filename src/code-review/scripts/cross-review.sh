@@ -223,6 +223,41 @@ validate() {
   return 1
 }
 
+# The first line of every prompt agy gets. `agy -p` is a full agent: it has
+# run_command, read_file, search and the rest, and print mode asks no
+# permission. Given material that names file paths, it went and investigated
+# them instead of answering. Measured 2026-12-01 on agy 1.5.21, Gemini 4 Neon
+# (High): a 12.8 KB direction review ran 66 agent steps (git log, git show,
+# grep in the caller's worktree, reads of live files) and hit the 300s print
+# timeout without writing a word. The same material with this line, run from
+# an empty folder, answered in one step in 89s.
+NO_TOOLS_LINE="Answer from the review material below alone. Do not run commands, read files, search, or call any tool: everything you need is in this prompt. Reply once, in the required format."
+
+# make_agy_workdir -- prints the path of a fresh, empty folder for one agy
+# call, holding only the hook that denies every tool. The line above asks
+# the model not to use tools; this hook is what stops it if it tries. agy
+# loads hooks from .agents/hooks.json in the folder it runs in, and a
+# PreToolUse answer of "deny" hard-blocks the call ("tool call denied by
+# pre-tool hook", confirmed live on agy 1.5.21 for run_command and
+# read_file). The hook drains its JSON input, which carries the whole prompt,
+# before it answers. Running in this folder, rather than the caller's, also
+# keeps the caller's AGENTS.md and GEMINI.md out of the reviewer's context.
+make_agy_workdir() {
+  local dir
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/cross-review-agy.XXXXXX") || return 1
+  mkdir "$dir/.agents" || { rm -rf "$dir"; return 1; }
+  printf '%s\n' '{"decision":"deny","reason":"cross-review: answer from the review material alone; tools are off for this call"}' \
+    > "$dir/.agents/deny.json"
+  # The hook runs with .agents/ as its working folder: sh -c on macOS and
+  # Linux, cmd /c on Windows.
+  local command='cat > /dev/null; cat deny.json'
+  case "${OSTYPE:-}" in msys*|cygwin*|win32*) command='more > nul & type deny.json' ;; esac
+  printf '{"cross-review-no-tools":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"%s","timeout":10}]}]}}\n' \
+    "$command" > "$dir/.agents/hooks.json" || { rm -rf "$dir"; return 1; }
+  printf '%s\n' "$dir"
+}
+
+# call_agy <framing> -- one agy call from the empty folder in $agy_workdir.
 call_agy() {
   local prompt="$1"
   # Concatenate the framing + the review material into ONE prompt string
@@ -230,13 +265,14 @@ call_agy() {
   # gemini -p), confirmed live; see the header comment. agy's own stdin is
   # explicitly closed (a connected-but-unread pipe was observed to
   # intermittently hang until --print-timeout fired).
-  local full_prompt="${prompt}"$'\n\n=== REVIEW MATERIAL ==='$'\n'"${material}"
+  local full_prompt="${NO_TOOLS_LINE}"$'\n\n'"${prompt}"$'\n\n=== REVIEW MATERIAL ==='$'\n'"${material}"
   # AGENTM_AGY_RECALL=off: agentm's agy plugin (when installed) otherwise runs its
   # recall hooks for this call, putting the operator's memory vault in front of
   # the reviewer. A review is meant to judge the material cold, and the recall
   # would also spend plan quota on every call. Harmless when the plugin is absent.
-  AGENTM_AGY_RECALL=off agy -p "$full_prompt" --model "$MODEL" --print-timeout "${PRINT_TIMEOUT_SECS}s" \
-    < /dev/null 2>"$agy_stderr"
+  ( cd "$agy_workdir" || exit 1
+    AGENTM_AGY_RECALL=off agy -p "$full_prompt" --model "$MODEL" --print-timeout "${PRINT_TIMEOUT_SECS}s" \
+      < /dev/null 2>"$agy_stderr" )
 }
 
 # degrade <exit-code> <reason> [<stderr line>...] -- the one way this script
@@ -255,9 +291,15 @@ degrade() {
 # timeout; every other ending degrades with exit 1. <label> goes into the
 # reason (" on retry").
 ask_agy() {
-  local label="$2" started=$SECONDS rc elapsed when said timed_out="" rejected listing
+  local label="$2" started rc elapsed when said timed_out="" rejected listing
+  # A fresh empty folder per call, the retry included: nothing the first call
+  # left behind is in front of the second.
+  agy_workdir=$(make_agy_workdir) \
+    || degrade 1 "no empty folder for agy to run in" "cross-review: mktemp -d failed; agy not called"
+  started=$SECONDS
   output=$(call_agy "$1")
   rc=$?
+  rm -rf "$agy_workdir"
   elapsed=$((SECONDS - started))
   said=$(tail -n 5 "$agy_stderr")
   # agy 1.4.0, on a model it does not serve: "error: invalid model selection
@@ -424,7 +466,8 @@ main() {
 
   agy_stderr=$(mktemp "${TMPDIR:-/tmp}/cross-review.XXXXXX") \
     || degrade 1 "no temp file for agy's stderr" "cross-review: mktemp failed"
-  trap 'rm -f "$agy_stderr"' EXIT
+  agy_workdir=""
+  trap 'rm -f "$agy_stderr"; [[ -n "$agy_workdir" ]] && rm -rf "$agy_workdir"' EXIT
 
   if [[ "$HOST" != antigravity ]]; then
     review_agy
