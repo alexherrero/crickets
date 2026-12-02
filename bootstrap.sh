@@ -54,7 +54,8 @@ if [ -n "${CRICKETS_SOURCE:-}" ]; then
 else
     command -v git >/dev/null 2>&1 || { echo "bootstrap: git is needed to fetch $REPO at $REF" >&2; exit 1; }
     echo "==> fetching $REPO at $REF (temporary; removed on exit)"
-    git clone --quiet --depth 1 --branch "$REF" "https://github.com/$REPO.git" "$TMP/crickets"
+    git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$REF" \
+        "https://github.com/$REPO.git" "$TMP/crickets"
     SRC="$TMP/crickets"
 fi
 COMMIT="$(git -C "$SRC" rev-parse HEAD 2>/dev/null || echo unknown)"
@@ -73,6 +74,7 @@ if [ ! -f "$SET_FILE" ]; then
 fi
 
 if [ "$CHECK" -eq 1 ]; then
+    [ -f "$CHECKER" ] || { echo "bootstrap: no install_check.py in $REF or $LIB" >&2; exit 1; }
     rc=0
     python3 "$CHECKER" report --dist "$DIST" --commit "$COMMIT" || rc=$?
     exit "$rc"
@@ -101,14 +103,38 @@ echo "==> recommended plugins (install order): $DEFAULT_SET"
 installed_any=0
 
 # ── Claude Code ─────────────────────────────────────────────────────────────
+# What Claude Code has now: line 1 the crickets marketplace source as
+# `owner/name#ref` (or `other:...` for any other kind), line 2 the crickets
+# plugins it has installed. Read here, not by a helper, so a ref of any age can
+# answer it.
+claude_now() {
+    python3 - "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins" <<'PY'
+import json, sys
+from pathlib import Path
+d = Path(sys.argv[1])
+def load(name):
+    try:
+        return json.loads((d / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+src = ((load("known_marketplaces.json").get("crickets") or {}).get("source") or {})
+if src.get("source") == "github":
+    print(src.get("repo", "") + ("#" + src["ref"] if src.get("ref") else ""))
+elif src:
+    print("other:" + json.dumps(src, sort_keys=True))
+else:
+    print("")
+names = [k.split("@")[0] for k in (load("installed_plugins.json").get("plugins") or {})
+         if k.endswith("@crickets")]
+print(" ".join(sorted(names)))
+PY
+}
+
 if command -v claude >/dev/null 2>&1; then
     WANT="$REPO#$REF"
-    HAVE=""
-    INSTALLED=""
-    if [ -f "$CHECKER" ]; then
-        HAVE="$(python3 "$CHECKER" source 2>/dev/null || true)"
-        INSTALLED="$(python3 "$CHECKER" installed 2>/dev/null || true)"
-    fi
+    NOW="$(claude_now)"
+    HAVE="$(printf '%s\n' "$NOW" | sed -n 1p)"
+    INSTALLED="$(printf '%s\n' "$NOW" | sed -n 2p)"
     if [ -z "$HAVE" ]; then
         echo "==> Claude Code: adding marketplace $WANT"
         claude plugin marketplace add "$WANT"

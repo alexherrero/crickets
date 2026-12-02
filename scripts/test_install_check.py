@@ -139,31 +139,5 @@ class Differences(Hosts):
         self.assertEqual(self.diffs(), [])
 
 
-class Source(Hosts):
-    def known(self, source):
-        reg = self.home / ".claude" / "plugins"
-        reg.mkdir(parents=True, exist_ok=True)
-        (reg / "known_marketplaces.json").write_text(json.dumps({"crickets": {"source": source}}))
-
-    def test_github_at_a_ref(self):
-        self.known({"source": "github", "repo": "alexherrero/crickets", "ref": "stable"})
-        self.assertEqual(ic.claude_source(), "alexherrero/crickets#stable")
-
-    def test_a_directory(self):
-        self.known({"source": "directory", "path": "/x/dist/claude-code"})
-        self.assertEqual(ic.claude_source(), "dir:/x/dist/claude-code")
-
-    def test_none(self):
-        self.assertEqual(ic.claude_source(), "")
-
-    def test_the_config_dir_moves_the_registry(self):
-        cfg = self.root / "cfg"
-        (cfg / "plugins").mkdir(parents=True)
-        (cfg / "plugins" / "known_marketplaces.json").write_text(json.dumps(
-            {"crickets": {"source": {"source": "github", "repo": "o/n", "ref": "v1.0.0"}}}))
-        os.environ["CLAUDE_CONFIG_DIR"] = str(cfg)
-        self.assertEqual(ic.claude_source(), "o/n#v1.0.0")
-
-
 if __name__ == "__main__":
     unittest.main()

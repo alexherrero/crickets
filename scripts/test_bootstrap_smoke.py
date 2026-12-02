@@ -244,6 +244,29 @@ class TestBootstrapSmoke(unittest.TestCase):
         self.assertEqual(len(installs), len(self.plugins), lines)
         self.assertIn("options saved for them are reset", r.stdout)
 
+    def test_another_github_ref_is_removed_then_added(self) -> None:
+        _write_stub(self.bin / "claude", self.log)
+        self._marketplace({"source": "github", "repo": "alexherrero/crickets", "ref": "v8.2.0"},
+                          installed=["privacy"])
+        self.assertEqual(self._run().returncode, 0)
+        lines = self._log_lines()
+        self.assertIn("claude plugin marketplace remove crickets", lines)
+        self.assertIn("claude plugin marketplace add alexherrero/crickets#stable", lines)
+
+    def test_the_source_is_read_without_the_checker(self) -> None:
+        # A ref with no scripts/install_check.py and none kept: the move still
+        # sees the marketplace that is there and replaces it.
+        _write_stub(self.bin / "claude", self.log)
+        old = self.root / "old-release"
+        (old / "dist").mkdir(parents=True)
+        (old / "dist" / "default-set.json").write_text(json.dumps({"plugins": ["privacy"]}))
+        self._marketplace({"source": "github", "repo": "alexherrero/crickets", "ref": "stable"},
+                          installed=["privacy"])
+        r = subprocess.run(["bash", str(_BOOTSTRAP), "v8.2.0"], env=self._env(old),
+                           cwd=str(self.home), capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("claude plugin marketplace remove crickets", self._log_lines())
+
     def test_installs_crickets_update(self) -> None:
         _write_stub(self.bin / "claude", self.log)
         self.assertEqual(self._run().returncode, 0)

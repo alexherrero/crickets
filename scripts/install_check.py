@@ -4,10 +4,6 @@
     install_check.py report --dist DIR --commit SHA   one line per host, then
                                                       each difference; exit 1
                                                       when there is one
-    install_check.py source                           the crickets marketplace
-                                                      source Claude Code has
-    install_check.py installed                        the crickets plugins
-                                                      Claude Code has, by name
     install_check.py record-agy --dist DIR --commit SHA --ref REF
                                                       note the commit agy's
                                                       copies came from
@@ -18,7 +14,7 @@ host keeps:
 
   Claude Code  ${CLAUDE_CONFIG_DIR:-~/.claude}/plugins/installed_plugins.json
                (each `<plugin>@crickets` entry's version, gitCommitSha and
-               installPath) and known_marketplaces.json (the source)
+               installPath)
   Antigravity  ~/.gemini/config/plugins/<plugin>/plugin.json (the version),
                and the commit record-agy wrote to
                ${XDG_STATE_HOME:-~/.local/state}/crickets/antigravity.json,
@@ -58,23 +54,6 @@ def _json(path: Path):
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-
-
-def claude_source() -> str:
-    """`owner/name#ref`, `url#ref`, `dir:PATH`, or '' when crickets is not added."""
-    data = _json(claude_dir() / "plugins" / "known_marketplaces.json") or {}
-    src = (data.get(MARKETPLACE) or {}).get("source") or {}
-    kind = src.get("source")
-    ref = src.get("ref")
-    if kind == "github":
-        where = src.get("repo", "")
-    elif kind in ("git", "url"):
-        where = src.get("url", "")
-    elif kind == "directory":
-        return f"dir:{src.get('path', '')}"
-    else:
-        return ""
-    return f"{where}#{ref}" if ref else where
 
 
 def claude_installed() -> "dict[str, dict]":
@@ -171,19 +150,11 @@ def main(argv=None) -> int:
     r = sub.add_parser("report")
     r.add_argument("--dist", type=Path, required=True)
     r.add_argument("--commit", required=True)
-    sub.add_parser("source")
-    sub.add_parser("installed")
     a = sub.add_parser("record-agy")
     a.add_argument("--dist", type=Path, required=True)
     a.add_argument("--commit", required=True)
     a.add_argument("--ref", required=True)
     args = ap.parse_args(argv)
-    if args.verb == "source":
-        print(claude_source())
-        return 0
-    if args.verb == "installed":
-        print(" ".join(sorted(claude_installed())))
-        return 0
     if args.verb == "record-agy":
         print(record_agy(args.dist, args.commit, args.ref))
         return 0
