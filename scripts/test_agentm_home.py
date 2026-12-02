@@ -30,6 +30,21 @@ CANONICAL = ROOT / "src" / "development-lifecycle" / "scripts" / "agentm_home.py
 COPIES = ("code-review", "conventions", "design", "development-lifecycle", "diagnostics",
           "github-projects", "obsidian-vault", "privacy", "research", "tokens", "wiki")
 
+def _bash_works() -> bool:
+    """True when `bash` runs. On a Windows runner `bash` can be System32's WSL
+    stub, which prints a no-distribution notice and runs nothing."""
+    if shutil.which("bash") is None:
+        return False
+    try:
+        r = subprocess.run(["bash", "-c", "echo ok"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0 and r.stdout.strip() == "ok"
+
+
+BASH = _bash_works()
+
+
 _spec = importlib.util.spec_from_file_location("agentm_home_under_test", CANONICAL)
 ah = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ah)
@@ -75,6 +90,8 @@ class _Home(unittest.TestCase):
         env = {k: v for k, v in os.environ.items()
                if k not in ("AGENTM_HOME", "AGENTM_INSTALL_PREFIX")}
         env["HOME"] = str(self.home)
+        # A child process finds home from USERPROFILE on Windows, not HOME.
+        env["USERPROFILE"] = str(self.home)
         patcher = mock.patch.dict(os.environ, env, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -200,7 +217,7 @@ class TheCli(_Home):
 class TheShellCallers(_Home):
     """The .sh callers reach agentm through the helper, with no clone in HOME."""
 
-    @unittest.skipIf(shutil.which("bash") is None, "bash required")
+    @unittest.skipUnless(BASH, "a working bash is required (not the Windows WSL stub)")
     def test_recent_wiki_changes_finds_the_installed_release(self):
         scripts = _tree(self.current) / "scripts"
         (scripts / "agentm_config.py").write_text(
@@ -244,7 +261,7 @@ class ThroughAConsumer(_Home):
         self.assertEqual(bridge.find_seam(),
                          (self.current / "scripts" / "process_seam.py").resolve())
 
-    @unittest.skipIf(shutil.which("bash") is None, "bash required")
+    @unittest.skipUnless(BASH, "a working bash is required (not the Windows WSL stub)")
     def test_a_shell_caller_shows_the_wrong_agentm_home(self):
         sh = ROOT / "src" / "wiki" / "scripts" / "recent-wiki-changes.sh"
         probe = ("eval \"$(sed -n '/^_find_agentm_script()/,/^}/p' \"$1\")\"; "

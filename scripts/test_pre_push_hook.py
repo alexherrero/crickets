@@ -24,10 +24,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HOOK = ROOT / "src" / "privacy" / "templates" / "hooks" / "pre-push"
+def _bash_works() -> bool:
+    """True when `bash` runs. On a Windows runner `bash` can be System32's WSL
+    stub, which prints a no-distribution notice and runs nothing."""
+    if shutil.which("bash") is None:
+        return False
+    try:
+        r = subprocess.run(["bash", "-c", "echo ok"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0 and r.stdout.strip() == "ok"
+
+
+BASH = _bash_works()
+
+
 PUSH = "refs/heads/x 1111111111111111111111111111111111111111 refs/heads/x 0000000000000000000000000000000000000000\n"
 
 
-@unittest.skipIf(shutil.which("bash") is None, "bash required")
+@unittest.skipUnless(BASH, "a working bash is required (not the Windows WSL stub)")
 class PrePush(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
