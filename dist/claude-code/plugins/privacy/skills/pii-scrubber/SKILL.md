@@ -36,7 +36,7 @@ The detector ships bundled with this plugin (R2.4 task 7 — it used to live onl
 
 - `${CLAUDE_PLUGIN_ROOT}/scripts/check-no-pii.sh` — the bundled copy; resolves in any Claude Code / Antigravity session with this plugin installed, no sibling checkout needed.
 - `$AGENT_TOOLKIT_PATH/scripts/check-no-pii.sh` if the env var is set (an explicit override).
-- Sibling convention: `../crickets/scripts/check-no-pii.sh`, or common dev-machine paths (`~/Antigravity/crickets/`, `~/dev/crickets/`) — for developing on the crickets repo itself, where `${CLAUDE_PLUGIN_ROOT}` may not be set.
+- In the crickets repo itself, its own `scripts/check-no-pii.sh`. No other clone is looked up.
 
 ```bash
 bash <path>/scripts/check-no-pii.sh <mode>
