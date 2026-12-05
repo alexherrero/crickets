@@ -186,11 +186,15 @@ class TestTrackerVerb(_StubAgentm, unittest.TestCase):
 
 
 def _real_tracker() -> "Path | None":
-    """agentm's own tracker.py in a checkout, or None: $AGENTM_SCRIPTS_DIR,
-    else the conventional ~/Antigravity/agentm clone."""
+    """agentm's own tracker.py, or None. Looked for the way the runtime looks
+    for agentm, never in a clone: $AGENTM_SCRIPTS_DIR, then $AGENTM_HOME,
+    then the installed release."""
     env_dir = os.environ.get("AGENTM_SCRIPTS_DIR", "").strip()
     dirs = [Path(env_dir)] if env_dir else []
-    dirs.append(Path.home() / "Antigravity" / "agentm" / "scripts")
+    home = os.environ.get("AGENTM_HOME", "").strip()
+    if home:
+        dirs.append(Path(home) / "scripts")
+    dirs.append(Path.home() / ".local" / "share" / "agentm" / "current" / "scripts")
     for d in dirs:
         if (d / "tracker.py").is_file():
             return (d / "tracker.py").resolve()
@@ -200,7 +204,7 @@ def _real_tracker() -> "Path | None":
 REAL_TRACKER = _real_tracker()
 
 
-@unittest.skipIf(REAL_TRACKER is None, "no agentm checkout with scripts/tracker.py")
+@unittest.skipIf(REAL_TRACKER is None, "no agentm with scripts/tracker.py")
 class TestRealTracker(unittest.TestCase):
     """A tracker's whole life through the bridge, against the real tracker.py:
     open, show, activate, rewrite under `active`, close. tracker.py is standard
