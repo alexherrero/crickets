@@ -59,7 +59,7 @@ The [wiki](https://github.com/alexherrero/crickets/wiki) covers everything there
 - [Reference](https://github.com/alexherrero/crickets/wiki/Reference) — plugin anatomy, the manifest schema, and the install modes.
 
 > [!NOTE]
-> **Latest release: [v8.2.0](https://github.com/alexherrero/crickets/releases/tag/v8.2.0).** On Antigravity, cross-model review asks Claude (with local `claude -p` fallback), emitted plugin paths carry a `$HOME/.gemini/config/plugins/<slug>` fallback, and hooks support `read_file`; reviewers also read the designs governing each changed file.
+> **Latest release: [v9.0.0](https://github.com/alexherrero/crickets/releases/tag/v9.0.0).** crickets installs from the `stable` branch and nothing it runs looks for a clone; it needs agentm 10.12.0 or later. Token spend is counted once, every served model has a price, and the cross-model reviewer answers from the review material.
 
 ---
 
