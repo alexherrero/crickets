@@ -2,6 +2,7 @@
 
 ### 🔧 [How-to](How-To)
 - [Install plugins](Install-Crickets-Plugins)
+- [Try a change and release it](Develop-And-Release)
 - [Run the development loop](Run-The-Development-Loop)
 - [Using code review](01-First-Code-Review)
 - [Provision a repo's wiki](Provision-A-Repo-Wiki)

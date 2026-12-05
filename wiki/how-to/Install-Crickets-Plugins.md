@@ -6,9 +6,6 @@
 
 crickets ships as **native host plugins** generated from one source ([Build system design](crickets-build-system)). Installs follow the **`stable`** branch on GitHub, which only ever holds a released commit. A candidate is tried on the **`rc`** branch first. The default set is thirteen ([the full roster](Plugins)).
 
-> [!IMPORTANT]
-> `stable` and `rc` start at v8.2.0. That release's `bootstrap.sh` predates this page and still clones crickets. The installer described here reaches `stable` with the next release.
-
 ## Steps
 
 **1. Install.** The one-liner installs the default set on whichever host is present:
@@ -64,5 +61,6 @@ Add `--dry-run` to see the move first.
 ## See also
 
 - [Modify a crickets plugin](Modify-A-Plugin): the source → generate → dogfood loop.
+- [Try a change and release it](Develop-And-Release): the dev session, the candidate on `rc` and the release on `stable`.
 - [CI gates](CI-Gates): the release version check that keeps updates reachable.
 - [Compatibility](Compatibility): the per-host component and hook matrix.
