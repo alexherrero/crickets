@@ -178,6 +178,9 @@ standalone: true
 # 0.10.3 = pricing.py prices claude-opus-5 ($5/$25, cache reads $0.50) and
 # claude-fable-5-1 ($10/$50, cache reads $0.25), which agentm's rollup listed
 # as unpriced and counted at $0.
-version: 0.10.3
+# 0.10.4 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
+# ~/.local/share/agentm/current, and nothing else: the recorded-clone and
+# conventional-clone rungs are gone (agentm task 211).
+version: 0.10.4
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]

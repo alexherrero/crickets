@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **No plugin looks for a clone of agentm or crickets** (agentm task 211; `code-review` 2.3.4, `conventions` 1.0.4, `design` 2.0.4, `developer-safety` 0.7.6, `development-lifecycle` 2.3.5, `diagnostics` 0.1.11, `github-projects` 0.6.5, `obsidian-vault` 0.4.4, `privacy` 1.0.3, `research` 0.3.2, `tokens` 0.10.4, `wiki` 1.0.3). `agentm_home.py` finds agentm through `AGENTM_HOME`, then `~/.local/share/agentm/current`, and nothing else; the clone recorded in agentm's install state and `~/Antigravity/agentm` are no longer tried. Outside a crickets checkout, the commit-message gate reads the slop rule pack from the installed wiki plugin instead of a sibling `../crickets` checkout. To run against a working copy of agentm, name it in `AGENTM_HOME`.
+
+### Added
+
+- **`check-no-clone-path`, a blocking gate** in `check-all.sh` and CI. It fails on any line under `src/` or in `bootstrap.sh` that names a development clone, `crickets-live`, `source_clones` or `installer_source`, unless the line carries `clone-path-ok: <reason>`. agentm carries the same gate.
+
 ### Fixed
 
 - **Claude Opus 5 and Claude Fable 5.1 have prices** (`tokens` 0.10.3). Both are still served, but `pricing.py` had no row for `claude-opus-5` or `claude-fable-5-1`, so agentm's cost rollup counted their sessions at $0 and its digests listed them as unpriced: 126 `claude-opus-5` sessions up to 2026-11-21 and 34 `claude-fable-5-1` sessions up to 2026-10-31. Those totals now land in the windows where they were spent. They are now $5/$25 per MTok with cache reads at $0.50, and $10/$50 with cache reads at $0.25, from the Claude API reference.

@@ -88,12 +88,13 @@ class TestFindTracker(_StubAgentm, unittest.TestCase):
     def test_found_via_agentm_scripts_dir(self):
         self.assertEqual(ab.find_tracker(), self.stub.resolve())
 
-    def test_found_via_the_conventional_clone(self):
+    def test_the_conventional_clone_is_not_used(self):
+        # agentm task 211: the conventional clone is never looked for.
         clone = self.home / "Antigravity" / "agentm" / "scripts" / "tracker.py"
         clone.parent.mkdir(parents=True)
         clone.write_text(_STUB_TRACKER, encoding="utf-8")
         with self.no_agentm():
-            self.assertEqual(ab.find_tracker(), clone.resolve())
+            self.assertIsNone(ab.find_tracker())
 
     def test_none_when_agentm_is_absent(self):
         with self.no_agentm():

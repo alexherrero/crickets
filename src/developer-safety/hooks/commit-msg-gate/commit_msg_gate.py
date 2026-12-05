@@ -50,6 +50,7 @@ Stdlib-only.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -63,33 +64,23 @@ from pathlib import Path
 # depth (e.g. installed standalone alongside its .sh/.ps1 twin directly under
 # `.git/hooks/`, only one level below the repo root instead of four).
 #
-# The rule pack lives in CRICKETS, but this hook is installed per-repo — so
-# "the repo root" is not enough on its own. Two layouts the earlier
-# show-toplevel-only version could not reach, both of which silently skipped
-# the vocabulary check rather than failing loudly:
+# The rule pack lives in crickets' wiki plugin, but this hook is installed
+# per-repo, so "the repo root" is not enough on its own. The ladder (agentm
+# task 211: the clones are for development, so no sibling clone is looked for):
 #
-#   1. **A sibling repo.** Installed in agentm, show-toplevel resolves to the
-#      agentm checkout, which has no src/wiki/ — so the check never ran there
-#      at all, on any commit, since the hook was introduced.
-#   2. **A git worktree.** show-toplevel gives the WORKTREE path
-#      (…/agentm/.claude/worktrees/<slug>), whose `../crickets` is a
-#      worktrees-dir sibling that does not exist. The main checkout has to be
-#      recovered from `--git-common-dir` (absolute from a worktree, relative
-#      to the toplevel from a main checkout — both handled below).
+#   1. $CRICKETS_REPO_ROOT             — explicit developer override
+#   2. <toplevel>/src/wiki/…           — committing inside crickets itself
+#   3. <main checkout>/src/wiki/…      — the same, from a crickets worktree
+#                                        (`--git-common-dir`: absolute from a
+#                                        worktree, relative from a main checkout)
+#   4. the installed wiki plugin       — the installPath Claude Code records in
+#                                        ~/.claude/plugins/installed_plugins.json,
+#                                        then Antigravity's plugin folder
 #
-# The ladder mirrors the resolver idiom already used for the same cross-repo
-# problem by agentm's check-slop.py ($CRICKETS_REPO_ROOT, else ../crickets)
-# and the wiki plugin's recent-wiki-changes.sh (_find_agentm_script):
-#
-#   1. $CRICKETS_REPO_ROOT             — explicit operator override
-#   2. <toplevel>/src/wiki/…           — installed inside crickets itself
-#   3. <toplevel>/../crickets/src/…    — installed in a sibling repo
-#   4. <main checkout> then its ../crickets — same two, from a worktree
-#
-# First hit wins. When nothing resolves (a standalone install with no crickets
-# checkout anywhere), the import is skipped — the same graceful-skip outcome as
-# before, this gate never hard-fails a commit over its own missing dependency.
+# First hit wins. When nothing resolves, the import is skipped: this gate never
+# hard-fails a commit over its own missing dependency.
 _PACK_REL = ("src", "wiki", "skills", "wiki-author", "scripts")
+_INSTALLED_REL = ("skills", "wiki-author", "scripts")
 
 
 def _git(*args: str) -> str | None:
@@ -124,6 +115,20 @@ def _candidate_roots() -> list[Path]:
     return roots
 
 
+def _installed_wiki_roots() -> list[Path]:
+    """The installed wiki plugin: Claude Code's recorded installPath, then
+    Antigravity's plugin folder."""
+    roots: list[Path] = []
+    record = Path.home() / ".claude" / "plugins" / "installed_plugins.json"
+    try:
+        entries = json.loads(record.read_text(encoding="utf-8"))["plugins"]["wiki@crickets"]
+        roots += [Path(e["installPath"]) for e in entries if e.get("installPath")]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    roots.append(Path.home() / ".gemini" / "config" / "plugins" / "wiki")
+    return roots
+
+
 def _find_rule_pack_scripts() -> Path | None:
     """First existing rule-pack scripts dir on the ladder, or None."""
     env_root = os.environ.get("CRICKETS_REPO_ROOT", "").strip()
@@ -132,7 +137,7 @@ def _find_rule_pack_scripts() -> Path | None:
         candidates.append(Path(env_root).joinpath(*_PACK_REL))
     for root in _candidate_roots():
         candidates.append(root.joinpath(*_PACK_REL))            # inside crickets
-        candidates.append(root.parent / "crickets" / Path(*_PACK_REL))  # sibling
+    candidates += [r.joinpath(*_INSTALLED_REL) for r in _installed_wiki_roots()]
     for candidate in candidates:
         if (candidate / "rule_pack.py").is_file():
             return candidate

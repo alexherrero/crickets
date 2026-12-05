@@ -186,5 +186,8 @@ standalone: false
 # ~/.local/share/agentm/current, then the recorded clone, then the conventional
 # clone, the last two until agentm task 211 (crickets task 107). An installed agentm
 # older than 10.12.0 (agentm_home.MIN_AGENTM) is refused, with the minimum named.
-version: 0.6.4
+# 0.6.5 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
+# ~/.local/share/agentm/current, and nothing else: the recorded-clone and
+# conventional-clone rungs are gone (agentm task 211).
+version: 0.6.5
 capabilities: [board-sync]

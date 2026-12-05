@@ -86,14 +86,16 @@ class TestFindResolverDiscovery(unittest.TestCase):
         finally:
             colocated.unlink(missing_ok=True)
 
-    def test_found_via_conventional_antigravity_clone(self):
+    def test_the_conventional_clone_is_not_used(self):
+        # agentm task 211: the conventional clone is never looked for.
         home = self.tmp / "fake_home"
         r = _make_fake_resolver(
             home / "Antigravity" / "agentm" / "scripts" / "governs_resolver.py")
         with mock.patch.dict(os.environ, {"AGENTM_SCRIPTS_DIR": ""}, clear=False):
             with mock.patch.object(Path, "home", return_value=home):
                 result = fgd.find_governing_design_resolver()
-        self.assertEqual(result, r.resolve())
+        self.assertTrue(r.is_file())
+        self.assertIsNone(result)
 
     def test_returns_none_when_all_absent(self):
         home = self.tmp / "empty_home"

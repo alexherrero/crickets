@@ -44,4 +44,7 @@ capabilities: [storage-backend]
 # older than 10.12.0 (agentm_home.MIN_AGENTM) is refused, with the minimum named. The doctor and
 # the conflict-merger hook no longer look for a cwd-relative ../agentm or
 # ../../agentm checkout.
-version: 0.4.3
+# 0.4.4 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
+# ~/.local/share/agentm/current, and nothing else: the recorded-clone and
+# conventional-clone rungs are gone (agentm task 211).
+version: 0.4.4

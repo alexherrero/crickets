@@ -90,14 +90,16 @@ class TestFindHarnessMemoryDiscovery(unittest.TestCase):
             result = ab.find_harness_memory()
         self.assertEqual(result, hm.resolve())
 
-    def test_found_via_conventional_clone(self):
+    def test_the_conventional_clone_is_not_used(self):
+        # agentm task 211: the conventional clone is never looked for.
         clone_scripts = self.tmp / "Antigravity" / "agentm" / "scripts"
         hm = _make_stub_harness_memory(clone_scripts / "harness_memory.py", _STUB_DISPATCH_OK)
         with mock.patch.dict(os.environ, {"AGENTM_SCRIPTS_DIR": ""}, clear=False):
             os.environ.pop("AGENTM_SCRIPTS_DIR", None)
             with mock.patch.object(ab.Path, "home", return_value=self.tmp):
                 result = ab.find_harness_memory()
-        self.assertEqual(result, hm.resolve())
+        self.assertTrue(hm.is_file())
+        self.assertIsNone(result)
 
     def test_absent_returns_none(self):
         with mock.patch.dict(os.environ, {"AGENTM_SCRIPTS_DIR": ""}, clear=False):

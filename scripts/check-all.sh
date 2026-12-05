@@ -62,6 +62,7 @@ run "capability naming" python3 scripts/check-capability-naming.py
 run "no-dangling-name" python3 scripts/check-no-dangling-name.py
 run "no-duplicate-diagnosis" python3 scripts/check-no-duplicate-diagnosis.py
 run "no-harness-paths" python3 scripts/check-no-harness-paths.py
+run "no-clone-path"  python3 scripts/check-no-clone-path.py
 run "conventions conformance" python3 scripts/check_conventions_conformance.py
 # AGENTM_INSTALL_PREFIX + MEMORY_ROOT (+ its deprecated alias MEMORY_VAULT_PATH,
 # which every reader falls back to): isolate the suite from this MACHINE's own

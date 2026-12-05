@@ -4,11 +4,11 @@
 
   - the copies: every plugin that looks up agentm ships the same bytes, and no
     other plugin ships one;
-  - the order: AGENTM_HOME, then ~/.local/share/agentm/current, then the
-    recorded clone, then the conventional clone, each case on its own;
+  - the order: AGENTM_HOME, then ~/.local/share/agentm/current, and no
+    clone of any kind (agentm task 211), each case on its own;
   - a wrong AGENTM_HOME is an error, never a fall-through;
   - the CLI's exit codes, which the .sh and .ps1 callers read;
-  - no runtime file under src/ names a clone of agentm outside the helper.
+  - (no shipped file names a clone: scripts/check-no-clone-path.py, task 211.)
 """
 from __future__ import annotations
 
@@ -139,42 +139,32 @@ class TheOrder(_Home):
         _tree(self.home / "Antigravity" / "agentm")
         self.assertEqual(ah.locate(), self.current)
 
-    def test_a_current_that_is_not_a_tree_is_skipped(self):
+    def test_a_current_that_is_not_a_tree_is_none(self):
         self.current.mkdir(parents=True)
-        legacy = _tree(self.home / "Antigravity" / "agentm")
-        self.assertEqual(ah.locate(), legacy)
-
-    def test_the_recorded_clone(self):
-        clone = _tree(self.home / "src" / "agentm")
         _tree(self.home / "Antigravity" / "agentm")
-        self.record(source_clones={"agentm": str(clone)})
-        self.assertEqual(ah.locate(), clone)
-
-    def test_the_recorded_installer_source(self):
-        clone = _tree(self.home / "src" / "agentm")
-        self.record(installer_source=str(clone / "install.sh"))
-        self.assertEqual(ah.locate(), clone)
-
-    def test_the_install_prefix_moves_the_record(self):
-        clone = _tree(self.home / "src" / "agentm")
-        prefix = self.home / "prefix"
-        prefix.mkdir()
-        (prefix / ".agentm-config.json").write_text(
-            json.dumps({"source_clones": {"agentm": str(clone)}}), encoding="utf-8")
-        os.environ["AGENTM_INSTALL_PREFIX"] = str(prefix)
-        self.assertEqual(ah.locate(), clone)
-
-    def test_a_broken_record_is_ignored(self):
-        (self.home / ".claude").mkdir()
-        (self.home / ".claude" / ".agentm-config.json").write_text("{not json", encoding="utf-8")
         self.assertIsNone(ah.locate())
 
-    def test_the_conventional_clone_last(self):
-        legacy = self.home / "Antigravity" / "agentm"
-        legacy.mkdir(parents=True)
-        self.assertEqual(ah.locate(), legacy)
-        self.assertEqual(ah.dirs("harness/skills/memory/scripts"),
-                         [legacy / "harness/skills/memory/scripts"])
+    # Task 211: no clone is ever looked for, recorded or conventional.
+    def test_a_recorded_clone_is_not_used(self):
+        clone = _tree(self.home / "src" / "agentm")
+        self.record(source_clones={"agentm": str(clone)})
+        self.assertIsNone(ah.locate())
+        self.assertEqual(ah.dirs("scripts"), [])
+
+    def test_a_recorded_installer_source_is_not_used(self):
+        clone = _tree(self.home / "src" / "agentm")
+        self.record(installer_source=str(clone / "install.sh"))
+        self.assertIsNone(ah.locate())
+
+    def test_the_conventional_clone_is_not_used(self):
+        _tree(self.home / "Antigravity" / "agentm")
+        self.assertIsNone(ah.locate())
+        self.assertEqual(ah.dirs("harness/skills/memory/scripts"), [])
+
+    def test_the_installed_release_wins_over_a_recorded_clone(self):
+        _tree(self.current)
+        self.record(source_clones={"agentm": str(_tree(self.home / "src" / "agentm"))})
+        self.assertEqual(ah.locate(), self.current)
 
 
 class TheCli(_Home):
@@ -277,7 +267,7 @@ class ThroughAConsumer(_Home):
 
 class TheMinimumVersion(_Home):
     """An installed agentm older than MIN_AGENTM is refused, with the minimum
-    named; equal, newer and unversioned (a clone) trees are used; an absent
+    named; equal, newer and unversioned (a working copy) trees are used; an absent
     agentm stays a quiet skip (crickets task 107, step 7)."""
 
     def release(self, v: "str | None") -> Path:
@@ -334,7 +324,7 @@ class TheMinimumVersion(_Home):
         self.assertEqual(ah.dirs("scripts"), [root / "scripts"])
         self.assertEqual(TheCli.run_cli(self, "version"), (0, self.newer(), ""))
 
-    def test_a_tree_without_version_is_a_clone_and_is_used(self):
+    def test_a_tree_without_version_is_a_working_copy_and_is_used(self):
         root = self.release(None)
         self.assertIsNone(ah.too_old(root))
         self.assertEqual(TheCli.run_cli(self, "version"), (0, "unknown", ""))
@@ -400,24 +390,6 @@ class TheMinimumVersion(_Home):
         r = subprocess.run([sys.executable, str(path), "capability", "x"],
                            capture_output=True, text=True, env=env, timeout=60)
         self.assertNotEqual(r.returncode, 5, r.stderr)
-
-
-class NoClonePathOutsideTheHelper(unittest.TestCase):
-    """`git grep` for the conventional clone finds only the helper's marked
-    fallback among the files crickets ships."""
-
-    def test_only_the_helper_names_the_clone(self):
-        r = subprocess.run(
-            ["git", "grep", "-l", "-E",
-             r"Antigravity[/\\\"', ]+agentm|\"Antigravity\", *\"agentm\"|\.\./agentm/scripts",
-             "--", "src", "bootstrap.sh"],
-            cwd=ROOT, capture_output=True, text=True)
-        if r.returncode not in (0, 1):
-            self.skipTest(f"git grep unavailable: {r.stderr.strip()}")
-        hits = [h for h in r.stdout.split() if not h.endswith(".md")
-                and not h.endswith("group.yaml")
-                and not h.endswith("scripts/agentm_home.py")]
-        self.assertEqual(hits, [], "a runtime file names a clone of agentm; use agentm_home.py")
 
 
 if __name__ == "__main__":

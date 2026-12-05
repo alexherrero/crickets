@@ -94,5 +94,8 @@ standalone: true
 # finds check-no-pii.sh in the installed privacy plugin (Claude Code's recorded
 # install path, then Antigravity's copy), never in a crickets clone, and blocks
 # the push with the fix named when it finds none.
-version: 1.0.2
+# 1.0.3 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
+# ~/.local/share/agentm/current, and nothing else: the recorded-clone and
+# conventional-clone rungs are gone (agentm task 211).
+version: 1.0.3
 capabilities: [pii, privacy]

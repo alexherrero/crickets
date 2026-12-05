@@ -81,14 +81,16 @@ class TestFindRepoRegistryDiscovery(unittest.TestCase):
             result = ab.find_repo_registry()
         self.assertEqual(result, registry.resolve())
 
-    def test_found_via_conventional_clone(self):
+    def test_the_conventional_clone_is_not_used(self):
+        # agentm task 211: the conventional clone is never looked for.
         clone_scripts = self.tmp / "Antigravity" / "agentm" / "scripts"
         registry = _make_stub_registry(clone_scripts / "repo_registry.py", _STUB_LIST_OK)
         with mock.patch.dict(os.environ, {"AGENTM_SCRIPTS_DIR": ""}, clear=False):
             os.environ.pop("AGENTM_SCRIPTS_DIR", None)
             with mock.patch.object(ab.Path, "home", return_value=self.tmp):
                 result = ab.find_repo_registry()
-        self.assertEqual(result, registry.resolve())
+        self.assertTrue(registry.is_file())
+        self.assertIsNone(result)
 
     def test_absent_returns_none(self):
         with mock.patch.dict(os.environ, {"AGENTM_SCRIPTS_DIR": ""}, clear=False):

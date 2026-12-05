@@ -42,7 +42,7 @@ if ($env:CRICKETS_REPO_ROOT) { $roots += $env:CRICKETS_REPO_ROOT }
 $top = (git rev-parse --show-toplevel 2>$null)
 $common = (git rev-parse --path-format=absolute --git-common-dir 2>$null)
 foreach ($r in @($top, $(if ($common) { Split-Path -Parent $common }))) {
-    if ($r) { $roots += $r; $roots += (Join-Path (Split-Path -Parent $r) 'crickets') }
+    if ($r) { $roots += $r }
 }
 foreach ($r in $roots) {
     $candidate = Join-Path $r $rel
