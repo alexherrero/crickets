@@ -829,5 +829,8 @@ standalone: true
 # clone, the last two until agentm task 211 (crickets task 107). An installed agentm
 # older than 10.12.0 (agentm_home.MIN_AGENTM) is refused, with the minimum named.
 # agentm_bridge.py exits 5 on every verb when that happens.
-version: 2.3.4
+# 2.3.5 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
+# ~/.local/share/agentm/current, and nothing else: the recorded-clone and
+# conventional-clone rungs are gone (agentm task 211).
+version: 2.3.5
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]

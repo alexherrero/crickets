@@ -29,6 +29,7 @@ stdlib only -- no pytest.
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -314,21 +315,15 @@ class NoConflictWithCoauthorGuardTests(unittest.TestCase):
 class RulePackResolutionTests(unittest.TestCase):
     """The vocabulary half of this gate must actually run outside crickets.
 
-    Regression for a silent no-op: the resolver used `git rev-parse
-    --show-toplevel` and looked only at `<that>/src/wiki/...`. The rule pack
-    lives in crickets, but the hook is installed per-repo, so two very common
-    layouts never found it and skipped the vocabulary check on every commit:
-
-      1. a SIBLING repo (agentm) — no src/wiki/ under its own root, ever;
-      2. any git WORKTREE — show-toplevel gives the worktree path, whose
-         `../crickets` is a worktrees-dir sibling that does not exist.
-
-    Both reported "skipping the slop-vocabulary check" and exited 0, which
-    reads identically to a clean subject. These tests build real git repos on
-    disk (a fake crickets carrying a minimal rule pack, a sibling repo beside
-    it, and a worktree of that sibling) and assert the gate REJECTS a
-    known-slop subject from each — i.e. that it resolved the pack rather than
-    skipping. The crickets-absent case must still skip and exit 0.
+    Regression for a silent no-op: the resolver once looked only at
+    `<toplevel>/src/wiki/...`, so a commit in another repo or in a worktree
+    skipped the vocabulary check, which reads identically to a clean subject.
+    Since agentm task 211 the clones are for development only: outside a
+    crickets checkout the pack comes from the INSTALLED wiki plugin, never from
+    a sibling `../crickets`. These tests build real git repos and a scratch
+    HOME (a fake crickets checkout, a fake installed wiki plugin, another repo
+    and a worktree) and assert the gate REJECTS a known-slop subject where it
+    should resolve the pack. With nothing installed it must skip and exit 0.
     """
 
     SLOP_SUBJECT = "fix(x): this plugin stands as a testament to good design"
@@ -359,6 +354,8 @@ class RulePackResolutionTests(unittest.TestCase):
         shutil.copytree(real_scripts, dest / "scripts")
         shutil.copytree(real_style, dest / "style")
         self._git_init(self.crickets)
+        self.home = self.root / "home"
+        self.home.mkdir()
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -372,50 +369,82 @@ class RulePackResolutionTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(path), *args], check=True,
                            capture_output=True, env=env)
 
+    def _env(self):
+        # A scratch HOME, so the wiki plugin installed on this machine never counts.
+        env = {k: v for k, v in os.environ.items() if k != "CRICKETS_REPO_ROOT"}
+        env["HOME"] = env["USERPROFILE"] = str(self.home)
+        return env
+
     def _run_from(self, cwd: Path):
         return subprocess.run(
             [sys.executable, str(_HOOK_PY), str(self.msg)],
-            cwd=str(cwd), capture_output=True, text=True,
-            env={k: v for k, v in os.environ.items() if k != "CRICKETS_REPO_ROOT"},
+            cwd=str(cwd), capture_output=True, text=True, env=self._env(),
         )
+
+    def _install_wiki(self):
+        """A fake installed wiki plugin, recorded the way Claude Code records it."""
+        install = self.home / ".claude" / "plugins" / "cache" / "crickets" / "wiki" / "9.9.9"
+        shutil.copytree(self.crickets / "src" / "wiki" / "skills", install / "skills")
+        (self.home / ".claude" / "plugins" / "installed_plugins.json").write_text(
+            json.dumps({"version": 2, "plugins": {"wiki@crickets": [
+                {"scope": "user", "installPath": str(install), "version": "9.9.9"}]}}),
+            encoding="utf-8")
 
     def test_rejects_from_inside_crickets_itself(self):
         result = self._run_from(self.crickets)
         self.assertEqual(result.returncode, 1, result.stderr)
 
-    def test_rejects_from_a_sibling_repo(self):
-        """The agentm case — pack is beside the repo, not inside it."""
-        sibling = self.root / "agentm"
-        self._git_init(sibling)
-        result = self._run_from(sibling)
-        self.assertEqual(
-            result.returncode, 1,
-            "a sibling repo must resolve crickets beside it; instead:\n"
-            + result.stderr,
-        )
+    def test_another_repo_uses_the_installed_wiki_plugin(self):
+        """The agentm case: the pack comes from the installed plugin."""
+        other = self.root / "agentm"
+        self._git_init(other)
+        self._install_wiki()
+        result = self._run_from(other)
+        self.assertEqual(result.returncode, 1,
+                         "another repo must resolve the installed wiki plugin; instead:\n"
+                         + result.stderr)
 
-    def test_rejects_from_a_worktree_of_a_sibling_repo(self):
-        """The worktree case — `../crickets` from the WORKTREE does not exist,
-        so the pack is only reachable via the main checkout."""
-        sibling = self.root / "agentm"
-        self._git_init(sibling)
-        (sibling / "f.txt").write_text("x\n", encoding="utf-8")
+    def test_a_sibling_crickets_checkout_is_not_used(self):
+        """agentm task 211: `../crickets` beside another repo is never read."""
+        other = self.root / "agentm"
+        self._git_init(other)
+        result = self._run_from(other)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("skipping the slop-vocabulary check", result.stderr)
+
+    def test_rejects_from_a_worktree_of_crickets(self):
+        """A crickets worktree: the pack is reached through the main checkout."""
+        (self.crickets / "f.txt").write_text("x\n", encoding="utf-8")
         env = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
-        subprocess.run(["git", "-C", str(sibling), "add", "-A"], check=True,
+        subprocess.run(["git", "-C", str(self.crickets), "add", "f.txt"], check=True,
                        capture_output=True, env=env)
-        subprocess.run(["git", "-C", str(sibling), "commit", "-qm", "seed",
+        subprocess.run(["git", "-C", str(self.crickets), "commit", "-qm", "seed",
                         "--no-verify"], check=True, capture_output=True, env=env)
-        wt = sibling / ".claude" / "worktrees" / "slug"
-        subprocess.run(["git", "-C", str(sibling), "worktree", "add", "-q",
+        wt = self.root / "wt"
+        subprocess.run(["git", "-C", str(self.crickets), "worktree", "add", "-q",
                         str(wt), "-b", "probe"], check=True, capture_output=True, env=env)
-        self.assertFalse((wt.parent / "crickets").exists(),
-                         "precondition: ../crickets from the worktree must NOT exist")
+        self.assertFalse((wt / "src" / "wiki").exists(),
+                         "precondition: the pack is untracked, so the worktree lacks it")
         result = self._run_from(wt)
-        self.assertEqual(
-            result.returncode, 1,
-            "a worktree must resolve crickets beside its MAIN checkout; instead:\n"
-            + result.stderr,
-        )
+        self.assertEqual(result.returncode, 1,
+                         "a crickets worktree must resolve its main checkout; instead:\n"
+                         + result.stderr)
+
+    def test_a_worktree_of_another_repo_uses_the_installed_plugin(self):
+        other = self.root / "agentm"
+        self._git_init(other)
+        (other / "f.txt").write_text("x\n", encoding="utf-8")
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+        subprocess.run(["git", "-C", str(other), "add", "-A"], check=True,
+                       capture_output=True, env=env)
+        subprocess.run(["git", "-C", str(other), "commit", "-qm", "seed",
+                        "--no-verify"], check=True, capture_output=True, env=env)
+        wt = other / ".claude" / "worktrees" / "slug"
+        subprocess.run(["git", "-C", str(other), "worktree", "add", "-q",
+                        str(wt), "-b", "probe"], check=True, capture_output=True, env=env)
+        self._install_wiki()
+        result = self._run_from(wt)
+        self.assertEqual(result.returncode, 1, result.stderr)
 
     def test_skips_cleanly_when_no_crickets_anywhere(self):
         """The genuine standalone case keeps the graceful-skip: exit 0."""
@@ -432,7 +461,7 @@ class RulePackResolutionTests(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, str(_HOOK_PY), str(self.msg)],
             cwd=str(lonely), capture_output=True, text=True,
-            env={**os.environ, "CRICKETS_REPO_ROOT": str(self.crickets)},
+            env={**self._env(), "CRICKETS_REPO_ROOT": str(self.crickets)},
         )
         self.assertEqual(result.returncode, 1, result.stderr)
 
@@ -479,14 +508,16 @@ class InstalledCopyPrefersTheCheckoutTests(unittest.TestCase):
         self.assertIn("checkout gate", out)
         self.assertNotIn("stale copy", out)
 
-    def test_a_sibling_crickets_checkout_is_found_from_another_repo(self):
+    def test_a_sibling_crickets_checkout_is_not_used_from_another_repo(self):
+        # agentm task 211: the clones are for development; ../crickets is never read.
         with tempfile.TemporaryDirectory() as tmp:
             sibling = Path(tmp) / "crickets" / "src" / "developer-safety" / "hooks" / "commit-msg-gate"
             sibling.mkdir(parents=True)
             (sibling / "commit_msg_gate.py").write_text("print('sibling gate')\n", encoding="utf-8")
             repo = self._repo(Path(tmp) / "agentm")
             out = self._run(self._install(Path(tmp) / "installed"), repo).stdout
-        self.assertIn("sibling gate", out)
+        self.assertNotIn("sibling gate", out)
+        self.assertIn("stale copy", out)
 
     def test_outside_any_repo_the_installed_copy_runs(self):
         # No $CRICKETS_REPO_ROOT and git rev-parse fails: the root list is empty,

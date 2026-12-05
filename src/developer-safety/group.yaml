@@ -146,4 +146,7 @@ capabilities: [recoverability]
 # 0.7.4 = Antigravity: hook adapter supports read_file alongside view_file and maps Path/AbsolutePath to file_path.
 # 0.7.5 = Antigravity: the hook adapter maps the write and edit tools, and delivers
 # what a PostToolUse hook says to the next model call.
-version: 0.7.5
+# 0.7.6 = the commit-message gate no longer reads a sibling ../crickets checkout:
+# inside a crickets checkout it uses that checkout's rule pack, elsewhere the
+# installed wiki plugin's (agentm task 211).
+version: 0.7.6

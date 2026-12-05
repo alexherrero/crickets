@@ -69,6 +69,11 @@ jobs:
         # and desk/, and a plugin asks agentm for them. The gate's EXEMPT list
         # names the files the in-flight landings still clear; it only shrinks.
         run: python3 scripts/check-no-harness-paths.py
+      - name: No shipped file names a development clone (check-no-clone-path)
+        # agentm task 211: everything runs from installed releases, so a file
+        # under src/ or bootstrap.sh that names a clone, crickets-live,
+        # source_clones or installer_source fails. Blocking.
+        run: python3 scripts/check-no-clone-path.py
       - name: Conventions Phase-2 conformance gate (check_conventions_conformance)
         # PLAN-wave-c-design-and-conventions task 6 — a plugin marking
         # <!-- consults-conventions-domain: X --> in a command/skill must
