@@ -53,7 +53,7 @@ class TheCopies(unittest.TestCase):
 
 
 class _Env(unittest.TestCase):
-    """An isolated HOME, so the conventional ~/Antigravity/agentm clone is not found."""
+    """An isolated HOME, so no installed agentm release is found."""
 
     def setUp(self):
         self.home = Path(tempfile.mkdtemp())
@@ -195,18 +195,28 @@ class TheCli(_Env):
 
 
 def _real_seam() -> "Path | None":
-    seam = Path.home() / "Antigravity" / "agentm" / "scripts" / "process_seam.py"
-    if not seam.is_file():
-        return None
-    r = subprocess.run([sys.executable, str(seam), "project-path", "--help"],
-                       capture_output=True, text=True)
-    return seam.parent if r.returncode == 0 else None
+    """agentm's scripts folder, where its process_seam.py has `project-path`.
+
+    Looked for the way the runtime looks for agentm, never in a clone:
+    $AGENTM_SCRIPTS_DIR, then $AGENTM_HOME, then the installed release."""
+    dirs = [os.environ.get("AGENTM_SCRIPTS_DIR", "").strip()]
+    home = os.environ.get("AGENTM_HOME", "").strip()
+    dirs.append(str(Path(home) / "scripts") if home else "")
+    dirs.append(str(Path.home() / ".local" / "share" / "agentm" / "current" / "scripts"))
+    for d in filter(None, dirs):
+        seam = Path(d) / "process_seam.py"
+        if not seam.is_file():
+            continue
+        r = subprocess.run([sys.executable, str(seam), "project-path", "--help"],
+                           capture_output=True, text=True)
+        return seam.parent if r.returncode == 0 else None
+    return None
 
 
 REAL = _real_seam()
 
 
-@unittest.skipIf(REAL is None, "no agentm checkout with process_seam.py project-path")
+@unittest.skipIf(REAL is None, "no agentm with process_seam.py project-path")
 class TheRealAgentm(unittest.TestCase):
     """The deployed agentm answers from a scratch vault, and writes nothing."""
 
