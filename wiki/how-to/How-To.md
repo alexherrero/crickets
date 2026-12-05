@@ -19,6 +19,7 @@ Task-focused recipes for the crickets plugins. For field-level detail like plugi
 | [Add a plugin](Add-A-Plugin) | Scaffold a new plugin, then build it. |
 | [Add a skill](Add-A-Skill) | Add a skill to a plugin. |
 | [Modify a plugin](Modify-A-Plugin) | Change a plugin and regenerate it. |
+| [Try a change and release it](Develop-And-Release) | Take a change through a candidate on `rc` to a release on `stable`. |
 | [Plugin anatomy](Plugin-Anatomy) | How a crickets plugin is laid out. |
 
 ## Develop efficiently

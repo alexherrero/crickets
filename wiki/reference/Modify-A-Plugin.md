@@ -61,6 +61,7 @@ crickets is a source of truth (`src/<group>/`) plus a generator that emits commi
 
 ## See also
 
-- [Install crickets plugins](Install-Crickets-Plugins) — the three install modes.
+- [Install crickets plugins](Install-Crickets-Plugins) — installing from a release, updating and going back.
+- [Try a change and release it](Develop-And-Release) — from the PR to a candidate and the release.
 - [Manifest-Schema](Manifest-Schema) — primitive frontmatter + `group.yaml`.
 - [The source-of-truth + generator model](crickets-build-system#overview) — how crickets generates native plugins from one `src/`.

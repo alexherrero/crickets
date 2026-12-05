@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Docs: how to try a change and release it.** A new how-to, *Try a change and release it*, follows a crickets change from a dev session through a candidate on `rc` to the release on `stable`, with the rollback. *Install crickets plugins* loses its note that `stable` still cloned crickets, which v9.0.0 fixed (agentm task 211, close-out).
+
 ## [v9.0.0] — 2026-12-05 — Major: install from stable, with no clone
 
 Paired with [agentm v10.12.0](https://github.com/alexherrero/agentm/releases/tag/v10.12.0), which ships first. crickets installs from the `stable` branch and nothing it runs looks for a clone: every plugin finds agentm through `AGENTM_HOME`, then agentm's installed release, and a new blocking gate, `check-no-clone-path`, keeps it that way (agentm task 211). Token spend is counted once and every served model has a price, the cross-model reviewer answers from the review material, and a `PostToolUse` hook's output reaches the model on Antigravity. Major because the clone lookups are gone: a machine that ran crickets against an agentm clone needs agentm 10.12.0 or later installed from a release.
