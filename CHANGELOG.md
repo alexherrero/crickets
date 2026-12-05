@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v9.0.0] — 2026-12-05 — Major: install from stable, with no clone
+
+Paired with [agentm v10.12.0](https://github.com/alexherrero/agentm/releases/tag/v10.12.0), which ships first. crickets installs from the `stable` branch and nothing it runs looks for a clone: every plugin finds agentm through `AGENTM_HOME`, then agentm's installed release, and a new blocking gate, `check-no-clone-path`, keeps it that way (agentm task 211). Token spend is counted once and every served model has a price, the cross-model reviewer answers from the review material, and a `PostToolUse` hook's output reaches the model on Antigravity. Major because the clone lookups are gone: a machine that ran crickets against an agentm clone needs agentm 10.12.0 or later installed from a release.
+
 ### Removed
 
 - **No plugin looks for a clone of agentm or crickets** (agentm task 211; `code-review` 2.3.4, `conventions` 1.0.4, `design` 2.0.4, `developer-safety` 0.7.6, `development-lifecycle` 2.3.5, `diagnostics` 0.1.11, `github-projects` 0.6.5, `obsidian-vault` 0.4.4, `privacy` 1.0.3, `research` 0.3.2, `tokens` 0.10.4, `wiki` 1.0.3). `agentm_home.py` finds agentm through `AGENTM_HOME`, then `~/.local/share/agentm/current`, and nothing else; the clone recorded in agentm's install state and `~/Antigravity/agentm` are no longer tried. Outside a crickets checkout, the commit-message gate reads the slop rule pack from the installed wiki plugin instead of a sibling `../crickets` checkout. To run against a working copy of agentm, name it in `AGENTM_HOME`.
