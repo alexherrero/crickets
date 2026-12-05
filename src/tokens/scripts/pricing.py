@@ -12,6 +12,10 @@ The Claude 5.x rows (opus-5-5, sonnet-5-5, haiku-5-5, fable-5-2) were added
 Haiku 5.5's cache-read rate isn't stated there: it uses the reference's
 general 0.1× input, and its prices hold for prompts up to 100K tokens.
 The older rows stay so token-audit can price old transcripts.
+claude-opus-5 ($5/$25, cache reads $0.50) and claude-fable-5-1 ($10/$50,
+cache reads $0.25) were added 2026-12-04 from the same reference's
+current-models table and model notes; both are still served, and agentm's
+rollup listed them as unpriced. Cache writes 1.25x input, as above.
 claude-sonnet-5 is $2/$10 input/output, cache writes $2.50 and cache reads
 $0.20: the same reference (cached 2026-11-03) states these as its current
 rates, so the earlier note that a $3/$15 rate would follow on 2026-09-01 is
@@ -65,6 +69,18 @@ PRICING: dict[str, ModelPricing] = {
         output_per_mtok=10.00,
         cache_write_per_mtok=2.50,
         cache_read_per_mtok=0.20,
+    ),
+    "claude-opus-5": ModelPricing(
+        input_per_mtok=5.00,
+        output_per_mtok=25.00,
+        cache_write_per_mtok=6.25,
+        cache_read_per_mtok=0.50,
+    ),
+    "claude-fable-5-1": ModelPricing(
+        input_per_mtok=10.00,
+        output_per_mtok=50.00,
+        cache_write_per_mtok=12.50,
+        cache_read_per_mtok=0.25,
     ),
     "claude-opus-5-5": ModelPricing(
         input_per_mtok=4.00,

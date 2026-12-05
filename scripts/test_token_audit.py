@@ -71,6 +71,19 @@ class TestCostUsd(unittest.TestCase):
         self.assertGreater(c, 0.0)
         self.assertAlmostEqual(c, 12.00, places=6)
 
+    def test_opus_5_priced_with_its_own_rates(self):
+        # agentm's rollup listed claude-opus-5 as unpriced (2026-12-04): $5/$25,
+        # cache writes $6.25, cache reads $0.50 per MTok.
+        u = self._usage(it=1_000_000, cw=1_000_000, cr=1_000_000, ot=1_000_000)
+        self.assertAlmostEqual(pricing.cost_usd_or_none(u, "claude-opus-5"), 36.75, places=6)
+        self.assertNotEqual(pricing.lookup_pricing("claude-opus-5"), pricing.lookup_pricing("claude-opus-5-5"))
+
+    def test_fable_5_1_priced_with_its_own_cache_read_rate(self):
+        # $10/$50, cache writes $12.50, cache reads $0.25 (a quarter of Fable 5's $1).
+        u = self._usage(it=1_000_000, cw=1_000_000, cr=1_000_000, ot=1_000_000)
+        self.assertAlmostEqual(pricing.cost_usd_or_none(u, "claude-fable-5-1"), 72.75, places=6)
+        self.assertAlmostEqual(pricing.cost_usd(self._usage(cr=1_000_000), "claude-fable-5"), 1.00, places=6)
+
     def test_opus_output_only(self):
         c = pricing.cost_usd(self._usage(ot=1_000_000), "claude-opus-4-8")
         self.assertAlmostEqual(c, 25.00, places=6)
