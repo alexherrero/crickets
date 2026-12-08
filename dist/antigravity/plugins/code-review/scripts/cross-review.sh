@@ -35,6 +35,15 @@
 #       never called
 #   2 — no review material on stdin, or agy ran but violated the output
 #       contract twice — caller decides
+#   3 — a reviewer CLI is signed out. Stdout is one
+#       "CROSS-REVIEW-NEEDS-LOGIN: ..." line naming the CLI and the command
+#       that signs it back in. The caller stops and asks the operator to sign
+#       in, then runs the review again; it does not fall back. Only the
+#       operator can sign in, and a fallback hides that they need to: on
+#       2026-11-26 an Antigravity /work run met agy's sign-in timing out and
+#       the claude CLI saying "Not logged in", took the same-model fallback on
+#       every pass, and the operator learnt of it only by reading the
+#       transcript.
 #
 # On Antigravity the host model is Gemini, so the cross-model reviewer is
 # Claude, tried in this order:
@@ -275,6 +284,39 @@ call_agy() {
       < /dev/null 2>"$agy_stderr" )
 }
 
+# What a signed-out CLI says. agy 1.5, in print mode with no session: it
+# starts a browser sign-in, prints "Waiting for authentication (timeout
+# 60s)...", and after 60s "Error: authentication timed out." and "error:
+# authentication failed or timed out", then exits 1 with nothing on stdout
+# (seen 2026-11-26 and 2026-12-08). The claude CLI: "Not logged in · Please
+# run /login", or "Failed to authenticate: OAuth session expired and could
+# not be refreshed", or "Invalid API key" -- the same phrases agentm's
+# claude_login.py reads, whole phrases only. Both are read only from a call
+# that gave no review, so an answer that quotes them cannot trip them.
+AGY_SIGNED_OUT='waiting for authentication|authentication timed out|authentication failed or timed out'
+CLAUDE_SIGNED_OUT='failed to authenticate|oauth (session|token)[^.]*(expired|revoked|invalid)|not logged in|invalid api key|please run /login'
+AGY_SIGN_IN="run \`agy\` in a terminal and finish the sign-in it opens"
+CLAUDE_SIGN_IN="run \`claude\` in a terminal, then /login"
+
+# claude_signed_out -- true when `claude auth status` says loggedIn is false.
+# No model call. A CLI that is missing or prints no such field is not called
+# signed out: that is for the review call itself to find.
+claude_signed_out() {
+  command -v claude >/dev/null 2>&1 || return 1
+  claude auth status 2>/dev/null </dev/null | grep -qE '"loggedIn"[[:space:]]*:[[:space:]]*false'
+}
+
+# needs_login <who> <how> [<stderr line>...] -- the way this script stops for
+# a sign-in. One "CROSS-REVIEW-NEEDS-LOGIN: <who> signed out: <how>, then
+# run the review again" line on stdout, the rest on stderr, exit 3.
+needs_login() {
+  local who="$1" how="$2"
+  shift 2
+  echo "CROSS-REVIEW-NEEDS-LOGIN: ${who} signed out: ${how}, then run the review again"
+  (( $# )) && printf '%s\n' "$@" >&2
+  exit 3
+}
+
 # degrade <exit-code> <reason> [<stderr line>...] -- the one way this script
 # gives up on a cross-model review. The marker is the only line it prints on
 # stdout; the remaining arguments go to stderr, one per line, verbatim.
@@ -320,6 +362,10 @@ ask_agy() {
     when="exit $rc after ${elapsed}s, before its ${PRINT_TIMEOUT_SECS}s print timeout"
   fi
 
+  if { [[ -z "$output" ]] || (( rc != 0 )); } && grep -qiE "$AGY_SIGNED_OUT" "$agy_stderr"; then
+    needs_login "agy is" "$AGY_SIGN_IN" \
+      "cross-review: agy${label} is not signed in (exit $rc after ${elapsed}s)" ${said:+"$said"}
+  fi
   if [[ -n "$rejected" ]] && { [[ -z "$output" ]] || (( rc != 0 )); }; then
     listing=$(sed -n '/^Available models:/,$p' "$agy_stderr")
     degrade 1 "agy does not serve model '${MODEL}' (see agy models; CROSS_REVIEW_MODEL names another)" \
@@ -396,6 +442,12 @@ ask_claude() {
   if [[ -n "$claude_timed_out" ]]; then
     degrade 1 "the claude CLI ran out of its ${PRINT_TIMEOUT_SECS}s timeout${label} after ${agy_reason}" \
       "cross-review: claude -p --model ${CLAUDE_MODEL}${label} was stopped after ${elapsed}s" ${said:+"$said"}
+  fi
+  if { (( rc != 0 )) || [[ -z "$output" ]]; } \
+     && printf '%s\n%s\n' "$(cat "$claude_stderr" 2>/dev/null)" "$output" | grep -qiE "$CLAUDE_SIGNED_OUT"; then
+    needs_login "the claude CLI is" "$CLAUDE_SIGN_IN" \
+      "cross-review: claude -p --model ${CLAUDE_MODEL}${label} is not signed in (exit $rc after ${elapsed}s)" \
+      ${said:+"$said"} ${output:+"$output"}
   fi
   if (( rc != 0 )) || [[ -z "$output" ]]; then
     degrade 1 "the claude CLI gave no review${label} (exit $rc after ${elapsed}s) after ${agy_reason}" \
@@ -478,6 +530,13 @@ main() {
   local first rc
   first=$(review_agy)
   rc=$?
+  # agy signed out: stop rather than review through the claude CLI alone, so
+  # the operator hears about it. Name the claude CLI too when it is signed out
+  # as well, so one stop covers both sign-ins.
+  if (( rc == 3 )) && claude_signed_out; then
+    needs_login "agy and the claude CLI are" "${AGY_SIGN_IN}; ${CLAUDE_SIGN_IN}" \
+      "cross-review: \`claude auth status\` says loggedIn: false"
+  fi
   if (( rc != 1 )); then
     printf '%s\n' "$first"
     exit "$rc"

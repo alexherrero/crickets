@@ -147,7 +147,13 @@ description: Standalone adversarial code review of any diff or PR — the advers
 # 2.3.4 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
-version: 2.3.4
+# 2.4.0 = a signed-out agy or claude CLI stops the review instead of falling
+# back: cross-review.sh exits 3 with one "CROSS-REVIEW-NEEDS-LOGIN: <CLI>
+# signed out: <how to sign in>, then run the review again" line, and
+# adversarial-reviewer-cross (0.4.0) relays it as a question for the
+# operator. On Antigravity a signed-out agy stops the run before the claude
+# CLI, naming the CLI too when `claude auth status` says it is signed out.
+version: 2.4.0
 category: Coding
 requires: []
 standalone: true
