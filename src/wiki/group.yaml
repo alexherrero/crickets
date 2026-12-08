@@ -240,7 +240,10 @@ standalone: true
 # 1.0.3 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
-version: 1.0.3
+# 1.1.0 = the documenter (0.3.0) stops before preview and asks the operator to
+# sign agy in when prose_pass.py prints PROSE-PASS-NEEDS-LOGIN (design 2.1.0),
+# then runs the pass again; no Claude-only fallback for a sign-out.
+version: 1.1.0
 capabilities: [wiki-maintenance, wiki]
 renamed_from: [wiki-maintenance]
 enhances:

@@ -1,9 +1,9 @@
 ---
 name: documenter
-description: Structural maintainer of the wiki/ documentation tree, dispatched by wiki-author on request or wiki-watch on a schedule. Creates, updates, and prunes pages so they reflect what the codebase actually does; preserves human edits; never touches code. The write-executor behind the wiki-author skill and the wiki-watch cycle; hard-scoped to wiki/** (+ Home.md / _Sidebar.md / project.json). Enforces the Diátaxis single-mode rule per page. Runs the two-step cross-model prose pass (Gemini simplifies with the operator's voice pack inlined verbatim; Claude fact-checks and applies) on every drafted page before preview, with an announced Claude-only fallback.
+description: Structural maintainer of the wiki/ documentation tree, dispatched by wiki-author on request or wiki-watch on a schedule. Creates, updates, and prunes pages so they reflect what the codebase actually does; preserves human edits; never touches code. The write-executor behind the wiki-author skill and the wiki-watch cycle; hard-scoped to wiki/** (+ Home.md / _Sidebar.md / project.json). Enforces the Diátaxis single-mode rule per page. Runs the two-step cross-model prose pass (Gemini simplifies with the operator's voice pack inlined verbatim; Claude fact-checks and applies) on every drafted page before preview, with an announced Claude-only fallback; a signed-out agy stops it to ask the operator to sign in.
 kind: agent
 supported_hosts: [claude-code, antigravity]
-version: 0.2.1
+version: 0.3.0
 ---
 
 # Sub-agent: documenter
@@ -209,7 +209,9 @@ Each prints an absolute path and exits 0. Never step up out of the plugin root t
    The structural contract rides the primitive: frontmatter, headings, and table structures stay byte-identical (mechanically validated, one retry).
 5. **Verify — Step 2 of the `prose-pass` skill.** Every fact-guard held, technical claims spot-checked against the code, operator-authored lines restored verbatim (content the *Respect human edits* guardrail already marks as not-yours), banned-vocabulary scan (`wiki-author`'s `style/voice-rules.json`). What survives the verify step becomes the draft that goes to preview.
 
-**Fallback (graceful AND announced — never silent, never blocking):** on exit 1 (agy missing/unauthenticated, or the voice pack unreachable) or exit 2 (output contract violated twice), the script prints a `PROSE-PASS-DEGRADED: ...` line on stdout. Then: (a) **announce** — relay that marker line verbatim in your report and state plainly that the cross-model pass is unavailable and why; (b) **fall back** — run the Claude-only conformance path instead, per the `prose-pass` skill's own fallback section: read the voice kernel + overlay yourself, hold the fact-guard list in front of you, make one simplification pass (improve existing sentences, never regenerate, structure untouched), and scan against the banned-vocabulary rule pack; (c) **continue** — the fallback never blocks authoring. This mirrors how cross-review.sh's callers fall back to the in-process reviewer.
+**Signed out — stop and ask, never fall back:** on exit 3 the script prints one `PROSE-PASS-NEEDS-LOGIN: agy is signed out: ...` line on stdout. Only the operator can sign `agy` in, and a Claude-only pass would hide that they need to. So **stop** before preview: relay that line verbatim and ask the operator to sign in, keep the temp draft, guard list and overlay path, and write nothing under `wiki/**`. When they say the sign-in is done, run step 4 again with the same inputs. This is the one prose-pass outcome that blocks authoring, the same way `cross-review.sh`'s `CROSS-REVIEW-NEEDS-LOGIN` stops a review.
+
+**Fallback (graceful AND announced — never silent, never blocking):** on exit 1 (agy missing or failing, or the voice pack unreachable) or exit 2 (output contract violated twice), the script prints a `PROSE-PASS-DEGRADED: ...` line on stdout. Then: (a) **announce** — relay that marker line verbatim in your report and state plainly that the cross-model pass is unavailable and why; (b) **fall back** — run the Claude-only conformance path instead, per the `prose-pass` skill's own fallback section: read the voice kernel + overlay yourself, hold the fact-guard list in front of you, make one simplification pass (improve existing sentences, never regenerate, structure untouched), and scan against the banned-vocabulary rule pack; (c) **continue** — the fallback never blocks authoring. This mirrors how cross-review.sh's callers fall back to the in-process reviewer.
 
 ## Guardrails
 

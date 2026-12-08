@@ -84,11 +84,16 @@ Options:
 
 Exit codes (cross-review.sh parity):
   0 — revised document produced; structural contract holds
-  1 — agy missing/unauthenticated, agy failing (a model it no longer serves
-      lands here, its reason on stderr), or the voice pack unresolvable —
-      caller should fall back to a Claude-only prose pass
+  1 — agy missing, agy failing (a model it no longer serves lands here, its
+      reason on stderr), or the voice pack unresolvable — caller should fall
+      back to a Claude-only prose pass
   2 — usage error, or agy ran but violated the structural contract twice —
       caller decides
+  3 — agy is signed out. Stdout is one "PROSE-PASS-NEEDS-LOGIN: ..." line
+      saying how to sign it back in. The caller stops and asks the operator
+      to sign in, then runs the pass again; it does not fall back. Only the
+      operator can sign in, and a fallback hides that they need to (the
+      2026-11-26 Antigravity /work run, cross-review.sh's exit 3).
 
 The structural contract (validated deterministically against the input):
 YAML frontmatter, section headings, table structures (column layout + row
@@ -734,6 +739,45 @@ def _degraded(reason: str, diag: str) -> None:
     print(f"prose-pass: {diag}", file=sys.stderr)
 
 
+# What a signed-out agy says. agy 1.5, in print mode with no session: it starts
+# a browser sign-in, prints "Waiting for authentication (timeout 60s)...", and
+# after 60s "Error: authentication timed out." and "error: authentication
+# failed or timed out", then exits 1 with nothing on stdout (seen 2026-11-26
+# and 2026-12-08). The same phrases cross-review.sh's AGY_SIGNED_OUT reads.
+# Not "not logged into Antigravity": agy logs that at startup even on a call
+# that then signs in and answers.
+AGY_SIGNED_OUT = re.compile(
+    r"waiting for authentication|authentication timed out"
+    r"|authentication failed or timed out", re.IGNORECASE)
+NEEDS_LOGIN_LINE = ("PROSE-PASS-NEEDS-LOGIN: agy is signed out: run `agy` in a "
+                    "terminal and finish the sign-in it opens, then run the pass again")
+
+
+class AgySignedOut(Exception):
+    """An agy call failed because agy has no session. Raised from any call
+    site, the sectioned fallback's included, so main() stops the whole pass
+    with exit 3 rather than keeping sections unrevised."""
+
+    def __init__(self, rc: int, stderr: str):
+        super().__init__(rc)
+        self.rc, self.stderr = rc, stderr
+
+
+def _check_signed_out(rc: int, out: str, err: str) -> None:
+    """Raise AgySignedOut when a call that gave no answer says agy is signed
+    out. Only a failed call is read, so a revision that quotes the phrases
+    cannot trip it."""
+    if (rc != 0 or not out.strip()) and AGY_SIGNED_OUT.search(err or ""):
+        raise AgySignedOut(rc, err)
+
+
+def _needs_login(exc: AgySignedOut) -> int:
+    print(NEEDS_LOGIN_LINE)
+    print(f"prose-pass: agy is not signed in (exit {exc.rc}){_agy_said(exc.stderr)}",
+          file=sys.stderr)
+    return 3
+
+
 def _call_agy(agy_cmd: list[str], prompt: str, model: str, timeout: str) -> tuple[int, str, str]:
     # Hard wall-clock backstop: agy's own --print-timeout plus a grace period,
     # so a wedged CLI can never hang the caller indefinitely. `timeout` is
@@ -828,7 +872,8 @@ def _run_sectioned_pass(agy_cmd: list[str], header: str, guards: list[str], voic
     notes: list[str] = []
     for i, section in enumerate(split_sections(original)):
         prompt = assemble_prompt(header, guards, voice_pack, escape_risky_tags(section))
-        rc, out, _ = _call_agy(agy_cmd, prompt, model, timeout)
+        rc, out, err = _call_agy(agy_cmd, prompt, model, timeout)
+        _check_signed_out(rc, out, err)
         if rc != 0 or not out.strip():
             revised_parts.append(section)
             notes.append(f"section {i}: agy call failed (exit {rc}) — kept original")
@@ -910,10 +955,19 @@ def main(argv=None) -> int:
     voice_pack = (kernel_path.read_text(encoding="utf-8").strip()
                   + "\n\n" + overlay_path.read_text(encoding="utf-8").strip())
 
+    try:
+        return _run_agy_pass(agy_cmd, args, guards, voice_pack)
+    except AgySignedOut as exc:
+        return _needs_login(exc)
+
+
+def _run_agy_pass(agy_cmd: list[str], args, guards: list[str], voice_pack: str) -> int:
+    doc_path = Path(args.doc)
     original = doc_path.read_text(encoding="utf-8")
     prompt = assemble_prompt(TASK_HEADER, guards, voice_pack, escape_risky_tags(original))
 
     rc, out, err = _call_agy(agy_cmd, prompt, args.model, args.timeout)
+    _check_signed_out(rc, out, err)
     if rc != 0 or not out.strip():
         _degraded("agy call failed", f"agy exited {rc} with "
                   f"{'empty' if not out.strip() else 'nonzero'} result "
@@ -952,6 +1006,7 @@ def main(argv=None) -> int:
                                      assemble_prompt(TASK_HEADER + nudge, guards, voice_pack,
                                                      escape_risky_tags(original)),
                                      args.model, args.timeout)
+            _check_signed_out(rc, out, err)
             if rc != 0 or not out.strip():
                 _degraded("agy retry failed", f"agy retry exited {rc}{_agy_said(err)}")
                 return 1

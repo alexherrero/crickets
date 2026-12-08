@@ -989,5 +989,114 @@ class AgentmRecallTests(unittest.TestCase):
         self.assertEqual((seen["env"] or {}).get("AGENTM_AGY_RECALL"), "off")
 
 
+# agy 1.5 in print mode with no session (seen 2026-11-26 and 2026-12-08): a
+# browser sign-in that times out after 60s, three stderr lines, exit 1, no
+# stdout. FAKE_AGY_MODE picks which call meets it; the startup notice is the
+# line agy logs even on calls that then sign in and answer.
+_SIGNED_OUT_IMPL = """\
+import os, sys
+from pathlib import Path
+here = Path(__file__).resolve().parent
+counter = here / "calls.count"
+n = int(counter.read_text()) + 1 if counter.exists() else 1
+counter.write_text(str(n))
+mode = os.environ.get("FAKE_AGY_MODE", "")
+prompt = sys.argv[sys.argv.index("-p") + 1]
+doc = prompt.split("=== DOCUMENT ===\\n", 1)[1]
+
+def signed_out():
+    sys.stderr.write("Waiting for authentication (timeout 60s)...\\n"
+                     "Error: authentication timed out.\\n"
+                     "error: authentication failed or timed out\\n")
+    sys.exit(1)
+
+if mode == "always":
+    signed_out()
+if mode == "retry" and n == 2:
+    signed_out()
+if mode == "retry":
+    sys.stdout.write(doc.replace("subjected to decay.",
+                                 "subjected to decay, which is to say that they fade."))
+    sys.exit(0)
+if mode == "sections":
+    if len(doc) > 150:
+        sys.stdout.write(doc[:40])
+        sys.exit(0)
+    signed_out()
+if mode == "startup-notice-then-answer":
+    sys.stderr.write("You are not logged into Antigravity.\\n")
+    sys.stdout.write(doc)
+    sys.exit(0)
+if mode == "startup-notice-then-fail":
+    sys.stderr.write("You are not logged into Antigravity.\\n")
+    sys.exit(1)
+if mode == "phrases-but-answered":
+    sys.stderr.write("Waiting for authentication (timeout 60s)...\\n")
+    sys.stdout.write(doc)
+    sys.exit(0)
+sys.exit(9)
+"""
+
+# The line the documenter and the prose-pass skill stop on, spelled out here
+# rather than read from prose_pass so a changed constant cannot pass itself.
+_NEEDS_LOGIN = ("PROSE-PASS-NEEDS-LOGIN: agy is signed out: run `agy` in a terminal "
+                "and finish the sign-in it opens, then run the pass again\n")
+
+
+class SignedOutAgyTests(unittest.TestCase):
+    """A signed-out agy stops the pass with exit 3 and one
+    PROSE-PASS-NEEDS-LOGIN line, so the caller asks the operator to sign in
+    instead of falling back to a Claude-only pass nobody hears about."""
+
+    def _run(self, mode: str):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        tmp = Path(t.name)
+        _make_vault(tmp)
+        impl = _write_fake_agy(tmp, _SIGNED_OUT_IMPL)
+        r = _run_pass(tmp, "--fact-guard-text", "a truth", fake_impl=impl,
+                      env_extra={"FAKE_AGY_MODE": mode})
+        calls = (tmp / "calls.count").read_text(encoding="utf-8").strip()
+        return r, int(calls)
+
+    def test_a_signed_out_agy_exits_3_with_one_needs_login_line(self):
+        r, calls = self._run("always")
+        self.assertEqual(r.returncode, 3, f"stderr={r.stderr!r}")
+        self.assertEqual(r.stdout, _NEEDS_LOGIN)
+        self.assertIn("agy is not signed in (exit 1)", r.stderr)
+        self.assertIn("Waiting for authentication", r.stderr)
+        self.assertEqual(calls, 1)  # no retry: a second call would wait 60s more
+
+    def test_signed_out_at_the_retry_still_stops(self):
+        r, calls = self._run("retry")
+        self.assertEqual(r.returncode, 3, f"stderr={r.stderr!r}")
+        self.assertEqual(r.stdout, _NEEDS_LOGIN)
+        self.assertEqual(calls, 2)
+
+    def test_signed_out_in_the_sectioned_fallback_stops_the_pass(self):
+        # Without the stop, every section keeps its original text and the
+        # pass "succeeds" with nothing revised.
+        r, calls = self._run("sections")
+        self.assertEqual(r.returncode, 3, f"stderr={r.stderr!r}")
+        self.assertEqual(r.stdout, _NEEDS_LOGIN)
+        self.assertEqual(calls, 2)  # the full call, then the first section
+
+    def test_the_startup_notice_on_a_call_that_answers_is_not_a_sign_out(self):
+        r, _ = self._run("startup-notice-then-answer")
+        self.assertEqual(r.returncode, 0, f"stderr={r.stderr!r}")
+        self.assertEqual(r.stdout, SAMPLE_DOC)
+
+    def test_the_startup_notice_alone_on_a_failed_call_degrades(self):
+        r, _ = self._run("startup-notice-then-fail")
+        self.assertEqual(r.returncode, 1, f"stderr={r.stderr!r}")
+        self.assertTrue(r.stdout.startswith("PROSE-PASS-DEGRADED: agy call failed"), r.stdout)
+        self.assertNotIn("NEEDS-LOGIN", r.stdout)
+
+    def test_sign_in_phrases_on_a_call_that_answered_are_ignored(self):
+        r, _ = self._run("phrases-but-answered")
+        self.assertEqual(r.returncode, 0, f"stderr={r.stderr!r}")
+        self.assertEqual(r.stdout, SAMPLE_DOC)
+
+
 if __name__ == "__main__":
     unittest.main()

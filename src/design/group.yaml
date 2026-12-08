@@ -197,4 +197,10 @@ capabilities: [design-docs, design, architecture]
 # 2.0.4 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
-version: 2.0.4
+# 2.1.0 = a signed-out agy stops the prose pass instead of falling back:
+# prose_pass.py exits 3 with one "PROSE-PASS-NEEDS-LOGIN: agy is signed out:
+# run `agy` in a terminal and finish the sign-in it opens, then run the pass
+# again" line, read from the same sign-in phrases as cross-review.sh
+# (code-review 2.4.0). The prose-pass skill (0.3.0) and /design (1.1.0) stop
+# and ask the operator to sign in rather than run Claude-only.
+version: 2.1.0
