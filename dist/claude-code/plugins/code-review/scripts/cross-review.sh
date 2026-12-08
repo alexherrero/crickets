@@ -314,6 +314,9 @@ needs_login() {
   shift 2
   echo "CROSS-REVIEW-NEEDS-LOGIN: ${who} signed out: ${how}, then run the review again"
   (( $# )) && printf '%s\n' "$@" >&2
+  if [[ "$HOST" == antigravity ]]; then
+    echo "cross-review: hint: if this ran inside Antigravity's terminal sandbox (which blocks network and Keychain), rerun standalone with BypassSandbox: true" >&2
+  fi
   exit 3
 }
 

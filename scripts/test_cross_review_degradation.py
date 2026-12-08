@@ -918,7 +918,27 @@ class SignedOutTests(unittest.TestCase):
         self.assertIn("agy is signed out", line)
         self.assertIn("run `agy` in a terminal", line)
         self.assertIn("authentication failed or timed out", r.stderr)
+        self.assertNotIn("BypassSandbox", r.stderr)
         self.assertEqual(len([c for c in self.calls() if c.startswith("agy ")]), 1)
+
+    def test_antigravity_signed_out_agy_emits_sandbox_hint_on_stderr_only(self):
+        self.agy(_AGY_SIGNED_OUT)
+        self.claude(_REVIEW)
+        r = self.run_review(antigravity=True)
+        line = _login_line(self, r)
+        self.assertIn("agy is signed out", line)
+        self.assertNotIn("BypassSandbox", line)
+        self.assertIn("if this ran inside Antigravity's terminal sandbox", r.stderr)
+        self.assertIn("BypassSandbox: true", r.stderr)
+
+    def test_antigravity_rule_emitted_only_for_antigravity_host(self):
+        agy_rule = (_REPO / "dist" / "antigravity" / "plugins" / "code-review"
+                    / "rules" / "cross-review-unsandboxed.md")
+        claude_rule = (_REPO / "dist" / "claude-code" / "plugins" / "code-review"
+                       / "rules" / "cross-review-unsandboxed.md")
+        self.assertTrue(agy_rule.is_file(), agy_rule)
+        self.assertIn("trigger: model_decision", agy_rule.read_text(encoding="utf-8"))
+        self.assertFalse(claude_rule.exists(), claude_rule)
 
     def test_antigravity_signed_out_agy_stops_before_the_claude_cli(self):
         self.agy(_AGY_SIGNED_OUT)

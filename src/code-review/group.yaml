@@ -153,7 +153,12 @@ description: Standalone adversarial code review of any diff or PR — the advers
 # adversarial-reviewer-cross (0.4.0) relays it as a question for the
 # operator. On Antigravity a signed-out agy stops the run before the claude
 # CLI, naming the CLI too when `claude auth status` says it is signed out.
-version: 2.4.0
+# 2.5.0 = Antigravity sandbox hardening: cross-review.sh needs_login() prints an
+# Antigravity-only stderr hint pointing to BypassSandbox: true while keeping
+# Claude Code output unchanged, adversarial-reviewer-cross documents the split
+# file-prep + standalone BypassSandbox: true invocation, and new Antigravity-only
+# rule cross-review-unsandboxed enforces it.
+version: 2.5.0
 category: Coding
 requires: []
 standalone: true

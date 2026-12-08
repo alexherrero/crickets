@@ -45,9 +45,7 @@ Add `--security` when the task touches auth, secrets, shell execution or network
 
 ### 3. Direction check (medium and large)
 
-Before writing code, write the approach in at most 10 lines: the files you will change and what each change does. Write what you will do, not why you think it is right. Save it as `approach.md` in the scratch folder, then:
-
-`review_material.py --files approach.md --contract-file <spec> --anchor <spec> --tier high` piped into `cross-review.sh --tier high`
+Before writing code, write the approach in at most 10 lines: the files you will change and what each change does. Write what you will do, not why you think it is right. Save it as `approach.md` in the scratch folder, then write the material with `review_material.py --files approach.md --contract-file <spec> --anchor <spec> --tier high` into `<scratch>/direction.txt` and run `cross-review.sh --tier high` on it (`< <scratch>/direction.txt`). On Antigravity, invoke `cross-review.sh` standalone (resolved literal path, no pipes or chains) with `BypassSandbox: true` because the terminal sandbox blocks Keychain and network access.
 
 The reviewer says whether the approach would satisfy the anchor. Sort each finding (step 6's classes), record it (`open-round`, `add`) under the pass `direction`. Then tell the two kinds of real finding apart:
 
@@ -79,14 +77,14 @@ Run each pass in the order `loop_record.py passes` printed after `direction`: `c
 For one pass, a round is:
 
 1. `loop_record.py open-round --record <record> --pass <name>`.
-2. Build the material: `review_material.py --worktree --contract-file <spec> --anchor <spec> --tier <tier>` (use `--range <base>..HEAD` once the work is committed). The tier is the one `passes` gave: `high` for correctness on a large task, `default` otherwise. The material is the change, what it was for and the rules it is held to; never your reasoning, and never your guess at the bug.
-3. Pipe it into `cross-review.sh --tier <tier>`. The answer is a failing test, a `DEFECT file:line`, or `NO ISSUES FOUND`.
+2. Build the material into `<scratch>/<name>.txt`: `review_material.py --worktree --contract-file <spec> --anchor <spec> --tier <tier>` (use `--range <base>..HEAD` once the work is committed). The tier is the one `passes` gave: `high` for correctness on a large task, `default` otherwise. The material is the change, what it was for and the rules it is held to; never your reasoning, and never your guess at the bug.
+3. Run `cross-review.sh --tier <tier>` on `<scratch>/<name>.txt` (`< <scratch>/<name>.txt`). On Antigravity, run this standalone (resolved literal path, no pipes or chains) with `BypassSandbox: true` because the sandbox blocks Keychain and network auth. The answer is a failing test, a `DEFECT file:line`, or `NO ISSUES FOUND`.
 4. Sort every finding and record it with its cited line: `loop_record.py add --record <record> --pass <name> --class <class> --line <path:LINE> --text "<finding>"`. **real** is a defect you can show with a case that fails; **tradeoff** is a real cost the spec accepts (its Rules or Not doing say so); **misread** is a reviewer that misunderstood the code or the rule (check the line before saying so); **noise** is true and not worth acting on. A finding you cannot tie to a line is not recorded as real.
    In the correctness pass, a behaviour change with no test that would catch its regression is a real finding, whether or not the reviewer named it.
 5. Fix every real finding, re-run the free checks, and note what you did: `loop_record.py dispose ...`.
 6. `loop_record.py stop --record <record> --pass <name>`: **done** moves to the next pass; **continue** opens another round; **escalate** (exit 3, a real finding still standing in round 3) stops everything and hands the operator the open findings to decide. When they decide (accept the round-3 fix, say, or go on without one), record it with `loop_record.py decide --record <record> --pass <name> --decision "<what they decided>"`; the pass then reads `decided` and the done-check accepts it.
 
-If `cross-review.sh` prints a `CROSS-REVIEW-NEEDS-LOGIN:` line (exit 3), `agy` or the `claude` CLI is signed out. **Stop and ask the operator to sign in**, even in the middle of `/work`: quote the line, which names the CLI and the command to run in a terminal, and wait. Do not fall back to another reviewer, because a fallback hides a sign-in only the operator can do. When they say it is done, run the same round again.
+If `cross-review.sh` prints a `CROSS-REVIEW-NEEDS-LOGIN:` line (exit 3), `agy` or the `claude` CLI is signed out (if on Antigravity and not already run unsandboxed, rerun `cross-review.sh` with `BypassSandbox: true` first). **Stop and ask the operator to sign in**, even in the middle of `/work`: quote the line, which names the CLI and the command to run in a terminal, and wait. Do not fall back to another reviewer, because a fallback hides a sign-in only the operator can do. When they say it is done, run the same round again.
 
 If `cross-review.sh` prints a `CROSS-REVIEW-DEGRADED:` line, or the `code-review` scripts are absent, say so in one line, then run that pass with a fresh read-only reviewer on model sonnet, given the same material: the `adversarial-reviewer` agent when installed, otherwise a plain read-only agent told to find defects and to answer with a failing test, a `DEFECT file:line` or `NO ISSUES FOUND`. Use model opus only for a large task's direction check. The same rounds apply.
 
