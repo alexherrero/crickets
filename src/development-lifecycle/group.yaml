@@ -832,5 +832,8 @@ standalone: true
 # 2.3.5 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
-version: 2.3.5
+# 2.4.0 = build-it and create-it stop and ask the operator to sign in when
+# cross-review.sh prints CROSS-REVIEW-NEEDS-LOGIN (code-review 2.4.0), even
+# mid-/work, and run the round again once they have; no fallback reviewer.
+version: 2.4.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]

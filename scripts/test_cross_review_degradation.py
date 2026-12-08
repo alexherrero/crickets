@@ -789,12 +789,12 @@ class AntigravityHostTests(unittest.TestCase):
 
     def test_both_failing_prints_the_marker_naming_both(self):
         self.agy("exit 1")
-        self.claude('echo "not logged in" >&2; exit 1')
+        self.claude('echo "API Error: 529 overloaded" >&2; exit 1')
         r = self.run_review()
         line = _degraded_line(self, r, 1)
         self.assertIn("the claude CLI gave no review", line)
         self.assertIn("after agy returned no output", line)
-        self.assertIn("not logged in", r.stderr)
+        self.assertIn("529 overloaded", r.stderr)
 
     def test_no_claude_cli_prints_the_marker(self):
         self.agy("exit 1")
@@ -852,6 +852,117 @@ class AntigravityHostTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("--model Claude Opus 5.5 (Low)", self.calls())
         self.assertIn("--model claude-sonnet-5-5", self.calls())
+
+
+# agy 1.5's stderr in print mode with no session, verbatim from the
+# 2026-11-26 Antigravity run (its 60s wait shortened to nothing here).
+_AGY_SIGNED_OUT = ('echo "Waiting for authentication (timeout 60s)..." >&2; '
+                   'echo "Or, paste the authorization code here and press Enter:" >&2; '
+                   'echo "Error: authentication timed out." >&2; '
+                   'echo "error: authentication failed or timed out" >&2; exit 1')
+# The claude CLI from the same run: the message is on stdout, exit 1.
+_CLAUDE_SIGNED_OUT = 'echo "Not logged in · Please run /login"; exit 1'
+
+
+def _login_line(test: unittest.TestCase, result: subprocess.CompletedProcess) -> str:
+    """A sign-in stop: exit 3, and stdout is one CROSS-REVIEW-NEEDS-LOGIN line
+    with no CROSS-REVIEW-DEGRADED anywhere, so no caller falls back."""
+    test.assertEqual(result.returncode, 3, f"stdout={result.stdout!r} stderr={result.stderr!r}")
+    lines = result.stdout.splitlines()
+    test.assertEqual(len(lines), 1, f"stdout must be the marker alone: {result.stdout!r}")
+    test.assertRegex(lines[0], r"^CROSS-REVIEW-NEEDS-LOGIN: .+ signed out: .+, then run the review again$")
+    test.assertNotIn("CROSS-REVIEW-DEGRADED", result.stdout)
+    return lines[0]
+
+
+class SignedOutTests(unittest.TestCase):
+    """A signed-out CLI stops the review for the operator to sign in (exit 3)
+    instead of falling back. The 2026-11-26 regression: both CLIs were signed
+    out on an Antigravity /work run, every pass fell back to a same-model
+    reviewer, and nothing asked the operator to sign in. Against code-review
+    2.3.4 each of these exits 1 with a CROSS-REVIEW-DEGRADED line."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.bin = self.dir / "bin"
+        self.bin.mkdir()
+        self.log = self.dir / "calls.log"
+
+    def agy(self, body: str) -> None:
+        _write_fake(self.bin, "agy", f'printf "agy %s\\n" "$*" >> "{self.log}"\n{body}')
+
+    def claude(self, body: str, *, logged_in: bool = True) -> None:
+        status = "true" if logged_in else "false"
+        _write_fake(self.bin, "claude",
+                    f'printf "claude %s\\n" "$*" >> "{self.log}"\n'
+                    f'if [ "$1" = auth ]; then echo \'{{"loggedIn": {status}}}\'; exit 0; fi\n'
+                    f'cat > /dev/null\n{body}')
+
+    def run_review(self, *, antigravity: bool) -> subprocess.CompletedProcess:
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith(("CROSS_REVIEW_", "ANTIGRAVITY_")) and k != "CLAUDECODE"}
+        env["PATH"] = os.pathsep.join([str(self.bin), *(p for p in ("/usr/bin", "/bin") if Path(p).is_dir())])
+        env["CROSS_REVIEW_HOST"] = "antigravity" if antigravity else "claude-code"
+        return subprocess.run([_BASH, str(_SCRIPT)], input="=== DIFF ===\nthe material\n",
+                              capture_output=True, text=True, timeout=20, env=env)
+
+    def calls(self) -> "list[str]":
+        return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
+
+    def test_claude_code_signed_out_agy_stops_without_a_retry(self):
+        self.agy(_AGY_SIGNED_OUT)
+        r = self.run_review(antigravity=False)
+        line = _login_line(self, r)
+        self.assertIn("agy is signed out", line)
+        self.assertIn("run `agy` in a terminal", line)
+        self.assertIn("authentication failed or timed out", r.stderr)
+        self.assertEqual(len([c for c in self.calls() if c.startswith("agy ")]), 1)
+
+    def test_antigravity_signed_out_agy_stops_before_the_claude_cli(self):
+        self.agy(_AGY_SIGNED_OUT)
+        self.claude(_REVIEW)
+        line = _login_line(self, self.run_review(antigravity=True))
+        self.assertIn("agy is signed out", line)
+        self.assertNotIn("claude CLI", line)
+        self.assertFalse([c for c in self.calls() if c.startswith("claude -p")],
+                         "a signed-out agy must stop the run, not hand it to the claude CLI")
+
+    def test_antigravity_both_signed_out_names_both_in_one_stop(self):
+        self.agy(_AGY_SIGNED_OUT)
+        self.claude(_REVIEW, logged_in=False)
+        line = _login_line(self, self.run_review(antigravity=True))
+        self.assertIn("agy and the claude CLI are signed out", line)
+        self.assertIn("run `agy` in a terminal", line)
+        self.assertIn("run `claude` in a terminal, then /login", line)
+
+    def test_antigravity_signed_out_claude_cli_stops(self):
+        self.agy('echo "quota exhausted for Claude Sonnet 5.5" >&2; exit 1')
+        self.claude(_CLAUDE_SIGNED_OUT)
+        r = self.run_review(antigravity=True)
+        line = _login_line(self, r)
+        self.assertIn("the claude CLI is signed out", line)
+        self.assertIn("Not logged in", r.stderr)
+
+    def test_an_expired_claude_session_on_stderr_stops_too(self):
+        self.agy("exit 1")
+        self.claude('echo "Failed to authenticate: OAuth session expired and could not be refreshed" >&2; exit 1')
+        line = _login_line(self, self.run_review(antigravity=True))
+        self.assertIn("the claude CLI is signed out", line)
+
+    def test_a_review_that_quotes_the_phrases_is_still_a_review(self):
+        # Read only from a call that gave no review: an answer may quote them.
+        self.agy('echo "Waiting for authentication (timeout 60s)..." >&2; '
+                 'echo "NO ISSUES FOUND"; echo "Reviewed: login.py (handles not logged in)"')
+        r = self.run_review(antigravity=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("NO ISSUES FOUND", r.stdout)
+        self.agy("exit 1")
+        self.claude('echo "NO ISSUES FOUND"; echo "Reviewed: auth.py (Please run /login message)"')
+        r = self.run_review(antigravity=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("NO ISSUES FOUND", r.stdout)
 
 
 if __name__ == "__main__":

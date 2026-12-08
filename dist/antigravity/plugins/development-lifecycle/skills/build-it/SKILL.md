@@ -86,6 +86,8 @@ For one pass, a round is:
 5. Fix every real finding, re-run the free checks, and note what you did: `loop_record.py dispose ...`.
 6. `loop_record.py stop --record <record> --pass <name>`: **done** moves to the next pass; **continue** opens another round; **escalate** (exit 3, a real finding still standing in round 3) stops everything and hands the operator the open findings to decide. When they decide (accept the round-3 fix, say, or go on without one), record it with `loop_record.py decide --record <record> --pass <name> --decision "<what they decided>"`; the pass then reads `decided` and the done-check accepts it.
 
+If `cross-review.sh` prints a `CROSS-REVIEW-NEEDS-LOGIN:` line (exit 3), `agy` or the `claude` CLI is signed out. **Stop and ask the operator to sign in**, even in the middle of `/work`: quote the line, which names the CLI and the command to run in a terminal, and wait. Do not fall back to another reviewer, because a fallback hides a sign-in only the operator can do. When they say it is done, run the same round again.
+
 If `cross-review.sh` prints a `CROSS-REVIEW-DEGRADED:` line, or the `code-review` scripts are absent, say so in one line, then run that pass with a fresh read-only reviewer on model sonnet, given the same material: the `adversarial-reviewer` agent when installed, otherwise a plain read-only agent told to find defects and to answer with a failing test, a `DEFECT file:line` or `NO ISSUES FOUND`. Use model opus only for a large task's direction check. The same rounds apply.
 
 The `security` pass is a dispatch of the `security-auditor` agent (model sonnet) over the diff and the spec's Rules; record its findings the same way. If that agent is not installed, record `not-checked` for it.

@@ -63,6 +63,21 @@ You do not need to configure anything. The plugin works out of the box. The cros
 
 An unknown tier, or any unknown argument, exits 2 before `agy` is called and prints no `CROSS-REVIEW-DEGRADED` line.
 
+#### When a reviewer CLI is signed out
+
+When `agy` or the `claude` CLI is signed out, `cross-review.sh` exits 3 and prints one line, with no `CROSS-REVIEW-DEGRADED` line:
+
+```
+CROSS-REVIEW-NEEDS-LOGIN: agy is signed out: run `agy` in a terminal and finish the sign-in it opens, then run the review again
+```
+
+This is not a fallback. `/build-it` and `/create-it` stop, even in the middle of `/work`, quote the line and ask you to sign in, then run the same round again. The script reads the sign-in messages only from a call that gave no review:
+
+- **agy:** "Waiting for authentication", "authentication timed out" or "authentication failed or timed out". With no session, `agy -p` starts a browser sign-in and waits 60 s for it.
+- **claude CLI:** "Not logged in", "Please run /login", "Failed to authenticate", an expired OAuth session, or "Invalid API key". Sign in with `claude` in a terminal, then `/login`.
+
+On Antigravity, a signed-out `agy` stops the run before the `claude` CLI is tried. If `claude auth status` also says the CLI is signed out, the line names both, so one stop covers both sign-ins. agentm's machinery doctor reports both sign-ins in its `cross-review-logins` row.
+
 The reviewer sees only the material. Each `agy` call runs from a fresh empty temp folder, not your repo, and a `PreToolUse` hook in that folder denies every tool, so `agy` cannot run commands or read files.
 
 #### Cross-review on Antigravity
@@ -71,7 +86,7 @@ On Antigravity the host model is Gemini, so the cross-model reviewer is Claude. 
 
 1. Claude through `agy`: Claude Sonnet 5.5 (Medium), or Claude Opus 5.5 (High) on the `high` tier.
 2. The local `claude` CLI, when `agy` gives no review (its Claude quota spent, a timeout, a failure, or no `agy`). It runs `claude -p --safe-mode --tools "" --no-session-persistence` with `sonnet`, or `opus` on `high`, so it uses your Claude Code quota and reads none of your CLAUDE.md, plugins, hooks or MCP servers. The tier's timeout stops it.
-3. The `CROSS-REVIEW-DEGRADED` line, naming both failures. The caller then runs a fresh same-family reviewer.
+3. The `CROSS-REVIEW-DEGRADED` line, naming both failures. The caller then runs a fresh same-family reviewer. A sign-in failure at step 1 or 2 stops instead (see [When a reviewer CLI is signed out](#when-a-reviewer-cli-is-signed-out)).
 
 A contract violation through `agy` (exit 2) stands; it is not retried with the `claude` CLI. The host is `CROSS_REVIEW_HOST` (`antigravity` or `claude-code`) when set. Otherwise it is Antigravity when `ANTIGRAVITY_AGENT` is set (Antigravity's agent exports it) and `CLAUDECODE` is not. On Claude Code nothing changes.
 
