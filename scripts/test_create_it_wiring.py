@@ -197,6 +197,14 @@ class RulesTests(unittest.TestCase):
         self.assertIn("CROSS-REVIEW-DEGRADED:", self.text)
         self.assertIn("PROSE-PASS-DEGRADED:", self.text)
 
+    def test_a_signed_out_agy_stops_the_voice_pass_instead_of_falling_back(self):
+        # prose_pass.py exits 3 with this line when agy is signed out; a
+        # sonnet pass in its place would hide that the operator must sign in.
+        voice = next(ln for ln in self.text.splitlines() if ln.startswith("**voice**"))
+        self.assertIn("PROSE-PASS-NEEDS-LOGIN:", voice)
+        self.assertIn("stop and ask the operator to sign in", voice)
+        self.assertIn("Do not fall back", voice)
+
     def test_a_not_met_requirement_or_open_finding_is_never_called_done(self):
         self.assertIn("Never write \"done\" over a NOT MET requirement or an OPEN finding", self.text)
 
