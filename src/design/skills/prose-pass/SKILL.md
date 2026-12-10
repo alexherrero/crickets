@@ -3,7 +3,7 @@ name: prose-pass
 description: Two-step cross-model prose pass for design docs and other authored prose — Gemini simplifies via the headless prose_pass.py script, then Claude verifies every fact-guard held and applies. The prose sibling of code-review's cross-review.sh.
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.3.0
 ---
 
 You are applying the `prose-pass` skill: a two-step cross-model readability pass over a finished document. **Gemini simplifies, Claude verifies.** A simplification pass run by the model that wrote the prose is an echo chamber — it cannot see the sentences only the author can parse. A different model's read finds them; your job is to keep its edit honest.
@@ -42,10 +42,13 @@ The script asks `agy` for Gemini 4 Hydrogen (High), the `wording` tier of `cross
 | Exit | Meaning | What you do |
 |---|---|---|
 | 0 | revised document produced; structure verified | proceed to Step 2 |
-| 1 | `agy` missing/unauthenticated or failing (a model it no longer serves lands here, and stderr quotes `agy`'s reason), or voice pack unreachable | fall back to a Claude-only pass (below) |
+| 1 | `agy` missing or failing (a model it no longer serves lands here, and stderr quotes `agy`'s reason), or voice pack unreachable | fall back to a Claude-only pass (below) |
 | 2 | usage error, or structural contract violated twice | read stderr; fix the invocation or fall back |
+| 3 | `agy` is signed out | **stop and ask the operator to sign in**; do not fall back |
 
 On exit 1 or 2 the script prints a `PROSE-PASS-DEGRADED: ...` marker on stdout. Relay it verbatim — never paraphrase a degraded pass into a clean-sounding one.
+
+On exit 3 it prints one line instead: `PROSE-PASS-NEEDS-LOGIN: agy is signed out: run `agy` in a terminal and finish the sign-in it opens, then run the pass again`. Stop, quote that line to the operator as a question, and leave the document as it was. Only the operator can sign in, and a Claude-only pass would hide that they need to: on 2026-11-26 an Antigravity `/work` run met `agy` signed out and fell back on every pass, and the operator learnt of it only from the transcript. When they say the sign-in is done, run Step 1 again with the same inputs.
 
 The script already enforces structure mechanically: frontmatter, headings, table layout, the Document History section, and FACT-GUARD leakage (a guard line stapled into the document as new content, whole or cut into pieces, not just held as a truth) must come back clean, with one retry. What it cannot check is meaning — that is Step 2, and Step 2 is not optional.
 
@@ -65,7 +68,7 @@ Apply your corrections to the revised file. Then — and only then — deploy it
 
 ## Fallback: the Claude-only pass
 
-When the script exits 1, run the same discipline yourself: read the voice kernel (the `## Voice` section of `standards/user-preferences.md`) and the genre overlay (under `standards/voice/`) from the vault, hold the fact-guard list in front of you, and make one simplification edit pass — improve existing sentences, never regenerate, structure untouched. You lose the cross-model read, not the standard. Say so in the Document History row ("Claude-only; agy unavailable").
+When the script exits 1 (never 3: a signed-out `agy` is a stop, above), run the same discipline yourself: read the voice kernel (the `## Voice` section of `standards/user-preferences.md`) and the genre overlay (under `standards/voice/`) from the vault, hold the fact-guard list in front of you, and make one simplification edit pass — improve existing sentences, never regenerate, structure untouched. You lose the cross-model read, not the standard. Say so in the Document History row ("Claude-only; agy unavailable").
 
 ## Relationship to /design external review
 

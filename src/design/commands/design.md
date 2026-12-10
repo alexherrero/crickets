@@ -3,7 +3,7 @@ name: design
 description: "Write or update the living design note a project keeps in its vault: objective, current design, open questions, amendment log. One note per area, kept true by amending it; no template walk, no status gate, nothing published to wiki/designs/. Use when a decision settles something a design should say."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 1.0.0
+version: 1.1.0
 argument-hint: <slug or topic> [<what changed or was decided>]
 opinions: [good, how-we-engineer]
 ---
@@ -65,7 +65,7 @@ Applied to a design note: an approval means each call survives a hostile read, n
 
 ### 5. Prose
 
-Offer the `prose-pass` skill when the operator wants the wording simplified; do not run it unasked. It runs `prose_pass.py` (Gemini simplifies, Claude fact-checks and applies). No `--overlay` override needed: the default overlay is design-doc prose, which is this genre. If the script prints `PROSE-PASS-DEGRADED:`, relay the line verbatim and do the pass yourself, Claude-only. The pass is a courtesy and never blocks saving the note.
+Offer the `prose-pass` skill when the operator wants the wording simplified; do not run it unasked. It runs `prose_pass.py` (Gemini simplifies, Claude fact-checks and applies). No `--overlay` override needed: the default overlay is design-doc prose, which is this genre. If the script prints `PROSE-PASS-DEGRADED:`, relay the line verbatim and do the pass yourself, Claude-only. If it prints `PROSE-PASS-NEEDS-LOGIN:` (exit 3), `agy` is signed out: quote the line and ask the operator to sign in, then run the pass again; do not do it Claude-only in its place. The pass is a courtesy and never blocks saving the note.
 
 ## Verification
 

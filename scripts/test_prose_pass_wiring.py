@@ -66,6 +66,18 @@ class CallerAnnouncementWiringTests(unittest.TestCase):
                 self.assertIn("Claude-only", text)
                 self.assertIn("never block", text.lower())
 
+    def test_callers_stop_for_a_sign_in_instead_of_falling_back(self):
+        # prose_pass.py exits 3 with PROSE-PASS-NEEDS-LOGIN when agy is signed
+        # out. A caller that only knows PROSE-PASS-DEGRADED would run its
+        # Claude-only pass and the operator would never hear agy needs them.
+        for caller in (*self._CALLERS, PROSE_PASS_SKILL):
+            with self.subTest(caller=caller.name):
+                text = caller.read_text(encoding="utf-8")
+                self.assertIn("PROSE-PASS-NEEDS-LOGIN", text)
+                self.assertIn("sign in", text)
+                self.assertRegex(text.lower(), r"do not fall back|never fall back|"
+                                               r"do not do it claude-only")
+
     def test_callers_invoke_the_real_script_path(self):
         for caller in self._CALLERS:
             with self.subTest(caller=caller.name):

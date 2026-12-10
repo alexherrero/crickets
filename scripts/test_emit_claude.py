@@ -148,7 +148,8 @@ class TestClaudeEmitter(unittest.TestCase):
         # 1.0.1 = Antigravity: rewrite CLAUDE_PLUGIN_ROOT path refs with a plugin-dir fallback.
         # 1.0.2 = agentm is found through agentm_home.py (crickets task 107).
         # 1.0.3 = agentm_home.py looks for no clone (agentm task 211).
-        self.assertEqual(self._plugin_json("wiki")["version"], "1.0.3")
+        # 1.1.0 = the documenter stops for an agy sign-in (PROSE-PASS-NEEDS-LOGIN).
+        self.assertEqual(self._plugin_json("wiki")["version"], "1.1.0")
         # 0.3.0 = check-no-pii.sh + templates/hooks/pre-push moved into src/pii/
         # so they actually ship inside the plugin payload (R2.4 task 7).
         # 0.3.1 = check-no-pii.sh scan collapsed to one grep per file (fixes a
