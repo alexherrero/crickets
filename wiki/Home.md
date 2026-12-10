@@ -39,4 +39,4 @@ The [wiki](https://github.com/alexherrero/crickets/wiki) covers everything there
 ---
 
 > [!NOTE]
-> **Latest release: [v9.0.0](https://github.com/alexherrero/crickets/releases/tag/v9.0.0).** crickets installs from the `stable` branch and nothing it runs looks for a clone; it needs agentm 10.12.0 or later. Token spend is counted once, every served model has a price, and the cross-model reviewer answers from the review material.
+> **Latest release: [v9.1.0](https://github.com/alexherrero/crickets/releases/tag/v9.1.0).** When `agy` or the `claude` CLI is signed out, cross-model reviews and prose passes stop and ask you to sign in instead of quietly reviewing with the same model, and Antigravity cross-reviews run outside the terminal sandbox.
