@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v9.1.0] — 2026-12-09 — Minor: a signed-out reviewer stops and asks you to sign in
+
+When `agy` or the `claude` CLI is signed out, a cross-model review or prose pass now stops and asks you to sign in, instead of quietly falling back to a pass by the same model. Before this, the only sign of it was in the transcript. On Antigravity, cross-reviews also run outside the terminal sandbox, which had made both CLIs look signed out even when they were not.
+
 ### Changed
 
 - **A signed-out `agy` stops the prose pass and asks you to sign in** (`design` 2.1.0, `wiki` 1.1.0, `development-lifecycle` 2.5.0). Until now a signed-out `agy` made `prose_pass.py` print `PROSE-PASS-DEGRADED: agy call failed`, and the `wiki` documenter, the `prose-pass` skill and `/design` ran a Claude-only pass instead, so you never heard that `agy` needed a sign-in. `prose_pass.py` now reads `agy`'s sign-in timeout from a call that gave no answer (the first call, the retry, or a section of the truncation fallback) and exits 3 with one `PROSE-PASS-NEEDS-LOGIN: agy is signed out: run `agy` in a terminal and finish the sign-in it opens, then run the pass again` line. The documenter stops before its preview, and the skill, `/design` and `/create-it`'s voice pass stop too, even mid-`/work`; each asks you to sign in and runs the pass again once you have. Nothing falls back. It reads the same phrases as `cross-review.sh` in `code-review` 2.4.0, and not the "not logged into Antigravity" line `agy` logs at startup even on calls that then sign in.
