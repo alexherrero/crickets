@@ -120,11 +120,11 @@ class TestAntigravityEmitter(unittest.TestCase):
 
     def test_ag_hooks_named_with_relative_paths(self):
         # The control hooks live in developer-safety. agy 1.4.x has every event
-        # they use, so all three are registered: coauthor-guard's SessionStart
-        # is SessionStart.
+        # they use, so all four are registered: coauthor-guard's SessionStart
+        # is SessionStart. (push-guard joined in 0.9.0; the set changed on purpose.)
         pd = self.agdist / "plugins" / "developer-safety"
         hj = json.loads((pd / "hooks.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(hj), {"coauthor-guard", "commit-on-stop", "kill-switch"})
+        self.assertEqual(set(hj), {"coauthor-guard", "commit-on-stop", "kill-switch", "push-guard"})
         self.assertTrue(hj["commit-on-stop"]["enabled"])
         # agy's Stop / SessionStart / PreInvocation are FLAT handler lists...
         for hook, event in (("commit-on-stop", "Stop"), ("coauthor-guard", "SessionStart")):

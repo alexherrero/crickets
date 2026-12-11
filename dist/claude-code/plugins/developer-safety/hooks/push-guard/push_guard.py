@@ -21,6 +21,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -38,14 +39,14 @@ _LONG = (
     "force-with-lease", "no-force-with-lease",
 )
 _LONG_TAKES_ARG = {"repo", "receive-pack", "exec", "push-option"}
-_GIT_OPT_TAKES_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
+_GIT_OPT_TAKES_ARG = {"-C", "-c", "--attr-source", "--git-dir", "--work-tree", "--namespace",
                       "--super-prefix", "--config-env", "--exec-path"}
 _WRAPPERS = {"env", "command", "builtin", "exec", "nohup", "time", "sudo", "nice",
-             "timeout", "xargs", "stdbuf", "!", "{", "}", "then", "do", "else",
+             "timeout", "xargs", "stdbuf", "caffeinate", "watch", "arch", "flock", "su", "!", "{", "}", "then", "do", "else",
              "if", "elif", "while", "until"}
 _WRAPPER_OPT_ARG = {"-u", "-C", "-n", "-g", "-h", "-p", "-S", "-s", "-k", "-I",
                     "-L", "-P", "-d", "-E", "-a"}
-_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+_SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish", "csh", "tcsh"}
 
 
 class ParseError(Exception):
@@ -60,18 +61,36 @@ def _is_assign(w: str) -> bool:
         ch.isalnum() or ch == "_" for ch in k)
 
 
-def _skip_heredocs(s: str, i: int, pending: list) -> int:
-    """From the start of a line after a newline, skip the pending here-doc bodies."""
+def _skip_heredocs(s: str, i: int, pending: list):
+    """From the start of a line after a newline, skip the pending here-doc bodies.
+
+    Returns (index, bodies of the unquoted-delimiter here-docs): those bodies
+    expand `$(...)`, so the caller lexes them for substitutions.
+    """
     n = len(s)
-    for delim, dash in pending:
+    bodies = []
+    for delim, dash, quoted in pending:
+        start = i
+        end = n
         while i < n:
             j = s.find("\n", i)
             line = s[i:] if j < 0 else s[i:j]
+            here = i
             i = n if j < 0 else j + 1
             if (line.lstrip("\t") if dash else line) == delim:
+                end = here
                 break
+        if not quoted:
+            bodies.append(s[start:end])
     pending.clear()
-    return i
+    return i, bodies
+
+
+def _ansi_c(text: str) -> str:
+    try:
+        return text.encode("latin-1", "replace").decode("unicode_escape")
+    except Exception:
+        return text
 
 
 def lex(s: str, i: int = 0, in_sub: bool = False):
@@ -162,6 +181,16 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
                 cur.append(d)
                 i += 1
             continue
+        if c == "$" and s[i + 1:i + 2] == "'":
+            j = i + 2
+            while j < n and s[j] != "'":
+                j += 2 if s[j] == "\\" else 1
+            if j >= n:
+                raise ParseError("unterminated $'' string")
+            cur.append(_ansi_c(s[i + 2:j]))
+            has = True
+            i = j + 1
+            continue
         if c == "$" and s[i + 1:i + 2] == "(":
             i = substitution(i + 2)
             cur.append("$()")
@@ -180,7 +209,12 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
             end_cmd()
             i += 1
             if pending:
-                i = _skip_heredocs(s, i, pending)
+                i, bodies = _skip_heredocs(s, i, pending)
+                for body in bodies:
+                    try:
+                        cmds.extend(lex('"' + body.replace('"', '\\"') + '"')[0])
+                    except ParseError:
+                        pass
             continue
         if c == "#" and not has:
             while i < n and s[i] != "\n":
@@ -206,7 +240,8 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
                 return cmds, i + 1
             i += 1
             continue
-        if c == "<" and s[i:i + 2] == "<<" and s[i:i + 3] != "<<<":
+        if (c == "<" and s[i:i + 2] == "<<" and s[i:i + 3] != "<<<"
+                and "((" not in s[s.rfind("\n", 0, i) + 1:i]):
             j = i + 2
             dash = s[j:j + 1] == "-"
             if dash:
@@ -214,13 +249,15 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
             while j < n and s[j] in " \t":
                 j += 1
             delim = []
+            quoted = False
             while j < n and s[j] not in " \t\n;|&()<>":
                 if s[j] in "'\"\\":
+                    quoted = True
                     j += 1
                     continue
                 delim.append(s[j])
                 j += 1
-            pending.append(("".join(delim), dash))
+            pending.append(("".join(delim), dash, quoted))
             i = j
             continue
         cur.append(c)
@@ -294,11 +331,16 @@ def _git(dir_: str, *args: str):
 
 
 def _short(ref: str) -> str:
-    return ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else ref
+    for prefix in ("refs/heads/", "heads/"):
+        if ref.startswith(prefix):
+            return ref[len(prefix):]
+    return ref
 
 
 def _is_protected_branch(name: str) -> bool:
     s = _short(name)
+    if "*" in s or "?" in s or "[" in s:  # a glob may name a protected branch
+        return True
     return s in PROTECTED or fnmatch.fnmatchcase(s, "release*")
 
 
@@ -317,9 +359,20 @@ def _is_tag(dir_: str, name: str) -> bool:
     return _git(dir_, "show-ref", "--verify", "--quiet", "refs/tags/" + name) is not None
 
 
+def _brace(word: str, budget: int = 64) -> list:
+    """Expand the first `{a,b}` group of a word (and, recursively, the rest)."""
+    m = re.search(r"\{([^{}]*,[^{}]*)\}", word)
+    if not m or budget <= 0:
+        return [word]
+    out: list = []
+    for alt in m.group(1).split(","):
+        out.extend(_brace(word[:m.start()] + alt + word[m.end():], budget - len(out)))
+    return out
+
+
 def analyze_push(args: list, dir_: str) -> list:
     """Hazard reasons for one `git push` whose arguments (after `push`) are args."""
-    args = _strip_redirects(args)
+    args = [x for a in _strip_redirects(args) for x in _brace(a)]
     deletion = force = lease = mirror = prune = all_branches = tags = False
     repo_opt = False
     positional: list = []
@@ -398,7 +451,7 @@ def analyze_push(args: list, dir_: str) -> list:
         protected = tags or all_branches
         unresolved = False
         for t in targets or ["HEAD"]:  # no refspec: the push goes to the current branch
-            if t in ("", "HEAD"):
+            if t in ("", "HEAD", "@"):
                 t = _current_branch(dir_)
                 if t is None:
                     unresolved = True
@@ -426,6 +479,12 @@ def analyze_command(command: str, cwd: str, depth: int = 0) -> list:
                 if a.startswith("-") and not a.startswith("--") and "c" in a and k + 1 < len(w):
                     reasons += analyze_command(w[k + 1], cwd, depth + 1)
                     break
+            else:
+                if not [a for a in w[1:] if not a.startswith("-")] and "git" in command:
+                    reasons.append("a shell reads commands from stdin and the command mentions git push")
+            continue
+        if head == "cd" and len(w) > 1 and not w[1].startswith("-"):
+            cwd = w[1] if os.path.isabs(w[1]) or not cwd else os.path.join(cwd, w[1])
             continue
         if depth < _MAX_DEPTH and head == "eval":
             reasons += analyze_command(" ".join(w[1:]), cwd, depth + 1)
