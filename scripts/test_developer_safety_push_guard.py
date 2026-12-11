@@ -105,6 +105,21 @@ ASK = [
     ("git push 'origin' ':x'", "deletes"),
     ('git push origin ":x"', "deletes"),
     ("git push \\\n  -f", "force"),
+    # found in review
+    ("git push --force-with-lease origin HEAD:heads/main", "protected"),
+    ("git push --force-with-lease origin 'refs/heads/*:refs/heads/*'", "protected"),
+    ("git push --force-with-lease origin 'main*:main*'", "protected"),
+    ("bash <<EOF\ngit push origin --delete x\nEOF", "stdin"),
+    ("echo 'git push -f' | sh", "stdin"),
+    ("((x=1<<2))\ngit push -f", "force"),
+    ("cat <<EOF\n$(git push -f)\nEOF", "force"),
+    ("git push origin $'--force'", "force"),
+    ("git push origin $':x'", "deletes"),
+    ("git push origin {:x,y}", "deletes"),
+    ("caffeinate -i git push -f", "force"),
+    ("watch git push -f", "force"),
+    ("fish -c 'git push -f'", "force"),
+    ("git --attr-source x push -f", "force"),
     # parse failure
     ('echo "git push', "could not be parsed"),
     ("git push origin 'x", "could not be parsed"),
@@ -131,6 +146,10 @@ PASS = [
     "git push -o ci.skip origin feature",
     "git push --push-option=x origin feature",
     "git push origin feature:refs/heads/feature2",
+    "git commit -m $'don\\'t git push'",
+    "bash scripts/run.sh && git push origin main",
+    "echo $((1<<2)) && git push origin main",
+    "cat <<'EOF'\n$(git push -f)\nEOF",
     "git status",
     "git log --grep push",
     "git commit -m 'git push -f is bad'",
@@ -212,6 +231,15 @@ class TestLeaseResolvesCurrentBranch(unittest.TestCase):
         _git(self.repo, "checkout", "-q", "-b", "my-feature")
         self.assertEqual(self._ask("git push --force-with-lease"), "")
         self.assertEqual(self._ask("git push --force-with-lease origin HEAD"), "")
+
+    def test_cd_in_the_command_changes_the_directory(self) -> None:
+        other = tempfile.TemporaryDirectory()
+        self.addCleanup(other.cleanup)
+        _git(other.name, "init", "-q", "-b", "topic")
+        _git(other.name, "-c", "user.name=t", "-c", "user.email=t@example.com",
+             "commit", "-q", "--allow-empty", "-m", "init")
+        self.assertEqual(self._ask(f"cd '{other.name}' && git push --force-with-lease"), "")
+        self.assertIn("protected", self._ask("git push --force-with-lease origin @"))
 
     def test_release_branch_is_protected(self) -> None:
         _git(self.repo, "checkout", "-q", "-b", "release/1.0")
