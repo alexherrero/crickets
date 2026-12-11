@@ -841,5 +841,5 @@ standalone: true
 # 2.5.0 = create-it's voice pass stops and asks the operator to sign in when
 # prose_pass.py prints PROSE-PASS-NEEDS-LOGIN (design 2.1.0), even mid-/work,
 # and runs the pass again once they have; no sonnet fallback for a sign-out.
-version: 2.5.0
+version: 2.5.1
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
