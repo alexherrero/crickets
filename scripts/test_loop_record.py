@@ -603,7 +603,7 @@ class DecideTests(unittest.TestCase):
         for _ in range(3):
             lr.open_round(rec, "correctness")
             lr.add_finding(rec, "correctness", "real", "a.py:1", "still broken")
-        for quote in (None, "", "   ", '""', "ok"):
+        for quote in (None, "", "   ", '""', "ok", "....", "????", "xx--"[:2] + "..."):
             with self.subTest(quote=quote):
                 with self.assertRaises(lr.RecordError) as cm:
                     lr.decide(rec, "correctness", "accept the fix", quote)

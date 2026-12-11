@@ -296,7 +296,7 @@ def decide(record: Dict[str, Any], name: str, decision: str, operator_quote: Opt
     if not (decision or "").strip():
         raise RecordError("a decision needs text: what the operator decided")
     quote = (operator_quote or "").strip().strip("\"'`\u201c\u201d").strip()
-    if len(quote) < MIN_QUOTE_CHARS:
+    if len(quote) < MIN_QUOTE_CHARS or len(re.findall(r"\w", quote)) < 2:
         raise RecordError("pass %r: a decision needs the operator's own message, quoted (--operator-quote); "
                           "decide is not the agent's to call. Without one, the pass escalates to the operator" % name)
     if p.get("decision"):
