@@ -61,12 +61,11 @@ This is the loop itself: short, isolated sessions chained `/plan` → `/work` �
 
 So the per-workflow **Artifacts** lines below name paths relative to the plan's home: the task directory in a project that keeps tasks, or the repo-local `.harness/<file>` in a repo with no vault. Reflection / recall memory lands in the vault only; the board mirror is `board-items.json` (canonical; the GitHub Project is the human mirror); all `.harness/` is gitignored, so state is never committed.
 
-**Session bootstrap (Claude-only).** Two hooks on the `development-lifecycle` plugin automate session setup on Claude Code:
+**Session bootstrap (Claude-only).** One hook on the `development-lifecycle` plugin automates session setup on Claude Code:
 
 - **`harness-context-session-start`** (`SessionStart`) — surfaces `.harness/PLAN.md` + `progress.md` at session boot so the agent reads the plan before the operator's first message. No-op when no plan is active.
-- **`compact-nudge-resume`** (`UserPromptSubmit`) — on every user prompt, injects a `/clear`-over-`/compact` nudge when context ≥ 60% full or > 400 assistant turns; silent below threshold or on a fresh session. Keeps the session context lean so the state-on-disk substrate can resume cleanly.
 
-Both hooks are Claude-only; they do not fire on Antigravity (see [Antigravity limitations](Antigravity-Limitations)).
+That hook is Claude-only; it does not fire on Antigravity (see [Antigravity limitations](Antigravity-Limitations)).
 
 ### Routed dispatch + mandatory fan-out announcement (as-built)
 
@@ -202,6 +201,8 @@ The routed-dispatch layer is a **third, narrower instance that IS wired** (PLAN-
 - **Up:** [crickets HLD](crickets-hld.md) · [composition](crickets-composition.md) · [agentm Opinions](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates) (`done`, `how-we-engineer`) · [agentm Personas](https://github.com/alexherrero/agentm/wiki/agentm-personas) (loop / goal launch modes) · [agentm model-effort-routing](https://github.com/alexherrero/agentm/wiki/agentm-model-effort-routing) (the tier policy) · [crickets token-audit](https://github.com/alexherrero/crickets/wiki/crickets-token-audit) (the concrete routing table)
 
 ## Amendment log
+
+**2026-12-11 — dead guardrails retired or revived (plan 223; development-lifecycle 2.6.0, code-review 2.5.1, developer-safety 0.8.0).** `compact-nudge-resume` is removed: it read `CLAUDE_SESSION_ID` (Claude Code sets `CLAUDE_CODE_SESSION_ID`), so it always exited 0, and it printed a top-level `additionalContext` that Claude Code ignores. `/work`'s escalation tripwire is now a plain rule (three failures on one step: stop and report) and no longer tells the agent to call `escalation_tripwire.py`, which has no CLI, hook or caller. `/work`'s duplicate guard drops the `worker/<slug>` branch check (that convention retired). `loop_record.py decide` rejects a closure with no quoted operator message, because the agent was closing its own review rounds (23 of 26 `decide` passes). The `terse` output style carries `keep-coding-instructions: true` in its frontmatter. The evidence-tracker (code-review) is fixed, not retired (D1: per-step review stays), and `/work` keeps its reset of it. *Why not retire the evidence gate too:* D1 keeps per-step review for medium and large steps, and the gate is its mechanical half. *Re-audit trigger:* the per-step vs per-plan review A/B (Plan 8).
 
 **2026-09-23 — the flat plan layout retires: the commands follow agentm alone (crickets task 101, development-lifecycle 0.49.0; agentm-vault part 15, with task 100's other plugins).** development-lifecycle no longer composes any plan layout of its own.
 - **The resolver.** `resolve_plan.py` answers only from agentm's process seam, and with no seam it is exit 1: no plan. The standalone `.harness/` pair and the vault-reachability probe are gone.

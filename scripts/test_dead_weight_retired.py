@@ -42,6 +42,13 @@ RETIRED = [
     ("wiki", "agent", "style-scope-evaluator"),
 ]
 
+# Plan 223 (retire or revive the dead guardrails): hooks that never fired. Each is
+# absent from src/ and from both hosts' dist/.
+RETIRED_HOOKS = [
+    ("development-lifecycle", "compact-nudge-resume"),
+    ("developer-safety", "steer"),
+]
+
 RETIRED_SCRIPTS = [
     ("development-lifecycle", "queue_status.py"),
     ("conventions", "conventions_domain.py"),
@@ -86,6 +93,13 @@ class TestRetiredPrimitivesAreGone(unittest.TestCase):
                 path = base / group / "scripts" / script
                 with self.subTest(path=str(path.relative_to(_ROOT))):
                     self.assertFalse(path.exists(), f"retired script {script!r} is back at {path}")
+
+    def test_retired_hooks_absent_from_src_and_both_hosts(self):
+        for group, hook in RETIRED_HOOKS:
+            for base in (_SRC, _CC, _AG):
+                path = base / group / "hooks" / hook
+                with self.subTest(path=str(path.relative_to(_ROOT))):
+                    self.assertFalse(path.exists(), f"retired hook {hook!r} is back at {path}")
 
     def test_open_is_the_one_project_entry_point(self):
         text = (_SRC / "development-lifecycle" / "commands" / "open.md").read_text(encoding="utf-8")

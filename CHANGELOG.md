@@ -13,7 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The evidence gate now fires** (`code-review` 2.5.1). The `evidence-tracker` hook looked for its helper at `.claude/hooks/evidence_tracker.py`, relative to the project, so it exited 0 on every call and never blocked a `[ ]` to `[x]` flip. It now finds the helper beside itself. A flip with no evidence read is blocked (exit 2) until a test or spec file is read, or the step says `**Evidence:** none`. `/work` keeps resetting its read state at each step. Test: `TestEvidenceTrackerFires`, which runs the real dist hook from a project with no `.claude/`.
+- **`loop_record.py decide` needs the operator's quoted message** (`development-lifecycle` 2.6.0). The agent was closing its own review rounds: 23 of 26 `decide` passes had no operator behind them. `decide` now requires `--operator-quote` and refuses without it, so round 3 escalates to the operator as designed; the quote shows in the done-report. `/build-it` and `/create-it` say so. The existing `decide` tests changed on purpose to pass a quote (D3).
+- **`/work` states the escalation tripwire as a plain rule and drops the retired branch check** (`development-lifecycle` 2.6.0). "Three failures on one step: stop and report" replaces instructions to call `escalation_tripwire.py`, which has no CLI, hook or caller. The duplicate guard no longer asks origin about `worker/<slug>`, a branch convention that retired.
+- **`adversarial-reviewer-cross` falls back to a self-review** (`code-review` 2.5.1). It told itself to dispatch the in-process reviewer, but its tools are `Read, Glob, Grep, Bash`. The fallback is now a self-review under the `adversarial-reviewer` contract, led by the `CROSS-REVIEW-DEGRADED` line.
+- **`terse` carries `keep-coding-instructions: true` in its frontmatter** (`development-lifecycle` 2.6.0). It sat in the body, where it did nothing.
 - **One Antigravity `PreInvocation` hook can no longer silence the others** (`developer-safety` 0.7.7, `development-lifecycle` 2.5.1, `obsidian-vault` 0.4.5). The hook adapter ran each `UserPromptSubmit` hook once per user message by recording the message under the conversation alone, so the first hook to run marked it seen for every hook after it, and at most one of them answered. The record is now kept per plugin and per hook as well as per conversation. Found by the agentm unhobbling audit (agentm task 220); agentm vendors the adapter and takes this change in its own pull request.
+
+### Removed
+
+- **The `compact-nudge-resume` hook** (`development-lifecycle` 2.6.0). It read `CLAUDE_SESSION_ID`, which Claude Code does not set, so it always exited 0, and it printed a top-level `additionalContext` that Claude Code ignores. Hook, registration, tests and docs are gone on both hosts.
+- **The `steer` hook** (`developer-safety` 0.8.0). It started bash and Python on every prompt to look for `.harness/STEER.md`; none exists anywhere, and on Claude Code its output key was ignored. Type guidance into the prompt instead. The Antigravity adapter's once-per-message test now uses a stub hook.
 
 ## [v9.1.0] — 2026-12-09 — Minor: a signed-out reviewer stops and asks you to sign in
 

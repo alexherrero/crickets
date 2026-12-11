@@ -35,7 +35,6 @@ _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
 _HOOKS = _ROOT / "src" / "developer-safety" / "hooks"
 KILL_SWITCH = _HOOKS / "kill-switch" / "kill-switch.ps1"
-STEER = _HOOKS / "steer" / "steer.ps1"
 COMMIT_ON_STOP = _HOOKS / "commit-on-stop" / "commit-on-stop.ps1"
 
 _PWSH = shutil.which("pwsh")
@@ -164,31 +163,6 @@ class TestKillSwitchWorkspacePs1(unittest.TestCase):
         self._stop()
         r = _run(KILL_SWITCH, cwd=self.foreign, stdin="")
         self.assertEqual(r.returncode, 0, "without a workspace signal, must not halt foreign cwd")
-
-
-@unittest.skipUnless(_PWSH, _SKIP)
-class TestSteerWorkspacePs1(unittest.TestCase):
-    def setUp(self):
-        self._ws = tempfile.TemporaryDirectory()
-        self._foreign = tempfile.TemporaryDirectory()
-        self.ws = Path(self._ws.name)
-        self.foreign = Path(self._foreign.name)
-        (self.ws / ".harness").mkdir()
-
-    def tearDown(self):
-        self._ws.cleanup()
-        self._foreign.cleanup()
-
-    def test_ag_payload_injects_and_consumes_from_foreign_cwd(self):
-        guidance = "Actually, do it this way."
-        (self.ws / ".harness" / "STEER.md").write_text(guidance, encoding="utf-8")
-        r = _run(STEER, cwd=self.foreign, stdin=_ag_payload(self.ws))
-        self.assertEqual(r.returncode, 0, f"stderr={r.stderr!r}")
-        self.assertIn(guidance, r.stdout, "steer must emit workspace STEER.md contents")
-        self.assertFalse((self.ws / ".harness" / "STEER.md").exists(),
-                         "steer must consume (rename) the workspace STEER.md")
-        consumed = list((self.ws / ".harness").glob("STEER.consumed-*.md"))
-        self.assertTrue(consumed, "steer must leave an audit-trail consumed file in the workspace")
 
 
 @unittest.skipUnless(_PWSH, _SKIP)

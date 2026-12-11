@@ -158,7 +158,10 @@ description: Standalone adversarial code review of any diff or PR — the advers
 # Claude Code output unchanged, adversarial-reviewer-cross documents the split
 # file-prep + standalone BypassSandbox: true invocation, and new Antigravity-only
 # rule cross-review-unsandboxed enforces it.
-version: 2.5.0
+# 2.5.1 = the evidence-tracker hook finds its helper beside itself (a project-relative path
+# meant it never ran), and adversarial-reviewer-cross falls back to a self-review it can
+# actually run (plan 223, audit U8).
+version: 2.5.1
 category: Coding
 requires: []
 standalone: true

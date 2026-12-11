@@ -103,10 +103,10 @@ Removing the snippet or the host setting because this hook exists would be a reg
 
 ## Host support — effective on both
 
-Unlike `kill-switch`/`steer` (Claude-Code-only-effective PreToolUse hooks), `coauthor-guard` is a **native git hook** — git invokes it identically regardless of which host or agent is driving the commit, so it is fully effective on both Claude Code and Antigravity (and even a human committing by hand).
+Unlike `kill-switch` (a Claude-Code-only-effective PreToolUse hook), `coauthor-guard` is a **native git hook** — git invokes it identically regardless of which host or agent is driving the commit, so it is fully effective on both Claude Code and Antigravity (and even a human committing by hand).
 
 ## See also
 
-- [`kill-switch`](../kill-switch/hook.md) / [`steer`](../steer/hook.md) / [`commit-on-stop`](../commit-on-stop/hook.md) — the Claude-Code-lifecycle hook trio this hook sits alongside.
+- [`kill-switch`](../kill-switch/hook.md) / [`commit-on-stop`](../commit-on-stop/hook.md) — the Claude-Code-lifecycle hook pair this hook sits alongside.
 - `snippets/commit-no-coauthor.md` — the prose floor this hook backs up.
 - [developer-safety design](https://github.com/alexherrero/crickets/wiki/crickets-developer-safety) — design rationale.

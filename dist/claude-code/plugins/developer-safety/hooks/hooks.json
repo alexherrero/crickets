@@ -35,18 +35,6 @@
         ],
         "matcher": ".*"
       }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/steer/steer.sh",
-            "timeout": 5,
-            "type": "command"
-          }
-        ],
-        "matcher": ".*"
-      }
     ]
   }
 }

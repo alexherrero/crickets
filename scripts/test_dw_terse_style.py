@@ -51,6 +51,10 @@ class TestTerseOutputStyleFrontmatter(unittest.TestCase):
         self.assertIsInstance(hosts, list, "supported_hosts must be a list")
         self.assertTrue(hosts, "supported_hosts must be non-empty")
 
+    def test_keep_coding_instructions_is_a_frontmatter_key(self):
+        # Claude Code reads the key from the frontmatter; in the body it did nothing.
+        self.assertIs(self.fm.get("keep-coding-instructions"), True)
+
     def test_version_present(self):
         self.assertIn("version", self.fm, "version field missing")
         self.assertTrue(str(self.fm["version"]).strip())

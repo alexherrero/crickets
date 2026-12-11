@@ -18,7 +18,7 @@ Invoking this phase **authorizes** finishing it. The stop-gate is **recoverabili
 2. **Gates must be green before the step is marked `[x]`.** No "I'll fix this next session" on failed gates.
 3. **Never edit or delete a failing test to make it pass.** If a test is wrong, surface it and stop.
 4. **Feed full error output back** on gate failures — do not summarize. The exact error is the signal.
-5. **The escalation tripwire fires at 3 consecutive failures on the same gate for the same step** (`escalation_tripwire.py`, step 6): no session reaches a 4th attempt on an unresolved gate. Only the handoff pack needs the `tokens` plugin; the stop does not.
+5. **Three failures on one step: stop and report.** When the same gate fails three times in a row on the same step, stop the session and report what failed and what was tried (step 6). Never make a 4th attempt on an unresolved gate.
 6. **Do not silently expand step scope.** If it turns out bigger than planned, stop and ask.
 7. **Docs are not part of the loop.** Edit `wiki/` only when the step's **What** names the page.
 8. **Docs are an opt-in pass, later:** run `wiki-author` when a page should change; a repo that keeps a wiki can let `wiki-watch` catch up on a schedule.
@@ -41,15 +41,14 @@ It emits one tab-separated line of three fields, `<plan_path>\t<progress_path>\t
 
 Then read the **resolved `PLAN.md`** (find the first unchecked `[ ]` step, or honor the `step N` / `task N` selector); the **resolved `progress.md`** (was a prior session interrupted — resume or restart?); `AGENTS.md` / `CLAUDE.md` (commit style, test runner, conventions).
 
-**Duplicate guard (run before anything else).** After reading PLAN.md, check two conditions and stop on either:
+**Duplicate guard (run before anything else).** After reading PLAN.md, check the plan's status and stop if it is done or dropped:
 
-1. **Status** — run `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/plan_tracker.py" status --plan <plan> --tracker <tracker>`. It prints `<status>\t<source>`: the tracker's status, else `none` — a plan carries no Status line, and none is read.
+**Status** — run `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/plan_tracker.py" status --plan <plan> --tracker <tracker>`. It prints `<status>\t<source>`: the tracker's status, else `none` — a plan carries no Status line, and none is read.
    - **`done`** — check `progress.md` for a final completion line, in either spelling: `completed step N`, or the older `completed task N`. If found, stop immediately: *"DUPLICATE GUARD: the plan is done and close-out is complete — it was completed by another session. If the previous output is wrong, reset its tracker and re-invoke."* If no completion line exists in `progress.md`, treat it as an interrupted close-out: proceed with a warning *"The plan is done but close-out appears incomplete — resuming close-out steps only (no re-implementation)."* and jump directly to step 7 (the plan, its tracker and `progress.md`) then steps 9–12.
    - **`dropped`** — stop: *"DUPLICATE GUARD: the plan was dropped; its Outcome says why."*
    - Anything else passes.
-2. **Live-worker branch (named plans only)** — if a plan slug is available (from `--name` or the worktree-local `.harness/active-plan` marker), run `git ls-remote --heads origin "worker/<slug>"`. If it returns a non-empty line, stop: *"DUPLICATE GUARD: branch `worker/<slug>` already exists on origin — another worker session is likely active on this plan. If that session was interrupted, run `git push origin --delete worker/<slug>` then re-invoke."*
 
-Both checks are read-only. A clean plan (not done, no live branch) passes both silently.
+The check is read-only. A plan that is not done or dropped passes silently.
 
 ### 1.5. Bind this session to the plan's worktree (spawn on the first run, re-enter on resume)
 
@@ -145,13 +144,13 @@ If the step touches unfamiliar code, dispatch the `explorer` sub-agent on model 
 
 Run in order, short-circuit on failure: **typecheck → lint → tests → build** (build only if the step affects build output). Commands come from `.harness/init.sh` / package scripts / Makefile. If a gate isn't configured, note it and skip — don't invent one.
 
-**Evidence-tracking + operator-control hooks (graceful-skip).** If a safety/review plugin (e.g. crickets `developer-safety` / `code-review`) is installed, its hooks engage automatically — a default-FAIL evidence contract before a `[ ]`→`[x]` flip, plus `kill-switch` / `steer` / `commit-on-stop`. Absent those plugins, `/work` runs exactly as written here with no behavior change.
+**Evidence-tracking + operator-control hooks (graceful-skip).** If a safety/review plugin (e.g. crickets `developer-safety` / `code-review`) is installed, its hooks engage automatically — a default-FAIL evidence contract before a `[ ]`→`[x]` flip, plus `kill-switch` / `commit-on-stop`. Absent those plugins, `/work` runs exactly as written here with no behavior change.
 
 ### 6. Iterate on failures
 
 Feed the **full error output** into the next pass (don't summarize). If a test is itself wrong, **stop** — do not edit or delete it to go green; surface the defect and ask.
 
-**Escalation tripwire.** Track consecutive failures on this step's current gate with `escalation_tripwire.py`'s `FailureCounter` (reset on a green pass, `record_failure()` on each red one). After each failure, call `check_and_maybe_fire()` — on the 3rd consecutive failure it writes a `/handoff`-shaped escalation entry (packed context + a tier-labeled prompt, same machine-readable label format that command emits) to a vault escalation directory and returns a loud `ESCALATION:` announcement. Print it and **stop the session** — never attempt a 4th pass, and never change the session's own model to try to push through (the tripwire hands off; it does not self-escalate).
+**Three failures on one step: stop and report.** Count consecutive red runs of the same gate on the same step; a green run resets the count. On the third, stop the session and print what failed (the full error output), what each attempt changed, and what you would try next. Never attempt a 4th pass, and never change the session's own model to push through; the operator decides what happens next.
 
 ### 7. Update state
 

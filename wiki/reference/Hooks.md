@@ -7,20 +7,18 @@ A **hook** is a script crickets runs at a fixed point in an agent session — be
 | Hook | Plugin | Event | What it does | Details |
 |---|---|---|---|---|
 | `harness-context` | `development-lifecycle` | `SessionStart` | surfaces `.harness/PLAN.md` + `progress.md` at boot so the agent reads the plan first | [spec](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/hooks/harness-context-session-start/hook.md) |
-| `compact-nudge-resume` | `development-lifecycle` | `UserPromptSubmit` | on every user prompt, checks context size (PCT≥60% or >400 assistant turns) and injects an `additionalContext` nudge toward `/clear` over `/compact`; silent no-op on a fresh session or below threshold | [spec](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/hooks/compact-nudge-resume/hook.md) |
 | `kill-switch` | `developer-safety` | `PreToolUse` | halts the next tool call when `.harness/STOP` exists | [how to use](Developer-Safety#driving-the-control-trio) |
-| `steer` | `developer-safety` | `UserPromptSubmit` | surfaces `.harness/STEER.md` on your next submitted prompt via `additionalContext`, then archives it | [how to use](Developer-Safety#driving-the-control-trio) |
 | `commit-on-stop` | `developer-safety` | `Stop` | saves a dirty tree to an `auto-save/<ts>` branch for crash recovery | [how to use](Developer-Safety#driving-the-control-trio) |
 | `evidence-tracker` | `code-review` | `PreToolUse` | blocks flipping a `PLAN.md` task to `[x]` until evidence for it is recorded (default-FAIL `/work` gate) | [spec](https://github.com/alexherrero/crickets/blob/main/src/code-review/hooks/evidence-tracker/hook.md) |
 
-**Hosts:** `compact-nudge-resume` and `evidence-tracker` are Claude-only. Every other hook installs on both hosts and is effective on both: on Antigravity they run through a small adapter that translates between Claude's hook contract and `agy`'s — see [Compatibility](Compatibility).
+**Hosts:** `evidence-tracker` is Claude-only. Every other hook installs on both hosts and is effective on both: on Antigravity they run through a small adapter that translates between Claude's hook contract and `agy`'s — see [Compatibility](Compatibility).
 
 > The **Details** links point at how each hook operates — the `developer-safety` trio at the [Developer Safety](Developer-Safety) plugin page's control-trio section, the rest at their hook spec.
 
 ## How hooks function
 
 - **Events.** A hook registers on one host event — `SessionStart` (session boot), `PreToolUse` (before every tool call), `UserPromptSubmit` (when the operator submits a prompt), or `Stop` (end of each turn). The host fires every hook registered on that event.
-- **Effect.** A `PreToolUse` hook can **block** the tool call (a non-zero exit — e.g. `kill-switch`). A `UserPromptSubmit` hook can **inject** text into context by emitting `{"additionalContext": "<text>"}` as JSON on stdout — e.g. `steer`, which surfaces `.harness/STEER.md` on the next submitted prompt this way. A `Stop` hook runs as a side effect (e.g. `commit-on-stop`); a `SessionStart` hook seeds context.
+- **Effect.** A `PreToolUse` hook can **block** the tool call (a non-zero exit — e.g. `kill-switch`). A `UserPromptSubmit` hook can **inject** text into context by emitting `{"additionalContext": "<text>"}` as JSON on stdout — none ships today. A `Stop` hook runs as a side effect (e.g. `commit-on-stop`); a `SessionStart` hook seeds context.
 - **Ordering.** When several hooks share an event, they run in the order the plugin's `hooks.json` declares them. `kill-switch` (`PreToolUse`) and `steer` (`UserPromptSubmit`) no longer share an event, so there is no install-order relationship between them: a `STOP` file still blocks the very next tool call regardless of what's submitted, while a `STEER.md` surfaces independently on the next prompt.
 - **Per-host effectiveness.** Both hosts honour a block and an inject, in different words. On Antigravity each hook is registered as `python3 ./hooks/_agy_hook_adapter.py <Event> <the original command>`. The adapter rebuilds Claude's stdin payload from `agy`'s, runs the script from the workspace root the way Claude Code does, and turns the result into `agy`'s JSON. See [Compatibility](Compatibility) for which hooks were watched running.
 - **The adapter's translation.**

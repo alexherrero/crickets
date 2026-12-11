@@ -6,7 +6,7 @@ These are the plugins crickets ships. Each is a native host plugin generated fro
 ## What's here
 
 - **[Development Lifecycle](Development-Lifecycle)** (`development-lifecycle`) — the phase-gated dev loop (`/setup` … `/bugfix`) that the other plugins build on, plus the `explorer` and `evaluator` agents it ships with. It also carries token-efficiency primitives: the `terse` output-style, the `edit-over-write` rule, the `compact-nudge-resume` hook, and phase-aware model defaults on the typed agents.
-- **[Developer Safety](Developer-Safety)** (`developer-safety`) — the controls that keep an autonomous session safe: a kill switch to stop it, `steer` to redirect it mid-run, and `commit-on-stop` so nothing is lost when it halts, plus the commit conventions.
+- **[Developer Safety](Developer-Safety)** (`developer-safety`) — the controls that keep an autonomous session safe: a kill switch to stop it and `commit-on-stop` so nothing is lost when it halts, plus the commit conventions.
 - **[Code Review](Code-Review)** (`code-review`) — adversarial review of any diff or PR. Its reviewer agents assume there's a bug and go looking, and they run `/build-it`'s review passes, in each `/work` step and in `/build-it --check` on a change already made; an evidence tracker holds them to specifics. It ships no commands of its own.
 - **[Maintenance](GitHub-CI)** (`maintenance`) — CI and dependency-update tooling built around the `dependabot-fixer` skill, which needs `development-lifecycle` installed alongside it.
 - **[Wiki](Wiki-Maintenance)** (`wiki`) — keeps the docs true to the code, in your house voice. Its one skill, `wiki-author`, writes a page on request in the six-section shape, and `/wiki-watch` watches the repo for changes worth writing down.

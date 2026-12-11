@@ -14,7 +14,8 @@
 # hook must never crash the session.
 $ErrorActionPreference = 'Continue'
 
-$helper = '.claude/hooks/evidence_tracker.py'
+# The helper sits beside this script, wherever the plugin is installed.
+$helper = Join-Path $PSScriptRoot 'evidence_tracker.py'
 
 if (-not (Test-Path -LiteralPath $helper -PathType Leaf)) {
     # Helper not installed — silently pass through.

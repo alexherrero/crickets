@@ -2,7 +2,7 @@
 """Regression tests: developer-plugin hooks must resolve the WORKSPACE root from
 the host's hook-input contract, not trust cwd.
 
-Bug (crickets v3.0 #40, part-6 T2 dogfood): kill-switch / steer / commit-on-stop
+Bug (crickets v3.0 #40, part-6 T2 dogfood): kill-switch / commit-on-stop
 checked `.harness/...` relative to cwd. That holds on Claude Code (runs hooks
 from the project root) but NOT on Antigravity, which runs plugin hooks with
 cwd = the plugin dir and passes the workspace on stdin as
@@ -30,7 +30,6 @@ _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
 _HOOKS = _ROOT / "src" / "developer-safety" / "hooks"  # control hooks' home post-seed-retirement
 KILL_SWITCH = _HOOKS / "kill-switch" / "kill-switch.sh"
-STEER = _HOOKS / "steer" / "steer.sh"
 COMMIT_ON_STOP = _HOOKS / "commit-on-stop" / "commit-on-stop.sh"
 
 
@@ -179,46 +178,6 @@ class TestKillSwitchWorkspace(unittest.TestCase):
         (self.ws / ".harness" / "STOP").unlink()
         after = _run(KILL_SWITCH, cwd=self.foreign, stdin=payload)
         self.assertEqual(after.returncode, 0, "call issued after deactivation must succeed")
-
-
-@unittest.skipUnless(os.name == "posix", "bash hooks are posix; Windows uses .ps1")
-class TestSteerWorkspace(unittest.TestCase):
-    def setUp(self):
-        self._ws = tempfile.TemporaryDirectory()
-        self._foreign = tempfile.TemporaryDirectory()
-        self.ws = Path(self._ws.name)
-        self.foreign = Path(self._foreign.name)
-        (self.ws / ".harness").mkdir()
-
-    def tearDown(self):
-        self._ws.cleanup()
-        self._foreign.cleanup()
-
-    def test_ag_payload_injects_and_consumes_from_foreign_cwd(self):
-        guidance = "Actually, do it this way."
-        (self.ws / ".harness" / "STEER.md").write_text(guidance, encoding="utf-8")
-        r = _run(STEER, cwd=self.foreign, stdin=_ag_payload(self.ws))
-        self.assertEqual(r.returncode, 0, f"stderr={r.stderr!r}")
-        self.assertFalse((self.ws / ".harness" / "STEER.md").exists(),
-                         "steer must consume (rename) the workspace STEER.md")
-        consumed = list((self.ws / ".harness").glob("STEER.consumed-*.md"))
-        self.assertTrue(consumed, "steer must leave an audit-trail consumed file in the workspace")
-
-    def test_emits_additionalcontext_json_not_plain_text(self):
-        # R2.2 task 5: PreToolUse stdout injection was live-verified false;
-        # UserPromptSubmit's real injection contract is a JSON object with an
-        # `additionalContext` key, never raw text — a regression net for the
-        # v0.1.0->v0.2.0 mechanism migration.
-        guidance = "Three corrections:\n1. Use the helper.\n2. Don't add os.system."
-        (self.ws / ".harness" / "STEER.md").write_text(guidance, encoding="utf-8")
-        payload = json.dumps({
-            "cwd": str(self.ws), "hook_event_name": "UserPromptSubmit", "prompt": "continue",
-        })
-        r = _run(STEER, cwd=self.ws, stdin=payload)
-        self.assertEqual(r.returncode, 0, f"stderr={r.stderr!r}")
-        parsed = json.loads(r.stdout)
-        self.assertEqual(parsed, {"additionalContext": guidance},
-                         "steer must emit exactly {'additionalContext': <STEER.md contents>}, not plain text")
 
 
 @unittest.skipUnless(os.name == "posix", "bash hooks are posix; Windows uses .ps1")

@@ -33,15 +33,5 @@
       }
     ],
     "enabled": true
-  },
-  "steer": {
-    "PreInvocation": [
-      {
-        "command": "python3 ./hooks/_agy_hook_adapter.py UserPromptSubmit bash ./hooks/steer/steer.sh",
-        "timeout": 5,
-        "type": "command"
-      }
-    ],
-    "enabled": true
   }
 }

@@ -55,14 +55,14 @@ Evidence requirement per task (HYBRID — locked in the [code-review design](htt
 
 1. Read a file that satisfies the requirement above (use the `Read` tool), OR
 2. Add `**Evidence:** none — <rationale>` to the task body if genuinely docs-only, OR
-3. Reset session state: `python3 .claude/hooks/evidence_tracker.py --mode reset`
+3. Reset session state: `python3 "<plugin dir>/hooks/evidence-tracker/evidence_tracker.py" --mode reset`
 
 ## Graceful-skip conditions
 
 The hook never blocks `/work` from running — only specific `[x]` flips. Silent no-op (exit 0) when:
 
 - Python 3 not available on PATH.
-- `.claude/hooks/evidence_tracker.py` helper not installed (shouldn't happen post-install, but defensive).
+- `evidence_tracker.py` is not beside the hook script (the hook looks in its own directory; shouldn't happen post-install, but defensive).
 - Project root has no `.harness/` directory (hook isn't a no-op outside a harness install).
 - Tool operation isn't `Read`/`Write`/`Edit` OR isn't touching PLAN.md OR doesn't flip a checkbox.
 - Tool input JSON is malformed (fail-open per Claude Code's PreToolUse contract).
@@ -78,7 +78,7 @@ The settings fragment registers the hook on `PreToolUse` with matcher `Read|Writ
 ## Cross-references
 
 - **Python helper:** [`evidence_tracker.py`](evidence_tracker.py) (~720 lines, stdlib-only) — the core resolver + state-file management + checkbox-flip detector. 61 unit tests covering all paths.
-- **Sibling base hooks:** [`kill-switch`](../kill-switch/hook.md), [`steer`](../steer/hook.md), [`commit-on-stop`](../commit-on-stop/hook.md) — operator-control hooks landing in earlier plans (#4 + #5).
+- **Sibling base hooks:** [`kill-switch`](../kill-switch/hook.md), [`commit-on-stop`](../commit-on-stop/hook.md) — operator-control hooks landing in earlier plans (#4 + #5).
 - **Harness `/work` spec amendment:** `harness/phases/03-work.md` §5b — documents the evidence-tracking contract from the harness side (lands in plan #9 task 4).
 - **Design rationale:** [code-review design — evidence-tracker hook](https://github.com/alexherrero/crickets/wiki/crickets-code-review) — 3 locked design calls Q1–Q3 + load-bearing assumptions.
 - **How-to:** [Use The Evidence-Tracker Hook](../../wiki/how-to/Use-The-Evidence-Tracker-Hook.md) (lands in plan #9 task 5).

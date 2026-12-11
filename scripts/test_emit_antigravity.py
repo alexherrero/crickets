@@ -120,15 +120,14 @@ class TestAntigravityEmitter(unittest.TestCase):
 
     def test_ag_hooks_named_with_relative_paths(self):
         # The control hooks live in developer-safety. agy 1.4.x has every event
-        # they use, so all four are registered: steer's UserPromptSubmit rides
-        # agy's PreInvocation, coauthor-guard's SessionStart is SessionStart.
+        # they use, so all three are registered: coauthor-guard's SessionStart
+        # is SessionStart.
         pd = self.agdist / "plugins" / "developer-safety"
         hj = json.loads((pd / "hooks.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(hj), {"coauthor-guard", "commit-on-stop", "kill-switch", "steer"})
+        self.assertEqual(set(hj), {"coauthor-guard", "commit-on-stop", "kill-switch"})
         self.assertTrue(hj["commit-on-stop"]["enabled"])
         # agy's Stop / SessionStart / PreInvocation are FLAT handler lists...
-        for hook, event in (("commit-on-stop", "Stop"), ("coauthor-guard", "SessionStart"),
-                            ("steer", "PreInvocation")):
+        for hook, event in (("commit-on-stop", "Stop"), ("coauthor-guard", "SessionStart")):
             self.assertEqual([h["type"] for h in hj[hook][event]], ["command"], (hook, event))
         # ...and PreToolUse is a list of {matcher, hooks} groups.
         group = hj["kill-switch"]["PreToolUse"][0]
@@ -147,7 +146,7 @@ class TestAntigravityEmitter(unittest.TestCase):
         self.assertFalse(any("CLAUDE_PLUGIN_ROOT" in c or ".claude/hooks" in c for c in cmds))
         self.assertTrue((pd / "hooks" / "_agy_hook_adapter.py").exists())
         self.assertTrue((pd / "hooks" / "kill-switch" / "kill-switch.sh").exists())
-        self.assertTrue((pd / "hooks" / "steer" / "steer.sh").exists())
+        self.assertFalse((pd / "hooks" / "steer").exists())
 
     def test_a_post_tool_use_hook_also_gets_the_feedback_handler(self):
         # agy drops what a PostToolUse hook says, so a PreInvocation handler

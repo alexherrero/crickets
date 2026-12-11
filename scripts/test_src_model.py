@@ -119,13 +119,13 @@ class TestSrcModel(unittest.TestCase):
         dw_cmds = {p.name for p in dw.primitives if p.kind == "command"}
         self.assertLessEqual({"setup", "plan", "work"}, dw_cmds)
         # developer-safety (part 3/6): standalone, enhances development-lifecycle
-        # (the first real enhances edge), carries the 3 control hooks.
+        # (the first real enhances edge), carries the control hooks.
         ds = by["developer-safety"]
         self.assertTrue(ds.standalone)
         self.assertEqual(ds.requires, [])
         self.assertEqual([e.group for e in ds.enhances], ["development-lifecycle"])
         ds_hooks = {p.name for p in ds.primitives if p.kind == "hook"}
-        self.assertLessEqual({"kill-switch", "steer", "commit-on-stop"}, ds_hooks)
+        self.assertLessEqual({"kill-switch", "commit-on-stop"}, ds_hooks)
         # code-review (part 4/6): standalone, capability-targeted enhances edge,
         # carries the adversarial-reviewer agents.
         cr = by["code-review"]

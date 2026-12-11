@@ -53,6 +53,10 @@ Stop rule, per pass (`stop`): after a round, the pass is
     continue    otherwise (also before any round is opened)
 A fourth round is refused. `stop` exits 0 for done, decided and continue, 3 for escalate.
 `decide` is refused when the latest round has no `real` finding: there is nothing to settle.
+`decide` is also refused without the operator's own message, quoted (`--operator-quote`): the agent
+may not close its own round. Without a decision, round 3 escalates to the operator as designed. The
+quote is kept and shown in the report; the script cannot prove the operator wrote it, only that the
+agent had to put one on the record.
 
 Doubt theater (`status`): two or more rounds that came back with findings while the whole
 record holds no `real` one. Reviews ran and none of it mattered.
@@ -279,16 +283,28 @@ def add_playtest(record: Dict[str, Any], text: str) -> None:
     record["playtest"].append(text.strip())
 
 
-def decide(record: Dict[str, Any], name: str, decision: str) -> None:
-    """Record the operator's call on a pass whose latest round still has a `real` finding."""
+MIN_QUOTE_CHARS = 4
+
+
+def decide(record: Dict[str, Any], name: str, decision: str, operator_quote: Optional[str] = None) -> None:
+    """Record the operator's call on a pass whose latest round still has a `real` finding.
+
+    The call must carry the operator's own message, quoted: `decide` is reserved for the
+    operator, and an agent that closes its own review rounds leaves round 3 nothing to escalate.
+    """
     p = _find(record, name)
     if not (decision or "").strip():
         raise RecordError("a decision needs text: what the operator decided")
+    quote = (operator_quote or "").strip().strip("\"'`\u201c\u201d").strip()
+    if len(quote) < MIN_QUOTE_CHARS or len(re.findall(r"\w", quote)) < 2:
+        raise RecordError("pass %r: a decision needs the operator's own message, quoted (--operator-quote); "
+                          "decide is not the agent's to call. Without one, the pass escalates to the operator" % name)
     if p.get("decision"):
         raise RecordError("pass %r was already decided (%s); a decision is recorded once" % (name, p["decision"]))
     if not p["rounds"] or not any(f["class"] == "real" for f in p["rounds"][-1]["findings"]):
         raise RecordError("pass %r has no real finding in its latest round; there is nothing to decide" % name)
     p["decision"] = decision.strip()
+    p["decision_quote"] = quote
     # The real findings left standing are what the operator settled: they read as decided, not OPEN.
     for f in p["rounds"][-1]["findings"]:
         if f["class"] == "real" and not f.get("disposition"):
@@ -374,6 +390,8 @@ def render_report(record: Dict[str, Any]) -> str:
         verdict = stop_verdict(record, p["name"])
         if verdict == "decided":
             verdict = "decided by the operator: %s" % p["decision"]
+            if p.get("decision_quote"):
+                verdict += ' (operator said: "%s")' % p["decision_quote"]
         lines.append("### %s (%s) — %d round(s), %s" % (p["name"], tier, len(p["rounds"]), verdict))
         for r in p["rounds"]:
             if not r["findings"]:
@@ -468,6 +486,8 @@ def _build_parser() -> argparse.ArgumentParser:
     dc.add_argument("--record", required=True)
     dc.add_argument("--pass", dest="pass_name", required=True)
     dc.add_argument("--decision", required=True, help="what the operator decided, in their words")
+    dc.add_argument("--operator-quote", required=True,
+                    help="the operator's own message, quoted; decide is refused without one")
     st = sub.add_parser("status", help="every pass's verdict, finding counts, doubt theater")
     st.add_argument("--record", required=True)
     ds = sub.add_parser("dispose", help="record what was done with a finding")
@@ -547,7 +567,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             if args.cmd == "dispose":
                 dispose(rec, args.pass_name, args.round_n, args.index, args.disposition)
             elif args.cmd == "decide":
-                decide(rec, args.pass_name, args.decision)
+                decide(rec, args.pass_name, args.decision, args.operator_quote)
             elif args.cmd == "requirement":
                 add_requirement(rec, args.text, args.status, args.evidence)
             elif args.cmd == "not-checked":

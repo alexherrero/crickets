@@ -65,7 +65,6 @@ Each primitive links to the source that implements it. The commands are host-sym
 | [`evaluator`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/agents/evaluator.md) | sub-agent | Read-only rubric grader (`Read`, `Glob`, `Grep`), pinned to the `sonnet` model alias. Also runs the build-it / create-it done-check: grades the anchor and the `loop_record.py report` against fixed checks. `/build-it` and `/create-it` dispatch it for the done-check; `/create-it` also uses it for the likeness pass. See [Evaluator](Evaluator). |
 | [`explorer`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/agents/explorer.md) | sub-agent | Read-only codebase fan-out for gathering context. |
 | [`harness-context-session-start`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/hooks/harness-context-session-start/hook.md) | hook | Injects harness context at session start (Claude-only). |
-| [`compact-nudge-resume`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/hooks/compact-nudge-resume/hook.md) | hook | Nudges a resumed session to pick the loop back up from disk state (Claude-only). |
 
 ### Configuration
 
