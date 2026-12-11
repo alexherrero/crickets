@@ -190,5 +190,106 @@ class CaptureSessionCostRealWriteTests(unittest.TestCase):
             self.assertIn(tag, record["tags"])
 
 
+def _assistant_line(model: str, ts: str, *, msg_id: str = "", out: int = 50) -> str:
+    message = {
+        "model": model,
+        "usage": {"input_tokens": 100, "cache_creation_input_tokens": 0,
+                  "cache_read_input_tokens": 0, "output_tokens": out},
+    }
+    if msg_id:
+        message["id"] = msg_id
+    return json.dumps({"type": "assistant", "timestamp": ts, "message": message})
+
+
+class SubagentCaptureTests(unittest.TestCase):
+    """The Stop hook reads a session's sub-agent transcripts too: one event
+    per agent and model, `parent_id` the session, spend booked by day."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.project = self.tmp / "projects" / "-proj"
+        self.project.mkdir(parents=True)
+        self.telemetry_root = self.tmp / "telemetry"
+        self.transcript = self.project / "sess-1.jsonl"
+        self.transcript.write_text(
+            _assistant_line("claude-sonnet-5", "2026-12-10T23:59:00Z", msg_id="m1") + "\n"
+            + _assistant_line("claude-sonnet-5", "2026-12-11T00:01:00Z", msg_id="m2") + "\n",
+            encoding="utf-8")
+        agents = self.project / "sess-1" / "subagents"
+        agents.mkdir(parents=True)
+        self.agent = agents / "agent-aaa.jsonl"
+        self.agent.write_text(
+            _assistant_line("claude-haiku-5-5", "2026-12-11T01:00:00Z", msg_id="a1") + "\n",
+            encoding="utf-8")
+        (agents / "agent-aaa.meta.json").write_text(
+            json.dumps({"agentType": "web-fetch"}), encoding="utf-8")
+        deeper = agents / "workflows" / "wf_1"
+        deeper.mkdir(parents=True)
+        (deeper / "agent-bbb.jsonl").write_text(
+            _assistant_line("claude-haiku-5-5", "2026-12-11T02:00:00Z", msg_id="b1") + "\n",
+            encoding="utf-8")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _capture(self):
+        return writer.capture_session_cost(
+            self.transcript, session_id="sess-1",
+            telemetry_root=self.telemetry_root, root=self.tmp)
+
+    def _lines(self) -> list[dict]:
+        files = sorted(self.telemetry_root.glob("events-*.jsonl"))
+        return [json.loads(l) for f in files
+                for l in f.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+    def test_writes_one_event_per_agent_with_a_real_parent_id(self):
+        self._capture()
+        subs = [e for e in self._lines() if e["parent_id"]]
+        self.assertEqual({e["session_id"] for e in subs}, {"agent-aaa", "agent-bbb"})
+        self.assertTrue(all(e["parent_id"] == "sess-1" for e in subs))
+        self.assertEqual({e["agent_type"] for e in subs if "agent_type" in e}, {"web-fetch"})
+        main = [e for e in self._lines() if not e["parent_id"]]
+        self.assertEqual([e["session_id"] for e in main], ["sess-1"])
+
+    def test_every_event_books_cost_to_the_day_of_each_message(self):
+        self._capture()
+        main = next(e for e in self._lines() if e["session_id"] == "sess-1")
+        self.assertEqual(set(main["by_day"]), {"2026-12-10", "2026-12-11"})
+        self.assertAlmostEqual(sum(main["by_day"].values()), main["cost_usd"])
+        sub = next(e for e in self._lines() if e["session_id"] == "agent-aaa")
+        self.assertEqual(set(sub["by_day"]), {"2026-12-11"})
+
+    def test_an_unchanged_agent_is_not_emitted_again(self):
+        self._capture()
+        first = len([e for e in self._lines() if e["parent_id"]])
+        self._capture()
+        self.assertEqual(len([e for e in self._lines() if e["parent_id"]]), first)
+
+    def test_a_grown_agent_is_emitted_again(self):
+        self._capture()
+        with open(self.agent, "a", encoding="utf-8") as fh:
+            fh.write(_assistant_line("claude-haiku-5-5", "2026-12-11T03:00:00Z", msg_id="a2") + "\n")
+        self._capture()
+        again = [e for e in self._lines() if e["session_id"] == "agent-aaa"]
+        self.assertEqual(len(again), 2)
+        self.assertGreater(again[1]["cost_usd"], again[0]["cost_usd"])
+
+    def test_an_unreadable_agent_never_loses_the_main_event(self):
+        (self.project / "sess-1" / "subagents" / "agent-bad.jsonl").write_bytes(b"\xff\xfe\x00 not utf-8\n")
+        self._capture()
+        self.assertIn("sess-1", {e["session_id"] for e in self._lines()})
+
+    def test_a_session_with_only_subagent_spend_still_records_them(self):
+        self.transcript.write_text("", encoding="utf-8")
+        self._capture()
+        self.assertEqual({e["session_id"] for e in self._lines()}, {"agent-aaa", "agent-bbb"})
+
+    def test_events_without_the_new_fields_keep_the_old_shape(self):
+        rec = event_log.build_event("session-cost", session_id="s", model="m")
+        for key in ("by_day", "agent_type", "source_bytes"):
+            self.assertNotIn(key, rec)
+
+
 if __name__ == "__main__":
     unittest.main()

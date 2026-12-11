@@ -64,6 +64,16 @@ class LoadObservedRecordsGracefulEmptyTests(unittest.TestCase):
         event_log.append_event(record, telemetry_root=d)
         self.assertEqual(reader.load_observed_records(telemetry_root=d), [])
 
+    def test_a_subagent_snapshot_is_not_a_session_observation(self):
+        d = self.tmp / "telemetry"
+        d.mkdir()
+        for sid, parent in (("s1", None), ("agent-a", "s1")):
+            event_log.append_event(event_log.build_event(
+                "session-cost", session_id=sid, parent_id=parent,
+                model="claude-sonnet-5", cost_usd=1.0), telemetry_root=d)
+        got = reader.load_observed_records(telemetry_root=d)
+        self.assertEqual(len(got), 1)
+
     def test_missing_model_or_cost_field_is_skipped(self):
         d = self.tmp / "telemetry"
         d.mkdir()

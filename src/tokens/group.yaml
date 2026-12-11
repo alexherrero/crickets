@@ -181,6 +181,11 @@ standalone: true
 # 0.10.4 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
-version: 0.10.4
+# 0.11.0 = the Stop hook's writer also captures a session's sub-agent
+# transcripts (one `session-cost` event per agent and model, `parent_id` the
+# session) and every event carries `by_day`, its cost booked to each message's
+# own day; scripts/period_spend.py recomputes period spend from transcripts,
+# read-only (agentm task 222).
+version: 0.11.0
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]

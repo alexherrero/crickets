@@ -30,8 +30,10 @@ Stop hook (session-cost-capture.sh / .ps1) is a thin shell wrapper that calls
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
-from dataclasses import dataclass
+from datetime import timezone
+from dataclasses import dataclass, field
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -54,6 +56,18 @@ class ModelCostSummary:
     model: str
     tokens_by_kind: dict  # {"input", "cache_write", "cache_read", "output"} -> int
     cost_usd: float
+    # cost per UTC day, each message booked to its own timestamp's day
+    by_day: dict = field(default_factory=dict)
+
+
+def _day_of(timestamp: str) -> str:
+    """The UTC calendar day of a message timestamp, or '' when it has none."""
+    dt = analyzer._parse_ts(timestamp)
+    if dt is None:
+        return ""
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc)
+    return dt.strftime("%Y-%m-%d")
 
 
 def summarize_by_model(messages: list) -> list[ModelCostSummary]:
@@ -62,12 +76,16 @@ def summarize_by_model(messages: list) -> list[ModelCostSummary]:
     for m in messages:
         entry = by_model.setdefault(m.model, {
             "input": 0, "cache_write": 0, "cache_read": 0, "output": 0, "cost_usd": 0.0,
+            "by_day": {},
         })
         entry["input"] += m.input_tokens
         entry["cache_write"] += m.cache_write_tokens
         entry["cache_read"] += m.cache_read_tokens
         entry["output"] += m.output_tokens
         entry["cost_usd"] += m.cost_usd
+        day = _day_of(m.timestamp)
+        if day:
+            entry["by_day"][day] = entry["by_day"].get(day, 0.0) + m.cost_usd
     return [
         ModelCostSummary(
             model=model,
@@ -76,9 +94,79 @@ def summarize_by_model(messages: list) -> list[ModelCostSummary]:
                 "cache_read": v["cache_read"], "output": v["output"],
             },
             cost_usd=v["cost_usd"],
+            by_day=v["by_day"],
         )
         for model, v in by_model.items()
     ]
+
+
+def subagent_transcripts(transcript_path: "str | Path", session_id: str) -> list[Path]:
+    """The sub-agent transcripts Claude Code keeps beside a session's own:
+    `<project>/<session_id>/subagents/**/agent-*.jsonl` (workflow agents sit
+    one folder deeper). Sorted; `[]` when the session ran none."""
+    root = Path(transcript_path).parent / session_id / "subagents"
+    if not session_id or not root.is_dir():
+        return []
+    try:
+        return sorted(root.rglob("agent-*.jsonl"))
+    except OSError:
+        return []
+
+
+def _agent_type(transcript: Path) -> "str | None":
+    """The agent's type from its `.meta.json` beside it, when there is one."""
+    meta = transcript.parent / (transcript.stem + ".meta.json")
+    try:
+        data = json.loads(meta.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    value = data.get("agentType") if isinstance(data, dict) else None
+    return value if isinstance(value, str) and value else None
+
+
+def _capture_subagents(
+    transcript_path: "str | Path",
+    session_id: str,
+    tags: dict,
+    telemetry_root: "Path | None",
+) -> list[dict]:
+    """One `session-cost` event per sub-agent and model, `parent_id` the
+    session. The Stop hook fires every turn, so an agent whose transcript is
+    still the size its logged snapshot was read at is skipped, unread, rather
+    than re-emitted. Never raises; one unreadable agent does not stop the rest."""
+    files = subagent_transcripts(transcript_path, session_id)
+    if not files:
+        return []
+    seen = event_log.snapshot_keys(session_id, telemetry_root=telemetry_root)
+    written: list[dict] = []
+    for agent_file in files:
+        try:
+            size = agent_file.stat().st_size
+        except OSError:
+            continue
+        if (agent_file.stem, size) in seen:
+            continue
+        try:
+            report = analyzer.analyze_session(agent_file)
+        except (OSError, ValueError):
+            continue
+        agent_type = _agent_type(agent_file)
+        for summary in summarize_by_model(report.messages):
+            record = event_log.build_event(
+                "session-cost",
+                session_id=agent_file.stem,
+                parent_id=session_id,
+                model=summary.model,
+                tokens_by_kind=summary.tokens_by_kind,
+                cost_usd=summary.cost_usd,
+                tags=tags,
+                by_day=summary.by_day,
+                agent_type=agent_type,
+                source_bytes=size,
+            )
+            if event_log.append_event(record, telemetry_root=telemetry_root):
+                written.append(record)
+    return written
 
 
 def capture_session_cost(
@@ -103,8 +191,6 @@ def capture_session_cost(
         report = analyzer.analyze_session(transcript_path)
     except (OSError, ValueError):
         return []
-    if not report.messages:
-        return []
 
     tags = event_log.resolve_attribution_tags(root=Path(root) if root is not None else None)
     telemetry_root_path = Path(telemetry_root) if telemetry_root is not None else None
@@ -119,9 +205,14 @@ def capture_session_cost(
             tokens_by_kind=summary.tokens_by_kind,
             cost_usd=summary.cost_usd,
             tags=tags,
+            by_day=summary.by_day,
         )
         if event_log.append_event(record, telemetry_root=telemetry_root_path):
             written.append(record)
+    try:
+        written.extend(_capture_subagents(transcript_path, session_id, tags, telemetry_root_path))
+    except Exception:  # sub-agent capture must never lose the main event
+        pass
     return written
 
 

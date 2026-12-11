@@ -11,6 +11,15 @@ carries on and the line is simply missing — the same graceful contract
 Event shape (one JSON line per event):
   {ts, schema_version, device, session_id, parent_id, event, model,
    tokens_by_kind, cost_usd, tags: {plan, task, arc, grade}}
+plus, when the writer has them, `by_day` ({"YYYY-MM-DD": cost_usd}, the
+snapshot's cost split by each message's own timestamp, UTC days) and
+`agent_type` (a sub-agent's type), and `source_bytes` (the size of the
+transcript the snapshot was read from, so an unchanged sub-agent is not
+re-read or re-emitted on the next Stop). A `session-cost` event is a lifetime
+snapshot of one session and model; a sub-agent's event has its own agent id
+as `session_id` and the session it ran under as `parent_id`. Readers must
+treat all three extra fields as optional: events written before they
+existed have none of them.
 
 `device` and `schema_version` ship from day one even though multi-machine
 support isn't live yet — the aggregator merges logs by device id once a
@@ -60,9 +69,14 @@ def build_event(
     tags: "dict | None" = None,
     device: "str | None" = None,
     ts: "str | None" = None,
+    by_day: "dict | None" = None,
+    agent_type: "str | None" = None,
+    source_bytes: "int | None" = None,
 ) -> dict:
-    """Build one event record matching the ledger schema. Pure — no I/O."""
-    return {
+    """Build one event record matching the ledger schema. Pure — no I/O.
+    `by_day`, `agent_type` and `source_bytes` are optional and left out of the record when
+    not given, so an event without them is byte-identical to the old shape."""
+    record = {
         "ts": ts or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "schema_version": SCHEMA_VERSION,
         "device": device if device is not None else device_id(),
@@ -74,6 +88,13 @@ def build_event(
         "cost_usd": cost_usd,
         "tags": dict(tags) if tags else {"plan": None, "task": None, "arc": None, "grade": None},
     }
+    if by_day:
+        record["by_day"] = {str(d): float(c) for d, c in by_day.items()}
+    if agent_type:
+        record["agent_type"] = agent_type
+    if source_bytes is not None:
+        record["source_bytes"] = int(source_bytes)
+    return record
 
 
 def append_event(record: dict, *, telemetry_root: "Path | None" = None) -> bool:
@@ -94,6 +115,34 @@ def append_event(record: dict, *, telemetry_root: "Path | None" = None) -> bool:
     except OSError:
         return False
     return True
+
+
+def snapshot_keys(parent_id: str, *, telemetry_root: "Path | None" = None) -> set:
+    """`(session_id, source_bytes)` of every event this month whose
+    `parent_id` is `parent_id` and which recorded its source size. The Stop
+    hook fires every turn and would re-emit each sub-agent's lifetime
+    snapshot; a caller skips an agent whose transcript is still the size it
+    was when its snapshot was written. Reads the current month's file only
+    and never raises: a missing or unreadable file is an empty set."""
+    keys: set = set()
+    try:
+        path = _log_path(telemetry_root=telemetry_root)
+        with open(path, encoding="utf-8") as fh:
+            for raw in fh:
+                if parent_id not in raw:
+                    continue
+                try:
+                    rec = json.loads(raw)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(rec, dict) or rec.get("parent_id") != parent_id:
+                    continue
+                size = rec.get("source_bytes")
+                if isinstance(size, int):
+                    keys.add((rec.get("session_id"), size))
+    except (OSError, ValueError, TypeError):
+        return set()
+    return keys
 
 
 def _read_marker(name: str, root: "Path | None" = None) -> "str | None":
