@@ -210,6 +210,47 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(b, {})
         self.assertEqual(c, {"injectSteps": [{"ephemeralMessage": "ran"}]})
 
+    def test_two_hooks_on_the_same_event_each_answer_the_same_message(self):
+        """Every UserPromptSubmit hook runs on PreInvocation. The record that
+        says a message was handed over is kept per hook, so the first hook to
+        run cannot mark it seen for the rest."""
+        for name, word in (("one", "first"), ("two", "second")):
+            script = self.plugin / "hooks" / f"{name}.sh"
+            script.write_text(f"#!/usr/bin/env bash\necho {word}\n", encoding="utf-8")
+            script.chmod(script.stat().st_mode | stat.S_IXUSR)
+        payload = {"conversationId": "c-many", "workspacePaths": [str(self.ws)],
+                   "lastUserInput": "same words"}
+        one = self._run("UserPromptSubmit", payload, "bash", "./hooks/one.sh")
+        two = self._run("UserPromptSubmit", payload, "bash", "./hooks/two.sh")
+        self.assertEqual(one, {"injectSteps": [{"ephemeralMessage": "first"}]})
+        self.assertEqual(two, {"injectSteps": [{"ephemeralMessage": "second"}]})
+        # Each is still held to once per message.
+        self.assertEqual(self._run("UserPromptSubmit", payload, "bash", "./hooks/one.sh"), {})
+        self.assertEqual(self._run("UserPromptSubmit", payload, "bash", "./hooks/two.sh"), {})
+
+    def test_the_same_hook_in_two_plugins_keeps_separate_records(self):
+        other = Path(self.tmp.name) / "other-plugin"
+        (other / "hooks").mkdir(parents=True)
+        (other / "hooks" / "_agy_hook_adapter.py").write_text(
+            _ADAPTER.read_text(encoding="utf-8"))
+        script = other / "hooks" / "echo.sh"
+        script.write_text("#!/usr/bin/env bash\necho other\n", encoding="utf-8")
+        script.chmod(script.stat().st_mode | stat.S_IXUSR)
+        mine = self.plugin / "hooks" / "echo.sh"
+        mine.write_text("#!/usr/bin/env bash\necho mine\n", encoding="utf-8")
+        mine.chmod(mine.stat().st_mode | stat.S_IXUSR)
+        payload = {"conversationId": "c-plug", "workspacePaths": [str(self.ws)],
+                   "lastUserInput": "hello"}
+        a = self._run("UserPromptSubmit", payload, "bash", "./hooks/echo.sh")
+        proc = subprocess.run(
+            [sys.executable, "./hooks/_agy_hook_adapter.py", "UserPromptSubmit",
+             "bash", "./hooks/echo.sh"],
+            input=json.dumps(payload), capture_output=True, text=True,
+            cwd=other, env=self.env, timeout=30)
+        self.assertEqual(a, {"injectSteps": [{"ephemeralMessage": "mine"}]})
+        self.assertEqual(json.loads(proc.stdout),
+                         {"injectSteps": [{"ephemeralMessage": "other"}]})
+
     def _post_tool(self, conversation, message, code=1):
         script = self.plugin / "hooks" / "check.sh"
         script.write_text(f'#!/usr/bin/env bash\necho "{message}" >&2\nexit {code}\n', encoding="utf-8")

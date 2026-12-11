@@ -149,4 +149,4 @@ capabilities: [recoverability]
 # 0.7.6 = the commit-message gate no longer reads a sibling ../crickets checkout:
 # inside a crickets checkout it uses that checkout's rule pack, elsewhere the
 # installed wiki plugin's (agentm task 211).
-version: 0.7.6
+version: 0.7.7

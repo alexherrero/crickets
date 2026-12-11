@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **One Antigravity `PreInvocation` hook can no longer silence the others** (`developer-safety` 0.7.7, `development-lifecycle` 2.5.1, `obsidian-vault` 0.4.5). The hook adapter ran each `UserPromptSubmit` hook once per user message by recording the message under the conversation alone, so the first hook to run marked it seen for every hook after it, and at most one of them answered. The record is now kept per plugin and per hook as well as per conversation. Found by the agentm unhobbling audit (agentm task 220); agentm vendors the adapter and takes this change in its own pull request.
+
 ## [v9.1.0] — 2026-12-09 — Minor: a signed-out reviewer stops and asks you to sign in
 
 When `agy` or the `claude` CLI is signed out, a cross-model review or prose pass now stops and asks you to sign in, instead of quietly falling back to a pass by the same model. Before this, the only sign of it was in the transcript. On Antigravity, cross-reviews also run outside the terminal sandbox, which had made both CLIs look signed out even when they were not.
