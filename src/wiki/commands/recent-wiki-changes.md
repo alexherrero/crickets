@@ -1,6 +1,6 @@
 ---
 name: recent-wiki-changes
-description: Show wiki pages modified recently across registered repos. Walks repo_registry (vault-backed at <vault>/_meta/repos.json from V4 #30 plan 1) + emits a one-row-per-page table sorted by mtime. Default 7-day window; --repo + --days + --limit flags.
+description: Show wiki pages modified recently across registered repos. Walks agentm's repo registry and emits a one-row-per-page table sorted by mtime. Default 7-day window; --repo + --days + --limit flags.
 kind: command
 supported_hosts: [claude-code]
 version: 0.1.0
@@ -8,7 +8,7 @@ version: 0.1.0
 
 Show wiki pages modified recently across all registered repos.
 
-Invokes `scripts/recent-wiki-changes.sh` (or `.ps1` on Windows) and passes through any operator-supplied flags. The script walks `repo_registry.list_repos()` from V4 #30 plan 1 (vault-backed registry at `<vault>/_meta/repos.json`); for each registered repo's `root_path`, it walks the `wiki/` subtree for files modified within the configured window.
+Invokes `${CLAUDE_PLUGIN_ROOT}/scripts/recent-wiki-changes.sh` (or `.ps1` on Windows) and passes through any operator-supplied flags. The script walks `repo_registry.list_repos()` (the registry is `repos.json` in agentm's engine state directory); for each registered repo's `root_path`, it walks the `wiki/` subtree for files modified within the configured window.
 
 ## Usage
 

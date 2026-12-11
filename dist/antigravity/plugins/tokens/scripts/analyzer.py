@@ -13,7 +13,7 @@ Schema (Claude Code 1.x JSONL, verified 2026-06-14):
     input_tokens, cache_creation_input_tokens,
     cache_read_input_tokens, output_tokens
   type=user lines carry message.content (list of {type, text} items or a string)
-    — scanned for phase-command markers (/plan, /work, /review, /release, /bugfix)
+    — scanned for phase-command markers (/spec, /plan, /work, /build-it, /create-it, /release, /bugfix, and the retired /review)
     when track_phases=True.
 """
 from __future__ import annotations
@@ -33,7 +33,8 @@ sys.path.insert(0, str(_HERE))
 from pricing import PRICING, cost_usd, cost_usd_or_none  # noqa: E402
 
 _WINDOW = timedelta(hours=5)
-_PHASE_CMDS = {"/plan", "/work", "/review", "/release", "/bugfix"}
+# /review is retired but stays so transcripts from before its retirement still attribute.
+_PHASE_CMDS = {"/spec", "/plan", "/work", "/build-it", "/create-it", "/review", "/release", "/bugfix"}
 _PHASE_NAMES = {cmd.lstrip("/") for cmd in _PHASE_CMDS}
 # Live Claude Code transcripts encode a slash-command invocation as XML, e.g.
 # "<command-message>work</command-message>\n<command-name>/work</command-name>
@@ -114,8 +115,8 @@ def iter_messages(path: Path | str, *, track_phases: bool = False) -> Iterator[M
     Deduplicates streaming assistant lines sharing a non-empty `message.id`
     (keeping the final line per API message so cumulative usage is counted
     once rather than once per content block).
-    When track_phases=True, user lines are scanned for /plan|/work|/review|
-    /release|/bugfix and the current phase is attached to subsequent assistant
+    When track_phases=True, user lines are scanned for /spec|/plan|/work|/build-it|
+    /create-it|/release|/bugfix and the current phase is attached to subsequent assistant
     messages.
     """
     path = Path(path)
@@ -318,7 +319,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Analyze a Claude Code session JSONL transcript.")
     parser.add_argument("path", help="Path to the session JSONL file")
-    parser.add_argument("--by-phase", action="store_true", help="Group cost by /plan|/work|/review phase")
+    parser.add_argument("--by-phase", action="store_true", help="Group cost by /plan|/work|/build-it phase")
     args = parser.parse_args()
 
     report = analyze_session(args.path, track_phases=args.by_phase)

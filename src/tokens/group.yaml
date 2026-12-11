@@ -186,6 +186,9 @@ standalone: true
 # session) and every event carries `by_day`, its cost booked to each message's
 # own day; scripts/period_spend.py recomputes period spend from transcripts,
 # read-only (agentm task 222).
-version: 0.11.0
+# 0.11.1 = token-audit prints the analyzer's report as-is and names the real pricing path,
+# the analyzer tracks /spec, /build-it and /create-it instead of the retired /review, and
+# handoff offers start_session with a spawn_task fallback (task 224).
+version: 0.11.1
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]

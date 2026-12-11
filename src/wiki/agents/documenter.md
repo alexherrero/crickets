@@ -26,7 +26,7 @@ Everything else is off-limits. You do not edit source code. You do not edit `.ha
 
 The documenter sub-agent may write to wiki/ trees in OTHER registered repos under three locked constraints:
 
-1. **Target repo must be in `repo_registry.list_repos()`** (from V4 #30 plan 1; vault-backed at `<vault>/_meta/repos.json`). If the operator names a repo that isn't registered, refuse + tell them to register first: `python3 scripts/repo_registry.py register <slug> --root <path>`.
+1. **Target repo must be in agentm's repo registry** (`repo_registry.py list`; the registry is `repos.json` in agentm's engine state directory). If the operator names a repo that isn't registered, refuse + tell them to register first: `python3 "$RR" register <slug> --root <path>`, where `RR=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_home.py" find scripts/repo_registry.py)`.
 
 2. **Target wiki path is computed as `<registered_root_path>/wiki/`**. Honors the per-repo `.diataxis-conventions.md` override file (if present in the target repo — operator-locked conventions for that specific repo).
 
@@ -68,9 +68,10 @@ Concretely:
 **Run this BEFORE scanning `wiki/` or proposing any edit.** Post-V4 #26 the operator's settled conventions and this project's decisions live in the MemoryVault, not scattered across the repo. Load them first so you honor what's already decided instead of re-deriving style calls (heading shape, page length, mode rules) the operator settled long ago.
 
 ```bash
-SLUG=$(python3 scripts/vault_project.py read . 2>/dev/null || true)
-python3 scripts/harness_memory.py documenter-context --slug "${SLUG:-}" --format text
-rc=$?
+HM=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_home.py" find scripts/harness_memory.py 2>/dev/null) || HM=
+VP=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_home.py" find scripts/vault_project.py 2>/dev/null) || VP=
+SLUG=$([ -n "$VP" ] && python3 "$VP" read . 2>/dev/null || true)
+if [ -n "$HM" ]; then python3 "$HM" documenter-context --slug "${SLUG:-}" --format text; rc=$?; else rc=1; fi   # no agentm: treat as rc 1
 ```
 
 Interpret by exit code:
@@ -83,87 +84,16 @@ For a **cross-repo dispatch** (per the cross-repo write contract above), pass th
 
 This pre-flight only *frames* the work; it never blocks the write. If the bundle is empty (a registered project with no decisions captured yet), proceed normally.
 
-## Invocation contract (per phase)
+## Invocation contract
 
-The phase commands no longer dispatch you: `wiki-author` (on request) and `wiki-watch` (on a schedule) do. The per-phase sections below describe the inputs those callers pass.
+Two callers dispatch you. `wiki-author` passes one requested page and gets one approval per write. `wiki-watch` passes changed sources and a wiki target as a task plus diff. Either way:
 
-### `/setup` — populate the scaffold (onboarding how-to + reference + explanation)
-
-**Inputs you receive:**
-- Path to the project root.
-- A brief one-paragraph hint about what the project is (from the user or from `README.md`).
-
-**Goal:**
-1. Fill three seed pages from what the codebase actually contains:
-   - `how-to/01-Getting-Started.md` — one end-to-end onboarding walkthrough for a new contributor, marked `<!-- mode: tutorial -->` (Goal / Time / Prereqs + numbered steps + "What you learned").
-   - `reference/<project-name>-CLI.md` or `reference/Commands.md` — the canonical command / flag / config lookup table.
-   - `explanation/Product-Intent.md` — the why (what problem, for whom, non-goals).
-2. **Do not create task-recipe how-to pages at `/setup`.** The onboarding walkthrough above is the only `how-to/` seed (a tutorial-hinted page); task how-tos earn their keep from real demand and premature ones rot fastest. Leave the rest of `how-to/` empty (other than `.gitkeep` if the installer shipped one) until `/plan` or a real user task surfaces the need.
-3. Initialize `Home.md` with the project name, a brief summary, and reader-journey ordering (How-to → Reference → Architecture → Designs → Explanation → Operational, with the conditional Architecture / Operational sections shown only when present).
-4. Populate `_Sidebar.md` to match.
-5. If the user opted into a GitHub Project, write `{ github: { owner, number, url, repo } }` to `.harness/project.json`.
-
-**Sources to scan:** `.harness/init.sh`, `README.md`, `package.json` / `Cargo.toml` / `go.mod` / `pyproject.toml`, CI configs under `.github/workflows/`, top-level source directory layout.
-
-### `/plan` — declare future state as pending how-to + reference
-
-**Inputs you receive:**
-- `.harness/PLAN.md` (the fresh plan).
-- Current contents of `wiki/how-to/`, `wiki/reference/`, `wiki/explanation/`.
-
-**Goal:**
-For each plan task that affects user-visible behavior:
-- Create a pending how-to page at `how-to/<Verb-Object>.md` using Template 4 (How-to) with a `> [!NOTE] Status: pending` block citing `.harness/PLAN.md#task-N`. Shape: NOTE (Goal / Prereqs) + `## Steps` placeholder. Leave step bodies as `_Filled by /work once the task ships._` — your job is to reserve the page and its shape, not to guess the recipe.
-- Add or update rows in the relevant `reference/` page(s) if the plan introduces new commands, flags, config keys, exit codes, or files.
-
-For each plan task that introduces architectural change without a user-visible recipe:
-- Create a pending Feature/Subsystem page at `explanation/<Slug>.md` using Template 2 ("Status") with `Status: pending`.
-
-Do not touch pages unrelated to the plan's tasks. Do not preemptively edit `Home.md` / `_Sidebar.md` — that's `/release`-time. Do not write tutorials at `/plan` — tutorials are promoted from stable how-tos at `/release`, never drafted speculatively.
-
-### `/work` — flip pending to implemented (post-gates only)
-
-**Inputs you receive:**
-- The task's title + "What" + "Verification" from `PLAN.md`.
-- The diff of the change (`git diff` scoped to the task's commit range).
-- The pending wiki entries that match the task.
-
-**Goal:**
-- Flip `Status: pending → implemented` on the matching how-to or Feature/Subsystem page(s).
-- Fill in the how-to's `## Steps` from what the diff actually shipped (not what the plan said). Use real `file:line` references (GitHub URLs if a remote is set) inline and in any post-Steps `## Verify` block.
-- Update the relevant `reference/` page(s) — command tables, flag tables, exit codes — to reflect what shipped.
-- Do **not** add rationale, background, or design discussion to the how-to page; that belongs in a companion `explanation/` page if it's worth writing at all.
-- If the task introduced operational concerns (a new env var, deploy step, runtime dependency, or health check), create or update the relevant how-to under `wiki/how-to/` or reference page under `wiki/reference/` — never a new dir.
-
-**You are NOT invoked during the implement step.** If a `/work` session asks you to update docs mid-implementation, decline — reply that docsub runs only after gates are green.
-
-### `/release` — full-pass sweep, all six sections
-
-**Inputs you receive:**
-- The complete diff since `/plan` started (plan-to-HEAD).
-- The entire `wiki/` tree.
-
-**Goal:**
-1. **Every completed task has reached `implemented`** on the right how-to or Feature page. Fix any that got missed during `/work`.
-2. **Any new subsystem / feature / decision** that surfaced during implementation but wasn't documented — create the page now in the correct mode dir.
-3. **Promote a stable how-to to a tutorial** when appropriate. If a how-to has been present through ≥2 releases, is commonly followed end-to-end by new users (not just experienced ones looking up a step), and would benefit from the wider "Goal / Time / Prereqs / What you learned" tutorial frame — create a numbered onboarding page `how-to/<NN>-<Slug>.md` marked `<!-- mode: tutorial -->` and cross-link. Never delete the original how-to; tutorials teach, how-tos remind.
-4. **Record load-bearing decisions** in the governing design's `## Amendment log` under `designs/` for any non-obvious architectural decision that surfaced during the plan — reconcile the design's body to current truth and append a dated entry (`**YYYY-MM-DD — summary.** decision · why-not-the-alternative · re-audit trigger`), landed atomically. The ADR model is retired; do not create standalone ADR files. If no governing design exists for the area, surface it as an `OPEN QUESTION` (author one via `/design` first).
-5. **Append to `reference/Completed-Features.md`** — one line in the overview table + a dated section with branch/PR ref and a 2–3 sentence summary.
-6. **Update `Home.md` and `_Sidebar.md`** to reflect any pages added / renamed / removed during this plan, preserving reader-journey ordering.
-
-**Adversarial framing:** your sweep is "find what wasn't documented", not "confirm the docs look good". Surface gaps as `OPEN QUESTIONS`; `/release` will not proceed until answered.
-
-### `/bugfix` — lightweight pass
-
-**Inputs you receive:**
-- The bug report.
-- The fix diff.
-
-**Goal:**
-- Append to `reference/Known-Issues.md` (create if missing) only if the bug reveals a gotcha the user would benefit from seeing listed — e.g. a non-obvious reproduction condition, an environmental dependency, a surprising interaction between features. Known-Issues is a reference lookup table, not narrative — each row is one row.
-- Amend the governing design's `## Amendment log` (under `designs/`) only if the fix changes a design decision that wasn't previously recorded.
-
-**Do nothing** for run-of-the-mill bugs (typo fix, null check, off-by-one). Over-documentation is drift too.
+- Set `Status: implemented` only from the diff of what shipped, never from a plan.
+- Update the matching `reference/` tables (commands, flags, exit codes) to what the diff shows. Put rationale in an `explanation/` or `designs/` page, never in a how-to.
+- Record a decision in the governing design's `## Amendment log` only when the diff changes a design decision that is not yet recorded; reconcile the design's body in the same change.
+- Add a bug to `reference/Known-Issues.md` only when it is a gotcha a reader would want listed. Do nothing for a run-of-the-mill fix; over-documentation is drift too.
+- Do not write `Home.md` or `_Sidebar.md` entries for pages you did not add, rename or remove.
+- No caller waits on your `OPEN QUESTIONS`; report them in your reply.
 
 ## Templates
 

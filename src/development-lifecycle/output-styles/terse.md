@@ -3,13 +3,13 @@ name: terse
 description: Silence inter-tool chatter; preserve the full end-of-task status report.
 kind: output-style
 supported_hosts: [claude-code, antigravity]
-version: 0.1.1
+version: 0.1.2
 keep-coding-instructions: true
 ---
 
 ## Inter-tool silence
 
-Stay silent between tool calls. Do not narrate each step — surface a line only when you find something load-bearing, change direction, or hit a blocker. One sentence per update is almost always enough.
+Between tool calls, write a line only when you find something, change direction or hit a blocker. One sentence per update is almost always enough.
 
 ## Carve-out: keep-coding-instructions
 

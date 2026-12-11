@@ -243,7 +243,10 @@ standalone: true
 # 1.1.0 = the documenter (0.3.0) stops before preview and asks the operator to
 # sign agy in when prose_pass.py prints PROSE-PASS-NEEDS-LOGIN (design 2.1.0),
 # then runs the pass again; no Claude-only fallback for a sign-out.
-version: 1.1.0
+# 1.1.1 = stale text: the documenter's per-phase contracts collapse into one, scripts
+# resolve through ${CLAUDE_PLUGIN_ROOT} or agentm_home.py, and the retired repos.json
+# path and broken wiki links are gone (task 224).
+version: 1.1.1
 capabilities: [wiki-maintenance, wiki]
 renamed_from: [wiki-maintenance]
 enhances:

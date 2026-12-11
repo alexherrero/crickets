@@ -76,7 +76,7 @@ For each finding, ask the user:
 > *"Redact this with the proposed strategy, leave as-is and allowlist the pattern, or override with a documented reason?"*
 
 - **Redact:** edit the file via the host's normal edit tool. Confirm the change.
-- **Allowlist:** the pattern is intentionally part of documentation (e.g. a tutorial example). Add to `.gitleaks.toml` `[allowlist].regexes` or `scripts/check-no-pii.sh`'s `ALLOWLIST_PATTERNS=`. Document the reason in the commit.
+- **Allowlist:** the pattern is intentionally part of documentation (e.g. a tutorial example). `scripts/check-no-pii.sh` reads only its own `ALLOWLIST_PATTERNS=` (not `.gitleaks.toml`), so edit that list inside the crickets repo, and in any other repo record an override (§6) instead. Document the reason in the commit.
 - **Override:** the finding is a true false-positive that doesn't fit either of the above. Log it (§6).
 
 ### 6. Override protocol

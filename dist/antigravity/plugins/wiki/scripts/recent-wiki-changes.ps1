@@ -130,7 +130,7 @@ if not repos:
     if filter_slug:
         print(f"No repo registered with slug: {filter_slug}", file=sys.stderr)
     else:
-        print("No repos registered in <vault>/_meta/repos.json.", file=sys.stderr)
+        print("No repos registered in agentm's repo registry.", file=sys.stderr)
     sys.exit(0)
 
 cutoff = time.time() - (days * 86400)

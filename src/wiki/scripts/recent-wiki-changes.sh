@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # recent-wiki-changes.sh — cross-repo "show me all my recent wiki changes" surface.
 #
-# Walks `repo_registry.list_repos()` (vault-backed at `<vault>/_meta/repos.json`
+# Walks `repo_registry.list_repos()` (`repos.json` in agentm's engine state directory
 # from V4 #30 plan 1); for each registered repo's `root_path`, walks the
 # `wiki/` subtree for files modified within the last N days; emits a
 # one-row-per-modified-page table sorted by mtime descending.
@@ -175,7 +175,7 @@ if not repos:
         print(f"No repo registered with slug: {filter_slug}", file=sys.stderr)
         print(f"Available: python3 {registry_py} list", file=sys.stderr)
     else:
-        print("No repos registered in <vault>/_meta/repos.json.", file=sys.stderr)
+        print("No repos registered in agentm's repo registry.", file=sys.stderr)
         print(f"Register one: python3 {registry_py} register <slug> --root <path>", file=sys.stderr)
     sys.exit(0)
 

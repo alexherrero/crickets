@@ -11,7 +11,6 @@ This repo is a sibling to [`agentm`](https://github.com/alexherrero/agentm). The
 | `src/<group>/` | Authored source for every customization — 13 plugin groups (`code-review`, `conventions`, `design`, `developer-safety`, `development-lifecycle`, `diagnostics`, `github-projects`, `maintenance`, `obsidian-vault`, `privacy`, `research`, `tokens`, `wiki`); each groups its own skills/commands/agents/hooks/etc. |
 | `dist/` | Generated native plugins per host (`claude-code/`, `antigravity/`), committed — `scripts/generate.py build` regenerates it from `src/`, and a CI gate proves it matches. |
 | `scripts/` | `generate.py` (the src→dist generator), validators, CI helpers, the PII detector |
-| `templates/hooks/` | Hook templates installed into target projects (e.g. `pre-push`) |
 | `wiki/` | Diátaxis-shaped dogfood docs |
 | `bootstrap.sh` | The one-line install script |
 
@@ -34,10 +33,14 @@ Full detail (three modes × both hosts): [Install crickets plugins](https://gith
 Three enforcement layers protect against personal information leaking into public commits:
 
 1. **Pre-push git hook** (`src/privacy/templates/hooks/pre-push`) — mandatory enforcer. Runs the PII detector against every push; blocks non-zero. Copy it into this repo's `.git/hooks/pre-push` (`cp src/privacy/templates/hooks/pre-push .git/hooks/ && chmod +x .git/hooks/pre-push`).
-2. **`pii-scrubber` skill** (`skills/pii-scrubber/`) — agent-facing interactive layer. Scans the current diff before commit, presents findings, offers redactions. Loops until clean (or user explicitly logs an override).
-3. **CI gate** (lands in task 4 of v0.1.0 plan) — defense in depth. Same script + gitleaks run on every push to GitHub.
+2. **`pii-scrubber` skill** (`src/privacy/skills/pii-scrubber/`) — agent-facing interactive layer. Scans the current diff before commit, presents findings, offers redactions. Loops until clean (or user explicitly logs an override).
+3. **CI gate** — defense in depth. Same script + gitleaks run on every push to GitHub.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) § PII guardrails for full guidance and the override protocol.
+
+### Worktree upkeep (crickets-only)
+
+`development-lifecycle`'s stalled-PR shepherd (`shepherd_stalled_prs`) refreshes a behind PR with `--rebase`, and its `doctor_worktrees.py` reports a linked worktree that holds the integration branch as `stranded-on-main` (`worktree_shepherd.py` detaches a clean one). The squash-merge and worktree rules they enforce are in agentm's `AGENTS.md`, which this repo imports.
 
 ### Commit messages
 
@@ -63,9 +66,9 @@ contents:                                                  # bundles only
 ---
 ```
 
-Required fields: `name`, `description`, `kind`, `supported_hosts`, `version`. Bundles additionally require `contents`. Validator landing in task 3 of the v0.1.0 plan.
+Required fields: `name`, `description`, `kind`, `supported_hosts`, `version`. Bundles additionally require `contents`.
 
 ## Cross-references
 
-- [`agentm`](https://github.com/alexherrero/agentm) — sibling repo; phase-gated workflow + canonical phase specs.
-- This repo's [Diátaxis-shaped wiki](wiki/Home.md) — start at `wiki/Home.md` for navigation; key entry points include [Purpose and scope](wiki/explanation/Purpose-And-Scope.md), [Manifest Schema](wiki/reference/Manifest-Schema.md), and [Tutorial 1](wiki/tutorials/01-First-Customization.md).
+- [`agentm`](https://github.com/alexherrero/agentm) — sibling repo; durable state substrate and memory engine. The phase specs live here, in `src/development-lifecycle/`.
+- This repo's [Diátaxis-shaped wiki](wiki/Home.md) — start at `wiki/Home.md` for navigation; key entry points include [Purpose and scope](wiki/explanation/Purpose-And-Scope.md), and [Manifest Schema](wiki/reference/Manifest-Schema.md).
