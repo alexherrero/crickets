@@ -55,14 +55,14 @@ Evidence requirement per task (HYBRID — locked in the [code-review design](htt
 
 1. Read a file that satisfies the requirement above (use the `Read` tool), OR
 2. Add `**Evidence:** none — <rationale>` to the task body if genuinely docs-only, OR
-3. Reset session state: `python3 .claude/hooks/evidence_tracker.py --mode reset`
+3. Reset session state: `python3 "<plugin dir>/hooks/evidence-tracker/evidence_tracker.py" --mode reset`
 
 ## Graceful-skip conditions
 
 The hook never blocks `/work` from running — only specific `[x]` flips. Silent no-op (exit 0) when:
 
 - Python 3 not available on PATH.
-- `.claude/hooks/evidence_tracker.py` helper not installed (shouldn't happen post-install, but defensive).
+- `evidence_tracker.py` is not beside the hook script (the hook looks in its own directory; shouldn't happen post-install, but defensive).
 - Project root has no `.harness/` directory (hook isn't a no-op outside a harness install).
 - Tool operation isn't `Read`/`Write`/`Edit` OR isn't touching PLAN.md OR doesn't flip a checkbox.
 - Tool input JSON is malformed (fail-open per Claude Code's PreToolUse contract).

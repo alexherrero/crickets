@@ -180,5 +180,59 @@ class TestDistHooksFunctional(unittest.TestCase):
         )
 
 
+@unittest.skipUnless(
+    _DIST_PLUGINS.is_dir(),
+    "dist/claude-code/plugins/ not present — run `python3 scripts/generate.py build` first",
+)
+class TestEvidenceTrackerFires(unittest.TestCase):
+    """The evidence gate resolves its helper from the hook's own directory, so
+    it fires in a project that has no `.claude/hooks/` (it used to look for a
+    relative path that no install ever created, and so never ran)."""
+
+    PLAN = (
+        "# Plan\n\n### 1. A step\n- **What:** x\n- **Verification:** run tests/test_a.py\n"
+        "- **Status:** [ ]\n"
+    )
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.project = Path(self._tmp.name)
+        (self.project / ".harness").mkdir()
+        self.plan = self.project / ".harness" / "PLAN.md"
+        self.plan.write_text(self.PLAN, encoding="utf-8")
+        entries = [c for c in _iter_hook_commands() if c[0] == "code-review"]
+        self.assertEqual(len(entries), 1, entries)
+        self.command = entries[0][2]
+        self.root = (_DIST_PLUGINS / "code-review").as_posix()
+
+    def _run(self, event: dict) -> subprocess.CompletedProcess:
+        env = dict(os.environ, CLAUDE_PLUGIN_ROOT=self.root, PYTHONDONTWRITEBYTECODE="1")
+        env.pop("ABLATE_EVIDENCE_TRACKER", None)
+        return subprocess.run(
+            [_BASH, "-c", self.command], input=json.dumps(event), env=env,
+            cwd=str(self.project), capture_output=True, text=True, timeout=30,
+        )
+
+    def _flip(self) -> dict:
+        return {"tool_name": "Edit", "tool_input": {
+            "file_path": str(self.plan), "old_string": "- **Status:** [ ]",
+            "new_string": "- **Status:** [x]"}}
+
+    def test_a_flip_without_evidence_is_blocked(self) -> None:
+        self.assertFalse((self.project / ".claude").exists())
+        result = self._run(self._flip())
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("default-FAIL", result.stderr)
+
+    def test_a_flip_after_an_evidence_read_passes(self) -> None:
+        evidence = self.project / "tests" / "test_a.py"
+        evidence.parent.mkdir()
+        evidence.write_text("assert True\n", encoding="utf-8")
+        read = {"tool_name": "Read", "tool_input": {"file_path": str(evidence)}}
+        self.assertEqual(self._run(read).returncode, 0)
+        self.assertEqual(self._run(self._flip()).returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

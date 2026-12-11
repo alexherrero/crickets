@@ -18,7 +18,9 @@
 
 set -uo pipefail  # NOTE: no -e — graceful-skip; hook must never crash the session.
 
-HELPER=".claude/hooks/evidence_tracker.py"
+# The helper sits beside this script, wherever the plugin is installed (a
+# relative path from the project dir never existed, so the hook never fired).
+HELPER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/evidence_tracker.py"
 
 if [[ ! -f "$HELPER" ]]; then
     # Helper not installed — silently pass through.
