@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Spend is counted by period, and sub-agents are counted** (`tokens` 0.11.0). `parent_id` was null in all 22,466 telemetry events because the Stop hook read only the main transcript, so every sub-agent's spend was missing. The hook's writer now also reads the session's `subagents/` transcripts and appends one `session-cost` event per agent and model, `parent_id` the session. Every event also carries `by_day`, its cost booked to the day of each message's own timestamp, so a reader no longer has to treat a session's lifetime total as one period's spend. New `scripts/period_spend.py` recomputes period spend from transcripts, read-only, counting a message once across forked and resumed files. Old events stay valid; agentm's reader accepts both shapes, so the two repos can release in either order. Backfilling the old events is not part of this change.
+
 ### Changed
 
 - **One Antigravity `PreInvocation` hook can no longer silence the others** (`developer-safety` 0.7.7, `development-lifecycle` 2.5.1, `obsidian-vault` 0.4.5). The hook adapter ran each `UserPromptSubmit` hook once per user message by recording the message under the conversation alone, so the first hook to run marked it seen for every hook after it, and at most one of them answered. The record is now kept per plugin and per hook as well as per conversation. Found by the agentm unhobbling audit (agentm task 220); agentm vendors the adapter and takes this change in its own pull request.

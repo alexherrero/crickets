@@ -76,6 +76,11 @@ def load_observed_records(*, telemetry_root: "str | Path | None" = None) -> list
                 continue
             if not isinstance(rec, dict) or rec.get("event") != "session-cost":
                 continue
+            if rec.get("parent_id"):
+                # A sub-agent's snapshot (parent_id set): not a session
+                # observation. Counting these would shrink the gate's
+                # per-model average with many small agent runs.
+                continue
             model = rec.get("model")
             cost = rec.get("cost_usd")
             if not isinstance(model, str) or not isinstance(cost, (int, float)):
