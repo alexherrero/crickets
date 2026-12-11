@@ -21,7 +21,7 @@ Claude Code supports every plugin fully; the **Support** column reflects Antigra
 
 | Plugin | Support | Antigravity gaps |
 |---|---|---|
-| `development-lifecycle` | ⚠️ Partial | the `compact-nudge-resume` hook is Claude-only; a bare `/plan` is `agy`'s own planning mode, so type `/development-lifecycle:plan` |
+| `development-lifecycle` | ⚠️ Partial | a bare `/plan` is `agy`'s own planning mode, so type `/development-lifecycle:plan` |
 | `developer-safety` | ⚠️ Partial | all four hooks run on macOS and Linux; the PowerShell twins aren't wired for `agy` yet |
 | `code-review` | ⚠️ Partial | the `evidence-tracker` hook is Claude-only; the agents use the session's tools and model |
 | `maintenance` | ✅ Supported | — |
@@ -42,14 +42,12 @@ Claude Code supports every plugin fully; the **Support** column reflects Antigra
 | Hook | Plugin | Claude Code | Antigravity | How it runs there |
 |---|---|---|---|---|
 | `kill-switch` | `developer-safety` | ✅ effective | ✅ effective | exit code 2 becomes `agy`'s deny, with the script's message as the reason |
-| `steer` | `developer-safety` | ✅ effective | ✅ effective | `agy` has no `UserPromptSubmit`, so it runs on `PreInvocation`, once per user message |
 | `commit-on-stop` | `developer-safety` | ✅ effective | ✅ effective | a side effect on `Stop`, no answer needed |
 | `coauthor-guard` | `developer-safety` | ✅ effective | ✅ effective | `SessionStart`; whatever it prints reaches the model as a system message |
 | `harness-context` | `development-lifecycle` | ✅ effective | ✅ effective | `SessionStart`; the `.harness/` paths reach the model |
 | `conflict-merger-session-start` | `obsidian-vault` | ✅ effective | ✅ effective | `SessionStart` |
 | `session-cost-capture` | `tokens` | ✅ effective | ❌ Claude-only | reads `~/.claude/projects` transcripts; removed from Antigravity |
 | `evidence-tracker` | `code-review` | ✅ effective | ❌ Claude-only | built around Claude's tool payloads; not ported |
-| `compact-nudge-resume` | `development-lifecycle` | ✅ effective | ❌ Claude-only | reads Claude Code's session file |
 
 Watched running inside `agy` 1.4.11 on 2026-10-30: `kill-switch` (blocks with its message when `.harness/STOP` exists, lets the call through when it doesn't), `steer` (the note reaches the model once, then the file is renamed), and `harness-context` (the `PLAN.md` path reaches the model). The other four are wired the same way and covered by the adapter's tests, but nobody has watched them run inside `agy` yet.
 

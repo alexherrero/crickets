@@ -4,7 +4,7 @@
 The payloads are the ones agy 1.4.x documents for hooks (camelCase keys, the
 `toolCall` / `lastUserInput` / `executionNum` fields), and the answers are the
 JSON shapes it documents. The hook scripts under test are the real ones from
-src/, not stand-ins, so a change to what kill-switch or steer prints fails here.
+src/, not stand-ins, so a change to what kill-switch prints fails here.
 """
 from __future__ import annotations
 
@@ -155,7 +155,7 @@ class EndToEndTests(unittest.TestCase):
         self.plugin = Path(self.tmp.name) / "plugin"
         (self.plugin / "hooks").mkdir(parents=True)
         (self.plugin / "hooks" / "_agy_hook_adapter.py").write_text(_ADAPTER.read_text(encoding="utf-8"))
-        for name in ("kill-switch", "steer"):
+        for name in ("kill-switch",):
             src = _ROOT / "src" / "developer-safety" / "hooks" / name
             dst = self.plugin / "hooks" / name
             dst.mkdir()
@@ -189,14 +189,19 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(out["decision"], "deny")
         self.assertIn(".harness/STOP", out["reason"])
 
-    def test_steer_note_reaches_the_model_once_per_message(self):
-        (self.ws / ".harness" / "STEER.md").write_text("use approach B\n", encoding="utf-8")
-        payload = {"conversationId": "c-steer", "workspacePaths": [str(self.ws)],
+    def test_a_context_note_reaches_the_model_once_per_message(self):
+        # The adapter turns a hook's `additionalContext` into an injected step, once per
+        # user message. (steer, the hook this used to run, retired in plan 223; a stub
+        # stands in for any UserPromptSubmit hook that emits the key.)
+        script = self.plugin / "hooks" / "note.sh"
+        script.write_text('#!/usr/bin/env bash\necho \'{"additionalContext":"use approach B"}\'\n', encoding="utf-8")
+        script.chmod(script.stat().st_mode | stat.S_IXUSR)
+        payload = {"conversationId": "c-note", "workspacePaths": [str(self.ws)],
                    "lastUserInput": "go", "invocationNum": 1}
-        first = self._run("UserPromptSubmit", payload, "bash", "./hooks/steer/steer.sh")
-        self.assertEqual(first, {"injectSteps": [{"ephemeralMessage": "use approach B\n"}]})
+        first = self._run("UserPromptSubmit", payload, "bash", "./hooks/note.sh")
+        self.assertEqual(first, {"injectSteps": [{"ephemeralMessage": "use approach B"}]})
         # The same message again (agy's next model call in the turn) is let through untouched.
-        self.assertEqual(self._run("UserPromptSubmit", payload, "bash", "./hooks/steer/steer.sh"), {})
+        self.assertEqual(self._run("UserPromptSubmit", payload, "bash", "./hooks/note.sh"), {})
 
     def test_a_new_message_in_the_same_conversation_runs_the_hook_again(self):
         script = self.plugin / "hooks" / "echo.sh"

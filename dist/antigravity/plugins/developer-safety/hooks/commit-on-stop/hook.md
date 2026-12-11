@@ -95,6 +95,5 @@ Snapshots are authored as `commit-on-stop hook <commit-on-stop@crickets.local>`,
 ## See also
 
 - [`kill-switch`](../kill-switch/hook.md) — companion emergency-halt hook.
-- [`steer`](../steer/hook.md) — companion mid-run-redirect hook.
 - [How to use the base hooks](../../wiki/how-to/Use-The-Base-Hooks.md) — practical scenarios for all three.
 - [developer-safety design — base operator hooks rationale](https://github.com/alexherrero/crickets/wiki/crickets-developer-safety) — design rationale.

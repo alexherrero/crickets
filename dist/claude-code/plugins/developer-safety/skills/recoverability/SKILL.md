@@ -27,7 +27,7 @@ For a recoverable action that may surprise the operator (a push to a branch they
 - ✅ "Pushing `worktree-104-…` and opening its PR."
 - ❌ "Should I push `worktree-104-…`?"
 
-The operator can interrupt through the `kill-switch` hook or redirect through `steer`; `commit-on-stop` keeps in-progress work if a session ends.
+The operator can interrupt through the `kill-switch` hook or redirect by typing into the prompt; `commit-on-stop` keeps in-progress work if a session ends.
 
 ## Close-out is autonomous
 

@@ -78,7 +78,7 @@ The settings fragment registers the hook on `PreToolUse` with matcher `Read|Writ
 ## Cross-references
 
 - **Python helper:** [`evidence_tracker.py`](evidence_tracker.py) (~720 lines, stdlib-only) — the core resolver + state-file management + checkbox-flip detector. 61 unit tests covering all paths.
-- **Sibling base hooks:** [`kill-switch`](../kill-switch/hook.md), [`steer`](../steer/hook.md), [`commit-on-stop`](../commit-on-stop/hook.md) — operator-control hooks landing in earlier plans (#4 + #5).
+- **Sibling base hooks:** [`kill-switch`](../kill-switch/hook.md), [`commit-on-stop`](../commit-on-stop/hook.md) — operator-control hooks landing in earlier plans (#4 + #5).
 - **Harness `/work` spec amendment:** `harness/phases/03-work.md` §5b — documents the evidence-tracking contract from the harness side (lands in plan #9 task 4).
 - **Design rationale:** [code-review design — evidence-tracker hook](https://github.com/alexherrero/crickets/wiki/crickets-code-review) — 3 locked design calls Q1–Q3 + load-bearing assumptions.
 - **How-to:** [Use The Evidence-Tracker Hook](../../wiki/how-to/Use-The-Evidence-Tracker-Hook.md) (lands in plan #9 task 5).

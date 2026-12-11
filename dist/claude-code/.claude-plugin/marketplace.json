@@ -54,7 +54,7 @@
       "capabilities": [
         "recoverability"
       ],
-      "description": "Universal control + safety layer — kill-switch, steer, commit-on-stop hooks plus commit-no-coauthor / worktrees-operator-initiated conventions. Usable in any session; enhances developer-workflows (its hooks engage across the phase loop) when both are installed.",
+      "description": "Universal control + safety layer — kill-switch, commit-on-stop hooks plus commit-no-coauthor / worktrees-operator-initiated conventions. Usable in any session; enhances developer-workflows (its hooks engage across the phase loop) when both are installed.",
       "enhances": [
         {
           "group": "development-lifecycle"
@@ -62,7 +62,7 @@
       ],
       "name": "developer-safety",
       "source": "./plugins/developer-safety",
-      "version": "0.7.7"
+      "version": "0.8.0"
     },
     {
       "capabilities": [

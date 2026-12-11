@@ -70,10 +70,8 @@ _KNOWN_VIOLATIONS: frozenset[tuple[str, str]] = frozenset({
     ("code-review/hooks/evidence-tracker/hook.md", "../../wiki/how-to/Use-The-Evidence-Tracker-Hook.md"),
     ("code-review/hooks/evidence-tracker/hook.md", "../commit-on-stop/hook.md"),
     ("code-review/hooks/evidence-tracker/hook.md", "../kill-switch/hook.md"),
-    ("code-review/hooks/evidence-tracker/hook.md", "../steer/hook.md"),
     ("developer-safety/hooks/commit-on-stop/hook.md", "../../wiki/how-to/Use-The-Base-Hooks.md"),
     ("developer-safety/hooks/kill-switch/hook.md", "../../wiki/how-to/Use-The-Base-Hooks.md"),
-    ("developer-safety/hooks/steer/hook.md", "../../wiki/how-to/Use-The-Base-Hooks.md"),
 })
 
 

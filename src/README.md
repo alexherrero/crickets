@@ -27,7 +27,7 @@ The current catalog — 13 plugins, one group per row. `requires:` is a hard dep
 | Group | Purpose | `requires:` |
 |---|---|---|
 | `developer-workflows` | The phase-gated dev loop (`/setup` … `/bugfix`) the other plugins build on | `[]` |
-| `developer-safety` | Kill switch, `steer`, `commit-on-stop`, commit conventions | `[]` |
+| `developer-safety` | Kill switch, `commit-on-stop`, commit conventions | `[]` |
 | `code-review` | Adversarial review of any diff or PR | `[]` |
 | `github-ci` | CI / dependency-update tooling (`dependabot-fixer`) | `[developer-workflows]` |
 | `wiki-maintenance` | Keeps the wiki true to the code, in-voice | `[]` |

@@ -1,5 +1,5 @@
 name: Developer Safety
-description: Universal control + safety layer — kill-switch, steer, commit-on-stop hooks plus commit-no-coauthor / worktrees-operator-initiated conventions. Usable in any session; enhances developer-workflows (its hooks engage across the phase loop) when both are installed.
+description: Universal control + safety layer — kill-switch, commit-on-stop hooks plus commit-no-coauthor / worktrees-operator-initiated conventions. Usable in any session; enhances developer-workflows (its hooks engage across the phase loop) when both are installed.
 category: Coding
 requires: []
 standalone: true
@@ -149,4 +149,6 @@ capabilities: [recoverability]
 # 0.7.6 = the commit-message gate no longer reads a sibling ../crickets checkout:
 # inside a crickets checkout it uses that checkout's rule pack, elsewhere the
 # installed wiki plugin's (agentm task 211).
-version: 0.7.7
+# 0.8.0 = retire the steer hook: it never fired (no STEER.md exists on any machine) and its
+# top-level additionalContext is ignored on Claude Code (plan 223, audit U29).
+version: 0.8.0

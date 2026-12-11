@@ -23,7 +23,6 @@ The four levers, each mapped to the primitive kind that carries it:
 | Phase-aware model routing | `model:` frontmatter in agent defs + a recommended-model line in command prompts | `/plan`, `/spec`, `/design`, `/build-it`, `/create-it` recommend Sonnet 5.5; `/work`, `/bugfix` recommend `opusplan` |
 | Terse output style | `output-style` at `output-styles/terse.md` | Silence between tool calls; preserves the end-of-task status report |
 | Edit-over-Write rule | `rule` at `rules/edit-over-write.md` | Prefer `Edit` to `Write` for existing files; `/clear` over `/compact` at phase boundaries |
-| Compact-nudge-on-resume hook | `hook` at `hooks/compact-nudge-resume/` | On resumed sessions with large context, emits an `additionalContext` nudge; nudge-only |
 
 ## Design
 
@@ -60,7 +59,6 @@ Source locations (`src/development-lifecycle/` unless noted):
 - `commands/work.md`, `commands/bugfix.md` — recommended model `opusplan` (Opus 5.5 plans, Sonnet 5.5 executes)
 - `output-styles/terse.md` — the terse output style
 - `rules/edit-over-write.md` — the Edit-over-Write rule
-- `hooks/compact-nudge-resume/hook.md` — the compact nudge
 
 ## Notes
 

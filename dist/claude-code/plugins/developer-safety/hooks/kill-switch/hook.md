@@ -43,15 +43,6 @@ The next tool call proceeds normally.
 - The agent is about to do something destructive and you want to halt mid-thought.
 - You need to take over manually for a step without ending the session.
 
-## Interaction with `steer`
-
-`kill-switch` and `steer` both fire on `PreToolUse`. They run in **alphabetical install order** (`commit-on-stop` < `kill-switch` < `steer`; only `kill-switch` and `steer` share PreToolUse). This means:
-
-- **`kill-switch` runs first.** If `.harness/STOP` is present, the tool call is blocked before `steer` reads `.harness/STEER.md`.
-- This ordering is **load-bearing**: a halt must take precedence over a steer.
-
-Hook ordering within an event is documented as alphabetical install order. If Claude Code ever changes hook event semantics, re-audit this invariant (see the [developer-safety design](https://github.com/alexherrero/crickets/wiki/crickets-developer-safety) — base operator hooks rationale).
-
 ## File location (v0.7.0)
 
 Per-repo only: `<project-root>/.harness/STOP`. Device-scope (`~/.harness/STOP` halting all sessions globally) is deferred to a future `dev-machine-setup` plan.
@@ -70,7 +61,6 @@ On **Antigravity** the hook **fires but cannot halt** the tool call. Antigravity
 
 ## See also
 
-- [`steer`](../steer/hook.md) — companion mid-run-redirect hook.
 - [`commit-on-stop`](../commit-on-stop/hook.md) — companion safety-branch hook.
 - [How to use the base hooks](../../wiki/how-to/Use-The-Base-Hooks.md) — practical scenarios for all three.
 - [developer-safety design — base operator hooks rationale](https://github.com/alexherrero/crickets/wiki/crickets-developer-safety) — design rationale.

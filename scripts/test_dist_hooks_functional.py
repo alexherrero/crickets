@@ -8,8 +8,8 @@ emitted tree. This test walks every `dist/claude-code/plugins/*/hooks/hooks.json
 entry, substitutes `${CLAUDE_PLUGIN_ROOT}` with that plugin's real dist path
 (exactly how Claude Code invokes it — as an env var expanded by a shell, not
 a Python format-string), feeds fixture stdin matching the event's shape, and
-asserts a sane exit code / stdout shape. Covers, at minimum: the `steer`
-PreToolUse hook, the SessionStart "memory recall" hooks (harness-context +
+asserts a sane exit code / stdout shape. Covers, at minimum: the
+PreToolUse hooks, the SessionStart "memory recall" hooks (harness-context +
 conflict-merger, which inject harness/vault state into session context), and
 the `evidence-tracker` hook — plus every other emitted hook, generically.
 

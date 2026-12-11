@@ -31,7 +31,7 @@ Find your symptom here when something stops working. Follow the steps. Jump to t
 
 - **On Claude Code:** Confirm the plugin shows in `claude plugin list`. Hooks run from `${CLAUDE_PLUGIN_ROOT}/hooks/…`. A stale install means stale hooks. Re-sync the plugin.
 - **On Antigravity:** Plugin hooks run **observe / side-effect-only**. A hook whose value is a veto (exit code) or an inject (stdout) runs but does nothing. That behavior belongs to the host, not a bug. Check the hook matrix in [Compatibility](Compatibility) to see which hooks are effective where.
-- The `developer-safety` trio (kill-switch / steer / commit-on-stop) has its own checks. Find trigger-file shapes, ordering, and the auto-save no-op cases on [its plugin page](Developer-Safety).
+- The `developer-safety` hooks (kill-switch / commit-on-stop) has its own checks. Find trigger-file shapes, ordering, and the auto-save no-op cases on [its plugin page](Developer-Safety).
 
 ## A host update broke something
 

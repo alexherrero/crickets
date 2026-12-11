@@ -28,13 +28,13 @@ Antigravity (`agy`) lacks a few host surfaces. Your crickets primitives depend o
 
 ## ~~2 — Hooks~~ — resolved 2026-10-30
 
-**The gap (history).** Under `agy` 1.0.2, hooks were Python decorators registered at agent creation, with no `hooks.json` and no `SessionStart` or pre-prompt event. crickets shipped its hooks anyway, and `agy` ran them observe-only: it ignored exit codes and never read stdout. That left `kill-switch` advisory, `steer` unregistered, and the `SessionStart` hooks Claude-only.
+**The gap (history).** Under `agy` 1.0.2, hooks were Python decorators registered at agent creation, with no `hooks.json` and no `SessionStart` or pre-prompt event. crickets shipped its hooks anyway, and `agy` ran them observe-only: it ignored exit codes and never read stdout. That left `kill-switch` advisory, and the `SessionStart` hooks Claude-only.
 
 **What changed.** `agy` 1.4 loads a `hooks.json` from the plugin root, with six events (`SessionStart`, `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, `Stop`) and a JSON answer contract. `PreInvocation` receives the user's last message, which is the pre-prompt event the old gap waited for.
 
 **What crickets does.** Every hook runs through `hooks/_agy_hook_adapter.py`, which runs the Claude-style script unchanged and translates its answer ([Hooks](Hooks) has the table). The old emitter wrote the 1.0.2-era shape, so `agy` 1.4 skipped the whole `hooks.json` of two plugins for want of a `command` on a mis-shaped `Stop` entry; the plugin shape gate (`check-agy-plugin-shape`) now fails CI on that.
 
-**What is still Claude-only.** `evidence-tracker` and `compact-nudge-resume`, for reasons that are about Claude's payloads and session file, not about `agy`'s events. The PowerShell twins are not wired for `agy`.
+**What is still Claude-only.** `evidence-tracker`, for reasons that are about Claude's payloads, not about `agy`'s events. The PowerShell twins are not wired for `agy`.
 
 ## 3 — Multi-agent orchestration
 
