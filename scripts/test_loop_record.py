@@ -534,6 +534,9 @@ class ReportTests(unittest.TestCase):
         self.assertIn("doubt theater: yes", lr.render_report(rec))
 
 
+OPERATOR = "yes, go ahead"  # the operator's own words, quoted
+
+
 class DecideTests(unittest.TestCase):
     """The operator's call on a pass with a real finding standing: go ahead past a
     direction finding, or accept a round-3 fix no further round reviewed."""
@@ -544,7 +547,7 @@ class DecideTests(unittest.TestCase):
             lr.open_round(rec, "correctness")
             lr.add_finding(rec, "correctness", "real", "a.py:1", "still broken")
         self.assertEqual(lr.stop_verdict(rec, "correctness"), "escalate")
-        lr.decide(rec, "correctness", "accept the round-3 fix without a fourth round")
+        lr.decide(rec, "correctness", "accept the round-3 fix without a fourth round", OPERATOR)
         self.assertEqual(lr.stop_verdict(rec, "correctness"), "decided")
         text = lr.render_report(rec)
         self.assertIn("escalated: none", text)
@@ -555,7 +558,7 @@ class DecideTests(unittest.TestCase):
         rec = lr.new_record("build", "medium")
         lr.open_round(rec, "direction")
         lr.add_finding(rec, "direction", "real", "approach.md:1", "a/ stripped from rename lines")
-        lr.decide(rec, "direction", "go ahead with the fix, no recheck")
+        lr.decide(rec, "direction", "go ahead with the fix, no recheck", OPERATOR)
         self.assertEqual(lr.stop_verdict(rec, "direction"), "decided")
         with self.assertRaises(lr.RecordError):
             lr.open_round(rec, "direction")
@@ -564,7 +567,7 @@ class DecideTests(unittest.TestCase):
             lr.add_finding(rec, "direction", "real", "approach.md:2", "added after decide")
         # and a second decision cannot rewrite the first
         with self.assertRaises(lr.RecordError):
-            lr.decide(rec, "direction", "something else")
+            lr.decide(rec, "direction", "something else", OPERATOR)
         self.assertEqual(_pass(rec, "direction")["decision"], "go ahead with the fix, no recheck")
 
     def test_the_standing_finding_reads_decided_not_open(self):
@@ -572,7 +575,7 @@ class DecideTests(unittest.TestCase):
         lr.open_round(rec, "direction")
         lr.add_finding(rec, "direction", "real", "a.md:1", "wrong")
         lr.add_finding(rec, "direction", "real", "a.md:2", "fixed already", disposition="fixed in the approach")
-        lr.decide(rec, "direction", "go ahead")
+        lr.decide(rec, "direction", "go ahead", OPERATOR)
         self.assertEqual(lr._open_real(rec), 0)
         text = lr.render_report(rec)
         self.assertIn("0 real finding(s) open", text)
@@ -583,15 +586,52 @@ class DecideTests(unittest.TestCase):
     def test_there_is_nothing_to_decide_without_a_real_finding(self):
         rec = lr.new_record("build", "medium")
         with self.assertRaises(lr.RecordError):
-            lr.decide(rec, "direction", "go ahead")
+            lr.decide(rec, "direction", "go ahead", OPERATOR)
         lr.open_round(rec, "direction")
         lr.add_finding(rec, "direction", "noise", "approach.md:1", "wording")
         with self.assertRaises(lr.RecordError):
-            lr.decide(rec, "direction", "go ahead")
+            lr.decide(rec, "direction", "go ahead", OPERATOR)
         lr.open_round(rec, "correctness")
         lr.add_finding(rec, "correctness", "real", "a.py:1", "x")
         with self.assertRaises(lr.RecordError):
             lr.decide(rec, "correctness", "  ")
+
+    def test_an_agent_cannot_close_its_own_round_without_the_operators_words(self):
+        # U7: 23 of 26 `decide` passes were the agent's own closures. Without a quoted
+        # operator message `decide` is refused, so round 3 escalates as designed.
+        rec = lr.new_record("build", "large")
+        for _ in range(3):
+            lr.open_round(rec, "correctness")
+            lr.add_finding(rec, "correctness", "real", "a.py:1", "still broken")
+        for quote in (None, "", "   ", '""', "ok"):
+            with self.subTest(quote=quote):
+                with self.assertRaises(lr.RecordError) as cm:
+                    lr.decide(rec, "correctness", "accept the fix", quote)
+                self.assertIn("operator's own message", str(cm.exception))
+        self.assertEqual(lr.stop_verdict(rec, "correctness"), "escalate")
+        self.assertNotIn("decision", _pass(rec, "correctness"))
+        lr.decide(rec, "correctness", "accept the fix", '"Yes, accept the fix."')
+        self.assertEqual(_pass(rec, "correctness")["decision_quote"], "Yes, accept the fix.")
+        self.assertIn('(operator said: "Yes, accept the fix.")', lr.render_report(rec))
+
+    def test_the_cli_refuses_decide_without_an_operator_quote(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "loop.json")
+            run = lambda *a: lr.main(list(a))
+            with redirect_stdout(io.StringIO()):
+                run("init", "--record", path, "--profile", "build", "--size", "large")
+                for _ in range(3):
+                    run("open-round", "--record", path, "--pass", "correctness")
+                    run("add", "--record", path, "--pass", "correctness", "--class", "real",
+                        "--line", "a.py:1", "--text", "x")
+            with redirect_stderr(io.StringIO()):
+                try:
+                    code = run("decide", "--record", path, "--pass", "correctness", "--decision", "accept the fix")
+                except SystemExit as exc:  # argparse's own refusal of the missing flag
+                    code = exc.code
+            self.assertEqual(code, 2)
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(run("stop", "--record", path, "--pass", "correctness"), 3)
 
     def test_decide_through_the_cli_makes_stop_exit_0(self):
         with tempfile.TemporaryDirectory() as d:
@@ -605,7 +645,8 @@ class DecideTests(unittest.TestCase):
                         "--line", "a.py:1", "--text", "x")
                 self.assertEqual(run("stop", "--record", path, "--pass", "correctness"), 3)
                 self.assertEqual(run("decide", "--record", path, "--pass", "correctness",
-                                     "--decision", "accept the fix"), 0)
+                                     "--decision", "accept the fix",
+                                     "--operator-quote", "yes, accept the fix"), 0)
                 out = io.StringIO()
             with redirect_stdout(out):
                 self.assertEqual(run("stop", "--record", path, "--pass", "correctness"), 0)

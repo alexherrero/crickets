@@ -841,5 +841,9 @@ standalone: true
 # 2.5.0 = create-it's voice pass stops and asks the operator to sign in when
 # prose_pass.py prints PROSE-PASS-NEEDS-LOGIN (design 2.1.0), even mid-/work,
 # and runs the pass again once they have; no sonnet fallback for a sign-out.
-version: 2.5.1
+# 2.6.0 = retire the compact-nudge-resume hook (dead: wrong session-id variable, ignored output
+# key); /work states the escalation tripwire as a plain rule and drops the retired worker/<slug>
+# duplicate check; terse moves keep-coding-instructions into its frontmatter; loop_record
+# decide needs a quoted operator message (plan 223, audit U7/U8).
+version: 2.6.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
