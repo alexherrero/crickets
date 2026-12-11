@@ -99,7 +99,9 @@ class TestNoPersonasOrRoutedDispatch(unittest.TestCase):
 
     def test_the_three_failure_stop_stays(self):
         text = _read("work.md")
-        self.assertIn("3 consecutive failures on the same gate", text)
+        # Plan 223: the rule is now plain words (D3: contract changed on purpose).
+        self.assertIn("Three failures on one step: stop and report", text)
+        self.assertIn("same gate fails three times in a row", text)
 
 
 class TestDesignHooksRetired(unittest.TestCase):
