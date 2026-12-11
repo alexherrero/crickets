@@ -22,64 +22,15 @@ You are running `/token-audit` — a deterministic cost analyzer for Claude Code
 
 2. **Run the analyzer.**
 
-   Call `${CLAUDE_PLUGIN_ROOT}/scripts/analyzer.py` with the resolved path. Parse the returned `SessionReport`. Pass `--by-phase` through to enable phase attribution.
+   Run it and print its output as-is; it is already the report. Pass `--by-phase` through to enable phase attribution.
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analyzer.py" <path> [--by-phase]
    ```
 
-   The script prints structured output; parse and reformat for display.
+   The report has, in order: a headline (session, total cost, % served from cache), the cache split (prompt tokens by fresh input, cache write, cache read, and output), a per-message cost table, 5h window sums, the floor breakdown (messages with zero cache hits), and, with `--by-phase`, a cost split by phase. Do not retype or reformat it; a re-typed table adds cost and transcription risk.
 
-3. **Print the report in this order:**
-
-   ### Headline
-   ```
-   ── Token Audit ──────────────────────────────────
-   Session:  <session-id or path>
-   Total:    $X.XXXXXX
-   Cached:   XX.X% served from cache
-   ─────────────────────────────────────────────────
-   ```
-
-   ### Cache split
-   ```
-   Cache split (prompt tokens)
-     Fresh input:   N,NNN tokens   $X.XXXXXX
-     Cache write:   N,NNN tokens   $X.XXXXXX
-     Cache read:    N,NNN tokens   $X.XXXXXX
-     Output:        N,NNN tokens   $X.XXXXXX
-   ```
-
-   ### Per-message table
-   ```
-   # │ Timestamp            │ Model              │ Cost       │ In    │ CW   │ CR    │ Out
-   ──┼──────────────────────┼────────────────────┼────────────┼───────┼──────┼───────┼────
-   1 │ 2026-06-14T00:02:00Z │ claude-opus-5-5    │ $0.020000  │  1000 │ 2000 │     0 │ 100
-   …
-   ```
-   Columns: `#`, `Timestamp` (ISO), `Model`, `Cost`, `In` (fresh input), `CW` (cache write), `CR` (cache read), `Out` (output).
-
-   ### 5h window sums
-   ```
-   5h windows
-     Window 1  started 2026-06-14T00:02:00Z  3 messages  $0.038000
-     Window 2  started 2026-06-14T06:32:00Z  1 message   $0.000650
-   ```
-
-   ### Floor breakdown
-   ```
-   Floor (always-load surface — zero cache hits)
-     N messages   $X.XXXXXX   (X.X% of total)
-   ```
-
-   ### Phase breakdown (only with `--by-phase`)
-   ```
-   By phase
-     plan   2 messages   $0.029000
-     work   2 messages   $0.009650
-   ```
-
-   ### Routing conformance (only with `--routing`)
+3. **Optional: routing conformance (`--routing` only).**
 
    Model-used vs. work-type, cross-referenced against `routing_table.py` and counting no-announcement dispatches in older transcripts as violations.
 
@@ -107,7 +58,7 @@ You are running `/token-audit` — a deterministic cost analyzer for Claude Code
 
    The analyzer logic lives in `${CLAUDE_PLUGIN_ROOT}/scripts/analyzer.py`; the pricing table in `${CLAUDE_PLUGIN_ROOT}/scripts/pricing.py`. Both are pure Python stdlib — no dependencies. Part C (status-line meter) reuses `pricing.py` directly.
 
-   To update pricing: edit `src/token-audit/scripts/pricing.py` and regen `dist/` with `python3 scripts/generate.py build`.
+   To update pricing: edit `src/tokens/scripts/pricing.py` and regen `dist/` with `python3 scripts/generate.py build`.
 
 ## Recoverability gate
 

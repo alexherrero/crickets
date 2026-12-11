@@ -19,7 +19,7 @@ Run **one** wiki-watcher cycle for the current repo (or a named repo): `poll →
 
 ## Opt-in and safety
 
-Off until both line up (see [Wiki-Watch-Config](../../../wiki/reference/Wiki-Watch-Config.md)):
+Off until both line up (see [Wiki-Watch-Config](https://github.com/alexherrero/crickets/wiki/Wiki-Watch-Config)):
 
 1. **Device:** `wiki_watch.enabled: true` (or `wiki_watch_enabled: true`) in `<install-prefix>/.agentm-config.json`.
 2. **Repo:** a `<repo>/.harness/wiki-watch.json` marker carrying `watch_sources` and `dispatch_mode` (`pr` default, or `direct`).
@@ -29,7 +29,7 @@ Off until both line up (see [Wiki-Watch-Config](../../../wiki/reference/Wiki-Wat
 ## One cycle
 
 ```bash
-python3 scripts/wiki_watch_cycle.py run --repo <repo-root> [--slug <slug>] [--no-cooldown]
+cd "${CLAUDE_PLUGIN_ROOT}/scripts" && python3 wiki_watch_cycle.py run --repo <repo-root> [--slug <slug>] [--no-cooldown]
 ```
 
 It prints a JSON `CycleReport`. Then:
@@ -46,4 +46,4 @@ Prints a `skipped` reason and exits 1 (clean no-op) when: disabled on this devic
 
 ## Scheduling
 
-Claude Code: `/loop` or cron, with the cooldown (`--cooldown`, default 15 min) keeping a tight loop from over-firing. Antigravity has no installable trigger for a shipped plugin, so run it by hand there; see [Antigravity-Limitations](../../../wiki/reference/Antigravity-Limitations.md).
+Claude Code: `/loop` or cron, with the cooldown (`--cooldown`, default 15 min) keeping a tight loop from over-firing. Antigravity has no installable trigger for a shipped plugin, so run it by hand there; see [Antigravity-Limitations](https://github.com/alexherrero/crickets/wiki/Antigravity-Limitations).

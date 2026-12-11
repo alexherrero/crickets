@@ -845,5 +845,7 @@ standalone: true
 # key); /work states the escalation tripwire as a plain rule and drops the retired worker/<slug>
 # duplicate check; terse moves keep-coding-instructions into its frontmatter; loop_record
 # decide needs a quoted operator message (plan 223, audit U7/U8).
-version: 2.6.0
+# 2.6.1 = the terse output style asks for a line between tool calls only when something
+# changes, instead of silence (task 224, D4).
+version: 2.6.1
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]

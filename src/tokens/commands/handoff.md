@@ -38,20 +38,22 @@ You are running `/handoff` — it generalizes the Mythos `PROMPTS.md` pattern (t
 
    A snapshotted Markdown note whose frontmatter carries a `kind:` or `type:` lands as `kind: handoff-artifact`, and `prompts.json`'s `snapshot_kinds` records what it was. The copy is not the note: a task's `tracker.md` snapshotted with its `kind: tracker` is a second tracker outside a tracker's place, which agentm's tracker-schema gate fails. Snapshot the note anyway — only the copy's kind changes, never its body.
 
-5. **Offer each prompt as a background-task chip (graceful-skip).** The pack's whole cost to the operator is opening a session and pasting; a chip removes both. If the host exposes the `mcp__ccd_session__spawn_task` tool (Claude Code's desktop app), call it **once per entry in `manifest["prompts"]`, in the order they appear**, so each downstream step becomes a card the operator starts with one click. If the tool is absent (terminal Claude Code, Antigravity), **skip this step silently** — `PROMPTS.md` is the unchanged fallback, and step 6 still reports every prompt.
+5. **Offer each prompt as a background-task session (graceful-skip).** The pack's whole cost to the operator is opening a session and pasting; a started session or a chip removes both. Pick the tool the host exposes, and call it **once per entry in `manifest["prompts"]`, in the order they appear**:
 
-   Build each chip from the manifest entry, never from a re-derivation:
+   - **`mcp__ccd_session__start_session`** (interactive desktop sessions). Call it with `initiation: "own_initiative"`, so each downstream step becomes a card the operator starts with one click. Pass the entry's `title`, `prompt`, a `background` of at least 80 characters (what this session already did, and what the new one will finish), and the entry's `model` and `effort`, so the step runs at its routed tier instead of inheriting this session's. Add `cwd` only when the entry's work belongs to a different repo than this session's.
+   - **`mcp__ccd_session__spawn_task`** (scheduled-task sessions, which still expose it). A chip has `title`, `prompt`, a one- or two-sentence `tldr` and an optional `cwd`, but no `model` or `effort`: write the label into the prompt as a plain line (for example `Run this at tier T1-Execute · model claude-sonnet-5-5 · effort medium.`) and tell the operator in step 6 which chips need the model switched after opening.
+   - **Neither tool** (terminal Claude Code, Antigravity): **skip this step silently**. `PROMPTS.md` is the unchanged fallback, and step 6 still reports every prompt.
+
+   Build each call from the manifest entry, never from a re-derivation:
 
    - **`title`** — the entry's `title`, trimmed to an imperative phrase under 60 chars.
-   - **`prompt`** — the entry's `prompt_text`, prefixed with `handoff_pack.HANDOFF_MARKER` on its own first line. The marker matters as much here as in `PROMPTS.md`: a chip's prompt lands as the first *user* turn of the new session, so without it agentm's reflect miner mines agent-authored text as the operator's own words. Import the constant; never retype it.
-   - **`tldr`** — one or two plain sentences: what this session already did, and what the chip's session will finish.
-   - **`cwd`** — only when the entry's work belongs to a different repo than this session's.
+   - **`prompt`** — the entry's `prompt_text`, prefixed with `handoff_pack.HANDOFF_MARKER` on its own first line. The marker matters as much here as in `PROMPTS.md`: the prompt lands as the first *user* turn of the new session, so without it agentm's reflect miner mines agent-authored text as the operator's own words. Import the constant; never retype it.
 
-   **State the label in the prompt body.** A chip carries no `model` or `effort` parameter — its session inherits the host's defaults, which is exactly the silent frontier-tier inheritance the routing table exists to prevent. So write the entry's label into the prompt itself as a plain line (`Run this at tier T1 · model claude-haiku-5-5 · effort low.`) and tell the operator in step 6 which chips need the model switched after opening. The structured label in `prompts.json` stays the machine-readable source; this line is what survives into the chip.
+   The structured label in `prompts.json` stays the machine-readable source.
 
-   Record each returned `task_id` — step 6 reports it, and it is what `dismiss_task` needs if a chip is superseded before the operator clicks it.
+   Record each returned task or proposal id: step 6 reports it, and it is what `dismiss_task` needs if a card is superseded before the operator clicks it.
 
-6. **Report.** Print the destination path, the list of snapshotted files, and each prompt's title + label. When chips were spawned, say so and name the ones whose label differs from this session's model, so the operator knows which to switch on open. Tell the operator: *"Handoff pack written to `<dest-dir>`. Click a chip to start that step, or paste from `PROMPTS.md` into a fresh session at the stated model."* When chips were skipped, drop the first clause and say why (the host has no chip surface).
+6. **Report.** Print the destination path, the list of snapshotted files, and each prompt's title + label. When sessions or chips were offered, say so and, for `spawn_task` chips, name the ones whose label differs from this session's model, so the operator knows which to switch on open. Tell the operator: *"Handoff pack written to `<dest-dir>`. Click a chip to start that step, or paste from `PROMPTS.md` into a fresh session at the stated model."* When chips were skipped, drop the first clause and say why (the host has no chip surface).
 
 ## Recoverability gate
 

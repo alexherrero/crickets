@@ -68,8 +68,10 @@ class TestTerseOutputStyleBody(unittest.TestCase):
         cls.text = _TERSE.read_text(encoding="utf-8").lower()
 
     def test_silence_default_section_present(self):
-        # The inter-tool silence default must be stated.
-        self.assertIn("silent", self.text, "silence-default section missing")
+        # The inter-tool default must be stated. Changed on purpose (agentm
+        # task 224, D4): the rule is no longer "stay silent" but "write a line
+        # between tool calls only when something changes".
+        self.assertIn("between tool calls", self.text, "inter-tool section missing")
 
     def test_keep_coding_instructions_carveout_present(self):
         # The keep-coding-instructions carve-out must be stated.
