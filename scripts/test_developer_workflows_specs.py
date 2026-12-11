@@ -127,6 +127,21 @@ class TestWorkSpec(_NamedPlanWriterContract, unittest.TestCase):
         self.assertIn("`completed task N`", guard)
         self.assertIn("**`dropped`**", guard)
 
+    def test_the_duplicate_guard_checks_no_retired_worker_branch(self):
+        # The `worker/<slug>` branch convention retired with spawn_worker.py; the
+        # guard no longer asks origin about it.
+        guard = self._section("**Duplicate guard", "### 1.5.")
+        self.assertNotIn("ls-remote", guard)
+        self.assertNotIn("worker/", guard)
+
+    def test_the_escalation_tripwire_is_a_plain_rule(self):
+        # escalation_tripwire.py has no CLI, hook or caller, so /work states the
+        # rule in words and tells the agent to call nothing.
+        self.assertIn("Three failures on one step: stop and report", self.text)
+        self.assertNotIn("escalation_tripwire", self.text)
+        self.assertNotIn("FailureCounter", self.text)
+        self.assertNotIn("check_and_maybe_fire", self.text)
+
     def test_the_marker_carries_the_name_agentm_placed(self):
         # Ruling 9: the marker carries the task's directory name, not the typed --name.
         bind = self._section("### 1.5.", "### 1.6.")
