@@ -8,6 +8,7 @@ A **hook** is a script crickets runs at a fixed point in an agent session — be
 |---|---|---|---|---|
 | `harness-context` | `development-lifecycle` | `SessionStart` | surfaces `.harness/PLAN.md` + `progress.md` at boot so the agent reads the plan first | [spec](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/hooks/harness-context-session-start/hook.md) |
 | `kill-switch` | `developer-safety` | `PreToolUse` | halts the next tool call when `.harness/STOP` exists | [how to use](Developer-Safety#driving-the-control-trio) |
+| `push-guard` | `developer-safety` | `PreToolUse` | asks before a `git push` that deletes a ref, forces, mirrors or prunes, or force-with-leases to `main`, `master`, `stable`, `rc`, `release*` or a tag | [spec](https://github.com/alexherrero/crickets/blob/main/src/developer-safety/hooks/push-guard/hook.md) |
 | `commit-on-stop` | `developer-safety` | `Stop` | saves a dirty tree to an `auto-save/<ts>` branch for crash recovery | [how to use](Developer-Safety#driving-the-control-trio) |
 | `evidence-tracker` | `code-review` | `PreToolUse` | blocks flipping a `PLAN.md` task to `[x]` until evidence for it is recorded (default-FAIL `/work` gate) | [spec](https://github.com/alexherrero/crickets/blob/main/src/code-review/hooks/evidence-tracker/hook.md) |
 
