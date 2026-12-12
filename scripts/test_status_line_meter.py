@@ -556,5 +556,77 @@ class TestBudgetReadoutIntegration(unittest.TestCase):
         self.assertIn("5h $0.00/$10.00", result)
 
 
+class TestRateLimitSnapshots(unittest.TestCase):
+    """agentm task 227: the meter keeps the status line's rate_limits for agentm."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / "state" / "rate-limits.jsonl"
+
+    def payload(self, five=12.0, seven=34.5, sid="s1"):
+        rl = {}
+        if five is not None:
+            rl["five_hour"] = {"used_percentage": five, "resets_at": 1_800_000_000}
+        if seven is not None:
+            rl["seven_day"] = {"used_percentage": seven, "resets_at": 1_800_500_000}
+        return {"session_id": sid, "rate_limits": rl}
+
+    def lines(self):
+        return [json.loads(l) for l in self.path.read_text(encoding="utf-8").splitlines()]
+
+    def test_writes_both_windows_and_cost(self):
+        self.assertTrue(slm.record_rate_limits(self.payload(), 1000.0, 1.25, self.path))
+        rec = self.lines()[0]
+        self.assertEqual(rec["session_id"], "s1")
+        self.assertEqual(rec["cost_usd"], 1.25)
+        self.assertEqual(rec["seven_day"], {"pct": 34.5, "resets_at": 1_800_500_000.0})
+        self.assertEqual(rec["five_hour"]["pct"], 12.0)
+
+    def test_an_absent_window_is_left_out(self):
+        slm.record_rate_limits(self.payload(five=None), 1000.0, None, self.path)
+        rec = self.lines()[0]
+        self.assertNotIn("five_hour", rec)
+        self.assertIsNone(rec["cost_usd"])
+
+    def test_no_rate_limits_writes_nothing(self):
+        for data in ({}, {"rate_limits": None}, {"rate_limits": {}},
+                     {"rate_limits": {"five_hour": {"used_percentage": None}}},
+                     {"rate_limits": {"seven_day": {"used_percentage": "x"}}}):
+            self.assertFalse(slm.record_rate_limits(data, 1000.0, 1.0, self.path))
+        self.assertFalse(self.path.exists())
+
+    def test_repeat_within_five_minutes_is_throttled_unless_it_moved(self):
+        slm.record_rate_limits(self.payload(), 1000.0, 1.0, self.path)
+        self.assertFalse(slm.record_rate_limits(self.payload(), 1100.0, 1.1, self.path))
+        self.assertTrue(slm.record_rate_limits(self.payload(seven=35.0), 1100.0, 1.1, self.path))
+        self.assertTrue(slm.record_rate_limits(self.payload(seven=35.0), 1500.0, 1.2, self.path))
+        self.assertEqual(len(self.lines()), 3)
+
+    def test_the_file_stays_bounded(self):
+        old_max, old_keep = slm._SNAPSHOT_MAX_BYTES, slm._SNAPSHOT_KEEP_LINES
+        slm._SNAPSHOT_MAX_BYTES, slm._SNAPSHOT_KEEP_LINES = 2000, 5
+        try:
+            for i in range(60):
+                slm.record_rate_limits(self.payload(seven=float(i)), 1000.0 + i, 1.0, self.path)
+        finally:
+            slm._SNAPSHOT_MAX_BYTES, slm._SNAPSHOT_KEEP_LINES = old_max, old_keep
+        self.assertLess(len(self.lines()), 60)
+        self.assertEqual(self.lines()[-1]["seven_day"]["pct"], 59.0)
+
+    def test_an_unwritable_path_never_raises(self):
+        blocker = Path(self.tmp.name) / "file"
+        blocker.write_text("x", encoding="utf-8")
+        self.assertFalse(slm.record_rate_limits(self.payload(), 1.0, 1.0, blocker / "sub" / "x.jsonl"))
+
+    def test_render_records_through_the_env_path_and_prints_no_badge_for_it(self):
+        os.environ["CRICKETS_RATE_LIMITS_LOG"] = str(self.path)
+        self.addCleanup(os.environ.pop, "CRICKETS_RATE_LIMITS_LOG", None)
+        data = self.payload()
+        data["cost"] = {"total_cost_usd": 0.75}
+        self.assertEqual(slm.render(data), "")
+        self.assertEqual(self.lines()[0]["cost_usd"], 0.75)
+
+
 if __name__ == "__main__":
     unittest.main()

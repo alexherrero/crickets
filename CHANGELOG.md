@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The status-line meter records the weekly and 5-hour quota** (`tokens` 0.12.0; agentm task 227). Claude Code puts `rate_limits.five_hour` and `.seven_day` (used percentage and reset time) in the status-line payload for Pro and Max subscribers, and nowhere else. The meter now appends a timestamped snapshot with the session's cost to a small bounded file, `~/.local/state/crickets/rate-limits.jsonl` (`CRICKETS_RATE_LIMITS_LOG` overrides it), when a percentage moved or five minutes passed, and trims it past 400 KB. A payload with no rate limits, or a file that cannot be written, changes nothing and prints nothing. agentm reads it to work out how many dollars one percent of the week costs and to budget its nightly dreaming run.
+
 ### Changed
 
 - **Cross-review caps re-measured, the reviewer told its limits, the anchor's rules kept** (`code-review` 2.5.2; plan 225). On Neon (Medium) 80 KB answered in 90 s, on Neon (High) 130 KB in 208 s, on Hydrogen (High) 80 KB in 74 s, so the material ceilings are 80, 130 and 80 KB (were 50, 80 and 50), with the same 180, 300 and 180 s timeouts. The reviewer's prompt says it has no repo access and how many seconds it has. `review_material.py` keeps the anchor's own rules when the artifact is over the ceiling instead of emptying RULES.
