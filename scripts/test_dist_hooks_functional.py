@@ -234,5 +234,49 @@ class TestEvidenceTrackerFires(unittest.TestCase):
         self.assertEqual(self._run(self._flip()).returncode, 0)
 
 
+@unittest.skipUnless(
+    _DIST_PLUGINS.is_dir(),
+    "dist/claude-code/plugins/ not present — run `python3 scripts/generate.py build` first",
+)
+class TestPushGuardFires(unittest.TestCase):
+    """The emitted push-guard hook runs from dist and answers `ask` for a destructive push."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.project = Path(self._tmp.name)
+        entries = [c for c in _iter_hook_commands()
+                   if c[0] == "developer-safety" and "push-guard" in c[2]]
+        self.assertEqual(len(entries), 1, entries)
+        self.command = entries[0][2]
+        self.root = (_DIST_PLUGINS / "developer-safety").as_posix()
+
+    def _run(self, tool: str, command: str) -> subprocess.CompletedProcess:
+        env = dict(os.environ, CLAUDE_PLUGIN_ROOT=self.root, PYTHONDONTWRITEBYTECODE="1")
+        event = {"hook_event_name": "PreToolUse", "tool_name": tool,
+                 "cwd": self.project.as_posix(), "tool_input": {"command": command}}
+        return subprocess.run(
+            [_BASH, "-c", self.command], input=json.dumps(event), env=env,
+            cwd=str(self.project), capture_output=True, text=True, encoding="utf-8", timeout=30,
+        )
+
+    def test_a_deletion_asks(self) -> None:
+        result = self._run("Bash", "git status && git push origin :old-branch")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "ask")
+        self.assertEqual(out["hookEventName"], "PreToolUse")
+        self.assertIn("deletes", out["permissionDecisionReason"])
+
+    def test_a_plain_push_passes_silently(self) -> None:
+        for command in ("git push -u origin HEAD:main", "echo 'git push -f'", "ls"):
+            result = self._run("Bash", command)
+            self.assertEqual((result.returncode, result.stdout), (0, ""), command)
+
+    def test_another_tool_passes_silently(self) -> None:
+        result = self._run("Read", "git push -f")
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+
 if __name__ == "__main__":
     unittest.main()

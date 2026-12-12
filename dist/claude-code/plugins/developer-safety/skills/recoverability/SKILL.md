@@ -58,6 +58,10 @@ python3 <path>/scripts/recoverability_classifier.py push [--repo <root>] [--bran
 
 Ref deletes and tag overwrites stay judgment calls: the script has library functions for both, with no CLI yet.
 
+## What stops a push mechanically
+
+The `push-guard` hook (a `PreToolUse` hook on Bash, shipped with this plugin) is the gate for deletions and forced pushes. It answers `ask`, so the host prompts the operator, when a `git push` has a refspec starting `:` or `+`, `--delete`/`-d`, `--force`/`-f` (also in `-fu`), `--mirror` or `--prune`, or `--force-with-lease` / `--force-if-includes` aimed at `main`, `master`, `stable`, `rc`, `release*` or a tag. It lets through plain pushes, `HEAD:<branch>`, `--tags` and a lease push to any other branch: force-pushing your own un-shared branch is recoverable. Prompt rules in the operator's `settings.json` cannot say "a refspec starting with `:`", so the operator will retire the `Bash(git push origin :*)` rule, which matched every push to origin, once the hook is installed. The separate main-push rules stay as they are.
+
 ## Examples
 
 | Action | Class | Why |

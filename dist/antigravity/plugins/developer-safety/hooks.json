@@ -33,5 +33,20 @@
       }
     ],
     "enabled": true
+  },
+  "push-guard": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "python3 ./hooks/_agy_hook_adapter.py PreToolUse bash ./hooks/push-guard/push-guard.sh",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "run_command"
+      }
+    ],
+    "enabled": true
   }
 }

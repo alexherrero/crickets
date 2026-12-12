@@ -151,4 +151,9 @@ capabilities: [recoverability]
 # installed wiki plugin's (agentm task 211).
 # 0.8.0 = retire the steer hook: it never fired (no STEER.md exists on any machine) and its
 # top-level additionalContext is ignored on Claude Code (plan 223, audit U29).
-version: 0.8.0
+# 0.9.0 = new push-guard hook (audit U35): a PreToolUse hook on Bash that asks before a
+# `git push` that deletes a ref, forces (--force, -f, +refspec), mirrors or prunes, or
+# force-with-leases to main/master/stable/rc/release*/a tag. The permission rules cannot
+# express "refspec starts with `:`", so `Bash(git push origin :*)` matched every push to
+# origin. Parses chains, `git -C`, `git -c`, env prefixes and `bash -c`; ask only, never deny.
+version: 0.9.0
