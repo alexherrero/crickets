@@ -3,7 +3,7 @@ name: prose-pass
 description: Two-step cross-model prose pass for design docs and other authored prose — Gemini simplifies via the headless prose_pass.py script, then Claude verifies every fact-guard held and applies. The prose sibling of code-review's cross-review.sh.
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.3.0
+version: 0.4.0
 ---
 
 You are applying the `prose-pass` skill: a two-step cross-model readability pass over a finished document. **Gemini simplifies, Claude verifies.** A simplification pass run by the model that wrote the prose is an echo chamber — it cannot see the sentences only the author can parse. A different model's read finds them; your job is to keep its edit honest.
@@ -44,7 +44,9 @@ The script asks `agy` for Gemini 4 Hydrogen (High), the `wording` tier of `cross
 | 0 | revised document produced; structure verified | proceed to Step 2 |
 | 1 | `agy` missing or failing (a model it no longer serves lands here, and stderr quotes `agy`'s reason), or voice pack unreachable | fall back to a Claude-only pass (below) |
 | 2 | usage error, or structural contract violated twice | read stderr; fix the invocation or fall back |
-| 3 | `agy` is signed out | **stop and ask the operator to sign in**; do not fall back |
+| 3 | `agy` is signed out | **stop and ask the operator to sign in**; do not fall back (on Antigravity, first see below) |
+
+**On Antigravity, run the script unsandboxed.** The terminal sandbox blocks the network and the macOS Keychain, so a signed-in `agy` run inside it prints "Waiting for authentication" and exits 3, which looks exactly like a sign-out. Run `prose_pass.py` as its own standalone `run_command` call with `BypassSandbox: true`, a literal resolved script path (no `$VAR`, `$(...)`, pipes or `&&`), and the fact-guard and output files named as plain paths in `/tmp`. Write the guard file in the sandbox first (`BypassSandbox: false`), as `code-review`'s `cross-review-unsandboxed` rule does for review material. If exit 3 still comes back from an unsandboxed run, the sign-in really has lapsed: ask the operator to sign in. If you cannot tell which run you are in, rerun once with `BypassSandbox: true` before you ask.
 
 On exit 1 or 2 the script prints a `PROSE-PASS-DEGRADED: ...` marker on stdout. Relay it verbatim — never paraphrase a degraded pass into a clean-sounding one.
 

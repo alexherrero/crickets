@@ -11,6 +11,8 @@
 # Graceful no-op contract: missing script/transcript/python3 all exit 0.
 
 $ErrorActionPreference = 'Continue'  # never block session end on hook failure
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+if ($env:CRICKETS_HOOKS -eq 'off') { exit 0 }
 
 $payload = [Console]::In.ReadToEnd()
 if ([string]::IsNullOrWhiteSpace($payload)) { exit 0 }

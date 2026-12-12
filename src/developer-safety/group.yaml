@@ -156,4 +156,6 @@ capabilities: [recoverability]
 # force-with-leases to main/master/stable/rc/release*/a tag. The permission rules cannot
 # express "refspec starts with `:`", so `Bash(git push origin :*)` matched every push to
 # origin. Parses chains, `git -C`, `git -c`, env prefixes and `bash -c`; ask only, never deny.
-version: 0.9.0
+# 0.9.1 = kill-switch, coauthor-guard, commit-msg-gate, commit-on-stop and push-guard skip
+# when CRICKETS_HOOKS=off (plan 225, audit U31).
+version: 0.9.1

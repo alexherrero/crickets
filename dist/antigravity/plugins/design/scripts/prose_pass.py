@@ -775,6 +775,11 @@ def _needs_login(exc: AgySignedOut) -> int:
     print(NEEDS_LOGIN_LINE)
     print(f"prose-pass: agy is not signed in (exit {exc.rc}){_agy_said(exc.stderr)}",
           file=sys.stderr)
+    # On Antigravity a sandboxed run prints the same "waiting for authentication":
+    # the terminal sandbox blocks the network and the Keychain, so a signed-in agy
+    # looks signed out. The operator is told to check that before signing in again.
+    print("prose-pass: hint: if this ran inside Antigravity's terminal sandbox, rerun it "
+          "standalone with BypassSandbox: true before signing in again", file=sys.stderr)
     return 3
 
 
@@ -786,7 +791,9 @@ def _call_agy(agy_cmd: list[str], prompt: str, model: str, timeout: str) -> tupl
     # AGENTM_AGY_RECALL=off: agentm's agy plugin (when installed) otherwise runs its
     # recall hooks for this call and hands the simplifier the operator's memory
     # vault, which is not what it is asked to rewrite. Harmless when it is absent.
-    env = {**os.environ, "AGENTM_AGY_RECALL": "off"}
+    # CRICKETS_HOOKS=off: every crickets hook skips this call (agy has no flag
+    # that turns hooks off).
+    env = {**os.environ, "AGENTM_AGY_RECALL": "off", "CRICKETS_HOOKS": "off"}
     try:
         r = subprocess.run(
             build_agy_argv(prompt, model, timeout, agy_cmd),

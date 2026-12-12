@@ -987,6 +987,9 @@ class AgentmRecallTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"AGENTM_AGY_RECALL": "on"}):
                 prose_pass._call_agy(["agy"], "prompt", "a-model", "90s")
         self.assertEqual((seen["env"] or {}).get("AGENTM_AGY_RECALL"), "off")
+        # Plan 225 (audit U31): agy has no flag that turns hooks off, so every crickets
+        # hook reads this variable and skips.
+        self.assertEqual((seen["env"] or {}).get("CRICKETS_HOOKS"), "off")
 
 
 # agy 1.5 in print mode with no session (seen 2026-11-26 and 2026-12-08): a

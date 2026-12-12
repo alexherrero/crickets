@@ -12,6 +12,8 @@
 # See hook.md in this directory for full documentation.
 
 set -euo pipefail
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+[[ "${CRICKETS_HOOKS:-}" == off ]] && exit 0
 
 # ── resolve the workspace root (host-portable) ──────────────────────────────
 # Claude Code runs hooks from the project root + passes JSON on stdin with

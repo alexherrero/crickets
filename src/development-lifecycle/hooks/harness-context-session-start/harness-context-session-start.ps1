@@ -4,6 +4,8 @@
 # paths into context when both exist; silent no-op otherwise. Never blocks boot.
 
 $ErrorActionPreference = 'SilentlyContinue'
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+if ($env:CRICKETS_HOOKS -eq 'off') { exit 0 }
 try {
     $payload = [Console]::In.ReadToEnd()
     $cwd = ''

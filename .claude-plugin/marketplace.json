@@ -21,7 +21,7 @@
       ],
       "name": "code-review",
       "source": "./dist/claude-code/plugins/code-review",
-      "version": "2.5.1"
+      "version": "2.5.2"
     },
     {
       "capabilities": [
@@ -48,7 +48,7 @@
       "description": "Living-design authoring — the /design command (write or update a project's living design note in its vault: objective, current design, open questions, amendment log). Also the cross-model prose pass.",
       "name": "design",
       "source": "./dist/claude-code/plugins/design",
-      "version": "2.1.0"
+      "version": "2.1.1"
     },
     {
       "capabilities": [
@@ -62,7 +62,7 @@
       ],
       "name": "developer-safety",
       "source": "./dist/claude-code/plugins/developer-safety",
-      "version": "0.9.0"
+      "version": "0.9.1"
     },
     {
       "capabilities": [
@@ -79,7 +79,7 @@
       "description": "The phase-gated developer loop — /setup /plan /work /release /bugfix — extracted from agentm as a standalone native plugin. The base other dev plugins enhance.",
       "name": "development-lifecycle",
       "source": "./dist/claude-code/plugins/development-lifecycle",
-      "version": "2.6.1"
+      "version": "2.6.2"
     },
     {
       "capabilities": [
@@ -133,7 +133,7 @@
       "description": "The Obsidian/Google-Drive vault storage backend for the agentm memory engine — re-homed out of the kernel behind the V5-1 storage seam. Ships the `vault` named backend (and, across V5-2, the vault-specific machinery) as an agentm-discovered scripts/ payload.",
       "name": "obsidian-vault",
       "source": "./dist/claude-code/plugins/obsidian-vault",
-      "version": "0.4.5"
+      "version": "0.4.6"
     },
     {
       "capabilities": [
@@ -166,7 +166,7 @@
       "description": "Deterministic transcript-JSONL cost analyzer — per-message cost curve, 5h rolling window, floor breakdown, and cache-read vs cache-write vs fresh-input split. Prerequisite for Part C (status-line meter) and Part G (heat-based floor).",
       "name": "tokens",
       "source": "./dist/claude-code/plugins/tokens",
-      "version": "0.11.1"
+      "version": "0.11.2"
     },
     {
       "capabilities": [

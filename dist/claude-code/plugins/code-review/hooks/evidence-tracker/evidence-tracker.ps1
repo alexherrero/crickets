@@ -13,6 +13,8 @@
 # NOTE: do NOT set ErrorActionPreference='Stop' — graceful-skip pattern;
 # hook must never crash the session.
 $ErrorActionPreference = 'Continue'
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+if ($env:CRICKETS_HOOKS -eq 'off') { exit 0 }
 
 # The helper sits beside this script, wherever the plugin is installed.
 $helper = Join-Path $PSScriptRoot 'evidence_tracker.py'

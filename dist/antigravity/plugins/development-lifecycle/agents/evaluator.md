@@ -5,6 +5,7 @@ kind: agent
 supported_hosts: [claude-code, antigravity]
 version: 0.2.1
 ---
+> **On Antigravity** this agent runs with the session's own toolset: the host does not enforce the allowlist this agent was written with (agy reads only its own tool names, so the line is dropped). The read-only rule in this file is yours to keep: do not create, write, edit or delete any file, and run no command that changes anything.
 
 # evaluator — fresh-context grader
 

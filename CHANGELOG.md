@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Cross-review caps re-measured, the reviewer told its limits, the anchor's rules kept** (`code-review` 2.5.2; plan 225). On Neon (Medium) 80 KB answered in 90 s, on Neon (High) 130 KB in 208 s, on Hydrogen (High) 80 KB in 74 s, so the material ceilings are 80, 130 and 80 KB (were 50, 80 and 50), with the same 180, 300 and 180 s timeouts. The reviewer's prompt says it has no repo access and how many seconds it has. `review_material.py` keeps the anchor's own rules when the artifact is over the ceiling instead of emptying RULES.
+- **Every crickets hook skips when `CRICKETS_HOOKS=off`, and every `agy -p` call sets it** (`developer-safety` 0.9.1, `development-lifecycle` 2.6.2, `obsidian-vault` 0.4.6, `tokens` 0.11.2, `code-review` 2.5.2, `design` 2.1.1). agy has no flag that turns hooks off. `cross-review.sh` and `prose_pass.py` set it on their `agy` calls; agentm sets it on its own.
+- **Antigravity read-only agents keep the promise as prose** (`development-lifecycle` 2.6.2). The emitter drops `tools:`, so `explorer` and `evaluator` now say after their frontmatter that the host does not enforce read-only and the rule is theirs to keep.
+- **`prose-pass` says to run unsandboxed on Antigravity** (`design` 2.1.1). A sandboxed `agy` looks signed out; the skill (0.4.0) says to run the script with `BypassSandbox: true`, and the exit-3 path prints a hint.
+
 ## [v9.2.0] — 2026-12-11 — Minor: a push guard, honest spend counts, and guardrails that work
 
 A new `push-guard` hook asks before a git push that deletes a branch, forces without a lease, or forces onto `main`, a release branch or a tag, and lets a lease push to your own branch through. The Stop hook now counts sub-agent spend and books each message on its own day. Three guardrails that did nothing now work or are gone: the evidence gate fires, a review round closes only on your quoted word, and the dead `steer` and `compact-nudge-resume` hooks are removed. Stale text from retired phases is cleared. Pair it with agentm 10.16.0, whose digests read the new spend fields; older agentm reads them too and shows the sub-agent share as not captured yet.

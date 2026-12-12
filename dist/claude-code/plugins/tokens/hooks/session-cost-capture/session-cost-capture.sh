@@ -18,6 +18,8 @@
 # See hook.md in this directory for full documentation.
 
 set -uo pipefail  # no -e — must never block session end.
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+[[ "${CRICKETS_HOOKS:-}" == off ]] && exit 0
 
 # Resolve the workspace root (Claude Code runs hooks from the project root and
 # sets CLAUDE_PROJECT_DIR; Antigravity passes it in the stdin payload). We

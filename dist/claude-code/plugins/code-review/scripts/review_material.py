@@ -44,6 +44,7 @@ is not an error: a review of a bare diff is still worth running.
 The byte ceiling is the tier's (`--tier`, as cross-review.sh): the whole text
 stays under it where the artifact and contract leave room. When they do not,
 RULES is cut to what fits, and a note on stderr says the artifact alone is over.
+The anchor's own rules are never cut for the ceiling, only the repo docs' rules after them.
 
 No agentm, no vault, no network. Standard library only; git and gh when asked
 for a range or a PR.
@@ -67,7 +68,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 # Material ceilings per cross-review.sh tier. test_review_material.py pins these
 # to the table in cross-review.sh so the two cannot drift.
-TIER_CEILINGS: Dict[str, int] = {"default": 50000, "high": 80000, "wording": 50000}
+TIER_CEILINGS: Dict[str, int] = {"default": 80000, "high": 130000, "wording": 80000}
 
 DEFAULT_MAX_RULE_LINES = 40
 RULE_LINE_CHARS = 300
@@ -604,6 +605,7 @@ def build(*, artifact: str, paths: Sequence[str], contract: str = "",
     reasoning or a suspected defect; rules come from the anchor and the repo docs."""
     notes: List[str] = []
     candidates: List[str] = []
+    n_anchor = 0
     reason = ""
     if anchor_path is None:
         reason = "no anchor was given, so there is nothing to hold the change to"
@@ -611,7 +613,9 @@ def build(*, artifact: str, paths: Sequence[str], contract: str = "",
         reason = f"the anchor {anchor_path} was not found"
     else:
         text = anchor_path.read_text(encoding="utf-8", errors="replace")
-        candidates.extend(anchor_rules(text, anchor_path.name))
+        own = anchor_rules(text, anchor_path.name)
+        candidates.extend(own)
+        n_anchor = len(dict.fromkeys(own))  # the count after dedupe, as the list below is
         pool = doc_paragraphs(repo_root)
         used_designs: List[str] = []
         seen = {anchor_path.resolve()}
@@ -637,26 +641,33 @@ def build(*, artifact: str, paths: Sequence[str], contract: str = "",
                 from_designs += 1
             candidates.append(_line(para, name))
         candidates = list(dict.fromkeys(candidates))
+        # The anchor's own rules lead the list (dedup keeps first place), so the
+        # first n_anchor candidates are exactly them.
+        n_anchor = min(n_anchor, len(candidates))
         if not candidates:
             reason = f"the anchor {anchor_path.name} states no rules and no repo doc paragraph matches the change"
 
     base = len(assemble(artifact, contract, [], reason or "x").encode("utf-8"))
     budget = ceiling - base if ceiling > 0 else None
+    # The anchor's own rules are what the change is held to: they are never cut
+    # for the byte ceiling, only by the line cap. (Until 2026-12-11 a change
+    # over the ceiling got an empty RULES, so the largest changes were reviewed
+    # against nothing.) Rules from the repo docs below them are cut first.
     if budget is not None and budget < 0:
         notes.append(f"review_material: the artifact and contract alone are {base} bytes, over the "
-                     f"{ceiling}-byte ceiling; RULES is empty and cross-review.sh will degrade. "
-                     "Review the change in parts.")
-        return assemble(artifact, contract, [], "no room under the byte ceiling"), notes
+                     f"{ceiling}-byte ceiling; cross-review.sh will degrade. RULES keeps the anchor's "
+                     "own rules and drops the repo docs'. Review the change in parts.")
+        budget = 0
 
     chosen: List[str] = []
     used = 0
-    for cand in candidates:
+    for i, cand in enumerate(candidates):
         if len(chosen) >= max_rule_lines:
             notes.append(f"review_material: {len(candidates) - len(chosen)} rule line(s) dropped at the "
                          f"{max_rule_lines}-line cap")
             break
         size = len(cand.encode("utf-8")) + 1
-        if budget is not None and used + size > budget:
+        if i >= n_anchor and budget is not None and used + size > budget:
             notes.append(f"review_material: {len(candidates) - len(chosen)} rule line(s) dropped to stay "
                          f"under the {ceiling}-byte ceiling")
             break

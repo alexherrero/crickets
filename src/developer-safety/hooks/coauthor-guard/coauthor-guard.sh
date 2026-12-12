@@ -37,6 +37,8 @@
 # $2 = commit source, $3 = commit SHA1 (amend only). Only $1 is needed here.
 
 set -uo pipefail
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+[[ "${CRICKETS_HOOKS:-}" == off ]] && exit 0
 
 msg_file="${1:-}"
 [[ -n "$msg_file" && -f "$msg_file" ]] || exit 0
