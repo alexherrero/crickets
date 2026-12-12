@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -21,6 +23,9 @@ NOT_EVENT_ENTRY = {"install-global.sh", "install-global.ps1", "check-global.sh",
 
 def entry_scripts(suffix: str):
     return sorted(p for p in SRC.glob(f"*/hooks/*/*{suffix}") if p.name not in NOT_EVENT_ENTRY)
+
+
+PAYLOAD = '{"session_id":"s","cwd":"/nonexistent","tool_name":"Bash","tool_input":{"command":"git push --force"}}'
 
 
 class HooksOff(unittest.TestCase):
@@ -42,13 +47,25 @@ class HooksOff(unittest.TestCase):
         ps = {p.with_suffix("").as_posix() for p in entry_scripts(".ps1")}
         self.assertEqual(sh, ps)
 
+    # On Windows runners `bash` is WSL's launcher, not Git Bash, so the bash hooks run
+    # on POSIX only; their PowerShell twins run wherever `pwsh` is on PATH.
+    @unittest.skipIf(os.name == "nt", "bash hook -- POSIX only")
     def test_a_bash_hook_with_the_switch_on_exits_zero_and_prints_nothing(self):
-        payload = '{"session_id":"s","cwd":"/nonexistent","tool_name":"Bash","tool_input":{"command":"git push --force"}}'
+        payload = PAYLOAD
         env = {**os.environ, "CRICKETS_HOOKS": "off", "HOME": "/nonexistent-home"}
         for p in entry_scripts(".sh"):
             r = subprocess.run(["bash", str(p)], input=payload, capture_output=True, text=True,
                                env=env, timeout=30, cwd="/")
             self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""), p.as_posix())
+
+    @unittest.skipUnless(shutil.which("pwsh"), "pwsh not on PATH")
+    def test_a_powershell_hook_with_the_switch_on_exits_zero_and_prints_nothing(self):
+        env = {**os.environ, "CRICKETS_HOOKS": "off"}
+        with tempfile.TemporaryDirectory() as tmp:
+            for p in entry_scripts(".ps1"):
+                r = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(p)], input=PAYLOAD,
+                                   capture_output=True, text=True, encoding="utf-8", env=env, timeout=60, cwd=tmp)
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""), p.as_posix())
 
     def test_the_switch_is_exact(self):
         # Only `off` turns hooks off; any other value leaves them running.
