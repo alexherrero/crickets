@@ -12,6 +12,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -272,13 +273,21 @@ class TestLeaseResolvesCurrentBranch(unittest.TestCase):
         self.assertEqual(self._ask("git push --force-with-lease origin v10"), "")
 
 
-class TestShimEndToEnd(unittest.TestCase):
-    """The real `.sh` shim, with sample stdin, in a scratch directory."""
+class _ShimChecks:
+    """The real hook shims, with sample stdin, in a scratch directory.
+
+    Mixed into one class per shim. The `.sh` one is POSIX only, like the
+    plugin's other bash-hook tests: on a Windows runner `bash` resolves to
+    WSL's launcher, which has no distribution installed. The `.ps1` twin runs
+    wherever `pwsh` is on PATH.
+    """
+
+    _COMMAND: list = []
 
     def _run(self, event, raw: str | None = None) -> subprocess.CompletedProcess:
         data = raw if raw is not None else json.dumps(event)
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-        return subprocess.run(["bash", str(_HOOK_DIR / "push-guard.sh")], input=data,
+        return subprocess.run(self._COMMAND, input=data,
                               capture_output=True, text=True, encoding="utf-8",
                               env=env, timeout=30)
 
@@ -299,6 +308,16 @@ class TestShimEndToEnd(unittest.TestCase):
         for raw in ("", "not json push", '{"tool_name": "Bash", "tool_input": ', "[1, 2] push", "null push"):
             r = self._run(None, raw=raw)
             self.assertEqual((r.returncode, r.stdout), (0, ""), raw)
+
+
+@unittest.skipIf(os.name == "nt", "bash hook -- POSIX only")
+class TestShimEndToEnd(_ShimChecks, unittest.TestCase):
+    _COMMAND = ["bash", str(_HOOK_DIR / "push-guard.sh")]
+
+
+@unittest.skipUnless(shutil.which("pwsh"), "pwsh not on PATH")
+class TestPwshShimEndToEnd(_ShimChecks, unittest.TestCase):
+    _COMMAND = ["pwsh", "-NoProfile", "-File", str(_HOOK_DIR / "push-guard.ps1")]
 
 
 class TestAntigravityAdapter(unittest.TestCase):
