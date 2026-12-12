@@ -30,6 +30,8 @@
 # zero exit aborts the commit.
 
 set -uo pipefail
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+[[ "${CRICKETS_HOOKS:-}" == off ]] && exit 0
 
 msg_file="${1:-}"
 [[ -n "$msg_file" ]] || exit 0

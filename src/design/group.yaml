@@ -203,4 +203,8 @@ capabilities: [design-docs, design, architecture]
 # again" line, read from the same sign-in phrases as cross-review.sh
 # (code-review 2.4.0). The prose-pass skill (0.3.0) and /design (1.1.0) stop
 # and ask the operator to sign in rather than run Claude-only.
-version: 2.1.0
+# 2.1.1 = prose_pass.py turns every crickets hook off for its agy call
+# (CRICKETS_HOOKS=off) and says on a sign-out exit that a sandboxed run looks the same;
+# the prose-pass skill (0.4.0) says to run it with BypassSandbox: true (plan 225, audit
+# U31, U33).
+version: 2.1.1

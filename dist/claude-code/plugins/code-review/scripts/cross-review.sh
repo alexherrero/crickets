@@ -105,12 +105,19 @@ set -uo pipefail
 # 1): past it a review measurably outruns the print timeout, and the call
 # would only burn it. Measured 2026-09-13 on Gemini 4 Argon, code diffs, one
 # call at a time: 34 KB answered in 112s, 50 KB in 154s, 67 KB in 197s, 130 KB
-# in 239s. Of eleven runs at 67 KB or more, the agentm plan 07 review's five
-# among them, one finished inside 180s: an 84 KB design doc, in 146s (another,
-# 82 KB, took 304s). 50 KB is the largest code review measured inside 180s,
-# so it stays the ceiling for the 180s tiers. The `high` ceiling (80 KB) is
-# set from the same curve for its 300s timeout and is not yet measured on
-# Neon; the plan's model re-test is where it gets confirmed or moved.
+# in 239s. That put the ceiling at 50 KB for 180s and a guessed 80 KB for 300s.
+#
+# Re-measured 2026-12-11 (plan 225, audit U16) on the models agy serves now,
+# code diffs from this repo, the same no-tools call, one call per model, print
+# timeout raised to 420s so the time is the model's and not the cutoff:
+#   Gemini 4 Neon (Medium)    80 KB  answered in  90s  (180s timeout)
+#   Gemini 4 Neon (High)     130 KB  answered in 208s  (300s timeout)
+#   Gemini 4 Hydrogen (High)  80 KB  answered in  74s  (180s timeout)
+# Each answer was a valid failing test. The ceilings are those measured sizes:
+# the largest each model was seen to finish inside its own timeout. One call per
+# model is a point on the curve, not the curve; the ceiling for a tier moves only
+# on another measurement, and 21 of 38 earlier loop records noted a timeout or a
+# degradation, so the degradation rate over the next ten is the check.
 # CROSS_REVIEW_MAX_BYTES overrides the ceiling; 0 turns the check off.
 TIER="${CROSS_REVIEW_TIER:-default}"
 
@@ -120,9 +127,9 @@ TIER="${CROSS_REVIEW_TIER:-default}"
 # one function after sourcing the script; the override logic below stays real.
 tier_defaults() {
   case "$1" in
-    default) MODEL="Gemini 4 Neon (Medium)";   PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=50000 ;;
-    high)    MODEL="Gemini 4 Neon (High)";     PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=80000 ;;
-    wording) MODEL="Gemini 4 Hydrogen (High)"; PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=50000 ;;
+    default) MODEL="Gemini 4 Neon (Medium)";   PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
+    high)    MODEL="Gemini 4 Neon (High)";     PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=130000 ;;
+    wording) MODEL="Gemini 4 Hydrogen (High)"; PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
     *) return 1 ;;
   esac
 }
@@ -242,6 +249,19 @@ validate() {
 # an empty folder, answered in one step in 89s.
 NO_TOOLS_LINE="Answer from the review material below alone. Do not run commands, read files, search, or call any tool: everything you need is in this prompt. Reply once, in the required format."
 
+# limits_line -- the second line of every prompt: what the reviewer cannot
+# see, and how long it has. Before 2026-12-11 the model was told only not to
+# use tools, and was left to find out that the repo was out of reach (an empty
+# folder and a deny-all hook) and that a hidden print timeout would throw away
+# a late answer. It gets the facts now, so it can say what it could not check
+# instead of guessing at code it was not shown. Read-only repo access was
+# weighed and not built: agy has no read-only tool mode (--mode plan and
+# --sandbox are not a promise of one), and a reviewer that wanders the repo is
+# what the 2026-12-01 measurement above caught burning its whole timeout.
+limits_line() {
+  printf '%s' "You have no access to the repository: only the review material below. You have ${PRINT_TIMEOUT_SECS} seconds; an answer not finished by then is discarded. If a finding needs code that is not shown, name what you could not check; do not guess at it."
+}
+
 # make_agy_workdir -- prints the path of a fresh, empty folder for one agy
 # call, holding only the hook that denies every tool. The line above asks
 # the model not to use tools; this hook is what stops it if it tries. agy
@@ -274,13 +294,16 @@ call_agy() {
   # gemini -p), confirmed live; see the header comment. agy's own stdin is
   # explicitly closed (a connected-but-unread pipe was observed to
   # intermittently hang until --print-timeout fired).
-  local full_prompt="${NO_TOOLS_LINE}"$'\n\n'"${prompt}"$'\n\n=== REVIEW MATERIAL ==='$'\n'"${material}"
+  local full_prompt="${NO_TOOLS_LINE}"$'\n'"$(limits_line)"$'\n\n'"${prompt}"$'\n\n=== REVIEW MATERIAL ==='$'\n'"${material}"
   # AGENTM_AGY_RECALL=off: agentm's agy plugin (when installed) otherwise runs its
   # recall hooks for this call, putting the operator's memory vault in front of
   # the reviewer. A review is meant to judge the material cold, and the recall
   # would also spend plan quota on every call. Harmless when the plugin is absent.
+  # CRICKETS_HOOKS=off: every crickets hook skips this call (agy has no flag
+  # that turns hooks off), so a review of a diff fires no evidence-tracker,
+  # session-cost or harness-context hook of its own.
   ( cd "$agy_workdir" || exit 1
-    AGENTM_AGY_RECALL=off agy -p "$full_prompt" --model "$MODEL" --print-timeout "${PRINT_TIMEOUT_SECS}s" \
+    CRICKETS_HOOKS=off AGENTM_AGY_RECALL=off agy -p "$full_prompt" --model "$MODEL" --print-timeout "${PRINT_TIMEOUT_SECS}s" \
       < /dev/null 2>"$agy_stderr" )
 }
 
@@ -434,7 +457,7 @@ ask_claude() {
   claude_timed_out=""
   rm -f "$claude_timeout_flag"
   prompt_file="${claude_stderr}.prompt"
-  printf '%s\n\n=== REVIEW MATERIAL ===\n%s' "$1" "$material" > "$prompt_file"
+  printf '%s\n\n%s\n\n=== REVIEW MATERIAL ===\n%s' "$(limits_line)" "$1" "$material" > "$prompt_file"
   run_with_timeout "$PRINT_TIMEOUT_SECS" "$prompt_file" "${claude_stderr}.out" \
     claude -p --safe-mode --tools "" --no-session-persistence --model "$CLAUDE_MODEL" 2>"$claude_stderr"
   rc=$?

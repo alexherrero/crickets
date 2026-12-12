@@ -669,12 +669,34 @@ class CapTests(Fixture):
         # The same artifact block, untouched.
         self.assertEqual(out.split("=== CONTRACT ===")[0], full.split("=== CONTRACT ===")[0])
 
-    def test_an_artifact_alone_over_the_ceiling_leaves_rules_empty_and_says_so(self):
+    def test_an_artifact_alone_over_the_ceiling_keeps_the_anchors_rules_and_says_so(self):
+        # Contract changed on purpose (Plan 7, U16, D3): the anchor's own rules were
+        # emptied whenever the artifact outgrew the ceiling, so the largest changes
+        # were reviewed against no rules at all. They are kept; the repo docs' go.
         code, out, err = self.run_cli("--range", "HEAD~1..HEAD", "--anchor", str(self.plan),
                                       "--max-bytes", "50")
         self.assertEqual(code, 0)
-        self.assertEqual(self.rules_of(out), ["(none — no room under the byte ceiling)"])
+        rules = self.rules_of(out)
+        self.assertEqual(len(rules), 4)
+        self.assertTrue(all("(source: plan.md)" in r for r in rules), rules)
         self.assertIn("over the 50-byte ceiling", err)
+        self.assertIn("keeps the anchor's own rules", err)
+
+    def test_duplicate_anchor_bullets_do_not_exempt_a_doc_rule_from_the_ceiling(self):
+        # Review finding (plan 225): n_anchor was counted before dedupe, so a bullet
+        # under both Locked design calls and Constraints let the first doc rule through.
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            plan = root / "plan.md"
+            plan.write_text("## Locked design calls\n- Never rename the widget.\n\n"
+                            "## Constraints\n- Never rename the widget.\n", encoding="utf-8")
+            (root / "AGENTS.md").write_text("Always keep widget commit messages short and plain.\n",
+                                            encoding="utf-8")
+            out, _ = rm.build(artifact="x" * 3000 + " widget commit", paths=["widget.py"],
+                              anchor_path=plan, repo_root=root, ceiling=1000)
+            self.assertIn("Never rename the widget.", out)
+            self.assertNotIn("Always keep", out)
 
     def test_zero_turns_the_ceiling_off(self):
         _, out, _ = self.run_cli("--range", "HEAD~1..HEAD", "--anchor", str(self.plan), "--max-bytes", "0")

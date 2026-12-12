@@ -5,6 +5,8 @@
 # helper is missing. See hook.md in this directory for full documentation.
 
 $ErrorActionPreference = 'Continue'
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+if ($env:CRICKETS_HOOKS -eq 'off') { exit 0 }
 
 $helper = Join-Path $PSScriptRoot 'push_guard.py'
 if (-not (Test-Path -LiteralPath $helper -PathType Leaf)) { exit 0 }

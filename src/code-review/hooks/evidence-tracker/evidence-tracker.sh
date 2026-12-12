@@ -17,6 +17,8 @@
 # See hook.md in this directory for full documentation.
 
 set -uo pipefail  # NOTE: no -e — graceful-skip; hook must never crash the session.
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+[[ "${CRICKETS_HOOKS:-}" == off ]] && exit 0
 
 # The helper sits beside this script, wherever the plugin is installed (a
 # relative path from the project dir never existed, so the hook never fired).

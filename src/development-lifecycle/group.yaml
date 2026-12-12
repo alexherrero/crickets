@@ -847,5 +847,8 @@ standalone: true
 # decide needs a quoted operator message (plan 223, audit U7/U8).
 # 2.6.1 = the terse output style asks for a line between tool calls only when something
 # changes, instead of silence (task 224, D4).
-version: 2.6.1
+# 2.6.2 = harness-context-session-start skips when CRICKETS_HOOKS=off; Antigravity read-
+# only agents (explorer, evaluator) keep their promise as prose (plan 225, audit U31,
+# U32).
+version: 2.6.2
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]

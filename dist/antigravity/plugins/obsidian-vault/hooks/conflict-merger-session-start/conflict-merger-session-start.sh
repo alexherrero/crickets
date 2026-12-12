@@ -18,6 +18,8 @@
 # See hook.md in this directory for full documentation.
 
 set -uo pipefail  # no -e — hook must never block session boot.
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+[[ "${CRICKETS_HOOKS:-}" == off ]] && exit 0
 
 # Honor mode env var.
 MODE="${HARNESS_CONFLICT_MERGER_MODE:-interactive}"

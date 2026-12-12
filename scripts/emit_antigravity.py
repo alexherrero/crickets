@@ -151,6 +151,29 @@ def _drop_keys(fm: str, keys: set[str]) -> str:
     return "\n".join(out)
 
 
+def _agent_tools(fm: str) -> list[str]:
+    """The names in an agent's `tools:` line (a comma list or a YAML list)."""
+    m = re.search(r"^tools:[ \t]*(.*)$", fm, re.M)
+    if not m:
+        return []
+    names = [t.strip().strip("[]'\"") for t in m.group(1).split(",")]
+    if not any(names):
+        tail = fm[m.end():].split("\n")[1:]
+        for line in tail:
+            if not line.strip().startswith("-"):
+                break
+            names.append(line.strip()[1:].strip().strip("'\""))
+    return [n for n in names if n]
+
+
+_AGY_READ_ONLY_NOTE = (
+    "\n> **On Antigravity** this agent runs with the session's own toolset: the host does not "
+    "enforce the allowlist this agent was written with (agy reads only its own tool names, so "
+    "the line is dropped). The read-only rule in this file is yours to keep: do not create, "
+    "write, edit or delete any file, and run no command that changes anything.\n"
+)
+
+
 def _has_key(fm: str, key: str) -> bool:
     return re.search(rf"^{re.escape(key)}:", fm, re.M) is not None
 
@@ -404,6 +427,12 @@ class AntigravityEmitter(HostEmitter):
         text = render_primitive_text(prim)
         fm, rest = _split_frontmatter(text)
         if fm is not None:
+            tools = _agent_tools(fm)
+            # An agent that was held to read-only tools keeps the promise as prose:
+            # dropping the allowlist must not leave the file saying a limit exists
+            # that the host no longer applies (task 225, U32).
+            if tools and not {"Write", "Edit"} & set(tools):
+                rest = "\n" + _AGY_READ_ONLY_NOTE.strip("\n") + "\n\n" + rest.lstrip("\n")
             text = _join_frontmatter(_drop_keys(fm, {"tools", "model"}), rest)
         if slug:
             text = _rewrite_plugin_root(text, slug)

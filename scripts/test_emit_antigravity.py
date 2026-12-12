@@ -423,6 +423,28 @@ class TestAntigravityEmitter(unittest.TestCase):
             self.assertIn("version: 0.1.0", text)
             self.assertIn("You find things.", text)
 
+    def test_a_read_only_agent_keeps_its_promise_as_prose_and_a_writer_gets_none(self):
+        src_model = sys.modules["src_model"]
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t) / "src"
+            (src / "af" / "agents").mkdir(parents=True)
+            (src / "af" / "group.yaml").write_text(
+                "name: AF\ndescription: d\nstandalone: true\nrequires: []\n", encoding="utf-8")
+            for name, tools in (("scout", "Read, Glob, Grep"), ("smith", "Read, Write, Edit, Bash")):
+                (src / "af" / "agents" / f"{name}.md").write_text(
+                    f"---\nname: {name}\ndescription: d\nkind: agent\n"
+                    f"supported_hosts: [antigravity]\ntools: {tools}\nversion: 0.1.0\n---\nBody.\n",
+                    encoding="utf-8")
+            group = src_model.load_groups(src)[0]
+            dist = Path(t) / "dist"
+            emit_antigravity.AntigravityEmitter().emit_group(group, dist)
+            scout = (dist / "plugins" / "af" / "agents" / "scout.md").read_text(encoding="utf-8")
+            smith = (dist / "plugins" / "af" / "agents" / "smith.md").read_text(encoding="utf-8")
+            self.assertIn("The read-only rule in this file is yours to keep", scout)
+            self.assertLess(scout.index("On Antigravity"), scout.index("Body."))
+            self.assertNotIn("tools:", scout)
+            self.assertNotIn("On Antigravity", smith)
+
     def test_a_folder_the_emitter_no_longer_writes_does_not_linger(self):
         src_model = sys.modules["src_model"]
         with tempfile.TemporaryDirectory() as t:

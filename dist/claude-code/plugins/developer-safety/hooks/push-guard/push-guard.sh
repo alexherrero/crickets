@@ -9,6 +9,8 @@
 # See hook.md in this directory for full documentation.
 
 set -uo pipefail
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+[[ "${CRICKETS_HOOKS:-}" == off ]] && exit 0
 
 HELPER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/push_guard.py"
 [[ -f "$HELPER" ]] || exit 0

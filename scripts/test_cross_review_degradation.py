@@ -353,6 +353,37 @@ class AgentmRecallTests(unittest.TestCase):
             self.assertEqual(log.read_text(encoding="utf-8").split(), ["off"])
 
 
+    def test_agy_is_run_with_every_crickets_hook_off(self):
+        # agy has no flag that turns hooks off; CRICKETS_HOOKS=off is the switch
+        # every crickets hook reads (plan 225, audit U31).
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp)
+            log = bin_dir / "hooks_switch.log"
+            _write_fake_agy(bin_dir, (
+                f'printf \'%s\\n\' "${{CRICKETS_HOOKS-unset}}" >> "{log}"\n'
+                'echo "NO ISSUES FOUND"\n'
+            ))
+            result = _run_cross_review("=== DIFF ===\nsome diff\n", path_prefix=bin_dir,
+                                       env_extra={"CRICKETS_HOOKS": "on"})
+            self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+            self.assertEqual(log.read_text(encoding="utf-8").split(), ["off"])
+
+    def test_the_prompt_says_the_reviewer_has_no_repo_and_how_long_it_has(self):
+        # Plan 225 (audit U16): the model is told what it cannot see and the print
+        # timeout, instead of finding out from a denied tool and a discarded answer.
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp)
+            log = bin_dir / "prompt.txt"
+            _write_fake_agy(bin_dir, f'printf "%s" "$2" | head -n 3 > "{log}"\necho "NO ISSUES FOUND"\n')
+            result = _run_cross_review("=== DIFF ===\nsome diff\n", path_prefix=bin_dir,
+                                       env_extra={"CROSS_REVIEW_TIMEOUT_SECS": "77"})
+            self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+            second = log.read_text(encoding="utf-8").splitlines()[1]
+            self.assertIn("You have no access to the repository", second)
+            self.assertIn("You have 77 seconds", second)
+            self.assertIn("name what you could not check", second)
+
+
 class NoToolsTests(unittest.TestCase):
     """`agy -p` is a full agent. On 2026-12-01 it spent a 300s print timeout
     running git and reading files in the caller's worktree instead of
@@ -588,6 +619,8 @@ class TierTests(unittest.TestCase):
                 self.assertIn(f"ignoring CROSS_REVIEW_TIMEOUT_SECS='{bad}'", result.stderr)
 
     def test_the_tier_table_ceilings(self):
+        # Ceilings moved 50/80/50 KB to 80/130/80 KB on 2026-12-11 (plan 225, D3): the
+        # re-measurement is in cross-review.sh's header.
         # Read the table itself: pushing 60 KB through a fake agy's argv would
         # fail on Windows, and the over-ceiling side is covered by the marker
         # tests, which never reach agy.
@@ -597,21 +630,21 @@ class TierTests(unittest.TestCase):
         out = subprocess.run([_BASH, "-c", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(out.stdout.splitlines(), [
-            "default|Gemini 4 Neon (Medium)|180|50000",
-            "high|Gemini 4 Neon (High)|300|80000",
-            "wording|Gemini 4 Hydrogen (High)|180|50000",
+            "default|Gemini 4 Neon (Medium)|180|80000",
+            "high|Gemini 4 Neon (High)|300|130000",
+            "wording|Gemini 4 Hydrogen (High)|180|80000",
         ])
 
     def test_the_default_ceiling_still_degrades_before_agy(self):
-        result, asked = self._run(material="x" * 60_000)
+        result, asked = self._run(material="x" * 90_000)
         line = _degraded_line(self, result, 1)
-        self.assertIn("over the 50000-byte ceiling for agy's 180s print timeout", line)
+        self.assertIn("over the 80000-byte ceiling for agy's 180s print timeout", line)
         self.assertEqual(asked, [])
 
     def test_the_degraded_marker_names_the_tiers_timeout(self):
-        result, asked = self._run(args=("--tier", "high"), material="x" * 90_000)
+        result, asked = self._run(args=("--tier", "high"), material="x" * 140_000)
         line = _degraded_line(self, result, 1)
-        self.assertIn("over the 80000-byte ceiling for agy's 300s print timeout", line)
+        self.assertIn("over the 130000-byte ceiling for agy's 300s print timeout", line)
         self.assertEqual(asked, [])
 
     def test_an_unknown_tier_exits_2_without_calling_agy(self):
@@ -662,7 +695,7 @@ class MaterialCeilingTests(unittest.TestCase):
             self.assertEqual(
                 _degraded_line(self, result, 1),
                 "CROSS-REVIEW-DEGRADED: review material is 216549 bytes, over the "
-                "50000-byte ceiling for agy's 180s print timeout, using same-model reviewer",
+                "80000-byte ceiling for agy's 180s print timeout, using same-model reviewer",
             )
             self.assertFalse(called.exists(), "agy must not be called over the ceiling")
 

@@ -14,6 +14,8 @@
 # $2 = commit source, $3 = commit SHA1 (amend only). Only the first is needed.
 
 $ErrorActionPreference = 'Stop'
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+if ($env:CRICKETS_HOOKS -eq 'off') { exit 0 }
 
 $msgFile = $args[0]
 if (-not $msgFile -or -not (Test-Path -LiteralPath $msgFile -PathType Leaf)) {

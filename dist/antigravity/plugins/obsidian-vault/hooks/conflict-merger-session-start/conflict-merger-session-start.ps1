@@ -11,6 +11,8 @@
 # on stderr; never freezes session boot.
 
 $ErrorActionPreference = 'Continue'  # never block session boot on hook failure
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+if ($env:CRICKETS_HOOKS -eq 'off') { exit 0 }
 
 $mode = if ($env:HARNESS_CONFLICT_MERGER_MODE) { $env:HARNESS_CONFLICT_MERGER_MODE } else { 'interactive' }
 if ($mode -eq 'off') { exit 0 }

@@ -13,6 +13,8 @@
 # hooks/_agy_hook_adapter.py, which supplies `cwd` and CLAUDE_PLUGIN_ROOT.
 
 set -uo pipefail   # NOTE: no -e — must never block session boot (graceful-skip).
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+[[ "${CRICKETS_HOOKS:-}" == off ]] && exit 0
 
 # ── Read the SessionStart event JSON; prefer the event cwd over $PWD ───────────
 PAYLOAD="$(cat 2>/dev/null || true)"

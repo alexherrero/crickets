@@ -47,4 +47,6 @@ capabilities: [storage-backend]
 # 0.4.4 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
-version: 0.4.5
+# 0.4.6 = conflict-merger-session-start skips when CRICKETS_HOOKS=off (plan 225, audit
+# U31).
+version: 0.4.6

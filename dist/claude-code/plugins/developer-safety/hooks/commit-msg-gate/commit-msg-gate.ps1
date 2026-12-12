@@ -17,6 +17,8 @@
 # NOTE: do NOT set ErrorActionPreference='Stop' -- graceful-skip pattern;
 # a missing python must not crash/block the commit.
 $ErrorActionPreference = 'Continue'
+# CRICKETS_HOOKS=off: an unattended model call (`agy -p`) runs none of crickets' hooks.
+if ($env:CRICKETS_HOOKS -eq 'off') { exit 0 }
 
 $msgFile = $args[0]
 if (-not $msgFile) {
