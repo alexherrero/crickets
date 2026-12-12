@@ -59,7 +59,7 @@ The [wiki](https://github.com/alexherrero/crickets/wiki) covers everything there
 - [Reference](https://github.com/alexherrero/crickets/wiki/Reference) — plugin anatomy, the manifest schema, and the install modes.
 
 > [!NOTE]
-> **Latest release: [v9.1.0](https://github.com/alexherrero/crickets/releases/tag/v9.1.0).** When `agy` or the `claude` CLI is signed out, cross-model reviews and prose passes stop and ask you to sign in instead of quietly reviewing with the same model, and Antigravity cross-reviews run outside the terminal sandbox.
+> **Latest release: [v9.2.0](https://github.com/alexherrero/crickets/releases/tag/v9.2.0).** A push guard asks before a git push that deletes or forces onto a shared branch, sub-agent spend is counted by day, the evidence gate fires and a review round closes only on your quoted word, and the dead `steer` and `compact-nudge-resume` hooks are gone. It needs agentm 10.12.0 or later.
 
 ---
 

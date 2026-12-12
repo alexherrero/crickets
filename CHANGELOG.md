@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v9.2.0] — 2026-12-11 — Minor: a push guard, honest spend counts, and guardrails that work
+
+A new `push-guard` hook asks before a git push that deletes a branch, forces without a lease, or forces onto `main`, a release branch or a tag, and lets a lease push to your own branch through. The Stop hook now counts sub-agent spend and books each message on its own day. Three guardrails that did nothing now work or are gone: the evidence gate fires, a review round closes only on your quoted word, and the dead `steer` and `compact-nudge-resume` hooks are removed. Stale text from retired phases is cleared. Pair it with agentm 10.16.0, whose digests read the new spend fields; older agentm reads them too and shows the sub-agent share as not captured yet.
+
 ### Added
 
 - **`push-guard` asks before a destructive push** (`developer-safety` 0.9.0, task 110, audit U35). A `PreToolUse` hook on Bash parses every `git push` in a command (chains, `git -C`, `git -c`, `env` and `VAR=1` prefixes, `bash -c`, `$(…)`) and answers `ask` with a one-line reason for a refspec deletion (`:ref`, `--delete`, `-d`), a bare force (`--force`, `-f`, `+refspec`, also in combined flags), a `--force-with-lease` or `--force-if-includes` aimed at `main`, `master`, `stable`, `rc`, `release*` or a tag (a bare lease resolves the current branch from the hook's `cwd`; unresolved asks), `--mirror`, `--prune`, or a command that will not parse and mentions git push. Plain pushes, `-u`, `HEAD:<branch>`, `--tags`, a lease push to any other branch and text that only mentions `git push` get no decision. Permission rules cannot say "a refspec starting with `:`": `Bash(git push origin :*)` matched every push to origin and the force rules missed `--force-with-lease`, `origin --force`, `+branch` and `-d`. Registered on Claude Code and Antigravity (the adapter passes `ask` through). After installing, the operator removes the `origin :*` rule from `settings.json`. Ask only, never deny.
