@@ -48,6 +48,8 @@ Each primitive links to the source that implements it.
 
 Two layers. The used-%, cost, and floor-share badges need no configuration beyond wiring the script into `statusLine` (see [Wire The Status Line](Wire-The-Status-Line)) — the script reads the status-line payload Claude Code hands it and discovers `token-audit`'s `pricing.py` at runtime (`token-audit` unlocks the cost and floor-share badges; without it you still get the used-percentage). The fourth badge — the 5-hour/weekly budget readout — is opt-in on top of that: set `CRICKETS_BUDGET_5H` and/or `CRICKETS_BUDGET_WEEKLY` (USD ceilings) to turn it on; `CRICKETS_SESSION_COST_LOG` overrides where it reads logged per-message cost records from (a temp-dir default otherwise). No ceiling configured means the badge stays off, exactly like every other badge's graceful-skip.
 
+The meter also keeps the payload's `rate_limits` (the 5-hour and weekly used percentage and reset time, which only Pro and Max subscribers get, and each window may be absent) as one JSON line per change, with the session's cost beside it, in `~/.local/state/crickets/rate-limits.jsonl` (`CRICKETS_RATE_LIMITS_LOG` overrides the path). The file is trimmed past 400 KB and a failed write is silent. agentm reads it to turn a share of the weekly quota into dollars for its nightly run; the status line itself shows nothing new.
+
 ## See also
 
 - [Wire The Status Line](Wire-The-Status-Line) — the one-time `.claude/settings.json` step every status-line plugin needs.

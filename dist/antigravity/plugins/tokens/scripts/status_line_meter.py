@@ -280,6 +280,125 @@ def budget_readout(records: list[dict], ceiling: dict | None, now_epoch: float) 
 
 
 # ---------------------------------------------------------------------------
+# Rate-limit snapshots (agentm task 227).
+#
+# Claude Code's status line payload carries `rate_limits.five_hour` and
+# `rate_limits.seven_day` ({used_percentage 0-100, resets_at epoch seconds}) for
+# Pro/Max subscribers, after the first API response; each window may be absent.
+# Nothing else on the host exposes them, so the meter keeps a small, bounded
+# JSONL of them for agentm, which calibrates dollars per 1% of the weekly quota
+# from consecutive snapshots and the session cost recorded beside each one.
+#
+# One record: {"t": epoch, "session_id": str, "cost_usd": float|null,
+#              "five_hour": {"pct": x, "resets_at": y}, "seven_day": {...}}
+# (a window that is absent is left out; a payload with neither writes nothing).
+# A record is appended when a percentage or a reset time moved, or the last
+# record is older than _SNAPSHOT_REPEAT_SECONDS. Never raises, never prints.
+# ---------------------------------------------------------------------------
+
+_SNAPSHOT_REPEAT_SECONDS = 300
+_SNAPSHOT_MAX_BYTES = 400_000
+_SNAPSHOT_KEEP_LINES = 1000
+_SNAPSHOT_TAIL_BYTES = 4096
+
+
+def _snapshot_path() -> Path:
+    override = os.environ.get("CRICKETS_RATE_LIMITS_LOG")
+    if override:
+        return Path(override)
+    base = os.environ.get("XDG_STATE_HOME")
+    root = Path(base) if base else Path.home() / ".local" / "state"
+    return root / "crickets" / "rate-limits.jsonl"
+
+
+def _window(raw) -> dict | None:
+    """{"pct", "resets_at"} from one rate_limits window, or None if unusable."""
+    if not isinstance(raw, dict):
+        return None
+    pct = raw.get("used_percentage")
+    if isinstance(pct, bool) or not isinstance(pct, (int, float)):
+        return None
+    out: dict = {"pct": float(pct)}
+    resets = raw.get("resets_at")
+    if not isinstance(resets, bool) and isinstance(resets, (int, float)):
+        out["resets_at"] = float(resets)
+    return out
+
+
+def rate_limit_snapshot(data: dict, now: float, cost_usd: float | None) -> dict | None:
+    """Pure: the record for a status-line payload, or None when it carries no window."""
+    limits = data.get("rate_limits") if isinstance(data, dict) else None
+    if not isinstance(limits, dict):
+        return None
+    five, seven = _window(limits.get("five_hour")), _window(limits.get("seven_day"))
+    if five is None and seven is None:
+        return None
+    rec: dict = {"t": round(float(now), 1), "session_id": str(data.get("session_id") or ""),
+                 "cost_usd": None if cost_usd is None else round(float(cost_usd), 6)}
+    if five is not None:
+        rec["five_hour"] = five
+    if seven is not None:
+        rec["seven_day"] = seven
+    return rec
+
+
+def _last_record(path: Path) -> dict | None:
+    try:
+        with open(path, "rb") as fh:
+            size = fh.seek(0, 2)
+            fh.seek(max(0, size - _SNAPSHOT_TAIL_BYTES))
+            tail = fh.read().decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    for line in reversed(tail.splitlines()):
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            return rec
+    return None
+
+
+def _moved(rec: dict, last: dict) -> bool:
+    return any(rec.get(k) != last.get(k) for k in ("five_hour", "seven_day"))
+
+
+def _trim(path: Path) -> None:
+    try:
+        if path.stat().st_size <= _SNAPSHOT_MAX_BYTES:
+            return
+        lines = path.read_text(encoding="utf-8").splitlines()[-_SNAPSHOT_KEEP_LINES:]
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".rate-limits.")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def record_rate_limits(data: dict, now: float, cost_usd: float | None,
+                       path: Path | None = None) -> bool:
+    """Append a snapshot when there is one worth keeping; True if written."""
+    try:
+        rec = rate_limit_snapshot(data, now, cost_usd)
+        if rec is None:
+            return False
+        path = path or _snapshot_path()
+        last = _last_record(path)
+        if (last is not None and not _moved(rec, last)
+                and 0 <= rec["t"] - float(last.get("t") or 0) < _SNAPSHOT_REPEAT_SECONDS):
+            return False
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec, sort_keys=True) + "\n")
+        _trim(path)
+        return True
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
 # Rendering
 # ---------------------------------------------------------------------------
 
@@ -297,6 +416,7 @@ def render(data: dict) -> str:
             pass
 
     # Badges 2 + 3: floor-share and cost from transcript analysis
+    stats = None
     try:
         stats = _get_session_stats(data)
         if stats:
@@ -307,6 +427,18 @@ def render(data: dict) -> str:
                 floor_pct = floor_cost / total_cost * 100
                 parts.append(f"⌊{floor_pct:.0f}%⌋")
                 parts.append(f"${total_cost:.2f}")
+    except Exception:
+        pass
+
+    # Not a badge: keep the rate-limit snapshot agentm calibrates from. The
+    # host's own session cost (sub-agents included) wins over the transcript
+    # estimate when the payload has it.
+    try:
+        raw = (data.get("cost") or {}).get("total_cost_usd")
+        cost = raw if isinstance(raw, (int, float)) and not isinstance(raw, bool) else None
+        if cost is None and stats:
+            cost = stats.get("total_cost")
+        record_rate_limits(data, time.time(), cost)
     except Exception:
         pass
 

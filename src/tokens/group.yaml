@@ -190,6 +190,12 @@ standalone: true
 # the analyzer tracks /spec, /build-it and /create-it instead of the retired /review, and
 # handoff offers start_session with a spawn_task fallback (task 224).
 # 0.11.2 = session-cost-capture skips when CRICKETS_HOOKS=off (plan 225, audit U31).
-version: 0.11.2
+# 0.12.0 = the status-line meter keeps the payload's `rate_limits` (5-hour and
+# weekly used percentage and reset time) as timestamped snapshots, with the
+# session's cost beside each, in a small bounded JSONL
+# (~/.local/state/crickets/rate-limits.jsonl, or $CRICKETS_RATE_LIMITS_LOG), so
+# agentm can budget its nightly dreaming run by share of the weekly quota
+# (agentm task 227). Quiet when the payload has no rate limits.
+version: 0.12.0
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]
