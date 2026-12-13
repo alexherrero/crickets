@@ -3,7 +3,7 @@ name: commit-msg-gate
 description: Deterministic commit-msg git hook that rejects a commit subject containing an internal codename pattern or this repo's own slop-pack vocabulary (warning-tier or above). Mechanical enforcement of Consolidation ruling 4's "Commit messages, go-forward" standard — conventional-commit prefixes and a parenthesized roadmap id are unaffected.
 kind: hook
 supported_hosts: [claude-code, antigravity]
-version: 0.1.1
+version: 0.2.0
 ---
 
 # commit-msg-gate — plain-English-at-the-door
