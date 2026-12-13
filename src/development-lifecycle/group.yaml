@@ -850,5 +850,8 @@ standalone: true
 # 2.6.2 = harness-context-session-start skips when CRICKETS_HOOKS=off; Antigravity read-
 # only agents (explorer, evaluator) keep their promise as prose (plan 225, audit U31,
 # U32).
-version: 2.6.2
+# 2.6.3 = the loop record is kept beside the spec, not in scratch, and /work will not mark a
+# loop step done without it (loop_record.py path --must-exist); the record carries a
+# cross_review outcome, filled when cross-review.sh degrades (task 231).
+version: 2.6.3
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]

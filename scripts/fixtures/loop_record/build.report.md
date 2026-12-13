@@ -21,6 +21,10 @@ Result: 1 of 2 requirements met · 1 real finding(s) open · escalated: none · 
 ### simplicity (default) — 1 round(s), continue
 - round 1 · real · `src/parser.py:101` — dead branch left behind → OPEN
 
+## Cross-review
+
+- none — no cross-review outcome recorded yet
+
 ## Not checked
 
 - behaviour on Windows line endings

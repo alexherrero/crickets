@@ -16,6 +16,8 @@ what each round found, and when a pass stops.
     loop_record.py playtest   --record FILE --text TEXT                       (create / both)
     loop_record.py report     --record FILE
     loop_record.py add-security --record FILE      (the finished diff turned out to need it)
+    loop_record.py cross-review --record FILE --pass NAME --ran cross-model|self-review|none [--reason TEXT]
+    loop_record.py path       --slug SLUG (--plan PLAN.md | --project-root REPO) [--must-exist]
 
 The loop is: anchor, size, direction, make, free checks, focused passes, done-report.
 This script holds what a script can settle; the command holds the judgment (what a
@@ -74,6 +76,21 @@ Done-report (`report` prints it as markdown; it only reads the record):
     Pairs, Playtest   create-it only: reference beside what was made, and a checklist
 A requirement needs evidence either way; a met one with none is refused. Recording a
 Done-when line again replaces its earlier entry, so the report lists each line once.
+
+Where the record goes: beside the spec, `loop-<slug>.json` in the task folder (or
+`<repo>/.harness/` with no plan). `path` prints it, the same folder `spec_doc.py place` gives the
+spec; the scratch folder under `$TMPDIR` is for review material only, and a record kept there is
+lost when the folder is cleared. `path --must-exist` exits 1 when the record is not there, which
+is how `/work` refuses to mark a loop step done without one. A small task has a record too:
+`init` runs before the small stop.
+
+Cross-review outcome: a review pass is meant to be cross-model, and `cross-review.sh` says when
+it was not (`CROSS-REVIEW-DEGRADED`). `cross-review` records, per pass, `ran` = `cross-model`
+(a second model reviewed it), `self-review` (the script fell back to a same-model reviewer) or
+`none` (no review ran), and a `reason`. The record's own `cross_review` is the weakest of its
+passes' (none, then self-review, then cross-model), with the reasons of the passes that set it.
+A record with no review pass (small) reads `none`, "no review at this size". A record written
+before this field existed has none, and reads as "not recorded".
 
 Exit codes: 0 fine; 2 usage error, unreadable or invalid record, refused input; 3 escalate.
 No agentm, no vault, no network. Standard library only.
@@ -162,7 +179,53 @@ def new_record(profile: str, size: str, security: bool = False, prose: bool = Fa
         e["rounds"] = []
     return {"version": RECORD_VERSION, "profile": profile, "size": size,
             "security": bool(security), "prose": bool(prose), "voice": bool(voice),
-            "passes": entries, "requirements": [], "not_checked": [], "pairs": [], "playtest": []}
+            "passes": entries, "requirements": [], "not_checked": [], "pairs": [], "playtest": [],
+            "cross_review": _rolled_up_cross_review(entries)}
+
+
+# strongest to weakest
+RAN_VALUES = ("cross-model", "self-review", "none")
+NO_REVIEW_REASON = "no review at this size"
+
+
+def _rolled_up_cross_review(entries: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The record's own cross-review outcome: the weakest of the passes that recorded one.
+    With no review pass at all it reads `none` (no review at this size); with review passes
+    but no outcome recorded yet it reads `none` too, saying so: a review that has not been
+    written down is not a cross-model one."""
+    if not any(p.get("reviewer") == "cross-review" for p in entries):
+        return {"ran": "none", "reason": NO_REVIEW_REASON}
+    recorded = [p for p in entries if p.get("cross_review")]
+    if not recorded:
+        return {"ran": "none", "reason": "no cross-review outcome recorded yet"}
+    # RAN_VALUES runs strongest to weakest: the weakest outcome has the highest index.
+    ran = RAN_VALUES[max(RAN_VALUES.index(p["cross_review"]["ran"]) for p in recorded)]
+    reasons = ["%s: %s" % (p["name"], p["cross_review"]["reason"]) for p in recorded
+               if p["cross_review"]["ran"] == ran and p["cross_review"].get("reason")]
+    return {"ran": ran, "reason": "; ".join(reasons)}
+
+
+def set_cross_review(record: Dict[str, Any], name: str, ran: str, reason: str = "") -> None:
+    if ran not in RAN_VALUES:
+        raise RecordError("--ran must be one of %s, not '%s'" % (", ".join(RAN_VALUES), ran))
+    if ran != "cross-model" and not reason.strip():
+        raise RecordError("a review that was not cross-model needs a reason (the CROSS-REVIEW-DEGRADED line)")
+    entry = _find(record, name)
+    if entry.get("reviewer") != "cross-review":
+        raise RecordError("the %s pass is not a cross-review pass" % name)
+    entry["cross_review"] = {"ran": ran, "reason": reason.strip()}
+    record["cross_review"] = _rolled_up_cross_review(record["passes"])
+
+
+def record_path(slug: str, plan: Optional[str] = None, project_root: Optional[str] = None) -> str:
+    """Where the record goes: beside the spec (spec_doc.py place's folder), `loop-<slug>.json`."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", slug):
+        raise RecordError("slug '%s' must be lowercase letters, digits, dots, dashes or underscores" % slug)
+    if plan:
+        return os.path.join(os.path.dirname(os.path.abspath(plan)), "loop-%s.json" % slug)
+    if project_root:
+        return os.path.join(os.path.abspath(project_root), ".harness", "loop-%s.json" % slug)
+    raise RecordError("pass --plan (the task's plan.md) or --project-root (no plan)")
 
 
 def _find(record: Dict[str, Any], name: str) -> Dict[str, Any]:
@@ -402,7 +465,13 @@ def render_report(record: Dict[str, Any]) -> str:
                                 f.get("disposition") or DEFAULT_DISPOSITION[f["class"]]))
         lines.append("")
 
-    lines += ["## Not checked", ""]
+    cr = record.get("cross_review")
+    lines += ["## Cross-review", ""]
+    if not cr:
+        lines.append("Not recorded (this record predates the field).")
+    else:
+        lines.append("- %s%s" % (cr["ran"], (" — %s" % cr["reason"]) if cr.get("reason") else ""))
+    lines += ["", "## Not checked", ""]
     unchecked = list(record["not_checked"])
     if not record["passes"]:
         unchecked.append("Every review: this size runs free checks only.")
@@ -435,6 +504,10 @@ def load(path: str) -> Dict[str, Any]:
     # Records written before the done-report existed lack these; they read as empty.
     for key in ("requirements", "not_checked", "pairs", "playtest"):
         rec.setdefault(key, [])
+    # Records written before the cross-review field read as not recorded, never as an error.
+    cr = rec.get("cross_review")
+    if cr is not None and not (isinstance(cr, dict) and cr.get("ran") in RAN_VALUES):
+        raise RecordError("the record %s has a cross_review that is not {ran, reason}" % path)
     return rec
 
 
@@ -515,6 +588,16 @@ def _build_parser() -> argparse.ArgumentParser:
     rp.add_argument("--record", required=True)
     sc = sub.add_parser("add-security", help="add the security pass after correctness")
     sc.add_argument("--record", required=True)
+    cx = sub.add_parser("cross-review", help="record whether a pass's review ran cross-model")
+    cx.add_argument("--record", required=True)
+    cx.add_argument("--pass", dest="pass_name", required=True)
+    cx.add_argument("--ran", required=True, choices=RAN_VALUES)
+    cx.add_argument("--reason", default="", help="the CROSS-REVIEW-DEGRADED reason; needed unless cross-model")
+    pa2 = sub.add_parser("path", help="print where the record goes, beside the spec")
+    pa2.add_argument("--slug", required=True)
+    pa2.add_argument("--plan", help="the task's plan.md")
+    pa2.add_argument("--project-root", help="the repo root, when there is no plan")
+    pa2.add_argument("--must-exist", action="store_true", help="exit 1 when no record is there")
     return p
 
 
@@ -545,8 +628,18 @@ def main(argv: Optional[List[str]] = None) -> int:
             save(args.record, new_record(args.profile, args.size, args.security, args.prose,
                                          not args.no_voice))
             return 0
+        if args.cmd == "path":
+            target = record_path(args.slug, args.plan, args.project_root)
+            print(target)
+            if args.must_exist and not os.path.isfile(target):
+                print("loop_record: no record at %s" % target, file=sys.stderr)
+                return 1
+            return 0
         rec = load(args.record)
-        if args.cmd == "open-round":
+        if args.cmd == "cross-review":
+            set_cross_review(rec, args.pass_name, args.ran, args.reason)
+            save(args.record, rec)
+        elif args.cmd == "open-round":
             print(open_round(rec, args.pass_name))
             save(args.record, rec)
         elif args.cmd == "add":

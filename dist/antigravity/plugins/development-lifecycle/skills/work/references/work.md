@@ -167,6 +167,8 @@ Append to the **resolved `progress.md`** (the resolver's second field — the ta
 <YYYY-MM-DD HH:MM> /work — completed step N: "<title>" (<filesChanged> files, <testsAdded> tests)
 ```
 
+**The loop's record must be there before the step is `[x]`.** Every step with a loop, `small` included, leaves `loop-<slug>.json` beside the spec: run `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/loop_record.py" path --slug <slug> --plan <plan> --must-exist` (add `--project-root <repo>` for a repo with no vault). Exit 1 means the record is missing or was kept in a scratch folder (`/tmp/build-it-*`, where it is lost): write or move it there, and do not mark the step done until the check passes. A step that ran a review also has the record's `cross_review` filled (`loop_record.py cross-review`), so the degradation rate is counted from the record, not from a transcript.
+
 When the step ran a loop at `medium` or `large`, paste its done-report (`loop_record.py report`) under that line, so the next session sees what was checked and what was not.
 
 ### 8. Docs
