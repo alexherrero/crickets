@@ -12,6 +12,9 @@ mechanical enforcement ruling 4 calls for: "a commit-message git hook in the
 existing developer-safety hook family ... rejects codename patterns and
 slop-pack vocabulary in the subject line."
 
+Contract (audit U43, task 111): a codename hit BLOCKS the commit (exit 1); a
+voice/slop-pack hit only WARNS on stderr and the commit goes through (exit 0).
+
 Two independent checks, both scoped to the SUBJECT LINE ONLY (first line of
 the commit message file) — never the body, where a fuller narrative
 (including a codename, for traceability) is fine:
@@ -227,6 +230,8 @@ def _load_rules() -> list[dict]:
     return pack.get("rules", [])
 
 
+# Voice hits no longer block (audit U43): the name is kept for the tiering — only
+# error/warning-tier rules are reported at all; suggestion-tier stay silent.
 _BLOCKING_SEVERITIES = ("error", "warning")
 _LINE_LEVEL_KINDS = ("word", "phrase", "template")
 
@@ -260,22 +265,29 @@ def find_slop(subject: str, rules: list[dict]) -> list[dict]:
 
 
 # ── reporting ────────────────────────────────────────────────────────────────
+def _slop_lines(slop_hits: list[dict]) -> list[str]:
+    lines = ["  slop-pack vocabulary (warning-tier or above):"]
+    for f in slop_hits:
+        lines.append(f"    [{f['id']}] {f['snippet']!r} — {f['hint']}")
+    return lines
+
+
 def render_rejection(subject: str, codename_hits: list[tuple[str, str]],
                       slop_hits: list[dict]) -> str:
+    """Blocking message: only codename hits block. Voice hits found alongside
+    are listed for information."""
     lines = [
-        "commit-msg-gate: REJECTED — commit subject fails the plain-English-at-"
-        "the-door standard (Consolidation ruling 4).",
+        "commit-msg-gate: REJECTED — commit subject carries an internal codename "
+        "(Consolidation ruling 4).",
         f'  subject: "{subject}"',
         "",
+        "  codename pattern(s) found:",
     ]
-    if codename_hits:
-        lines.append("  codename pattern(s) found:")
-        for rule_id, text in codename_hits:
-            lines.append(f"    [{rule_id}] {text!r}")
+    for rule_id, text in codename_hits:
+        lines.append(f"    [{rule_id}] {text!r}")
     if slop_hits:
-        lines.append("  slop-pack vocabulary (warning-tier or above):")
-        for f in slop_hits:
-            lines.append(f"    [{f['id']}] {f['snippet']!r} — {f['hint']}")
+        lines += _slop_lines(slop_hits)
+        lines.append("  (voice hits only warn; the codename is what blocks)")
     lines += [
         "",
         "Fix: rewrite the subject so a stranger could read it. Keep the",
@@ -283,9 +295,21 @@ def render_rejection(subject: str, codename_hits: list[tuple[str, str]],
         "— release tooling sizes versions from it. A roadmap id is fine in",
         "parentheses, e.g. \"(V6-15)\". Internal codenames (AA/C/FIN/R/G, wave",
         "letters) and PLAN-<slug> references belong in pack files and",
-        "progress.md only, never the commit subject. Suggestion-tier vocabulary",
-        "terms are still allowed here — only warning-tier and above block.",
+        "progress.md only, never the commit subject.",
     ]
+    return "\n".join(lines)
+
+
+def render_warning(subject: str, slop_hits: list[dict]) -> str:
+    """Non-blocking message for voice/slop-pack hits (audit U43)."""
+    lines = [
+        "commit-msg-gate: WARNING — commit subject uses slop-pack vocabulary "
+        "(allowed; the commit goes through).",
+        f'  subject: "{subject}"',
+        "",
+    ]
+    lines += _slop_lines(slop_hits)
+    lines += ["", "Consider rewording in plain English with `git commit --amend`."]
     return "\n".join(lines)
 
 
@@ -313,11 +337,12 @@ def main(argv: list[str]) -> int:
     codename_hits = find_codenames(subject)
     slop_hits = find_slop(subject, _load_rules())
 
-    if not codename_hits and not slop_hits:
-        return 0
-
-    print(render_rejection(subject, codename_hits, slop_hits), file=sys.stderr)
-    return 1
+    if codename_hits:
+        print(render_rejection(subject, codename_hits, slop_hits), file=sys.stderr)
+        return 1
+    if slop_hits:
+        print(render_warning(subject, slop_hits), file=sys.stderr)
+    return 0
 
 
 if __name__ == "__main__":

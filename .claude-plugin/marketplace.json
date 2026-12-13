@@ -62,7 +62,7 @@
       ],
       "name": "developer-safety",
       "source": "./dist/claude-code/plugins/developer-safety",
-      "version": "0.9.1"
+      "version": "0.10.0"
     },
     {
       "capabilities": [
@@ -124,7 +124,7 @@
       "description": "CI workflows + dependency-update tooling — the dependabot-fixer skill that repairs breakage on Dependabot PRs.",
       "name": "maintenance",
       "source": "./dist/claude-code/plugins/maintenance",
-      "version": "0.3.1"
+      "version": "0.4.0"
     },
     {
       "capabilities": [
