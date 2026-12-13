@@ -46,6 +46,17 @@ def by_name(entries):
     return {e["name"]: e for e in entries}
 
 
+def legacy_large_record():
+    """A large build record as written before simplicity was folded into correctness: it
+    carries a `simplicity` pass of its own, after correctness. Old records must stay readable."""
+    rec = lr.new_record("build", "large")
+    entry = {"name": "simplicity", "kind": "pass", "tier": "default", "reviewer": "cross-review",
+             "rounds": []}
+    i = [p["name"] for p in rec["passes"]].index("correctness")
+    rec["passes"].insert(i + 1, entry)
+    return rec
+
+
 class PassListTests(unittest.TestCase):
     """Every size x profile."""
 
@@ -57,9 +68,15 @@ class PassListTests(unittest.TestCase):
         out = lr.passes_for("build", "medium")
         self.assertEqual(names(out), ["direction", "correctness", "done-check"])
 
-    def test_large_build_is_direction_every_pass_done_check(self):
+    def test_large_build_is_direction_correctness_done_check(self):
+        # Contract changed on purpose (unhobbling D1): simplicity is folded into correctness.
         out = lr.passes_for("build", "large")
-        self.assertEqual(names(out), ["direction", "correctness", "simplicity", "done-check"])
+        self.assertEqual(names(out), ["direction", "correctness", "done-check"])
+
+    def test_no_build_size_runs_a_simplicity_pass(self):
+        for profile in ("build", "both"):
+            for size in lr.SIZES:
+                self.assertNotIn("simplicity", names(lr.passes_for(profile, size, security=True)))
 
     def test_medium_create_takes_only_the_first_pass(self):
         out = lr.passes_for("create", "medium", prose=True)
@@ -79,7 +96,7 @@ class PassListTests(unittest.TestCase):
 
     def test_both_profile_runs_build_then_create(self):
         out = lr.passes_for("both", "large", prose=True)
-        self.assertEqual(names(out), ["direction", "correctness", "simplicity", "likeness",
+        self.assertEqual(names(out), ["direction", "correctness", "likeness",
                                       "craft", "voice", "done-check"])
 
     def test_both_profile_at_medium_takes_the_first_pass_of_each(self):
@@ -106,7 +123,7 @@ class SecurityPassTests(unittest.TestCase):
         without = names(lr.passes_for("build", "large"))
         with_sec = names(lr.passes_for("build", "large", security=True))
         self.assertNotIn("security", without)
-        self.assertEqual(with_sec, ["direction", "correctness", "security", "simplicity", "done-check"])
+        self.assertEqual(with_sec, ["direction", "correctness", "security", "done-check"])
 
     def test_security_runs_at_medium_too(self):
         out = names(lr.passes_for("build", "medium", security=True))
@@ -136,7 +153,7 @@ class TierTests(unittest.TestCase):
 
     def test_other_review_passes_are_default_and_voice_is_wording(self):
         e = by_name(lr.passes_for("both", "large", prose=True))
-        for n in ("simplicity", "likeness", "craft"):
+        for n in ("likeness", "craft"):
             self.assertEqual(e[n]["tier"], "default", n)
         self.assertEqual(e["voice"]["tier"], "wording")
 
@@ -207,7 +224,7 @@ def _pass(rec, name):
 
 class StopRuleTests(unittest.TestCase):
     def setUp(self):
-        self.rec = lr.new_record("build", "large")
+        self.rec = legacy_large_record()
 
     def _round(self, *classes, name="correctness"):
         lr.open_round(self.rec, name)
@@ -268,7 +285,7 @@ class StopRuleTests(unittest.TestCase):
 
 class DoubtTheaterTests(unittest.TestCase):
     def setUp(self):
-        self.rec = lr.new_record("build", "large")
+        self.rec = legacy_large_record()
 
     def _round(self, name, *classes):
         lr.open_round(self.rec, name)
@@ -412,7 +429,7 @@ _GOLDEN = _HERE / "fixtures" / "loop_record"
 
 def build_record():
     """A large build-it run: two rounds of correctness, one of simplicity, a tradeoff kept."""
-    rec = lr.new_record("build", "large")
+    rec = legacy_large_record()
     lr.add_requirement(rec, "`parse()` returns an empty list for empty input", "met",
                        "tests/test_parser.py::test_empty_input passes (gate output on disk)")
     lr.add_requirement(rec, "the CLI exits 2 on a missing file", "not-met",
@@ -526,7 +543,7 @@ class ReportTests(unittest.TestCase):
             lr.open_round(rec, "correctness")
             lr.add_finding(rec, "correctness", "real", "a.py:1", "still broken")
         self.assertIn("escalated: correctness", lr.render_report(rec))
-        rec = lr.new_record("build", "large")
+        rec = legacy_large_record()
         lr.open_round(rec, "correctness")
         lr.add_finding(rec, "correctness", "noise", "a.py:1", "x")
         lr.open_round(rec, "simplicity")
@@ -665,10 +682,10 @@ class RequirementReplaceTests(unittest.TestCase):
 
 
 class AddSecurityTests(unittest.TestCase):
-    def test_it_goes_after_correctness_and_before_simplicity(self):
+    def test_it_goes_after_correctness_and_before_the_done_check(self):
         rec = lr.new_record("build", "large")
         self.assertTrue(lr.add_security(rec))
-        self.assertEqual(names(rec["passes"]), ["direction", "correctness", "security", "simplicity", "done-check"])
+        self.assertEqual(names(rec["passes"]), ["direction", "correctness", "security", "done-check"])
         self.assertTrue(rec["security"])
 
     def test_the_result_is_what_init_with_security_would_have_made(self):
@@ -837,7 +854,7 @@ class CrossReviewFieldTests(unittest.TestCase):
                          {"ran": "none", "reason": lr.NO_REVIEW_REASON})
 
     def test_the_weakest_pass_sets_the_record(self):
-        rec = lr.new_record("build", "large")
+        rec = legacy_large_record()
         lr.set_cross_review(rec, "direction", "cross-model")
         self.assertEqual(rec["cross_review"]["ran"], "cross-model")
         lr.set_cross_review(rec, "correctness", "self-review", "agy missing")
@@ -906,6 +923,150 @@ class CommandWiringTests(unittest.TestCase):
         t = self.text("work.md")
         self.assertIn("loop_record.py\" path --slug <slug> --plan <plan> --must-exist", t)
         self.assertIn("small` included", t)
+
+
+class ReviewModeTests(unittest.TestCase):
+    """The per-plan switch: a step still writes its record, with no review passes."""
+
+    def test_per_step_is_the_default(self):
+        self.assertEqual(lr.new_record("build", "large")["review"], "per-step")
+
+    def test_per_plan_gives_a_step_no_passes_at_any_size(self):
+        for profile in lr.PROFILES:
+            for size in lr.SIZES:
+                self.assertEqual(lr.passes_for(profile, size, security=True, prose=True, review="per-plan"), [])
+
+    def test_an_unknown_review_mode_is_refused(self):
+        with self.assertRaises(lr.RecordError):
+            lr.passes_for("build", "large", review="sometimes")
+
+    def test_a_per_plan_step_record_says_why_it_has_no_review(self):
+        rec = lr.new_record("build", "large", review="per-plan")
+        self.assertEqual(rec["cross_review"], {"ran": "none", "reason": lr.PER_PLAN_REASON})
+        text = lr.render_report(rec)
+        self.assertIn("No per-step review", text)
+        self.assertNotIn("free checks only", text)
+        self.assertIn("loop-plan-review.json", text)
+
+    def test_security_on_a_per_plan_step_is_remembered_not_added_as_a_pass(self):
+        rec = lr.new_record("build", "large", review="per-plan")
+        self.assertTrue(lr.add_security(rec))
+        self.assertTrue(rec["security"])
+        self.assertEqual(rec["passes"], [])
+        self.assertFalse(lr.add_security(rec))
+
+    def test_a_small_per_plan_step_still_refuses_security(self):
+        with self.assertRaises(lr.RecordError):
+            lr.add_security(lr.new_record("build", "small", review="per-plan"))
+
+    def test_a_record_with_no_review_field_reads_as_per_step(self):
+        rec = lr.new_record("build", "medium")
+        for key in ("review", "scope", "created", "updated"):
+            del rec[key]
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "old.json")
+            Path(path).write_text(json.dumps(rec), encoding="utf-8")
+            loaded = lr.load(path)
+        self.assertEqual(loaded.get("review", "per-step"), "per-step")
+        self.assertIn("### correctness — never ran", lr.render_report(loaded))
+
+    def test_a_record_with_a_bad_review_value_is_refused(self):
+        rec = lr.new_record("build", "medium")
+        rec["review"] = "whenever"
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "bad.json")
+            Path(path).write_text(json.dumps(rec), encoding="utf-8")
+            with self.assertRaises(lr.RecordError):
+                lr.load(path)
+
+    def test_save_stamps_updated_and_keeps_created(self):
+        rec = lr.new_record("build", "medium")
+        rec["updated"] = "2000-01-01T00:00:00Z"
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "r.json")
+            lr.save(path, rec)
+            back = lr.load(path)
+        self.assertEqual(back["created"], rec["created"])
+        self.assertNotEqual(back["updated"], "2000-01-01T00:00:00Z")
+
+
+class PlanRecordTests(unittest.TestCase):
+    def test_a_build_plan_gets_correctness_on_the_high_tier_and_nothing_else(self):
+        rec = lr.new_plan_record("build")
+        self.assertEqual(names(rec["passes"]), ["correctness"])
+        self.assertEqual(rec["passes"][0]["tier"], "high")
+        self.assertEqual((rec["scope"], rec["review"]), ("plan", "per-plan"))
+
+    def test_security_follows_correctness(self):
+        self.assertEqual(names(lr.new_plan_record("build", security=True)["passes"]), ["correctness", "security"])
+
+    def test_create_and_both_plans(self):
+        self.assertEqual(names(lr.new_plan_record("create")["passes"]), ["likeness"])
+        self.assertEqual(names(lr.new_plan_record("both")["passes"]), ["correctness", "likeness"])
+
+    def test_it_runs_the_same_rounds_and_stop_rule(self):
+        rec = lr.new_plan_record("build")
+        lr.open_round(rec, "correctness")
+        lr.add_finding(rec, "correctness", "real", "a.py:1", "broken")
+        self.assertEqual(lr.stop_verdict(rec, "correctness"), "continue")
+        self.assertIn("Scope: plan", lr.render_report(rec))
+
+    def test_the_shape_comes_from_the_step_records_beside_the_plan(self):
+        with tempfile.TemporaryDirectory() as d:
+            lr.save(os.path.join(d, "loop-a.json"), lr.new_record("build", "medium", review="per-plan"))
+            self.assertEqual(lr.plan_shape_from_dir(d), ("build", False))
+            sec = lr.new_record("build", "large", security=True, review="per-plan")
+            lr.save(os.path.join(d, "loop-b.json"), sec)
+            self.assertEqual(lr.plan_shape_from_dir(d), ("build", True))
+            lr.save(os.path.join(d, "loop-c.json"), lr.new_record("create", "medium", review="per-plan"))
+            self.assertEqual(lr.plan_shape_from_dir(d), ("both", True))
+
+    def test_the_plan_record_itself_is_not_a_step(self):
+        with tempfile.TemporaryDirectory() as d:
+            lr.save(os.path.join(d, "loop-a.json"), lr.new_record("build", "medium", review="per-plan"))
+            lr.save(os.path.join(d, "loop-plan-review.json"), lr.new_plan_record("create"))
+            self.assertEqual(lr.plan_shape_from_dir(d), ("build", False))
+
+    def test_no_step_records_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(lr.RecordError):
+                lr.plan_shape_from_dir(d)
+
+
+class ReviewModeCliTests(unittest.TestCase):
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(_SCRIPT), *args], capture_output=True, text=True)
+
+    def test_init_review_per_plan_then_plan_scope_and_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            plan = os.path.join(d, "plan.md")
+            Path(plan).write_text("x", encoding="utf-8")
+            step = os.path.join(d, "loop-s1.json")
+            p = self.run_cli("init", "--record", step, "--profile", "build", "--size", "medium",
+                             "--review", "per-plan")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(json.loads(Path(step).read_text())["passes"], [])
+            where = self.run_cli("path", "--plan-review", "--plan", plan)
+            self.assertEqual(where.stdout.strip(), os.path.join(d, "loop-plan-review.json"))
+            self.assertEqual(self.run_cli("path", "--plan-review", "--plan", plan, "--must-exist").returncode, 1)
+            p = self.run_cli("init", "--scope", "plan", "--record", where.stdout.strip(), "--from-dir", d)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(self.run_cli("path", "--plan-review", "--plan", plan, "--must-exist").returncode, 0)
+            st = self.run_cli("stop", "--record", where.stdout.strip(), "--pass", "correctness")
+            self.assertEqual((st.returncode, st.stdout.strip()), (0, "continue"))
+
+    def test_plan_scope_needs_from_dir_and_step_scope_needs_profile_and_size(self):
+        with tempfile.TemporaryDirectory() as d:
+            rec = os.path.join(d, "r.json")
+            self.assertEqual(self.run_cli("init", "--scope", "plan", "--record", rec).returncode, 2)
+            self.assertEqual(self.run_cli("init", "--record", rec, "--profile", "build").returncode, 2)
+
+    def test_passes_with_review_per_plan_prints_nothing_to_run(self):
+        p = self.run_cli("passes", "--profile", "build", "--size", "large", "--review", "per-plan")
+        self.assertEqual(json.loads(p.stdout), [])
+
+    def test_path_needs_a_slug_or_plan_review(self):
+        self.assertEqual(self.run_cli("path", "--project-root", ".").returncode, 2)
 
 
 class SourceTests(unittest.TestCase):
