@@ -35,7 +35,7 @@ Slug: a short name. The record is `loop-<slug>.json` in the folder `python3 "${C
 
 ### 1. Anchor: the spec, the reference and the likeness list
 
-The anchor is a spec with profile `create`: a **Reference** (the `reference/` folder the work is graded against) and a **Likeness list** of 5 to 10 lines, each one thing that must look, sound or read like the reference ("the outline is one pixel and dark", "the walk cycle has 8 frames", "sentences stay under 20 words"). Use `--spec <file>` if given, else the spec beside the plan, else run **`/spec`** and let the operator approve it once. In a run with no human, `/spec` cannot ask: stop and say the reference folder and likeness list are missing; there is nothing to match without them. Run `spec_doc.py check <spec>`; fix every line it prints before making anything.
+The anchor is a spec with profile `create`: a **Reference** (the `reference/` folder the work is graded against) and a **Likeness list** of 5 to 10 likeness lines, each one thing that must look, sound or read like the reference ("the outline is one pixel and dark", "the walk cycle has 8 frames", "sentences stay under 20 words"). Use `--spec <file>` if given, else the spec beside the plan, else run **`/spec`** and let the operator approve it once. In a run with no human, `/spec` cannot ask: stop and say the reference folder and likeness list are missing; there is nothing to match without them. Run `spec_doc.py check <spec>`; fix every line it prints before making anything.
 
 ### 2. Size
 

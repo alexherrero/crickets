@@ -47,8 +47,10 @@ _AGENT_ROUTING = {
 _COMMAND_ROUTING = {
     "work": "opusplan",
     "bugfix": "opusplan",
-    "plan": "claude-sonnet-5-5",
-    "design": "claude-sonnet-5-5",
+    # Planning phases route to Opus (audit D6, task 112; was sonnet).
+    "plan": "claude-opus-5-5",
+    "design": "claude-opus-5-5",
+    "spec": "claude-opus-5-5",
 }
 
 
@@ -99,11 +101,15 @@ class TestCommandRoutingNudge(unittest.TestCase):
     def test_bugfix_nudge_is_opus(self):
         self._assert_nudge("bugfix", "opusplan")
 
-    def test_plan_nudge_is_sonnet(self):
-        self._assert_nudge("plan", "claude-sonnet-5")
+    # Contract changed on purpose (audit D6, task 112): planning phases recommend Opus.
+    def test_plan_nudge_is_opus(self):
+        self._assert_nudge("plan", "claude-opus-5-5")
 
-    def test_design_nudge_is_sonnet(self):
-        self._assert_nudge("design", "claude-sonnet-5")
+    def test_design_nudge_is_opus(self):
+        self._assert_nudge("design", "claude-opus-5-5")
+
+    def test_spec_nudge_is_opus(self):
+        self._assert_nudge("spec", "claude-opus-5-5")
 
     def test_all_command_nudges_match_policy(self):
         for name, expected in _COMMAND_ROUTING.items():

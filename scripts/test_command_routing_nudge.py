@@ -74,9 +74,13 @@ class TestCommandRoutingNudgeMatchesTable(unittest.TestCase):
         for command in ("work", "bugfix"):
             self.assertEqual(cwt.classify_work_type(role_name=command).model_id, "opusplan")
 
-    def test_authoring_commands_resolve_to_sonnet_5(self):
-        for command in ("plan", "review", "design", "spec"):
-            self.assertEqual(cwt.classify_work_type(role_name=command).model_id, "claude-sonnet-5-5")
+    # Contract changed on purpose (audit D6, task 112): the planning phases resolve to Opus.
+    def test_planning_commands_resolve_to_opus_5(self):
+        for command in ("plan", "design", "spec"):
+            self.assertEqual(cwt.classify_work_type(role_name=command).model_id, "claude-opus-5-5")
+
+    def test_review_still_resolves_to_sonnet_5(self):
+        self.assertEqual(cwt.classify_work_type(role_name="review").model_id, "claude-sonnet-5-5")
 
 
 if __name__ == "__main__":

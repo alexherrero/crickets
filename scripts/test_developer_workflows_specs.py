@@ -153,7 +153,7 @@ class TestWorkSpec(_NamedPlanWriterContract, unittest.TestCase):
         self.assertIn('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_tracker.py" step', start)
 
     def test_step_7_writes_step_or_close(self):
-        state = self._section("### 7. Update state", "### 8.")
+        state = self._section("### 7. Update state", "### 7b.")
         self.assertIn('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_tracker.py" step', state)
         self.assertIn('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_tracker.py" close', state)
         self.assertIn('/work — completed step N: "<title>"', state)
@@ -184,7 +184,7 @@ class TestWorkSpec(_NamedPlanWriterContract, unittest.TestCase):
         self.assertIn("10. **The board is not part of the loop.**", self.text)
         self.assertIn("`report-board-drift`", self.text)
         self.assertIn("`FOLLOW-UP:` line", self.text)
-        self.assertIn("### 10. Board\n\nNothing happens here (constraint 10).", self.text)
+        # Stub steps ("Nothing happens here") were cut on purpose (audit U13, task 112); the constraints hold the rule.
 
     def test_evidence_tracker_reset_wired_at_task_boundary(self):
         # cricketsPluginsA#3 (R2.2): the reset call the hook's own docstring
@@ -225,7 +225,7 @@ class TestPlanSpec(_NamedPlanWriterContract, unittest.TestCase):
         self.assertNotIn("capability board-sync", self.text)
         self.assertNotIn("project_sync.py", self.text)
         self.assertIn("7. **The board is not part of planning.**", self.text)
-        self.assertIn("### 7. Board\n\nNothing happens here (constraint 7).", self.text)
+        # Stub steps ("Nothing happens here") were cut on purpose (audit U13, task 112); the constraints hold the rule.
         written = self.text.index("With the plan written, open the plan's tracker")
         opening = self.text.index('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_tracker.py" open')
         self.assertLess(written, opening)
@@ -443,7 +443,8 @@ class TestNoFlatLayoutCrickets(unittest.TestCase):
             with self.subTest(command=name):
                 self.assertNotIn("features.json", _read(name))
         self.assertIn("5. **No feature list.** The plan's tracker records what is done.", _read("plan.md"))
-        self.assertIn("4. **Features** — nothing happens here (constraint 3).", _read("release.md"))
+        # Stub steps ("Nothing happens here") were cut on purpose (audit U13, task 112); the constraints hold the rule.
+        self.assertIn("3. **No feature list.**", _read("release.md"))
 
     def test_setup_seeds_a_plan_only_on_agentms_exit_0(self):
         # Step 7: /setup asks agentm first; only a repo with no vault (exit 0)
