@@ -39,4 +39,4 @@ The [wiki](https://github.com/alexherrero/crickets/wiki) covers everything there
 ---
 
 > [!NOTE]
-> **Latest release: [v9.3.0](https://github.com/alexherrero/crickets/releases/tag/v9.3.0).** The status line records your weekly and 5-hour quota, so agentm can keep nightly dreaming to a share of your week; every crickets hook skips when `CRICKETS_HOOKS=off`, and Antigravity's agents and skills reach parity. It needs agentm 10.12.0 or later.
+> **Latest release: [v9.4.0](https://github.com/alexherrero/crickets/releases/tag/v9.4.0).** A build step's review is one correctness pass, a plan can choose one review over its whole diff, every loop step keeps its record and says whether cross-review fell back, planning phases recommend Opus, and the commit-message gate warns on voice words. It needs agentm 10.12.0 or later.
