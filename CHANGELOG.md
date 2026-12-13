@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v9.3.0] — 2026-12-12 — Minor: the status line records your quota, and Antigravity reaches parity
+
+The status-line meter now records the weekly and 5-hour quota Claude Code reports, which agentm uses to keep its nightly dreaming run to a share of your week. Every crickets hook skips when `CRICKETS_HOOKS=off`, and every unattended `agy -p` call sets it. Cross-review caps were re-measured, Antigravity's read-only agents keep their promise in prose, and `prose-pass` says to run unsandboxed on Antigravity. Pairs with [agentm v10.17.0](https://github.com/alexherrero/agentm/releases/tag/v10.17.0).
+
 ### Added
 
 - **The status-line meter records the weekly and 5-hour quota** (`tokens` 0.12.0; agentm task 227). Claude Code puts `rate_limits.five_hour` and `.seven_day` (used percentage and reset time) in the status-line payload for Pro and Max subscribers, and nowhere else. The meter now appends a timestamped snapshot with the session's cost to a small bounded file, `~/.local/state/crickets/rate-limits.jsonl` (`CRICKETS_RATE_LIMITS_LOG` overrides it), when a percentage moved or five minutes passed, and trims it past 400 KB. A payload with no rate limits, or a file that cannot be written, changes nothing and prints nothing. agentm reads it to work out how many dollars one percent of the week costs and to budget its nightly dreaming run.

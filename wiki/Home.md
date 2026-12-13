@@ -39,4 +39,4 @@ The [wiki](https://github.com/alexherrero/crickets/wiki) covers everything there
 ---
 
 > [!NOTE]
-> **Latest release: [v9.2.0](https://github.com/alexherrero/crickets/releases/tag/v9.2.0).** A push guard asks before a git push that deletes or forces onto a shared branch, sub-agent spend is counted by day, the evidence gate fires and a review round closes only on your quoted word, and the dead `steer` and `compact-nudge-resume` hooks are gone. It needs agentm 10.12.0 or later.
+> **Latest release: [v9.3.0](https://github.com/alexherrero/crickets/releases/tag/v9.3.0).** The status line records your weekly and 5-hour quota, so agentm can keep nightly dreaming to a share of your week; every crickets hook skips when `CRICKETS_HOOKS=off`, and Antigravity's agents and skills reach parity. It needs agentm 10.12.0 or later.
