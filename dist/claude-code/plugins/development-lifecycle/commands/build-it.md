@@ -3,7 +3,7 @@ name: build-it
 description: "Build a piece of code against its anchor and prove it is done: anchor, size, direction check, make, the repo's own checks, correctness then simplicity review passes, a done-report. `--check <PR, range or diff>` runs the passes and report on a change someone already made. Use for any code task, or let /work call it."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.1.1
+version: 0.1.2
 argument-hint: <task, or a plan step>  |  --spec <file>  |  --size small|medium|large  |  --check <PR number | A..B | diff file>
 ---
 
@@ -27,7 +27,7 @@ Reach the `code-review` scripts with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sib
 
 ### 0. Set up
 
-Slug: a short name for the task. The record lives beside the spec: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/spec_doc.py" place --slug <slug> --plan <plan.md>` prints where the spec goes (add `--project-root <repo>` when there is no plan); the record is `loop-<slug>.json` in that same folder. Scratch files (review material, the approach note) go in `${TMPDIR:-/tmp}/build-it-<slug>/`.
+Slug: a short name for the task. The record lives beside the spec: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/spec_doc.py" place --slug <slug> --plan <plan.md>` prints where the spec goes (add `--project-root <repo>` when there is no plan); the record is `loop-<slug>.json` in that same folder, and `loop_record.py path --slug <slug> --plan <plan.md>` (or `--project-root <repo>`) prints that exact path: use it as `<record>`. **Never keep the record in the scratch folder**: `/tmp` is cleared, and a record kept there is lost with the history it holds. Scratch files (review material, the approach note) go in `${TMPDIR:-/tmp}/build-it-<slug>/`.
 
 **The design.** `review_material.py` finds the repo's own governing designs (`wiki/designs/`, by their `governs:`) by itself. A living design kept in the vault is passed in: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/vault_designs.py" find <a path the task changes> --cwd <repo>`; on exit 0, add `--design <the path it prints>` to every `review_material.py` call. On exit 1 or 3 there is none to add.
 
@@ -47,7 +47,7 @@ Add `--security` when the task touches auth, secrets, shell execution or network
 
 ### 3. Direction check (medium and large)
 
-Before writing code, write the approach in at most 10 lines: the files you will change and what each change does. Write what you will do, not why you think it is right. Save it as `approach.md` in the scratch folder, then write the material with `review_material.py --files approach.md --contract-file <spec> --anchor <spec> --tier high` into `<scratch>/direction.txt` and run `cross-review.sh --tier high` on it (`< <scratch>/direction.txt`). On Antigravity, invoke `cross-review.sh` standalone (resolved literal path, no pipes or chains) with `BypassSandbox: true` because the terminal sandbox blocks Keychain and network access.
+Before writing code, write the approach in at most 10 lines: the files you will change and what each change does. Write what you will do, not why you think it is right. Save it as `approach.md` in the scratch folder, then write the material with `review_material.py --files approach.md --contract-file <spec> --anchor <spec> --tier high` into `<scratch>/direction.txt` and run `cross-review.sh --tier high` on it (`< <scratch>/direction.txt`). On Antigravity, invoke `cross-review.sh` standalone (resolved literal path, no pipes or chains) with `BypassSandbox: true` because the terminal sandbox blocks Keychain and network access. Record how it ran under the pass `direction`, as in step 6 (`loop_record.py cross-review --record <record> --pass direction --ran cross-model`, or `self-review` with the degraded reason).
 
 The reviewer says whether the approach would satisfy the anchor. Sort each finding (step 6's classes), record it (`open-round`, `add`) under the pass `direction`. Then tell the two kinds of real finding apart:
 
@@ -80,7 +80,7 @@ For one pass, a round is:
 
 1. `loop_record.py open-round --record <record> --pass <name>`.
 2. Build the material into `<scratch>/<name>.txt`: `review_material.py --worktree --contract-file <spec> --anchor <spec> --tier <tier>` (use `--range <base>..HEAD` once the work is committed). The tier is the one `passes` gave: `high` for correctness on a large task, `default` otherwise. The material is the change, what it was for and the rules it is held to; never your reasoning, and never your guess at the bug.
-3. Run `cross-review.sh --tier <tier>` on `<scratch>/<name>.txt` (`< <scratch>/<name>.txt`). On Antigravity, run this standalone (resolved literal path, no pipes or chains) with `BypassSandbox: true` because the sandbox blocks Keychain and network auth. The answer is a failing test, a `DEFECT file:line`, or `NO ISSUES FOUND`.
+3. Run `cross-review.sh --tier <tier>` on `<scratch>/<name>.txt` (`< <scratch>/<name>.txt`). On Antigravity, run this standalone (resolved literal path, no pipes or chains) with `BypassSandbox: true` because the sandbox blocks Keychain and network auth. The answer is a failing test, a `DEFECT file:line`, or `NO ISSUES FOUND`. Then say how the review ran: `loop_record.py cross-review --record <record> --pass <name> --ran cross-model` when the script's second model answered, or `--ran self-review --reason "<the CROSS-REVIEW-DEGRADED reason>"` when it printed `CROSS-REVIEW-DEGRADED:` (or the `adversarial-reviewer-cross` agent relayed it), or `--ran none --reason "..."` when no review ran at all.
 4. Sort every finding and record it with its cited line: `loop_record.py add --record <record> --pass <name> --class <class> --line <path:LINE> --text "<finding>"`. **real** is a defect you can show with a case that fails; **tradeoff** is a real cost the spec accepts (its Rules or Not doing say so); **misread** is a reviewer that misunderstood the code or the rule (check the line before saying so); **noise** is true and not worth acting on. A finding you cannot tie to a line is not recorded as real.
    In the correctness pass, a behaviour change with no test that would catch its regression is a real finding, whether or not the reviewer named it.
 5. Fix every real finding, re-run the free checks, and note what you did: `loop_record.py dispose ...`.
@@ -88,7 +88,7 @@ For one pass, a round is:
 
 If `cross-review.sh` prints a `CROSS-REVIEW-NEEDS-LOGIN:` line (exit 3), `agy` or the `claude` CLI is signed out (if on Antigravity and not already run unsandboxed, rerun `cross-review.sh` with `BypassSandbox: true` first). **Stop and ask the operator to sign in**, even in the middle of `/work`: quote the line, which names the CLI and the command to run in a terminal, and wait. Do not fall back to another reviewer, because a fallback hides a sign-in only the operator can do. When they say it is done, run the same round again.
 
-If `cross-review.sh` prints a `CROSS-REVIEW-DEGRADED:` line, or the `code-review` scripts are absent, say so in one line, then run that pass with a fresh read-only reviewer on model sonnet, given the same material: the `adversarial-reviewer` agent when installed, otherwise a plain read-only agent told to find defects and to answer with a failing test, a `DEFECT file:line` or `NO ISSUES FOUND`. Use model opus only for a large task's direction check. The same rounds apply.
+If `cross-review.sh` prints a `CROSS-REVIEW-DEGRADED:` line, or the `code-review` scripts are absent, say so in one line, record it with `loop_record.py cross-review ... --ran self-review --reason "<the line's reason>"` (the same call for the direction check), then run that pass with a fresh read-only reviewer on model sonnet, given the same material: the `adversarial-reviewer` agent when installed, otherwise a plain read-only agent told to find defects and to answer with a failing test, a `DEFECT file:line` or `NO ISSUES FOUND`. Use model opus only for a large task's direction check. The same rounds apply.
 
 The `security` pass is a dispatch of the `security-auditor` agent (model sonnet) over the diff and the spec's Rules; record its findings the same way. If that agent is not installed, record `not-checked` for it.
 

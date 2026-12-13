@@ -3,7 +3,7 @@ name: create-it
 description: "Make art, sound, a UI look or prose against a reference and prove it matches: spec with a reference folder and likeness list, size, direction check, make, measured asset checks, likeness then craft then voice passes, a done-report with paired images and a playtest checklist. Use for any asset or writing task graded against something that already exists."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.1.1
+version: 0.1.2
 argument-hint: <what to make>  |  --spec <file>  |  --size small|medium|large  |  --prose
 ---
 
@@ -29,7 +29,7 @@ Reach another plugin's script with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sibli
 
 ### 0. Set up
 
-Slug: a short name. The record is `loop-<slug>.json` in the folder `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/spec_doc.py" place --slug <slug> --plan <plan.md>` prints for the spec (add `--project-root <repo>` when there is no plan). Scratch files go in `${TMPDIR:-/tmp}/create-it-<slug>/`.
+Slug: a short name. The record is `loop-<slug>.json` in the folder `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/spec_doc.py" place --slug <slug> --plan <plan.md>` prints for the spec (add `--project-root <repo>` when there is no plan). `loop_record.py path --slug <slug> --plan <plan.md>` (or `--project-root <repo>`) prints that exact path: use it as `<record>`. **Never keep the record in the scratch folder**: `/tmp` is cleared, and a record kept there is lost. Scratch files go in `${TMPDIR:-/tmp}/create-it-<slug>/`.
 
 **The design.** `review_material.py` finds the repo's own governing designs (`wiki/designs/`, by their `governs:`) by itself. A living design kept in the vault is passed in: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/vault_designs.py" find <a path the task changes> --cwd <repo>`; on exit 0, add `--design <the path it prints>` to every `review_material.py` call. On exit 1 or 3 there is none to add.
 
@@ -67,6 +67,8 @@ A small task stops here: skip to step 7.
 ### 6. Focused passes
 
 Run each pass in the order `loop_record.py passes` printed after `direction`: `likeness`, `craft`, then `voice` for prose. **One at a time, never in parallel.** Each pass is rounds: `loop_record.py open-round --record <record> --pass <name>`, review, sort and record each finding with its cited line (`loop_record.py add --record <record> --pass <name> --class <class> --line <path:LINE> --text "<finding>"`), fix, note what you did (`loop_record.py dispose --record <record> --pass <name> --round <n> --finding <i> --disposition "<what you did>"`), then `loop_record.py stop --record <record> --pass <name>`. **done** moves on; **continue** opens another round; **escalate** (exit 3, a real finding still standing in round 3) stops everything and hands the operator the open findings; record what they decide with `loop_record.py decide --record <record> --pass <name> --decision "<what they decided>" --operator-quote "<their message, quoted>"`; `decide` is refused without their quoted message, and you never close a round yourself: until they answer, the pass stays at `escalate`. The classes: **real** is a place the work does not match, shown by a pair or a measurement; **tradeoff** is a difference the spec accepts; **misread** is a reviewer that got the reference or the line wrong (look again before saying so); **noise** is true and not worth changing.
+
+Whenever a pass or the direction check goes through `cross-review.sh`, record how it ran: `loop_record.py cross-review --record <record> --pass <name> --ran cross-model`, or `--ran self-review --reason "<the CROSS-REVIEW-DEGRADED reason>"` when it printed that line, or `--ran none --reason "..."` when no review ran. The likeness pass is Claude's own look and takes none.
 
 **likeness** is Claude looking at the pictures. Dispatch the `evaluator` agent (it runs on model sonnet, read-only) with the paired images and the side-by-side image under `ARTIFACT:` (it can read images) and one rubric item per likeness-list line, "the made asset matches the reference on: <line>". Each FAIL is a finding; cite the likeness-list line (`<spec>:LINE`). Sound is judged from the spectrogram images and the measurements only: nobody has listened, so record that with `not-checked`, and the playtest list carries it to the operator.
 

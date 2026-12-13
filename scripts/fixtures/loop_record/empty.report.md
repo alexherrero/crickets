@@ -15,6 +15,10 @@ Result: 1 of 1 requirements met · 0 real finding(s) open · escalated: none · 
 ### correctness (default) — 1 round(s), done
 - round 1 · no findings
 
+## Cross-review
+
+- none — no cross-review outcome recorded yet
+
 ## Not checked
 
 - behaviour with a non-ASCII name

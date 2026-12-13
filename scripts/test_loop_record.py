@@ -773,6 +773,141 @@ class ReportInputTests(unittest.TestCase):
             self.assertIn(want, out)
 
 
+class RecordPlacementTests(unittest.TestCase):
+    """The record lands beside the spec, so a task's loop history is not lost with /tmp."""
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self.task = Path(self._td.name) / "projects" / "demo" / "tasks" / "001-do-it"
+        self.task.mkdir(parents=True)
+        self.plan = self.task / "plan.md"
+        self.plan.write_text("# plan\n", encoding="utf-8")
+
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = lr.main(list(argv))
+        return code, out.getvalue().strip(), err.getvalue()
+
+    def test_path_is_beside_the_plan_and_the_spec(self):
+        code, out, _ = self.run_cli("path", "--slug", "step-1", "--plan", str(self.plan))
+        self.assertEqual((code, out), (0, str(self.task / "loop-step-1.json")))
+
+    def test_path_with_no_plan_is_the_repos_harness_folder(self):
+        code, out, _ = self.run_cli("path", "--slug", "step-1", "--project-root", self._td.name)
+        self.assertEqual((code, out), (0, str(Path(self._td.name) / ".harness" / "loop-step-1.json")))
+
+    def test_path_needs_a_plan_or_a_root_and_a_clean_slug(self):
+        self.assertEqual(self.run_cli("path", "--slug", "step-1")[0], 2)
+        self.assertEqual(self.run_cli("path", "--slug", "Bad Slug", "--plan", str(self.plan))[0], 2)
+
+    def test_must_exist_exits_1_until_the_record_is_there(self):
+        args = ("path", "--slug", "s", "--plan", str(self.plan), "--must-exist")
+        code, _out, err = self.run_cli(*args)
+        self.assertEqual(code, 1)
+        self.assertIn("no record at", err)
+        _, target, _ = self.run_cli("path", "--slug", "s", "--plan", str(self.plan))
+        self.assertEqual(self.run_cli("init", "--record", target, "--profile", "build", "--size", "small")[0], 0)
+        self.assertEqual(self.run_cli(*args)[0], 0)
+
+    def test_a_work_style_run_leaves_a_record_with_the_cross_review_field(self):
+        """What /work's step does: place, init, review a pass, say how it ran, check the record is there."""
+        _, rec, _ = self.run_cli("path", "--slug", "s", "--plan", str(self.plan))
+        self.assertEqual(self.run_cli("init", "--record", rec, "--profile", "build", "--size", "medium")[0], 0)
+        self.assertEqual(self.run_cli("open-round", "--record", rec, "--pass", "direction")[0], 0)
+        self.assertEqual(self.run_cli("cross-review", "--record", rec, "--pass", "direction", "--ran",
+                                      "self-review", "--reason", "agy timed out after 180s")[0], 0)
+        self.assertEqual(self.run_cli("path", "--slug", "s", "--plan", str(self.plan), "--must-exist")[0], 0)
+        saved = json.loads(Path(rec).read_text(encoding="utf-8"))
+        self.assertEqual(Path(rec).parent, self.task)
+        self.assertEqual(saved["cross_review"], {"ran": "self-review",
+                                                 "reason": "direction: agy timed out after 180s"})
+        self.assertIn("- self-review", self.run_cli("report", "--record", rec)[1])
+
+
+class CrossReviewFieldTests(unittest.TestCase):
+    def test_a_new_medium_record_has_not_recorded_one_yet(self):
+        rec = lr.new_record("build", "medium")
+        self.assertEqual(rec["cross_review"]["ran"], "none")
+        self.assertIn("recorded yet", rec["cross_review"]["reason"])
+
+    def test_a_small_record_says_no_review_ran_at_this_size(self):
+        self.assertEqual(lr.new_record("build", "small")["cross_review"],
+                         {"ran": "none", "reason": lr.NO_REVIEW_REASON})
+
+    def test_the_weakest_pass_sets_the_record(self):
+        rec = lr.new_record("build", "large")
+        lr.set_cross_review(rec, "direction", "cross-model")
+        self.assertEqual(rec["cross_review"]["ran"], "cross-model")
+        lr.set_cross_review(rec, "correctness", "self-review", "agy missing")
+        self.assertEqual(rec["cross_review"], {"ran": "self-review", "reason": "correctness: agy missing"})
+        lr.set_cross_review(rec, "simplicity", "none", "material over the ceiling")
+        self.assertEqual(rec["cross_review"]["ran"], "none")
+
+    def test_all_cross_model_reads_cross_model_with_no_reason(self):
+        rec = lr.new_record("build", "medium")
+        lr.set_cross_review(rec, "direction", "cross-model")
+        self.assertEqual(rec["cross_review"], {"ran": "cross-model", "reason": ""})
+
+    def test_a_fallback_needs_its_reason_and_a_known_value(self):
+        rec = lr.new_record("build", "medium")
+        with self.assertRaises(lr.RecordError):
+            lr.set_cross_review(rec, "direction", "self-review")
+        with self.assertRaises(lr.RecordError):
+            lr.set_cross_review(rec, "direction", "gemini", "x")
+
+    def test_only_a_cross_review_pass_takes_one(self):
+        rec = lr.new_record("build", "medium")
+        with self.assertRaises(lr.RecordError):
+            lr.set_cross_review(rec, "done-check", "cross-model")
+        with self.assertRaises(lr.RecordError):
+            lr.set_cross_review(rec, "nope", "cross-model")
+
+    def test_an_old_record_without_the_field_still_loads_and_reports(self):
+        rec = lr.new_record("build", "medium")
+        del rec["cross_review"]
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "old.json")
+            Path(path).write_text(json.dumps(rec), encoding="utf-8")
+            loaded = lr.load(path)
+        self.assertNotIn("cross_review", loaded)
+        self.assertIn("Not recorded", lr.render_report(loaded))
+
+    def test_a_malformed_field_is_refused(self):
+        rec = lr.new_record("build", "medium")
+        rec["cross_review"] = {"ran": "maybe"}
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "bad.json")
+            Path(path).write_text(json.dumps(rec), encoding="utf-8")
+            with self.assertRaises(lr.RecordError):
+                lr.load(path)
+
+
+class CommandWiringTests(unittest.TestCase):
+    """The commands tell the loop to place the record beside the spec and fill the cross-review field."""
+
+    def text(self, name):
+        return (_ROOT / "src" / "development-lifecycle" / "commands" / name).read_text(encoding="utf-8")
+
+    def test_build_and_create_it_place_the_record_with_path_and_never_in_scratch(self):
+        for name in ("build-it.md", "create-it.md"):
+            t = self.text(name)
+            self.assertIn("loop_record.py path --slug", t, name)
+            self.assertIn("Never keep the record in the scratch folder", t, name)
+            self.assertIn("loop_record.py cross-review --record <record>", t, name)
+
+    def test_build_it_records_the_degraded_reason_for_the_direction_check_too(self):
+        t = self.text("build-it.md")
+        self.assertIn("--pass direction --ran cross-model", t)
+        self.assertIn("--ran self-review --reason", t)
+
+    def test_work_will_not_mark_a_loop_step_done_without_the_record(self):
+        t = self.text("work.md")
+        self.assertIn("loop_record.py\" path --slug <slug> --plan <plan> --must-exist", t)
+        self.assertIn("small` included", t)
+
+
 class SourceTests(unittest.TestCase):
     def test_stdlib_only_and_no_agentm(self):
         text = _SCRIPT.read_text(encoding="utf-8")
