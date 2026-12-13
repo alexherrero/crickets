@@ -1,6 +1,6 @@
 ---
 name: commit-msg-gate
-description: Deterministic commit-msg git hook that rejects a commit subject containing an internal codename pattern or this repo's own slop-pack vocabulary (warning-tier or above). Mechanical enforcement of Consolidation ruling 4's "Commit messages, go-forward" standard — conventional-commit prefixes and a parenthesized roadmap id are unaffected.
+description: Deterministic commit-msg git hook that rejects a commit subject containing an internal codename pattern, and warns (without blocking) on this repo's own slop-pack vocabulary (warning-tier or above). Mechanical enforcement of Consolidation ruling 4's "Commit messages, go-forward" standard — conventional-commit prefixes and a parenthesized roadmap id are unaffected.
 kind: hook
 supported_hosts: [claude-code, antigravity]
 version: 0.2.0
@@ -12,7 +12,7 @@ A native git `commit-msg` hook, not a Claude Code lifecycle hook — it fires
 on every `git commit` regardless of which host or agent produced it, exactly
 like its sibling [`coauthor-guard`](../coauthor-guard/hook.md). Where
 `coauthor-guard` strips a trailer, this hook can **reject the commit
-outright**: `commit-msg` (unlike `prepare-commit-msg`) is git's validation
+outright** on a codename: `commit-msg` (unlike `prepare-commit-msg`) is git's validation
 stage, so a non-zero exit aborts the commit before it's created.
 
 ## What it enforces
@@ -24,7 +24,8 @@ versions from it; the roadmap id in parentheses where one applies; internal
 codenames (AA/C/FIN/R/G, wave letters) banned from subjects — they live in
 pack files and progress.md only."*
 
-Two independent checks, **subject line only** (the first line of the commit
+Two independent checks, **subject line only** — a codename **blocks**; a
+voice hit **warns** and the commit goes through (audit U43, 2026-12-13): (the first line of the commit
 message — never the body, where a fuller narrative including a codename is
 fine for traceability):
 
@@ -39,7 +40,8 @@ fine for traceability):
    (`src/wiki/skills/wiki-author/style/voice-rules.json`, read through
    its existing loader `rule_pack.py`) rather than a second word list, so
    this gate and the wiki gate (`scripts/check-slop.py`) can never drift
-   apart. Only **error/warning**-tier rules block — suggestion-tier terms
+   apart. Only **error/warning**-tier rules are reported, and they only
+   **warn** (stderr, exit 0) — suggestion-tier terms
    (the single-word AI-tell adjectives, highest false-positive risk) stay
    allowed in a commit subject, the same tiering `check-slop.py` already
    applies. `metric`-kind rules (em-dash rate, paragraph variance, ...) are
@@ -80,9 +82,11 @@ fine for traceability):
   layout; when the resolved root has no `src/wiki/...` tree (a standalone
   install outside a full crickets/agentm checkout), the vocabulary check
   simply graceful-skips, same as any other missing-dependency case below.
-- **If either check finds something:** the hook prints the offending
-  pattern(s)/word(s) plus a suggested fix to stderr and exits 1, aborting
-  the commit.
+- **If the codename check finds something:** the hook prints the offending
+  pattern(s) (plus any voice hits, for information) and a suggested fix to
+  stderr and exits 1, aborting the commit.
+- **If only the voice check finds something:** the hook prints a WARNING with
+  the words and hints to stderr and exits 0; the commit goes through.
 - **If neither finds anything:** exit 0, byte-identical pass-through.
 
 ## Failure modes (graceful-skip, never a hard block on infra)
