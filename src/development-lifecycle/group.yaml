@@ -853,5 +853,14 @@ standalone: true
 # 2.6.3 = the loop record is kept beside the spec, not in scratch, and /work will not mark a
 # loop step done without it (loop_record.py path --must-exist); the record carries a
 # cross_review outcome, filled when cross-review.sh degrades (task 231).
-version: 2.6.3
+# 2.7.0 = the review stack slims (task 112, audit D1/D6/U13): a build task has one correctness
+# pass that also covers simplicity (no separate simplicity pass; old records keep theirs);
+# a per-plan review mode (plan frontmatter `review:` or project.json `review.mode`, read by
+# review_mode.py) where steps write records with no review passes and /work runs one
+# correctness review over the plan's diff (loop_record.py init --scope plan, path
+# --plan-review); review_report.py compares the two modes over loop records; /plan, /spec
+# recommend Opus 5.5; /build-it's reviewer dispatch no longer pins sonnet; the Common
+# Rationalizations tables, Failure-modes lists that only restated rules and the "Nothing
+# happens here" stubs go, and /work states the safety pre-check once.
+version: 2.7.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]

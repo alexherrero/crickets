@@ -3,7 +3,7 @@ name: release
 description: Pre-merge gate — verify plan done, gates green, CI passing, then run to completion under the recoverability gate (recoverable push/tag/release proceed announced; only unrecoverable actions stop).
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.1.2
+version: 0.2.0
 ---
 
 You are running the **release** phase of the developer-workflows loop. This is a **pre-merge gate**: verify the plan is complete and everything is green, then prepare and ship the release. Invoking `/release` **is** the authorization to push / tag / release — those are recoverable, so they run announce-and-proceed under the recoverability gate below; only a genuinely unrecoverable action stops for confirmation.
@@ -31,21 +31,9 @@ Invoking this phase **authorizes** finishing it. The stop-gate is **recoverabili
 1. **Check preconditions** (constraint 1). Any miss → stop and report what's outstanding.
 2. **Re-run the full gate suite** (constraint 2). Capture results.
 3. **Verify CI** if the repo has it — green across the matrix before proceeding (constraint 6). Honor **wake-on-CI**: push the branch, wait for green, *then* tag/release — never tag ahead of a green CI run.
-4. **Features** — nothing happens here (constraint 3).
-5. **Docs** — nothing happens here (constraint 4).
 6. **Prepare release artifacts** — changelog entry + version bump per the project's convention. If a release skill is installed (e.g. crickets `ship-release`), use it; otherwise run the steps manually. Push / tag / release execute under the recoverability gate (announce + proceed; wake-on-CI before the tag).
 7. **Execute + record.** Run the release through to completion (push → wake-on-CI green → tag-reachability check → tag → `gh release` / `gh pr merge`), pre-announcing each recoverable-destructive step. Before creating the tag, **verify the target commit is reachable from `main`** — run `python3 scripts/check_tag_reachability.py` (or equivalent); a non-zero exit means the commit is a branch-tip, not a main commit, and the tag must not be created (the force-push-on-shared-tag trap). Then produce the summary as a **record** of what the run did — the commands executed and their results — not a stop-and-wait barrier. Stop only for a genuinely unrecoverable action or an unresolved decision (constraint 5 + the recoverability gate).
-8. **Board** — nothing happens here (constraint 7).
 8.5. **Fire agentm's post-release skill refresh** (constraint 11, graceful-skip). After the release lands: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_bridge.py" phase-dispatch post-release --project-root <root>`. Fires agentm's V5-5 orchestration bridge to refresh its skill surfaces against what just shipped — cooldown-gated entirely on agentm's own side. Always exit 0 by contract; nothing to branch on. Fires unconditionally on every release, not just arc-closing ones.
 9. **Arc-closing coalescence checklist** (constraint 9). If this release closes an arc, work the seven-item checklist before Step 7's push — do it here, before execution, so a missing item (an un-reconciled board, a stale narrative page, a still-dark registry entry with a shipped owner) is caught before the tag exists, not after. Record each item's status alongside the release summary. If this release does not close an arc, skip this step entirely.
-
-## Failure modes to avoid
-
-- Releasing with the plan not `done` (by `plan_tracker.py status`, which reads the tracker only).
-- Running a test subset instead of the full suite.
-- Setting `passes: true` speculatively.
-- Stopping to ask before a *recoverable* push / tag / merge (the recoverability gate says announce + proceed) — or, conversely, proceeding on a genuinely *unrecoverable* action without pre-announcing and confirming.
-- Releasing past a red CI.
-- Closing an arc without running the coalescence checklist (constraint 9) — the exact "pack-mode skips coalescence" failure this constraint exists to make impossible to do silently.
 
 After `progress.md` is written and the release is complete, run `/clear` rather than `/compact`. State is on disk; a compaction summary re-bills on every later turn.

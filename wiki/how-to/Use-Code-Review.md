@@ -26,9 +26,9 @@
    |---|---|
    | `small` | none — free checks only |
    | `medium` | correctness |
-   | `large` | correctness, then simplicity |
+   | `large` | correctness at the `high` tier |
 
-   Add `--size large` to get the simplicity pass on a smaller change. A security pass (`security-auditor`) joins when the change touches auth, secrets, shell execution or network input.
+   The correctness pass also holds the change to simplicity: code the spec does not need, where a smaller change would meet it, is a real finding. Add `--size large` to run it on the `high` tier for a smaller change. A security pass (`security-auditor`) joins when the change touches auth, secrets, shell execution or network input.
 
 4. Read the report. The repo's own checks run first, at that revision; whatever could not run is listed under **Not checked**. Each pass runs one round. Every finding is sorted as real, tradeoff, misread or noise, with a cited `path:LINE`. A real finding stays **OPEN**: check mode has no fix loop. The correctness pass also counts a behaviour change with no test that would catch its regression as a real finding.
 

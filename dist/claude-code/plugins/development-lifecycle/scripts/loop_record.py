@@ -4,7 +4,7 @@ what each round found, and when a pass stops.
 
     loop_record.py passes --profile build|create|both --size small|medium|large
                           [--security] [--prose] [--no-voice]
-    loop_record.py init       --record FILE  (same flags as `passes`)
+    loop_record.py init       --record FILE  (same flags as `passes`, plus [--review per-step|per-plan])
     loop_record.py open-round --record FILE --pass NAME
     loop_record.py add        --record FILE --pass NAME --class CLASS --line PATH:LINE --text TEXT
     loop_record.py stop       --record FILE --pass NAME
@@ -17,7 +17,8 @@ what each round found, and when a pass stops.
     loop_record.py report     --record FILE
     loop_record.py add-security --record FILE      (the finished diff turned out to need it)
     loop_record.py cross-review --record FILE --pass NAME --ran cross-model|self-review|none [--reason TEXT]
-    loop_record.py path       --slug SLUG (--plan PLAN.md | --project-root REPO) [--must-exist]
+    loop_record.py path       (--slug SLUG | --plan-review) (--plan PLAN.md | --project-root REPO) [--must-exist]
+    loop_record.py init --scope plan --record FILE --from-dir FOLDER   (plan-level record, per-plan mode)
 
 The loop is: anchor, size, direction, make, free checks, focused passes, done-report.
 This script holds what a script can settle; the command holds the judgment (what a
@@ -27,14 +28,23 @@ Passes by size (`passes` prints them as JSON, in the order to run):
     small    none. Free checks only (tests, linters, asset checks); no reviewer is called.
     medium   direction, ONE pass (the profile's first), done-check.
     large    direction, every pass for the profile, done-check.
+    A build task has one pass, correctness, which also covers simplicity (code the spec does not
+    need that a smaller change would replace is a `real` finding there). Records written before
+    that change carry a `simplicity` pass of their own; they read and report as they always did.
     The security-auditor pass is added after correctness, at medium and large, only when
     `--security` says the task touches auth, secrets, shell execution or network input.
     Passes never run in parallel: the list is an order.
 
 Passes by profile:
-    build    correctness, simplicity
+    build    correctness
     create   likeness, craft, voice. Voice only for prose (`--prose`), on unless `--no-voice`.
     both     build's, then create's; medium takes the first pass of each.
+
+Review mode (`--review`, default `per-step`): `per-plan` makes a step's record carry no review
+passes at all (no direction check, no done-check): the step still writes its record, and the plan is
+reviewed once, over its whole diff, in a plan-level record (`init --scope plan --from-dir FOLDER`,
+kept at `path --plan-review`): correctness at tier `high` (likeness for create work), plus
+security when any step's record asked for it. Same rounds, same stop rule, same `decide`.
 
 Tiers (cross-review.sh's): direction is `high`; correctness is `default` at medium and
 `high` at large; every other review pass is `default`; voice is `wording`. The
@@ -98,6 +108,8 @@ No agentm, no vault, no network. Standard library only.
 from __future__ import annotations
 
 import argparse
+import datetime
+import glob
 import json
 import os
 import re
@@ -121,8 +133,14 @@ DEFAULT_DISPOSITION = {
 
 _LINE_RE = re.compile(r"^\S.*:\d+(?:-\d+)?$")
 
-BUILD_PASSES = ("correctness", "simplicity")
+BUILD_PASSES = ("correctness",)  # simplicity is folded into it; old records may still carry one
 CREATE_PASSES = ("likeness", "craft", "voice")
+REVIEW_MODES = ("per-step", "per-plan")
+PLAN_REVIEW_SLUG = "plan-review"
+
+
+def _now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 class RecordError(ValueError):
@@ -130,13 +148,15 @@ class RecordError(ValueError):
 
 
 def passes_for(profile: str, size: str, security: bool = False, prose: bool = False,
-               voice: bool = True) -> List[Dict[str, Any]]:
-    """The ordered list of reviews to run. `[]` for small."""
+               voice: bool = True, review: str = "per-step") -> List[Dict[str, Any]]:
+    """The ordered list of reviews to run. `[]` for small, and for `per-plan` review."""
+    if review not in REVIEW_MODES:
+        raise RecordError("review must be one of %s, not %r" % (", ".join(REVIEW_MODES), review))
     if profile not in PROFILES:
         raise RecordError("profile must be one of %s, not %r" % (", ".join(PROFILES), profile))
     if size not in SIZES:
         raise RecordError("size must be one of %s, not %r" % (", ".join(SIZES), size))
-    if size == "small":
+    if size == "small" or review == "per-plan":
         return []
 
     build = list(BUILD_PASSES)
@@ -173,19 +193,69 @@ def _entry(name: str, kind: str, tier: Optional[str], reviewer: str) -> Dict[str
 
 
 def new_record(profile: str, size: str, security: bool = False, prose: bool = False,
-               voice: bool = True) -> Dict[str, Any]:
-    entries = passes_for(profile, size, security, prose, voice)
+               voice: bool = True, review: str = "per-step") -> Dict[str, Any]:
+    entries = passes_for(profile, size, security, prose, voice, review)
     for e in entries:
         e["rounds"] = []
-    return {"version": RECORD_VERSION, "profile": profile, "size": size,
-            "security": bool(security), "prose": bool(prose), "voice": bool(voice),
+    now = _now()
+    rec = {"version": RECORD_VERSION, "profile": profile, "size": size,
+           "security": bool(security), "prose": bool(prose), "voice": bool(voice),
+           "review": review, "scope": "step", "created": now, "updated": now,
+           "passes": entries, "requirements": [], "not_checked": [], "pairs": [], "playtest": [],
+           "cross_review": _rolled_up_cross_review(entries)}
+    if review == "per-plan":
+        rec["cross_review"] = {"ran": "none", "reason": PER_PLAN_REASON}
+    return rec
+
+
+def plan_passes_for(profile: str, security: bool = False) -> List[Dict[str, Any]]:
+    """The one review a `per-plan` plan gets, over its whole diff: no direction check, no done-check.
+    Correctness at the high tier (it also covers simplicity), likeness for create work, and the
+    security pass after correctness when any step asked for it."""
+    if profile not in PROFILES:
+        raise RecordError("profile must be one of %s, not %r" % (", ".join(PROFILES), profile))
+    out = []  # type: List[Dict[str, Any]]
+    if profile in ("build", "both"):
+        out.append(_entry("correctness", "pass", "high", "cross-review"))
+        if security:
+            out.append(_entry("security", "pass", None, "agent:security-auditor"))
+    if profile in ("create", "both"):
+        out.append(_entry("likeness", "pass", "default", "cross-review"))
+    return out
+
+
+def new_plan_record(profile: str, security: bool = False) -> Dict[str, Any]:
+    entries = plan_passes_for(profile, security)
+    for e in entries:
+        e["rounds"] = []
+    now = _now()
+    return {"version": RECORD_VERSION, "profile": profile, "size": "large",
+            "security": bool(security), "prose": False, "voice": False,
+            "review": "per-plan", "scope": "plan", "created": now, "updated": now,
             "passes": entries, "requirements": [], "not_checked": [], "pairs": [], "playtest": [],
             "cross_review": _rolled_up_cross_review(entries)}
+
+
+def plan_shape_from_dir(folder: str) -> "tuple[str, bool]":
+    """The plan-level record's profile and security flag, from the step records beside the plan."""
+    profiles, security = set(), False
+    for path in sorted(glob.glob(os.path.join(folder, "loop-*.json"))):
+        if os.path.basename(path) == "loop-%s.json" % PLAN_REVIEW_SLUG:
+            continue
+        rec = load(path)
+        profiles.add(rec["profile"])
+        security = security or bool(rec.get("security"))
+    if not profiles:
+        raise RecordError("no step records (loop-*.json) in %s: nothing to review" % folder)
+    if len(profiles) == 1:
+        return profiles.pop(), security
+    return "both", security
 
 
 # strongest to weakest
 RAN_VALUES = ("cross-model", "self-review", "none")
 NO_REVIEW_REASON = "no review at this size"
+PER_PLAN_REASON = "per-plan review: reviewed once, over the whole plan"
 
 
 def _rolled_up_cross_review(entries: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -277,6 +347,11 @@ def add_security(record: Dict[str, Any]) -> bool:
     """
     if record["size"] == "small":
         raise RecordError("a small task runs no reviews; there is nothing to add a security pass to")
+    if record.get("review") == "per-plan" and record.get("scope", "step") == "step":
+        # No pass to add: the plan-level record picks the flag up (`init --scope plan --from-dir`).
+        already = bool(record.get("security"))
+        record["security"] = True
+        return not already
     names = [p["name"] for p in record["passes"]]
     if "security" in names:
         return False
@@ -427,8 +502,9 @@ def render_report(record: Dict[str, Any]) -> str:
     met = sum(1 for r in reqs if r["status"] == "met")
     escalated = [p["name"] for p in record["passes"] if stop_verdict(record, p["name"]) == "escalate"]
     decided = [p["name"] for p in record["passes"] if stop_verdict(record, p["name"]) == "decided"]
+    scope = " · Scope: plan" if record.get("scope") == "plan" else ""
     lines += ["# Done-report", "",
-              "Profile: %s · Size: %s" % (record["profile"], record["size"]),
+              "Profile: %s · Size: %s%s" % (record["profile"], record["size"], scope),
               "Result: %d of %d requirements met · %d real finding(s) open · escalated: %s · %s"
               "doubt theater: %s"
               % (met, len(reqs), _open_real(record), ", ".join(escalated) or "none",
@@ -442,7 +518,9 @@ def render_report(record: Dict[str, Any]) -> str:
                                                    r["text"], r["evidence"]))
 
     lines += ["", "## Reviews", ""]
-    if not record["passes"]:
+    if not record["passes"] and record.get("review") == "per-plan":
+        lines.append("No per-step review: this plan reviews once, over the whole plan (review: per-plan).")
+    elif not record["passes"]:
         lines.append("No review ran: free checks only (size: %s)." % record["size"])
     for p in record["passes"]:
         if not p["rounds"]:
@@ -473,7 +551,9 @@ def render_report(record: Dict[str, Any]) -> str:
         lines.append("- %s%s" % (cr["ran"], (" — %s" % cr["reason"]) if cr.get("reason") else ""))
     lines += ["", "## Not checked", ""]
     unchecked = list(record["not_checked"])
-    if not record["passes"]:
+    if not record["passes"] and record.get("review") == "per-plan":
+        unchecked.append("Every per-step review: the plan is reviewed once, in loop-%s.json." % PLAN_REVIEW_SLUG)
+    elif not record["passes"]:
         unchecked.append("Every review: this size runs free checks only.")
     unchecked += ["%s: the review never ran" % p["name"] for p in record["passes"]
                   if not p["rounds"] and p["kind"] != "done-check"]
@@ -504,6 +584,9 @@ def load(path: str) -> Dict[str, Any]:
     # Records written before the done-report existed lack these; they read as empty.
     for key in ("requirements", "not_checked", "pairs", "playtest"):
         rec.setdefault(key, [])
+    # Records written before the review switch were reviewed per step.
+    if rec.get("review", "per-step") not in REVIEW_MODES:
+        raise RecordError("the record %s has a review that is not one of %s" % (path, ", ".join(REVIEW_MODES)))
     # Records written before the cross-review field read as not recorded, never as an error.
     cr = rec.get("cross_review")
     if cr is not None and not (isinstance(cr, dict) and cr.get("ran") in RAN_VALUES):
@@ -513,6 +596,7 @@ def load(path: str) -> Dict[str, Any]:
 
 def save(path: str, record: Dict[str, Any]) -> None:
     """Write beside the target and rename over it, so a crash never leaves half a record."""
+    record["updated"] = _now()
     directory = os.path.dirname(os.path.abspath(path))
     os.makedirs(directory, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".loop-record-", suffix=".tmp", dir=directory)
@@ -528,8 +612,10 @@ def save(path: str, record: Dict[str, Any]) -> None:
 
 
 def _shape_flags(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--profile", required=True, choices=PROFILES)
-    p.add_argument("--size", required=True, choices=SIZES)
+    p.add_argument("--profile", choices=PROFILES)
+    p.add_argument("--size", choices=SIZES)
+    p.add_argument("--review", default="per-step", choices=REVIEW_MODES,
+                   help="per-step (default): reviews per step; per-plan: one review over the whole plan")
     p.add_argument("--security", action="store_true",
                    help="the task touches auth, secrets, shell execution or network input")
     p.add_argument("--prose", action="store_true", help="the work is prose (turns the voice pass on)")
@@ -544,6 +630,9 @@ def _build_parser() -> argparse.ArgumentParser:
     ini = sub.add_parser("init", help="create a record for the task")
     _shape_flags(ini)
     ini.add_argument("--record", required=True)
+    ini.add_argument("--scope", default="step", choices=("step", "plan"),
+                     help="plan: the plan-level record of a per-plan review (needs --from-dir)")
+    ini.add_argument("--from-dir", help="the task folder holding the step records (--scope plan)")
     for name, helptext in (("open-round", "open the pass's next round"),
                            ("add", "record a finding in the pass's latest round"),
                            ("stop", "should this pass stop?")):
@@ -594,7 +683,9 @@ def _build_parser() -> argparse.ArgumentParser:
     cx.add_argument("--ran", required=True, choices=RAN_VALUES)
     cx.add_argument("--reason", default="", help="the CROSS-REVIEW-DEGRADED reason; needed unless cross-model")
     pa2 = sub.add_parser("path", help="print where the record goes, beside the spec")
-    pa2.add_argument("--slug", required=True)
+    pa2.add_argument("--slug")
+    pa2.add_argument("--plan-review", action="store_true",
+                     help="the plan-level record (slug %s)" % PLAN_REVIEW_SLUG)
     pa2.add_argument("--plan", help="the task's plan.md")
     pa2.add_argument("--project-root", help="the repo root, when there is no plan")
     pa2.add_argument("--must-exist", action="store_true", help="exit 1 when no record is there")
@@ -618,18 +709,30 @@ def main(argv: Optional[List[str]] = None) -> int:
     except SystemExit as exc:
         return 2 if exc.code else 0
     try:
+        if args.cmd in ("passes", "init") and getattr(args, "scope", "step") == "step" \
+                and not (args.profile and args.size):
+            raise RecordError("--profile and --size are required")
         if args.cmd == "passes":
             print(json.dumps(passes_for(args.profile, args.size, args.security, args.prose,
-                                        not args.no_voice), indent=2))
+                                        not args.no_voice, args.review), indent=2))
             return 0
         if args.cmd == "init":
             if os.path.exists(args.record):
                 raise RecordError("%s already exists; a record is never overwritten" % args.record)
+            if args.scope == "plan":
+                if not args.from_dir:
+                    raise RecordError("--scope plan needs --from-dir, the folder holding the step records")
+                profile, security = plan_shape_from_dir(args.from_dir)
+                save(args.record, new_plan_record(profile, security or args.security))
+                return 0
             save(args.record, new_record(args.profile, args.size, args.security, args.prose,
-                                         not args.no_voice))
+                                         not args.no_voice, args.review))
             return 0
         if args.cmd == "path":
-            target = record_path(args.slug, args.plan, args.project_root)
+            if not (args.slug or args.plan_review):
+                raise RecordError("pass --slug, or --plan-review for the plan-level record")
+            target = record_path(PLAN_REVIEW_SLUG if args.plan_review else args.slug,
+                                 args.plan, args.project_root)
             print(target)
             if args.must_exist and not os.path.isfile(target):
                 print("loop_record: no record at %s" % target, file=sys.stderr)

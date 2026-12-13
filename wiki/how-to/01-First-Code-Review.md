@@ -104,7 +104,7 @@ rm -rf "$SCRATCH"
 
 - **`/build-it --check` reviews a change already made:** a PR number, a commit range (`A..B`) or a diff file. It reports and never fixes.
 - **The review is adversarial:** the reviewer assumes a bug exists and returns a *failing test*, a *`DEFECT: file:line`*, or *`NO ISSUES FOUND`* ([why that matters](Why-Adversarial-Review)). `/build-it` sorts each finding and cites it to a line.
-- **The size picks the passes:** `small` runs none, `medium` runs correctness, `large` adds simplicity. `--size` overrides it.
+- **The size picks the passes:** `small` runs none, `medium` and `large` run correctness (which also covers simplicity), `large` on the higher tier. `--size` overrides it.
 - **A cross-model reviewer** runs when `agy` is present, to escape the same-model echo chamber; without it, a Sonnet reviewer runs the pass and the report says so.
 - **Inside `/work`, the same passes run on every step,** and there the real findings get fixed before the step ends.
 

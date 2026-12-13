@@ -3,7 +3,7 @@ name: create-it
 description: "Make art, sound, a UI look or prose against a reference and prove it matches: spec with a reference folder and likeness list, size, direction check, make, measured asset checks, likeness then craft then voice passes, a done-report with paired images and a playtest checklist. Use for any asset or writing task graded against something that already exists."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.1.2
+version: 0.2.0
 argument-hint: <what to make>  |  --spec <file>  |  --size small|medium|large  |  --prose
 ---
 
@@ -45,7 +45,9 @@ State it in one line with the reason. **small**: one touch-up to one asset. **me
 
 Add `--prose` when the work is prose: it turns the voice pass on (`--no-voice` keeps it off). `loop_record.py passes --profile create --size <size> [--prose]` shows the order; small runs no review.
 
-### 3. Direction check (medium and large)
+**Review mode.** `/work` passes the plan's mode as `--review per-step|per-plan` (`review_mode.py read`); by hand it is `per-step`. In `per-plan` the record has no passes: skip steps 3 and 6 and the done-check, still write the record, run the free checks and keep the pairs, requirements and playtest list; the plan-level review covers the likeness.
+
+### 3. Direction check (medium and large, `per-step` only)
 
 Before making, write in at most 10 lines what you will make and which likeness lines each part answers. Save it as `direction.md` in the scratch folder, then write `review_material.py --files direction.md --contract-file <spec> --anchor <spec> --tier high` to `<scratch>/direction.txt` and run `cross-review.sh --tier high` on it (`< <scratch>/direction.txt`; on Antigravity, run `cross-review.sh` standalone with a literal path and `BypassSandbox: true`). Sort each finding (step 6's classes) and record it under the pass `direction`. A real finding that says the plan would not match the reference (the wrong likeness lines, the wrong medium or size) is a wrong direction: **stop and ask the operator**, even in the middle of `/work`. A real finding that is a detail inside a plan that otherwise stands: correct the plan, dispose the finding, and open the next direction round, with no stop. Do not start making until it is settled. When the operator goes ahead with a real finding still standing, record it with `loop_record.py decide --record <record> --pass direction --decision "<what they decided>" --operator-quote "<their message, quoted>"`; `decide` is refused without their quoted message, and you never close a round yourself: until they answer, the pass stays at `escalate`. If `code-review` is absent, run the check yourself against the likeness list and say so.
 
@@ -83,11 +85,3 @@ If `loop_record.py status` flags doubt theater, say so in the report rather than
 `loop_record.py report --record <record>` prints it: requirements met or not with evidence, every finding with what was done about it, Not checked, **Paired images** and a **Playtest checklist**. Then dispatch the `evaluator` agent (it runs on model sonnet) as the done-check, with the made files under `ARTIFACT:`, the spec under `ANCHOR:` and the record under `RECORD:`. On NEEDS_WORK fix what it names, record a `done-check` round, and ask again; the three-round limit applies.
 
 Show the operator the report and the verdict, and ask them to play it through the checklist. **Feedback that is general** ("it feels floaty", "too clean") is not a finding: offer it as one new bullet for the spec's Likeness list, in the same one-thing-to-check style, and ask. If they agree, add it, keep the list at 10 lines or fewer (ask which line to swap when it is full), and run `spec_doc.py check <spec>` again. Never write "done" over a NOT MET requirement or an OPEN finding.
-
-## Verification
-
-- [ ] The spec has a Reference and 5 to 10 likeness lines, and `spec_doc.py check` passes.
-- [ ] `asset_checks.py` ran on every PNG and WAV, and what it skipped is in Not checked.
-- [ ] Each pass ran sequentially and ended `done` or was handed to the operator.
-- [ ] Every finding has a class and a cited line; every real one has a disposition.
-- [ ] The report shows the paired images, the playtest checklist and what was not checked.

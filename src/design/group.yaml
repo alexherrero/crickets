@@ -207,4 +207,5 @@ capabilities: [design-docs, design, architecture]
 # (CRICKETS_HOOKS=off) and says on a sign-out exit that a sandboxed run looks the same;
 # the prose-pass skill (0.4.0) says to run it with BypassSandbox: true (plan 225, audit
 # U31, U33).
-version: 2.1.1
+# 2.1.2 = /design (1.2.0) recommends Opus 5.5, not Sonnet, for the design phase (task 112, D6).
+version: 2.1.2

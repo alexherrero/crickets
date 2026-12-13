@@ -3,7 +3,7 @@ name: plan
 description: Turn a brief into .harness/PLAN.md with per-step verification criteria. No code written.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.1.0
+version: 0.2.0
 argument-hint: <brief>  |  --name <slug> <brief> (active named)  |  --stage <slug> <brief> (inactive)  |  --activate <slug> (promote staged→active)
 ---
 
@@ -11,7 +11,7 @@ You are running the **plan** phase of the developer-workflows loop. Turn a brief
 
 **Brief from the user:** $ARGUMENTS
 
-> **Recommended model for this phase:** Sonnet 5.5 (`claude-sonnet-5-5`) — lighter model for planning and authoring. Override with `/model` if needed.
+> **Recommended model for this phase:** Opus 5.5 (`claude-opus-5-5`) — planning is where a wrong call costs most, and the plan is what every later session works from. Override with `/model` if needed.
 
 > **Standalone + storage-agnostic.** State is plain `.harness/<file>` unless a hosting memory layer redirects it. A plan exists so a later `/work` session has a shared contract (not a verbal understanding that evaporates with context), scope is fixed before you're deep in code, and verification is pre-negotiated — the single biggest lever on review quality.
 
@@ -32,6 +32,7 @@ Every task is graded against a spec. If the task has none, run `/spec` first: it
 9. **End with a ≤5-bullet summary.** Next command is `/work`.
 10. **Ground the plan in its governing design (Hook 2, design-doc §6).** Before decomposing, resolve the living design that governs this work and read a **bounded** slice of it (frontmatter + `## Locked design calls`, ≈400-line cap — **never the whole arc**); cite it in the plan's `## Locked design calls` + `parent_design_doc:` frontmatter, or assert greenfield. Graceful-skip when agentm is absent. See step 1b.
 11. **Open the plan's tracker once the plan is written** (step 7b). Only agentm's `tracker.py` writes a tracker: `/plan` calls `plan_tracker.py open` and never writes tracker text itself. The tracker is the plan's only status: the plan carries no `**Status:**` line.
+12. **The invocation is the authorization.** Never plan a step that pauses for approval of a recoverable push, tag, release, archive, `progress.md` append or ROADMAP move: recoverable actions proceed announced, and close-out bookkeeping is autonomous by contract. Only unrecoverable actions stop.
 
 ## Process
 
@@ -61,7 +62,7 @@ Every task is graded against a spec: Goal, Done when, Rules (each with its sourc
 
 ### 3. Decompose into steps
 
-Each step is: **small enough** one `/work` session finishes it (≈ one PR); **independently verifiable** (its own pass/fail); **ordered** (dependencies explicit); **concretely scoped**. Rule of thumb: if you can't describe a step's verification in one sentence, split it further.
+Each step is: **small enough** one `/work` session finishes it (≈ one PR); **independently verifiable** (its own pass/fail); **ordered** (dependencies explicit); **concretely scoped**. Rule of thumb: if you can't describe a step's verification in one sentence, or the step touches more than 5 files, split it further. "Manual QA" is a fallback, not a primary check.
 
 ### 4. Write the resolved `PLAN.md`
 
@@ -109,19 +110,9 @@ parent_design_doc: <repo-relative path to the governing design — omit if green
 
 **Anchor, Profile and Size** tell `/work` how to run the step's loop (`/build-it` or `/create-it`). Anchor is the spec's path. Profile is `build` for code, `create` for art, sound, UI look or prose, `both` for a step that makes both. Size is your call: `small` (a few lines, no new behaviour), `medium` (one feature or fix), `large` (a new module, a changed contract, roughly 300 changed lines or 8 files). A step with none of the three is a legacy step: `/work` treats it as `build`, `medium`, anchored to the plan.
 
+**Review mode.** A plan may carry `review: per-plan` in its frontmatter to get one correctness review over its whole diff instead of per-step reviews; with no `review:` line `.harness/project.json` (`review.mode`) decides, else `per-step`. Add the line only when the operator or the brief names the mode.
+
 **No Status line.** The plan carries no `**Status:**` line: its status is its tracker's, which step 7b opens at `queued`. Each step keeps its own `- **Status:** [ ]` checkbox.
-
-### 5. Features
-
-Nothing happens here (constraint 5).
-
-### 6. Docs
-
-Nothing happens here (constraint 6).
-
-### 7. Board
-
-Nothing happens here (constraint 7).
 
 ### 7b. Open the plan's tracker (graceful-skip)
 
@@ -149,13 +140,3 @@ Under `--stage`, lead the line with `staged` (`/plan --stage — staged plan "<t
 Summarize in ≤5 bullets: the goal, step count, biggest risk, next command (`/work` to start step 1, or `/plan --activate <slug>` when this was a `--stage` author).
 
 After `progress.md` is written, run `/clear` rather than `/compact`. State is on disk; a compaction summary re-bills on every later turn.
-
-## Failure modes to avoid
-
-- **Premature coding** — write it as a step; handle it in `/work`.
-- **Steps too large** — if a step touches >5 files or its verification is "it works", split it.
-- **Verification hand-waving** — "manual QA" is a fallback, not a primary check.
-- **Overwriting an in-flight plan** without asking.
-- **Forgetting `progress.md`** — the next session won't know what happened.
-- **Recoverability-gate mismatch** — planning a step that stops for push/tag/release confirmation after the operator's invocation already granted authorization. The invocation *is* the authorization; recoverable actions proceed announced, only unrecoverable ones stop.
-- **Close-out approval gate** — writing a plan step that pauses for explicit approval before archiving a completed plan, appending `progress.md`, or moving a ROADMAP item. Close-out bookkeeping is autonomous by contract.
