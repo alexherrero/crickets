@@ -729,8 +729,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                                          not args.no_voice, args.review))
             return 0
         if args.cmd == "path":
-            if not (args.slug or args.plan_review):
-                raise RecordError("pass --slug, or --plan-review for the plan-level record")
+            if bool(args.slug) == bool(args.plan_review):
+                raise RecordError("pass --slug, or --plan-review for the plan-level record, not both")
             target = record_path(PLAN_REVIEW_SLUG if args.plan_review else args.slug,
                                  args.plan, args.project_root)
             print(target)

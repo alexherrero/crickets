@@ -52,6 +52,9 @@ def _load_module(name: str, path: Path):
     return mod
 
 
+_LR = _load_module("loop_record_for_report", _HERE / "loop_record.py")
+
+
 def find_records(paths: List[str]) -> List[str]:
     found = []  # type: List[str]
     for p in paths:
@@ -105,11 +108,9 @@ def summarize(records: List[Dict[str, Any]]) -> Dict[str, Any]:
                     continue
                 m["reviews_run"] += 1
                 m["rounds"] += len(rounds)
-                if p.get("decision"):
-                    m["decided"] += 1
-                if len(rounds) >= 3 and any(f["class"] == "real" for f in rounds[-1]["findings"]) \
-                        and not p.get("decision"):
-                    m["escalated"] += 1
+                verdict = _LR.stop_verdict(r, p["name"])
+                m["decided"] += verdict == "decided"
+                m["escalated"] += verdict == "escalate"
                 for rd in rounds:
                     for f in rd["findings"]:
                         m["findings"][f["class"]] += 1
@@ -198,7 +199,10 @@ def render(summary: Dict[str, Any], spend_note: str) -> str:
             % (", ".join("%s %d" % (k, v) for k, v in m["cross_review"].items() if v) or "no review passes",
                m["fallbacks"]),
         ]
-        if "spend" in m:
+        if "spend" in m and not m["spend"]["windows"]:
+            lines.append("- sub-agent spend: n/a (%d record(s) have no created/updated window)"
+                         % m["records_without_window"])
+        elif "spend" in m:
             s = m["spend"]
             lines.append("- sub-agent spend in the records' windows (upper bound): reviewers $%.2f, other "
                          "sub-agents $%.2f over %d window(s); %d record(s) have no window"
@@ -224,7 +228,7 @@ def main(argv: Optional[list] = None) -> int:
     except SystemExit as exc:
         return 2 if exc.code else 0
     try:
-        lr = _load_module("loop_record_for_report", _HERE / "loop_record.py")
+        lr = _LR
         records = []
         for path in find_records(args.paths):
             try:

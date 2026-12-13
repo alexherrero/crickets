@@ -1065,8 +1065,9 @@ class ReviewModeCliTests(unittest.TestCase):
         p = self.run_cli("passes", "--profile", "build", "--size", "large", "--review", "per-plan")
         self.assertEqual(json.loads(p.stdout), [])
 
-    def test_path_needs_a_slug_or_plan_review(self):
+    def test_path_needs_a_slug_or_plan_review_and_not_both(self):
         self.assertEqual(self.run_cli("path", "--project-root", ".").returncode, 2)
+        self.assertEqual(self.run_cli("path", "--project-root", ".", "--slug", "x", "--plan-review").returncode, 2)
 
 
 class SourceTests(unittest.TestCase):

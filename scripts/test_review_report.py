@@ -171,6 +171,17 @@ class CliTests(unittest.TestCase):
                                  capture_output=True, text=True)
             self.assertEqual(bad.returncode, 2)
 
+    def test_a_mode_with_no_windows_reports_spend_as_n_a_not_zero(self):
+        rec = reviewed(step_record())
+        for k in ("created", "updated"):
+            del rec[k]
+        s = rr.summarize([rec])
+        rr._TOKENS_DIR = _TOKENS
+        rr.attribute_spend(s, {})
+        text = rr.render(s, "")
+        self.assertIn("sub-agent spend: n/a (1 record(s) have no created/updated window)", text)
+        self.assertNotIn("$0.00", text)
+
     def test_missing_tokens_plugin_is_said_not_fatal(self):
         with tempfile.TemporaryDirectory() as d:
             Path(d, "loop-a.json").write_text(json.dumps(reviewed(step_record())))
