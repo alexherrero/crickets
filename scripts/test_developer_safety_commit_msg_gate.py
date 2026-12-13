@@ -184,11 +184,20 @@ class CommitMsgGateEndToEndTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("codename", result.stderr.lower())
 
-    def test_slop_vocabulary_subject_is_rejected(self):
+    def test_slop_vocabulary_subject_warns_and_passes(self):
+        # Contract change on purpose (audit U43): voice hits warn, never block.
         self.msg_file.write_text("docs: begin this journey toward v2\n", encoding="utf-8")
         result = self._run_hook()
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("WARNING", result.stderr)
         self.assertIn("slop", result.stderr.lower())
+
+    def test_codename_plus_slop_subject_still_blocks(self):
+        self.msg_file.write_text("AA5: begin this journey toward v2\n", encoding="utf-8")
+        result = self._run_hook()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("codename", result.stderr.lower())
+        self.assertNotIn("WARNING", result.stderr)
 
     def test_clean_conventional_subject_passes(self):
         self.msg_file.write_text("fix: correct off-by-one in the loader\n", encoding="utf-8")
@@ -322,7 +331,7 @@ class RulePackResolutionTests(unittest.TestCase):
     crickets checkout the pack comes from the INSTALLED wiki plugin, never from
     a sibling `../crickets`. These tests build real git repos and a scratch
     HOME (a fake crickets checkout, a fake installed wiki plugin, another repo
-    and a worktree) and assert the gate REJECTS a known-slop subject where it
+    and a worktree) and assert the gate WARNS on a known-slop subject (the voice rules no longer block) where it
     should resolve the pack. With nothing installed it must skip and exit 0.
     """
 
@@ -390,9 +399,10 @@ class RulePackResolutionTests(unittest.TestCase):
                 {"scope": "user", "installPath": str(install), "version": "9.9.9"}]}}),
             encoding="utf-8")
 
-    def test_rejects_from_inside_crickets_itself(self):
+    def test_warns_from_inside_crickets_itself(self):
         result = self._run_from(self.crickets)
-        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("WARNING", result.stderr)
 
     def test_another_repo_uses_the_installed_wiki_plugin(self):
         """The agentm case: the pack comes from the installed plugin."""
@@ -400,9 +410,10 @@ class RulePackResolutionTests(unittest.TestCase):
         self._git_init(other)
         self._install_wiki()
         result = self._run_from(other)
-        self.assertEqual(result.returncode, 1,
-                         "another repo must resolve the installed wiki plugin; instead:\n"
-                         + result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("WARNING",  result.stderr,
+                      "another repo must resolve the installed wiki plugin; instead:\n"
+                      + result.stderr)
 
     def test_a_sibling_crickets_checkout_is_not_used(self):
         """agentm task 211: `../crickets` beside another repo is never read."""
@@ -411,8 +422,9 @@ class RulePackResolutionTests(unittest.TestCase):
         result = self._run_from(other)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("skipping the slop-vocabulary check", result.stderr)
+        self.assertNotIn("WARNING", result.stderr)
 
-    def test_rejects_from_a_worktree_of_crickets(self):
+    def test_warns_from_a_worktree_of_crickets(self):
         """A crickets worktree: the pack is reached through the main checkout."""
         (self.crickets / "f.txt").write_text("x\n", encoding="utf-8")
         env = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
@@ -426,9 +438,10 @@ class RulePackResolutionTests(unittest.TestCase):
         self.assertFalse((wt / "src" / "wiki").exists(),
                          "precondition: the pack is untracked, so the worktree lacks it")
         result = self._run_from(wt)
-        self.assertEqual(result.returncode, 1,
-                         "a crickets worktree must resolve its main checkout; instead:\n"
-                         + result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("WARNING", result.stderr,
+                      "a crickets worktree must resolve its main checkout; instead:\n"
+                      + result.stderr)
 
     def test_a_worktree_of_another_repo_uses_the_installed_plugin(self):
         other = self.root / "agentm"
@@ -444,7 +457,8 @@ class RulePackResolutionTests(unittest.TestCase):
                         str(wt), "-b", "probe"], check=True, capture_output=True, env=env)
         self._install_wiki()
         result = self._run_from(wt)
-        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("WARNING", result.stderr)
 
     def test_skips_cleanly_when_no_crickets_anywhere(self):
         """The genuine standalone case keeps the graceful-skip: exit 0."""
@@ -453,6 +467,7 @@ class RulePackResolutionTests(unittest.TestCase):
         result = self._run_from(lonely)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("skipping the slop-vocabulary check", result.stderr)
+        self.assertNotIn("WARNING", result.stderr)
 
     def test_env_override_wins(self):
         """$CRICKETS_REPO_ROOT resolves even with no crickets nearby."""
@@ -463,7 +478,8 @@ class RulePackResolutionTests(unittest.TestCase):
             cwd=str(lonely), capture_output=True, text=True,
             env={**self._env(), "CRICKETS_REPO_ROOT": str(self.crickets)},
         )
-        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("WARNING", result.stderr)
 
 
 

@@ -1,7 +1,7 @@
 # commit-msg-gate — commit-msg hook (Windows / pwsh twin).
 # Mirrors commit-msg-gate.sh: rejects a commit whose subject line matches an
-# internal codename pattern or this repo's own slop-pack vocabulary at
-# warning-tier or above. Thin dispatch shim only -- all matching logic lives
+# internal codename pattern; slop-pack vocabulary at warning-tier or above only
+# warns and the commit goes through. Thin dispatch shim only -- all matching logic lives
 # in the co-located commit_msg_gate.py.
 #
 # No automated installer wires this in yet -- an operator installs it once,

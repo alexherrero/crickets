@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`dependabot-fixer` makes one attempt on a confident cold start** (`maintenance` 0.4.0; audit U42, task 111). A failure with no similar prior incident used to abort every time. Now, when the top `/diagnose` hypothesis is high-confidence (the log names an API the bumped package changed, backed by the upstream CHANGELOG or a known-migrations recipe), the skill gets exactly one fix attempt, and low confidence still aborts. It never merges.
+- **`commit-msg-gate` blocks codenames only; voice hits warn** (`developer-safety` 0.10.0; audit U43, task 111). Codename hits in a commit subject still reject the commit. A subject that only trips the slop-pack vocabulary prints a warning on stderr and the commit goes through. The gate's tests that asserted voice rejection were updated on purpose, since the contract changed; new tests cover the warn path and the codename-plus-voice block.
+
 ## [v9.3.0] — 2026-12-12 — Minor: the status line records your quota, and Antigravity reaches parity
 
 The status-line meter now records the weekly and 5-hour quota Claude Code reports, which agentm uses to keep its nightly dreaming run to a share of your week. Every crickets hook skips when `CRICKETS_HOOKS=off`, and every unattended `agy -p` call sets it. Cross-review caps were re-measured, Antigravity's read-only agents keep their promise in prose, and `prose-pass` says to run unsandboxed on Antigravity. Pairs with [agentm v10.17.0](https://github.com/alexherrero/agentm/releases/tag/v10.17.0).

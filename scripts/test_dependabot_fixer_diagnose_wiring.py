@@ -64,19 +64,24 @@ def _load(name, path):
 diagnose_mod = _load("cross_wiring_diagnose", _DIAGNOSE_SRC / "diagnose.py")
 
 
-def _confidence_gate_decision(result: dict) -> str:
-    """The locked proxy mapping (PLAN-wave-d-cross-wiring, Locked design calls):
+def _confidence_gate_decision(result: dict, high_confidence: bool = False) -> tuple[str, int | None]:
+    """The proxy mapping in SKILL.md (task 111 amends the cold-start case).
 
-    abort  <- outcome == "written" with no similar-incident hypothesis (cold
-              start / Layer-2 miss -- nothing to go on)
-    proceed <- outcome == "layer1_hit", or a Layer-2 candidate carries a real
-               prior fix (a "Similar to existing incident..." hypothesis)
+    Returns (decision, iteration cap). A cap of None means the normal budget.
+
+    proceed (normal budget) <- outcome == "layer1_hit", or a Layer-2 candidate
+               carries a real prior fix (a "Similar to existing incident..."
+               hypothesis)
+    proceed (one attempt)   <- cold start (written, no similar incident) when
+               the agent judges the top hypothesis high-confidence
+    abort                   <- cold start with low confidence
     """
     if result["outcome"] == "layer1_hit":
-        return "proceed"
+        return ("proceed", None)
     hypotheses = result.get("hypotheses", [])
-    has_prior_fix = any(h.startswith("Similar to existing incident") for h in hypotheses)
-    return "proceed" if has_prior_fix else "abort"
+    if any(h.startswith("Similar to existing incident") for h in hypotheses):
+        return ("proceed", None)
+    return ("proceed", 1) if high_confidence else ("abort", None)
 
 
 class DependabotFixerDiagnoseWiringTests(unittest.TestCase):
@@ -102,7 +107,7 @@ class DependabotFixerDiagnoseWiringTests(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def test_cold_start_aborts_recurrence_proceeds_with_prior_fix(self):
+    def test_cold_start_aborts_unless_high_confidence_recurrence_proceeds_with_prior_fix(self):
         traceback_text = (
             "Traceback (most recent call last):\n"
             '  File "/Users/alexherrero/proj/ci.py", line 42, in build\n'
@@ -117,7 +122,8 @@ class DependabotFixerDiagnoseWiringTests(unittest.TestCase):
             tool="ci",
         )
         self.assertEqual(first["outcome"], "written")
-        self.assertEqual(_confidence_gate_decision(first), "abort")
+        self.assertEqual(_confidence_gate_decision(first), ("abort", None))
+        self.assertEqual(_confidence_gate_decision(first, high_confidence=True), ("proceed", 1))
 
         second = diagnose_mod.diagnose(
             vault=self.vault,
@@ -127,7 +133,7 @@ class DependabotFixerDiagnoseWiringTests(unittest.TestCase):
         )
         self.assertEqual(second["outcome"], "layer1_hit")
         self.assertEqual(second["path"], first["path"])
-        self.assertEqual(_confidence_gate_decision(second), "proceed")
+        self.assertEqual(_confidence_gate_decision(second), ("proceed", None))
 
     def test_skill_md_documents_diagnose_call_not_inline_reasoning(self):
         text = _SKILL_MD.read_text(encoding="utf-8")
@@ -135,6 +141,14 @@ class DependabotFixerDiagnoseWiringTests(unittest.TestCase):
         self.assertNotIn("failure category, confidence (high/medium/low)", text)
         self.assertIn("layer1_hit", text)
         self.assertIn("written", text)
+
+    def test_skill_md_documents_the_cold_start_contract(self):
+        text = _SKILL_MD.read_text(encoding="utf-8")
+        self.assertIn("**exactly one** fix attempt", text)
+        self.assertIn("**High confidence**", text)
+        self.assertIn("**Low confidence**", text)
+        self.assertIn("Never merge the PR", text)
+        self.assertNotIn("**abort**, do not attempt. This is the new low-confidence case.", text)
 
 
 if __name__ == "__main__":

@@ -2,9 +2,10 @@
 # commit-msg-gate — commit-msg hook.
 #
 # Rejects a commit whose SUBJECT LINE (never the body) matches an internal
-# codename pattern (AA/C/FIN/R/G families, "Wave A".."Wave E", PLAN-<slug>) or
-# reuses this repo's own slop-pack vocabulary at warning-tier or above
-# (Consolidation ruling 4 — "Commit messages, go-forward"). Conventional-
+# codename pattern (AA/C/FIN/R/G families, "Wave A".."Wave E", PLAN-<slug>);
+# a subject that reuses this repo's own slop-pack vocabulary at warning-tier or
+# above only prints a warning and the commit goes through
+# (Consolidation ruling 4 — "Commit messages, go-forward"; audit U43). Conventional-
 # commit prefixes (feat:/fix:/...) and a roadmap id in parentheses (e.g.
 # "(V6-15)") are unaffected.
 #
