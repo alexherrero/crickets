@@ -1,9 +1,9 @@
 ---
 name: build-it
-description: "Build a piece of code against its anchor and prove it is done: anchor, size, direction check, make, the repo's own checks, correctness then simplicity review passes, a done-report. `--check <PR, range or diff>` runs the passes and report on a change someone already made. Use for any code task, or let /work call it."
+description: "Build a piece of code against its anchor and prove it is done: anchor, size, direction check, make, the repo's own checks, one correctness review pass that also covers simplicity, a done-report. `--check <PR, range or diff>` runs the passes and report on a change someone already made. Use for any code task, or let /work call it."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.1.2
+version: 0.2.0
 argument-hint: <task, or a plan step>  |  --spec <file>  |  --size small|medium|large  |  --check <PR number | A..B | diff file>
 ---
 
@@ -41,11 +41,13 @@ The anchor is what the work is graded against. In order: `--spec <file>`; the sp
 
 Decide it and state it in one line, with the reason. **small**: a few lines in one place, no new behaviour (a typo, a rename, a config value). **medium**: one feature or fix across a few files. **large**: a new module, a changed contract, data or migration work, or roughly 300 changed lines or 8 files. `--size` overrides you. Then:
 
-`loop_record.py init --record <record> --profile build --size <size> [--security]`
+`loop_record.py init --record <record> --profile build --size <size> [--security] [--review <mode>]`
 
-Add `--security` when the task touches auth, secrets, shell execution or network input. `loop_record.py passes --profile build --size <size>` shows the order it will run: small runs no review at all.
+Add `--security` when the task touches auth, secrets, shell execution or network input. `loop_record.py passes --profile build --size <size>` shows the order it will run: small runs no review at all; medium and large run the direction check, one correctness pass and the done-check.
 
-### 3. Direction check (medium and large)
+**Review mode.** `/work` reads the plan's mode (`review_mode.py read`) and passes it as `--review per-step|per-plan`; run by hand, it is `per-step`. In `per-plan` the record has no passes: skip steps 3 and 6 and the done-check in step 7, still write the record, run the free checks (step 5) and the requirements, and say in the report that the plan's own review covers this step. Add `--security` as usual: the plan-level review reads it from the records.
+
+### 3. Direction check (medium and large, `per-step` only)
 
 Before writing code, write the approach in at most 10 lines: the files you will change and what each change does. Write what you will do, not why you think it is right. Save it as `approach.md` in the scratch folder, then write the material with `review_material.py --files approach.md --contract-file <spec> --anchor <spec> --tier high` into `<scratch>/direction.txt` and run `cross-review.sh --tier high` on it (`< <scratch>/direction.txt`). On Antigravity, invoke `cross-review.sh` standalone (resolved literal path, no pipes or chains) with `BypassSandbox: true` because the terminal sandbox blocks Keychain and network access. Record how it ran under the pass `direction`, as in step 6 (`loop_record.py cross-review --record <record> --pass direction --ran cross-model`, or `self-review` with the degraded reason).
 
@@ -74,21 +76,21 @@ A small task stops here: skip to step 7.
 
 ### 6. Focused passes
 
-Run each pass in the order `loop_record.py passes` printed after `direction`: `correctness`, then `simplicity`, and `security` when it is in the record. **One at a time, never in parallel.**
+Run each pass in the order `loop_record.py passes` printed after `direction`: `correctness`, and `security` when it is in the record. **One at a time, never in parallel.** Correctness is one pass with one reviewer; it also covers simplicity.
 
 For one pass, a round is:
 
 1. `loop_record.py open-round --record <record> --pass <name>`.
-2. Build the material into `<scratch>/<name>.txt`: `review_material.py --worktree --contract-file <spec> --anchor <spec> --tier <tier>` (use `--range <base>..HEAD` once the work is committed). The tier is the one `passes` gave: `high` for correctness on a large task, `default` otherwise. The material is the change, what it was for and the rules it is held to; never your reasoning, and never your guess at the bug.
+2. Build the material into `<scratch>/<name>.txt`: `review_material.py --worktree --contract-file <contract> --anchor <spec> --tier <tier>` (use `--range <base>..HEAD` once the work is committed). The tier is the one `passes` gave: `high` for correctness on a large task, `default` otherwise. The material is the change, what it was for and the rules it is held to; never your reasoning, and never your guess at the bug. For correctness, `<contract>` is the spec plus one more rule, so the one reviewer covers simplicity too: "Code, options, branches or files that the spec's Done-when lines (or the plan step's What) do not need, where a smaller change would meet them, are a defect: cite the line."
 3. Run `cross-review.sh --tier <tier>` on `<scratch>/<name>.txt` (`< <scratch>/<name>.txt`). On Antigravity, run this standalone (resolved literal path, no pipes or chains) with `BypassSandbox: true` because the sandbox blocks Keychain and network auth. The answer is a failing test, a `DEFECT file:line`, or `NO ISSUES FOUND`. Then say how the review ran: `loop_record.py cross-review --record <record> --pass <name> --ran cross-model` when the script's second model answered, or `--ran self-review --reason "<the CROSS-REVIEW-DEGRADED reason>"` when it printed `CROSS-REVIEW-DEGRADED:` (or the `adversarial-reviewer-cross` agent relayed it), or `--ran none --reason "..."` when no review ran at all.
-4. Sort every finding and record it with its cited line: `loop_record.py add --record <record> --pass <name> --class <class> --line <path:LINE> --text "<finding>"`. **real** is a defect you can show with a case that fails; **tradeoff** is a real cost the spec accepts (its Rules or Not doing say so); **misread** is a reviewer that misunderstood the code or the rule (check the line before saying so); **noise** is true and not worth acting on. A finding you cannot tie to a line is not recorded as real.
+4. Sort every finding and record it with its cited line: `loop_record.py add --record <record> --pass <name> --class <class> --line <path:LINE> --text "<finding>"`. **real** is a defect you can show with a case that fails, or code the spec does not need that a smaller change would replace; **tradeoff** is a real cost the spec accepts (its Rules or Not doing say so); **misread** is a reviewer that misunderstood the code or the rule (check the line before saying so); **noise** is true and not worth acting on. A finding you cannot tie to a line is not recorded as real.
    In the correctness pass, a behaviour change with no test that would catch its regression is a real finding, whether or not the reviewer named it.
 5. Fix every real finding, re-run the free checks, and note what you did: `loop_record.py dispose ...`.
 6. `loop_record.py stop --record <record> --pass <name>`: **done** moves to the next pass; **continue** opens another round; **escalate** (exit 3, a real finding still standing in round 3) stops everything and hands the operator the open findings to decide. When they decide (accept the round-3 fix, say, or go on without one), record it with `loop_record.py decide --record <record> --pass <name> --decision "<what they decided>" --operator-quote "<their message, quoted>"`; `decide` is refused without their quoted message, and you never close a round yourself: until they answer, the pass stays at `escalate`; the pass then reads `decided` and the done-check accepts it.
 
 If `cross-review.sh` prints a `CROSS-REVIEW-NEEDS-LOGIN:` line (exit 3), `agy` or the `claude` CLI is signed out (if on Antigravity and not already run unsandboxed, rerun `cross-review.sh` with `BypassSandbox: true` first). **Stop and ask the operator to sign in**, even in the middle of `/work`: quote the line, which names the CLI and the command to run in a terminal, and wait. Do not fall back to another reviewer, because a fallback hides a sign-in only the operator can do. When they say it is done, run the same round again.
 
-If `cross-review.sh` prints a `CROSS-REVIEW-DEGRADED:` line, or the `code-review` scripts are absent, say so in one line, record it with `loop_record.py cross-review ... --ran self-review --reason "<the line's reason>"` (the same call for the direction check), then run that pass with a fresh read-only reviewer on model sonnet, given the same material: the `adversarial-reviewer` agent when installed, otherwise a plain read-only agent told to find defects and to answer with a failing test, a `DEFECT file:line` or `NO ISSUES FOUND`. Use model opus only for a large task's direction check. The same rounds apply.
+If `cross-review.sh` prints a `CROSS-REVIEW-DEGRADED:` line, or the `code-review` scripts are absent, say so in one line, record it with `loop_record.py cross-review ... --ran self-review --reason "<the line's reason>"` (the same call for the direction check), then run that pass with a fresh read-only reviewer, given the same material: the `adversarial-reviewer` agent when installed, otherwise a plain read-only agent told to find defects and to answer with a failing test, a `DEFECT file:line` or `NO ISSUES FOUND`. The same rounds apply.
 
 The `security` pass is a dispatch of the `security-auditor` agent (model sonnet) over the diff and the spec's Rules; record its findings the same way. If that agent is not installed, record `not-checked` for it.
 
@@ -109,11 +111,3 @@ Reviews a change someone already made. It never edits the code and never fixes: 
 3. **Free checks.** Run what can be run at that revision; what cannot goes in `not-checked`.
 4. **Passes**, one round each, material from `review_material.py --pr <N>`, `--range <A..B>` or `--files <diff file>`. Sort and record every finding. No fix loop: a real finding stays OPEN in the report.
 5. **Report** (step 7's `report`; the done-check is optional here).
-
-## Verification
-
-- [ ] `spec_doc.py check` passes on the anchor, or the report says there was no spec.
-- [ ] Free checks passed before the first reviewer ran.
-- [ ] Each pass ran one round at least, sequentially, and ended `done` or was handed to the operator.
-- [ ] Every finding has a class and a cited line; every real one has a disposition.
-- [ ] The report lists what was not checked, and the done-check verdict is shown with it.

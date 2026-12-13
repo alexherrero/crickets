@@ -145,10 +145,14 @@ class ModesAndRulesTests(unittest.TestCase):
     def test_the_reviewer_never_sees_reasoning_or_a_suspected_bug(self):
         self.assertIn("never your reasoning, and never your guess at the bug", self.text)
 
-    def test_a_degraded_review_is_announced_and_falls_back_to_a_named_model(self):
+    def test_a_degraded_review_is_announced_and_the_fallback_reviewer_pins_no_model(self):
+        # Contract changed on purpose (audit D6, task 112): the fallback reviewer follows the
+        # command's own recommended-model line instead of a fixed sonnet.
         self.assertIn("CROSS-REVIEW-DEGRADED:", self.text)
         self.assertIn("say so in one line", self.text)
-        self.assertIn("model sonnet", self.text)
+        fallback = [p for p in self.text.split("\n\n") if "with a fresh read-only reviewer" in p]
+        self.assertEqual(len(fallback), 1)
+        self.assertNotRegex(fallback[0], r"model (sonnet|opus|haiku)")
 
     def test_an_escalation_hands_the_operator_the_open_findings(self):
         self.assertIn("**escalate** (exit 3", self.text)

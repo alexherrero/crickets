@@ -62,10 +62,11 @@ ROLE_TO_WORK_TYPE: dict[str, str] = {
     # Phase-command names (PLAN-efficiency-dispatch task 1) — the same
     # classifier that resolves an ad-hoc dispatch role also resolves a
     # phase command's routing nudge, one function, not a parallel table.
-    "plan": "author-transcription-shaped",
+    # plan, design and spec are planning phases: they route to Opus (audit D6, task 112).
+    "plan": "author-roadmap-shaped",
     "review": "author-transcription-shaped",
-    "design": "author-transcription-shaped",
-    "spec": "author-transcription-shaped",
+    "design": "author-roadmap-shaped",
+    "spec": "author-roadmap-shaped",
     "interview-me": "author-transcription-shaped",
     "work": "worker-build",
     "bugfix": "worker-build",

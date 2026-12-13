@@ -107,17 +107,29 @@ def _tokens(usage: dict) -> int:
         "cache_read_input_tokens", "output_tokens"))
 
 
+def _agent_type(path: Path) -> str:
+    """A sub-agent's type from the `.meta.json` beside its transcript, or ''."""
+    try:
+        data = json.loads((path.parent / (path.stem + ".meta.json")).read_text(encoding="utf-8"))
+        value = data.get("agentType") or ""
+        return value if isinstance(value, str) else ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
 def collect(root: Path, *, tz: timezone = timezone.utc) -> "tuple[dict, dict]":
     """Fold every transcript under `root` into one record per message.
 
     Returns `(messages, stats)`. `messages` maps a message key to
-    `{"kind", "parent", "model", "day", "usage"}`; `stats` counts files,
+    `{"kind", "parent", "model", "day", "ts", "agent", "usage"}` (`ts` the message's own
+    timestamp, `agent` a sub-agent's type or ''); `stats` counts files,
     lines, ids seen in more than one file, and ids seen as both kinds.
     """
     messages: dict = {}
     stats = {"files": 0, "lines": 0, "cross_file_duplicates": 0, "kind_collisions": 0}
     for path in iter_transcripts(root):
         kind, parent = classify_transcript(path, root)
+        agent = _agent_type(path) if kind == "subagent" else ""
         stats["files"] += 1
         # Within a file the last line per id wins (final streamed usage).
         in_file: dict = {}
@@ -131,6 +143,7 @@ def collect(root: Path, *, tz: timezone = timezone.utc) -> "tuple[dict, dict]":
                 "kind": kind, "parent": parent,
                 "model": msg.get("model") or "unknown",
                 "day": day_of(rec.get("timestamp", ""), tz),
+                "ts": rec.get("timestamp", "") or "", "agent": agent,
                 "usage": msg["usage"],
             }
             prior = messages.get(key)

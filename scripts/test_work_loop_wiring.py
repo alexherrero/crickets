@@ -121,7 +121,7 @@ class WorkPointerTests(unittest.TestCase):
         self.assertIn("the loop's free checks are step 5's gates (run them once)", self.text)
 
     def test_the_done_report_goes_into_progress(self):
-        update = self.text.split("### 7. Update state", 1)[1].split("### 8.", 1)[0]
+        update = self.text.split("### 7. Update state", 1)[1].split("### 7b.", 1)[0]
         self.assertIn("`loop_record.py report`", update)
         self.assertIn("progress", update)
 

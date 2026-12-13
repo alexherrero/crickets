@@ -196,6 +196,8 @@ standalone: true
 # (~/.local/state/crickets/rate-limits.jsonl, or $CRICKETS_RATE_LIMITS_LOG), so
 # agentm can budget its nightly dreaming run by share of the weekly quota
 # (agentm task 227). Quiet when the payload has no rate limits.
-version: 0.12.0
+# 0.12.1 = period_spend.collect also returns each message's own timestamp and a sub-agent's type,
+# so development-lifecycle's review_report.py can attribute reviewer sub-agent spend (task 112).
+version: 0.12.1
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]

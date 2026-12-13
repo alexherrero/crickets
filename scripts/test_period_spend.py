@@ -96,6 +96,14 @@ class PeriodSpendTests(unittest.TestCase):
         self.assertAlmostEqual(s["subagent"], 10.0)
         self.assertAlmostEqual(s["subagent_share"], 0.5)
 
+    def test_a_message_carries_its_timestamp_and_a_subagent_its_type(self):
+        self.write("-proj/s1.jsonl", line("m1", "2026-12-01T10:00:00Z"))
+        a = self.write("-proj/s1/subagents/agent-a.jsonl", line("a1", "2026-12-01T10:05:00Z"))
+        (a.parent / "agent-a.meta.json").write_text(json.dumps({"agentType": "security-auditor"}))
+        messages, _ = ps.collect(self.root)
+        self.assertEqual((messages["m1"]["ts"], messages["m1"]["agent"]), ("2026-12-01T10:00:00Z", ""))
+        self.assertEqual((messages["a1"]["ts"], messages["a1"]["agent"]), ("2026-12-01T10:05:00Z", "security-auditor"))
+
     def test_classify_gives_the_parent_session(self):
         p = self.root / "-proj" / "s1" / "subagents" / "workflows" / "wf_x" / "agent-b.jsonl"
         self.assertEqual(ps.classify_transcript(p, self.root), ("subagent", "s1"))

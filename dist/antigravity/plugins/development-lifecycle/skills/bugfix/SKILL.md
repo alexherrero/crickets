@@ -18,9 +18,9 @@ Invoking this phase **authorizes** finishing it. The stop-gate is **recoverabili
 ## Non-negotiables
 
 - **Regression test is mandatory.** No test, no fix. If you can't write a failing test, you don't understand the bug yet — go back to Analyze.
-- **Root cause before fix.** Ask "why" at least three times — the first suspicious line is usually the symptom, not the cause.
+- **Root cause before fix.** Ask "why" at least three times — the first suspicious line is usually the symptom, not the cause. A design flaw dressed as a bug comes back: escalate it to `/plan`.
 - **`/build-it --check` on every bugfix.** Bugs are evidence of code you already got wrong once — fresh skeptical eyes matter more, not less.
-- **Minimal scope.** Fix the bug, not adjacent issues. "While I'm in here" turns a one-line fix into a regression.
+- **Minimal scope.** Fix the bug, not adjacent issues (they go on the backlog). "While I'm in here" turns a one-line fix into a regression. A loosened assertion is not a fix.
 - **`gh issue *` runs under the recoverability gate.** `gh issue create` / `comment` / `close` are recoverable (editable, reopenable) → **announce + proceed**, no preview-and-ask wait; the issue is still the bug's posterity record. Graceful-skip the whole issue track if `gh` is unavailable, the origin isn't GitHub, or the user opts out (then the resolved plan alone is the record; note the skip in `## Report`).
 - **Do not create tags.** Tag creation is reserved for `/release` — the sole tag writer that tags `main` HEAD after CI-green. Creating a tag during `/bugfix` would point to a branch tip, not a main commit, violating the tag-reachability guarantee and the concurrent-release serialization model.
 
@@ -32,7 +32,7 @@ Invoking this phase **authorizes** finishing it. The stop-gate is **recoverabili
 
 **Before writing, check the plan isn't in flight:** `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/plan_tracker.py" status --plan <plan> --tracker <tracker>`. `queued`, `active` or `parked` means work is in flight in that plan, so ask the operator before adding a bug report to it.
 
-Then capture the bug **verbatim** in the resolved plan under `## Report` — original text, source, reporter, date, reproduction steps, expected vs. actual, environment. Do not paraphrase; specifics matter for reproducing. If the report is unclear ("login is broken"), **interview** before moving on.
+Then capture the bug **verbatim** (copy it, never paraphrase) in the resolved plan under `## Report` — original text, source, reporter, date, reproduction steps, expected vs. actual, environment. Do not paraphrase; specifics matter for reproducing. If the report is unclear ("login is broken"), **interview** before moving on.
 
 Then **open the tracking issue** (graceful-skip): announce a one-sentence title + body (verbatim quote + source/date + reproduction steps), then run `gh issue create --label bug` (recoverable → announce + proceed). Record `**Tracking:** #N` near the top of the plan; reference `#N` in the fix commit.
 
@@ -82,20 +82,3 @@ Bug fixed: "<one-line summary>"
 - Original reproduction (from Report) no longer reproduces
 Next: `/release` if this was the only thing in flight, else `/work` or `/plan` for what's next.
 ```
-
-## Failure modes to avoid
-
-- **Paraphrasing the report** — specifics get lost; copy verbatim.
-- **Jumping to the fix without Analysis** — three "whys" minimum.
-- **Fixing the symptom, leaving the cause** — a design flaw dressed as a bug comes back; escalate to `/plan`.
-- **No regression test** — non-negotiable; if you can't write one, you don't understand the bug yet.
-- **Expanding scope** — adjacent issues go on the backlog.
-- **Skipping `/build-it --check`** — the area already produced one bug; it deserves more scrutiny, not less.
-
-## Common Rationalizations
-
-| Excuse | Why it's wrong |
-|---|---|
-| "I'll add the regression test later" | Later never comes; the regression test is the proof the bug is fixed, not an optional add-on. |
-| "The test was too strict, I loosened the assertion" | A looser assertion is not a fix — it is a hidden failure. Fix the implementation. |
-| "I understand the root cause, I'll skip root-cause analysis" | Write it down; unstated assumptions become the next bug. |

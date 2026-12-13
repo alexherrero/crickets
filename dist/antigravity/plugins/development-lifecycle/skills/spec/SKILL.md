@@ -9,7 +9,7 @@ You are running **spec**: write the one file a task is graded against. Everythin
 
 **Brief from the user:** <what the user typed after /spec>
 
-> **Recommended model for this phase:** Sonnet 5.5 (`claude-sonnet-5-5`) — authoring. Override with `/model` if needed.
+> **Recommended model for this phase:** Opus 5.5 (`claude-opus-5-5`) — the spec is the anchor every later review is graded against, and `/plan` runs it in the planning session. Override with `/model` if needed.
 
 The shape, placement and checks are `spec_doc.py`'s, not yours: `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/spec_doc.py"` (`place`, `check`, `render`). Your part is the judgment: what the goal is, which rules apply, what to ask.
 
@@ -53,10 +53,3 @@ When this task decides something the living design does not yet say, propose one
 Show the spec and ask once: **Approve / Revise**. That approval is the anchor approval: `/work`, `/build-it` and `/create-it` do not ask again unless Done when changes. Then hand back to the caller (`/plan` links the spec in the step; `/build-it` and `/create-it` carry on).
 
 `--check <file>` runs step 4's check on an existing spec and reports the lines; it writes nothing.
-
-## Verification
-
-- [ ] The spec exists at the path `place` printed, and `check` exits 0.
-- [ ] Every rule has a source; every Done-when line names something to look at.
-- [ ] No more than 5 questions were asked, in one message.
-- [ ] The operator approved it once.

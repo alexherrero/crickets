@@ -169,10 +169,3 @@ On exit 0, append to the seeded `progress.md` (with no seeded plan there is no l
 ```
 
 Then return a ≤5-bullet summary (what was seeded — the plan with its path, or why none was; stack; gates configured; `init.sh` boots clean; next `/plan <first brief>`), plus one standing, non-blocking doctrine reminder — not a hook, not a gate, just a line in the output: *"A worktree you're done with should be closed out (kept intentionally, or removed) rather than left dangling — the periodic shepherd reclaims what's provably safe to reclaim on its own schedule, but it isn't a substitute for you closing out work you know is finished."*
-
-## Failure modes to avoid
-
-- Filling `init.sh` with guesses — a broken boot breaks every later phase silently.
-- Overwriting an existing `AGENTS.md` / `CLAUDE.md` — merge, don't replace.
-- Skipping the boot verification — the first `/work` is the worst place to discover `init.sh` doesn't work.
-- Starting to plan — `/setup` is pure scaffolding.

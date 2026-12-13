@@ -1,12 +1,10 @@
 **Usage:** `/work ['optional — "--name <plan-name>" to target a named plan or task', 'and/or "step N" (or "task N") to pick a specific step']`
 
-You are running the **work** phase of the developer-workflows loop. Work through `.harness/PLAN.md`'s steps **autonomously** — one step at a time, in sequence, assuming the full list — and keep the plan's tracker current as you go. Before each step, run a safety pre-check; **stop and ask the operator only when a step fails it or an important clarification is needed.** Otherwise run to the end of the plan, gates green before each `[x]`.
+You are running the **work** phase of the developer-workflows loop. Work through `.harness/PLAN.md`'s steps **autonomously** — one step at a time, in sequence, assuming the full list — and keep the plan's tracker current as you go. Each step passes the safety pre-check (step 2) first; **stop and ask the operator only when it fails or an important clarification is needed.** Otherwise run to the end of the plan, gates green before each `[x]`.
 
 **Argument (if any):** <what the user typed after /work>
 
 > **Recommended model for this phase:** `opusplan` — Opus 5.5 plans, Sonnet 5.5 executes the long autonomous stretch. Override with `/model` if needed.
-
-> The session works the **whole step list autonomously** — the unit is the plan, not a single step. What keeps that safe is the **per-step safety pre-check**: before each step, decide whether it can be done safely and autonomously, and stop to ask if it can't (or if a clarification is needed). Single-threaded execution is the load-bearing constraint — never fan out parallel implementers; the autonomy boundary is the safety check, not the step count.
 
 ## Recoverability gate
 
@@ -14,9 +12,9 @@ Invoking this phase **authorizes** finishing it. The stop-gate is **recoverabili
 
 ## Non-negotiable constraints
 
-1. **Assume the full step list; safety-gate each step.** Work the plan's steps autonomously, in sequence — no per-step approval. Before each step, run a safety pre-check; **stop and ask only when a step fails it (genuinely-unrecoverable / ambiguous / scope-drifting / unverifiable — per the recoverability gate above) or needs a clarification** — otherwise continue to the end of the plan. Single-threaded always; never fan out parallel implementers.
-2. **Gates must be green before the step is marked `[x]`.** No "I'll fix this next session" on failed gates.
-3. **Never edit or delete a failing test to make it pass.** If a test is wrong, surface it and stop.
+1. **Assume the full step list; the unit is the plan.** Work the steps autonomously, in sequence, with no per-step approval; step 2's pre-check is the only gate. Single-threaded always: never fan out parallel implementers. The autonomy boundary is the safety check, not the step count.
+2. **Gates must be green before the step is marked `[x]`,** per step, never batched to the end of the plan. No "I'll fix this next session" on failed gates. (A `per-plan` review adds one review at the end; it replaces the per-step reviews, not the gates.)
+3. **Never edit or delete a failing test to make it pass.** If a test is wrong (reproduce its intent first), surface it and stop.
 4. **Feed full error output back** on gate failures — do not summarize. The exact error is the signal.
 5. **Three failures on one step: stop and report.** When the same gate fails three times in a row on the same step, stop the session and report what failed and what was tried (step 6). Never make a 4th attempt on an unresolved gate.
 6. **Do not silently expand step scope.** If it turns out bigger than planned, stop and ask.
@@ -49,6 +47,8 @@ Then read the **resolved `PLAN.md`** (find the first unchecked `[ ]` step, or ho
    - Anything else passes.
 
 The check is read-only. A plan that is not done or dropped passes silently.
+
+**Review mode.** `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/review_mode.py" read --plan <plan> [--project-root <root>]` prints `per-step` (the default: a direction check and a correctness review per medium or large step) or `per-plan` (the plan's frontmatter `review:`, else `.harness/project.json` `review.mode`: each step writes its record and runs its free checks, and one correctness review covers the whole plan at step 7b). Read it once and use it for every step. It is the one switch the A/B between the two modes turns on.
 
 ### 1.5. Bind this session to the plan's worktree (spawn on the first run, re-enter on resume)
 
@@ -96,15 +96,7 @@ It opens a tracker the plan doesn't have yet (a plan written before trackers, or
 
 ### 2. Safety pre-check (before each step)
 
-The session assumes the **full step list** — it does not ask permission per step. Before starting each step, run a go/no-go safety pre-check: **proceed autonomously if the step is safe; stop and ask only when it isn't, or when an important clarification is needed.** Triggers to stop — the step performs a genuinely **unrecoverable** action (per the recoverability gate above: recoverable actions proceed announced; only force-push rewriting published shared history, sole-ref delete of unmerged work, published-tag overwrite, or an immutable deploy/migration stops); needs a decision that isn't locked (an **unresolved decision** — stop, ask, and log it as a design/plan gap); turns out bigger or different than the plan said (scope drift); has a verification that can't be made executable or an unmet prerequisite; or surfaces a failing test that invalidates its premise. Before you stop, record it: `plan_tracker.py step` with `--state` naming the trigger and `--next` naming what the run is waiting on (exit 3 is announced and ignored). Then state the trigger plainly and wait — even mid-plan. For a `medium` or `large` step the pre-check includes the **direction check** (step 4's loop, below): a real finding there that says the approach is wrong is a stop trigger like the rest; a real finding that is only a detail inside an approach that stands is corrected and rechecked without a stop (`/build-it` step 3 tells the two apart). Otherwise proceed to step 3.
-
-### Common Rationalizations
-
-| Excuse | Why it's wrong |
-|---|---|
-| "This step is small enough to skip the pre-check" | The pre-check exists precisely for steps you're confident about — confidence is when blind spots hide. |
-| "I'll run verification after the whole plan is done" | Verification gates are per-step; batch verification misses regressions introduced mid-plan. |
-| "The test is wrong, not the code" | First reproduce the test's intent independently; delete only if the intent is wrong, never because it makes the code fail. |
+The session assumes the **full step list** — it does not ask permission per step. Before starting each step, run a go/no-go safety pre-check: **proceed autonomously if the step is safe; stop and ask only when it isn't, or when an important clarification is needed.** Triggers to stop — the step performs a genuinely **unrecoverable** action (per the recoverability gate above: recoverable actions proceed announced; only force-push rewriting published shared history, sole-ref delete of unmerged work, published-tag overwrite, or an immutable deploy/migration stops); needs a decision that isn't locked (an **unresolved decision** — stop, ask, and log it as a design/plan gap); turns out bigger or different than the plan said (scope drift); has a verification that can't be made executable or an unmet prerequisite; or surfaces a failing test that invalidates its premise. Before you stop, record it: `plan_tracker.py step` with `--state` naming the trigger and `--next` naming what the run is waiting on (exit 3 is announced and ignored). Then state the trigger plainly and wait — even mid-plan. No step is small enough to skip it; confidence is when blind spots hide. In `per-step` review a `medium` or `large` step's pre-check includes the **direction check** (step 4's loop, below): a real finding there that says the approach is wrong is a stop trigger like the rest; a real finding that is only a detail inside an approach that stands is corrected and rechecked without a stop (`/build-it` step 3 tells the two apart). Otherwise proceed to step 3.
 
 ### 2.5. Per-task isolation check (worktree-per-task mode only)
 
@@ -134,7 +126,7 @@ If the step touches unfamiliar code, dispatch the `explorer` sub-agent on model 
 
 ### 4. Implement
 
-- **Run the step's loop.** Read the step's `**Anchor:**`, `**Profile:**` and `**Size:**`. `build` follows `/build-it --spec <Anchor> --size <Size>`; `create` follows `/create-it` the same way; `both` runs each for its own files. Do not copy them here: their steps are the loop. The direction check comes first, before any code (a `small` step has none). Making is this step's work, the loop's free checks are step 5's gates (run them once), and its review passes run once those are green. A step with none of the three tags is a legacy step: `build`, `medium`, anchored to the plan.
+- **Run the step's loop.** Read the step's `**Anchor:**`, `**Profile:**` and `**Size:**`. `build` follows `/build-it --spec <Anchor> --size <Size>`; `create` follows `/create-it` the same way; `both` runs each for its own files. Do not copy them here: their steps are the loop. The direction check comes first, before any code (a `small` step has none). Making is this step's work, the loop's free checks are step 5's gates (run them once), and its review passes run once those are green. A step with none of the three tags is a legacy step: `build`, `medium`, anchored to the plan. Hand the loop the review mode (`--review <mode>`): in `per-plan` it runs no direction check and no review passes, only the free checks, and still writes its record.
 - Write code that satisfies the step's **What**. Write the tests that satisfy its **Verification** in the **same session** — tests-after is an anti-pattern; verification lands with the implementation.
 - Follow project conventions (formatters, naming, layout). If the step implies a deviation, flag it and ask.
 - **Leave `wiki/` alone** unless the step's **What** names the page (constraint 7).
@@ -171,9 +163,13 @@ Append to the **resolved `progress.md`** (the resolver's second field — the ta
 
 When the step ran a loop at `medium` or `large`, paste its done-report (`loop_record.py report`) under that line, so the next session sees what was checked and what was not.
 
-### 8. Docs
+### 7b. The plan's one review (`per-plan` only)
 
-Nothing happens here (constraint 8).
+Skip in `per-step`. When every step but the last is `[x]` and the last step's gates are green, review the whole plan once **before** marking the last step `[x]` or closing the tracker:
+
+1. `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/loop_record.py" init --scope plan --record <record> --from-dir <the plan's folder>`, where `<record>` is what `loop_record.py path --plan-review --plan <plan>` prints (add `--project-root <repo>` for a repo with no vault). It reads the step records for the profile and for `--security`, and lists the pass or passes to run: correctness at the high tier (it also covers simplicity), likeness for create work, security when any step asked.
+2. Run them as `/build-it` step 6 runs a pass (rounds, `cross-review`, `add`, `dispose`, `stop`, `decide` only with the operator's quoted words, `CROSS-REVIEW-NEEDS-LOGIN` stops and asks), on material built the way `/build-it` step 6 builds it, from the plan's whole diff (the range from the branch's base to HEAD), the plan or its spec as the anchor and `/build-it`'s simplicity rule in the contract, at the high tier. A real finding is fixed in a new commit, then another round.
+3. The last step is `[x]` only when `loop_record.py path --plan-review --plan <plan> --must-exist` passes and every pass reads `done` or `decided`. Paste the plan record's report under the last step's progress line.
 
 ### 9. Commit
 
@@ -186,10 +182,6 @@ If `code-review`'s evidence-tracker is installed (`python3 "${CLAUDE_PLUGIN_ROOT
 ### 9.6. Fire post-work reflection (graceful-skip)
 
 `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/agentm_bridge.py" phase-dispatch post-work --project-root <root>`. Fires agentm's V5-5 orchestration bridge to reflect the just-finished session — dedup-guarded and cooldown-gated entirely on agentm's own side (a `.harness/session-id-*.start`/`.reflected` marker keeps this from double-reflecting against the Stop hook), so it's safe to call after every step's commit, not just once at plan-end. Always exit 0 (agentm's `phase_dispatch()` is non-blocking by contract) — nothing to branch on. On a host with no Stop hook (Antigravity), this is the only session-completion reflect; on Claude Code it's a safety-net that no-ops once the Stop hook has already reflected.
-
-### 10. Board
-
-Nothing happens here (constraint 10).
 
 ### 11. Loop or stop
 
@@ -226,13 +218,3 @@ python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycl
 Idempotent and local (`.harness/` is gitignored) → recoverable, announce + proceed; a non-zero exit here is informational, never a hard stop. Then `ExitWorktree` `keep` (never `remove` — the branch has an open PR against it; the shepherd in task 5 or the PR's own merge is what eventually cleans it up).
 
 Announce what's about to happen before running. A non-zero exit from the helper is a hard stop — surface the full error output.
-
-## Failure modes to avoid
-
-- **Pushing past a failed safety pre-check.** Being in an approved run isn't a license — if a step performs a genuinely *unrecoverable* action, is ambiguous, is scope-drifting, or needs a clarification, stop and ask, even mid-plan. (A recoverable-but-destructive action is not a stop trigger — announce it and proceed.)
-- **Editing tests to make them pass.** Banned — if a test is wrong, say so and stop.
-- **Skipping failed gates** ("I'll fix it next session"). Green before `[x]`.
-- **Silently expanding scope.** Surface it; don't quietly do more than the plan says.
-- **Summarizing errors** instead of passing them through on failure.
-- **Committing without running gates.** Gates first, commit second.
-- **Forgetting `PLAN.md` + `progress.md`.** The next session is blind without them.

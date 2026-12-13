@@ -36,13 +36,11 @@ class TestNoPhaseDispatchesTheDocumenter(unittest.TestCase):
         self.assertIn("`/wiki-init`", _read("setup.md"))
 
     def test_numbered_items_keep_their_numbers(self):
-        # release.md points at "constraint 4" and work.md at "constraint 8":
-        # the removed items stay as one-line stubs so those references hold.
+        # The constraints keep their numbers; the one-line "Nothing happens here" stub steps that
+        # repeated them were cut on purpose (audit U13, task 112).
         self.assertIn("\n4. **Docs are not part of the release gate.**", _read("release.md"))
-        self.assertIn("(constraint 4)", _read("release.md"))
         self.assertIn("\n8. **Docs are an opt-in pass, later:**", _read("work.md"))
-        self.assertIn("### 8. Docs\n\nNothing happens here (constraint 8).", _read("work.md"))
-        self.assertIn("### 6. Docs\n\nNothing happens here (constraint 6).", _read("plan.md"))
+        self.assertIn("\n6. **Docs are not part of planning.**", _read("plan.md"))
 
     def test_work_edits_wiki_only_when_the_step_names_the_page(self):
         self.assertIn("Edit `wiki/` only when the step's **What** names the page.", _read("work.md"))
@@ -60,7 +58,6 @@ class TestNoPhasePostsToTheBoard(unittest.TestCase):
     def test_release_keeps_arc_coalescence_and_names_the_board_cycle(self):
         text = _read("release.md")
         self.assertIn("7. **The board is not part of the release gate.**", text)
-        self.assertIn("8. **Board** — nothing happens here (constraint 7).", text)
         self.assertIn("coalescence", text)
         self.assertIn("`report-board-drift`", text)
 
