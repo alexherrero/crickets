@@ -61,7 +61,7 @@ Delivered — `src/research/scripts/idea_search.py`, covered by `scripts/test_re
 
 ### The adapt-don't-import boundary
 
-`research` borders the skill-discovery seam (agentm's `adapt_skills.py` + `adapt-evaluator`, which surface candidates to the operator's skill watchlist). Research writes nothing to that watchlist, and it creates no reverse coupling: it cannot consume the watchlist to auto-adopt. The direction stays **discovery → watchlist → operator-gate**, and the operator gate is the sole sink.
+`research` never adopts what it finds. A finding reaches you as a note or a proposal, and you decide whether anything is adapted; nothing it reads is copied into crickets. agentm's skill-discovery step, which once staged skill candidates for a watchlist beside this boundary, retired on 2026-12-12 (see the amendment log), and agentm's weekly field brief now covers what is new in skills.
 
 ### First slice
 
@@ -76,7 +76,7 @@ research leans on **`how-we-engineer`** — it feeds the plan → design → arc
 - **enhances `development-lifecycle`'s `plan`** (soft) — research informs the brief before planning; `researcher` sits at the front of the loop. It works standalone, so it enhances rather than requires the loop (matching the composition map).
 - **leans on the recall engine** for `idea-search` ([agentm Memory System](https://github.com/alexherrero/agentm/wiki/agentm-memory-system)).
 - **composes with an operator-personal deep-research agent by forward-reference** when present — by name and contract.
-- **borders the adapt-don't-import seam** (one-way: discovery → watchlist → operator-gate).
+- **keeps adapt-don't-import:** findings go to you; research adopts nothing by itself.
 - Points up at the [crickets HLD](crickets-hld.md); the requires/enhances mechanics are in [crickets-composition](crickets-composition.md); the Researcher persona is in [agentm Personas](https://github.com/alexherrero/agentm/wiki/agentm-personas).
 
 ## Risks & open questions
@@ -89,10 +89,12 @@ research leans on **`how-we-engineer`** — it feeds the plan → design → arc
 
 - **The agents:** `researcher` + `explorer` (read-only; `researcher` forward-references an operator-personal deep-research agent when present)
 - **The recall engine `idea-search` leans on:** agentm `harness/skills/memory/scripts/recall.py` ([agentm Memory System](https://github.com/alexherrero/agentm/wiki/agentm-memory-system))
-- **The adapt-don't-import seam it borders:** agentm `harness/skills/memory/scripts/adapt_skills.py` · `harness/agents/adapt-evaluator.md` (discovery → watchlist → operator-gate)
+- **The skill-discovery step it used to border:** retired from agentm on 2026-12-12 ([agentm #840](https://github.com/alexherrero/agentm/issues/840)); the field brief in [agentm Experience](https://github.com/alexherrero/agentm/wiki/agentm-experience-and-dreaming) covers new skills
 - **Siblings:** [crickets HLD](crickets-hld.md) · [composition](crickets-composition.md) · [agentm Personas](https://github.com/alexherrero/agentm/wiki/agentm-personas) (Researcher) · [agentm Experience](https://github.com/alexherrero/agentm/wiki/agentm-experience-and-dreaming) (its weekly field brief replaced forward learning)
 
 ## Amendment log
+
+**2026-12-13 — the skill-discovery seam is gone (agentm #840).** agentm retired skill discovery on 2026-12-12: the scan, the adapt step (`adapt_skills.py`), the `adapt-evaluator` agent and the skill watchlist they fed. This page described research as bordering that seam, and linked both files. The boundary section, the dependency line and the reference now say what still holds: research adopts nothing by itself, and findings go to you. *Why not delete the section:* the rule that research never adopts what it finds stands without the seam; only its neighbour left. *Re-audit trigger:* agentm brings back a pipeline that stages skill candidates.
 
 **2026-10-03 — scheduled forward-learning retires with agentm's forward learning (research 0.3.0).** The operator scrapped forward learning on 2026-10-02 (agentm task 185), and agentm [#841](https://github.com/alexherrero/agentm/pull/841) deleted `forward_learning.py`, its review CLI `watchlist_review.py` and the job template, and archived `resources/watchlist/` under `projects/agentm/completed/forward-learning-2026-10/`. A weekly field brief replaces it. `learn-forward` had no engine left: `agentm_bridge.load_forward_learning_module()` found agentm's scripts dir by `recall.py` and then raised `FileNotFoundError` on the missing file, which turned `check-all`'s unit-test gate red on any machine with a current agentm checkout. `codebase-improvement` would have recreated the archived folder, and its findings had no reader once `watchlist_review.py` went. Both primitives, their tests and the bridge's forward-learning loaders are gone, and so is the wiki plugin's `vault_layout.watchlist_dir()` (wiki 0.13.1). The bridge's sibling-swap tests now run against a stand-in `recall.py`, so the swap stays covered in CI. Research is on-demand only. The body sheds the scheduled half, the diagram drops it, and the forward-experience dependency is gone. *Why not keep learn-forward and return `None` when the file is missing:* the feature's engine is scrapped, not absent, and agentm says the field brief replaces it, so a primitive that silently does nothing would still be documented as delivered. *Re-audit trigger:* agentm reviving a scheduled-learning engine that crickets is meant to drive, or a research primitive needing to write to the vault again.
 
