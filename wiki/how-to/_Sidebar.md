@@ -20,5 +20,4 @@
 - [Sync a project board](Sync-A-Project-Board)
 ### 📖 [Reference](Reference)
 ### 🏛️ [Architecture](Architecture)
-### 🧩 [Designs](Designs)
 ### 💡 [Explanation](Explanation)

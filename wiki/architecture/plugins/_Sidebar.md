@@ -12,7 +12,7 @@
   - [Privacy](PII)
   - [Design](Design-Docs)
   - [GitHub Projects](GitHub-Projects)
-  - [Diagnostics](crickets-diagnostics) · [Research](crickets-research)
+  - Diagnostics · Research
   - [Obsidian Vault](Obsidian-Vault-Backend)
   - Conventions ([Testing](Testing-Conventions) · [Releasing](Releasing-Conventions))
   - Tokens ([Token Audit](Token-Audit) · [Status Line Meter](Status-Line-Meter))
@@ -20,5 +20,4 @@
 - [Build & distribution](Build-And-Distribution)
 - [Host adapters](Host-Adapters)
 - [Harness interface ↔ AgentM](Harness-Interface)
-### 🧩 [Designs](Designs)
 ### 💡 [Explanation](Explanation)

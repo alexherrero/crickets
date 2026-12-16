@@ -146,7 +146,13 @@ jobs:
         # deterministic; no need to run per OS). Added 2026-05-29 to close
         # the pre-existing check-wiki gap that let 23 structural errors
         # accumulate in the crickets wiki unnoticed before this gate landed.
-        run: python3 src/wiki/scripts/check-wiki.py --strict
+        run: python3 src/wiki/scripts/check-wiki.py --strict --unpublished designs,internals
+      - name: Insider words on user-facing pages (check-insider-words, report-only)
+        # Ported from agentm (its task 213). Lists arc names, plan and task
+        # numbers, amendment logs and internal names on the README and the
+        # published wiki pages. Report-only: it exits 0 whatever it finds
+        # until task 108 step 8 adds --strict.
+        run: python3 scripts/check-insider-words.py
       - name: Anti-slop voice gate (check-slop, --strict)
         # PLAN-r3-voice-mechanism task 2; flipped to blocking (CONS-3,
         # 2026-07-10, consolidation-review/CONSOLIDATION-VERDICT.md ruling 2) —

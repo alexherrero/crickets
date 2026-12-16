@@ -26,5 +26,4 @@
 - [Add a plugin](Add-A-Plugin)
 - [Troubleshooting](Troubleshooting)
 ### 🏛️ [Architecture](Architecture)
-### 🧩 [Designs](Designs)
 ### 💡 [Explanation](Explanation)
