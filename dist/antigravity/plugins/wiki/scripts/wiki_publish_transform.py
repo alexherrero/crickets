@@ -61,6 +61,10 @@ import shutil
 import sys
 from pathlib import Path
 
+# GitHub Wiki's per-folder special files: each folder may have its own, and
+# a link to one never means a page inside an unpublished folder.
+WIKI_SPECIAL_STEMS = {"_Sidebar", "_Footer", "_Header"}
+
 # Non-greedy, first-occurrence-only leading frontmatter block.
 FRONTMATTER_RE = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 
@@ -154,13 +158,18 @@ def rewrite_asset_links(text: str, owner: str, repo: str, page_path: Path,
 def collect_unpublished(wiki_root: Path, dirs: tuple[str, ...]) -> dict[str, str]:
     """Map each page stem under an unpublished folder to its wiki-relative
     path (`designs/crickets-build-system.md`). GitHub Wiki routes page links
-    by stem, and check-wiki keeps stems unique, so the stem is the link's key."""
+    by stem, and check-wiki keeps stems unique, so the stem is the link's key.
+    GitHub's per-folder special files (_Sidebar, _Footer, _Header) are left
+    out: every folder has its own, so a published page's `_Sidebar.md` link
+    means a published one and must not be pointed at a hidden folder's."""
     pages: dict[str, str] = {}
     for top in dirs:
         folder = wiki_root / top
         if not folder.is_dir():
             continue
         for md in sorted(folder.rglob("*.md")):
+            if md.stem in WIKI_SPECIAL_STEMS:
+                continue
             pages[md.stem] = md.relative_to(wiki_root).as_posix()
     return pages
 

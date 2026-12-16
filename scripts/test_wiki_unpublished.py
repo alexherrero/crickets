@@ -183,6 +183,15 @@ class PublishTransformUnpublishedFolders(unittest.TestCase):
         self._run("--unpublished", "designs,internals")
         self.assertEqual({p: p.read_text() for p in self.root.rglob("*.md")}, before)
 
+    def test_a_link_to_a_sidebar_is_not_pointed_at_a_hidden_folder(self):
+        # Every folder has its own _Sidebar.md; the hidden folders' copies
+        # must not capture a published page's link to the published one.
+        (self.root / "Home.md").write_text(
+            "# Home\n\nEdit [the sidebar](_Sidebar.md) when adding a page.\n")
+        (self.root / "internals" / "_Sidebar.md").write_text("[Internals](Internals)\n")
+        self._run("--unpublished", "designs,internals")
+        self.assertIn("[the sidebar](_Sidebar.md)", (self.root / "Home.md").read_text())
+
     def test_without_the_list_everything_is_published(self):
         # The plugin default, for repos whose designs are a published section.
         self._run()
