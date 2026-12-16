@@ -33,10 +33,6 @@
 - [Build & distribution](Build-And-Distribution)
 - [Host adapters](Host-Adapters)
 - [Harness interface ↔ AgentM](Harness-Interface)
-### 🧩 [Designs](Designs)
-**Architecture (AgentM)** — [in the agentm wiki ↗](https://github.com/alexherrero/agentm/wiki/memoryvault)
-
-**Crickets**
 ### 💡 [Explanation](Explanation)
 - [Purpose and scope](Purpose-And-Scope)
 - [Why adversarial review](Why-Adversarial-Review)

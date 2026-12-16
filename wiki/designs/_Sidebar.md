@@ -3,6 +3,7 @@
 ### 🔧 [How-to](How-To)
 ### 📖 [Reference](Reference)
 ### 🏛️ [Architecture](Architecture)
+### 🔒 [Internals](Internals)
 ### 🧩 [Designs](Designs)
 **Architecture (AgentM)** — [in the agentm wiki ↗](https://github.com/alexherrero/agentm/wiki/memoryvault)
 

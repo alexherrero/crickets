@@ -149,7 +149,9 @@ class TestClaudeEmitter(unittest.TestCase):
         # 1.0.2 = agentm is found through agentm_home.py (crickets task 107).
         # 1.0.3 = agentm_home.py looks for no clone (agentm task 211).
         # 1.1.0 = the documenter stops for an agy sign-in (PROSE-PASS-NEEDS-LOGIN).
-        self.assertEqual(self._plugin_json("wiki")["version"], "1.1.1")
+        # 1.2.0 = opt-in unpublished wiki folders (--unpublished) in check-wiki
+        # and the publish transform (crickets task 108 step 1).
+        self.assertEqual(self._plugin_json("wiki")["version"], "1.2.0")
         # 0.3.0 = check-no-pii.sh + templates/hooks/pre-push moved into src/pii/
         # so they actually ship inside the plugin payload (R2.4 task 7).
         # 0.3.1 = check-no-pii.sh scan collapsed to one grep per file (fixes a

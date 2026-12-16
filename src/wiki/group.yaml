@@ -246,7 +246,14 @@ standalone: true
 # 1.1.1 = stale text: the documenter's per-phase contracts collapse into one, scripts
 # resolve through ${CLAUDE_PLUGIN_ROOT} or agentm_home.py, and the retired repos.json
 # path and broken wiki links are gone (task 224).
-version: 1.1.1
+# 1.2.0 = a repo can keep wiki folders off its published wiki. check-wiki.py
+# accepts an internals/ folder and, with --unpublished designs,internals,
+# refuses a user-facing sidebar that links into those folders (rule j);
+# wiki_publish_transform.py, given the same list, drops them from the publish
+# tree and points published links into them at the repo source. Both default
+# to no list, so a wiki-init repo publishes as before (crickets task 108 step 1,
+# ported from agentm task 213).
+version: 1.2.0
 capabilities: [wiki-maintenance, wiki]
 renamed_from: [wiki-maintenance]
 enhances:

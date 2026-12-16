@@ -18,7 +18,11 @@
 # not commands, rules with a trigger, list-style agent tools, well-formed
 # hooks.json — the checkable half of `agy plugin validate`) ·
 # version bump · release version bump (a plugin whose dist/ changed since the
-# last vX.Y.Z tag has a higher version than it had there) · check-wiki --strict · check-slop --strict (CONS-3, flipped
+# last vX.Y.Z tag has a higher version than it had there) · check-wiki --strict
+# --unpublished designs,internals (a user-facing sidebar links nothing in the
+# two folders the publish step leaves out) · check-insider-words (report-only:
+# internal vocabulary on the README and user-facing wiki pages, its count shown
+# in the table) · check-slop --strict (CONS-3, flipped
 # from report-only 2026-07-10 — blocks on warning-tier+; suggestion-tier
 # never fails, by the gate's own design) · check-syntax · hook-parity ·
 # check-no-pii · opinion-snapshot-parity + opinion-self-provider-drift +
@@ -57,6 +61,23 @@ run() {
   fi
 }
 
+# gate_count "<name>" <command...>  — a gate whose count belongs in the
+# table. It passes or fails like `run`, and on a pass it shows the command's
+# last line beside the result, so today's number is read at a glance instead
+# of hiding in a log nobody opens. Same helper as agentm's check-all.sh.
+gate_count() {
+  local name="$1"; shift
+  printf '── %s …\n' "$name"
+  if "$@" >"$log" 2>&1; then
+    names+=("$name"); results+=("PASS  $(tail -1 "$log")")
+  else
+    names+=("$name"); results+=("FAIL"); fail=1
+    echo "── $name FAILED ──────────────────────────────"
+    cat "$log"
+    echo "──────────────────────────────────────────────"
+  fi
+}
+
 run "lint_src"       python3 scripts/lint_src.py
 run "capability naming" python3 scripts/check-capability-naming.py
 run "no-dangling-name" python3 scripts/check-no-dangling-name.py
@@ -85,7 +106,14 @@ run "dist-references" python3 scripts/check-dist-references.py
 run "agy plugin shape" python3 scripts/check-agy-plugin-shape.py
 run "version bump"   python3 scripts/check-version-bump.py
 run "release version bump" python3 scripts/check-release-version-bump.py
-run "check-wiki"     python3 src/wiki/scripts/check-wiki.py --strict
+# --unpublished: designs/ and internals/ stay in the repo but are never
+# published (wiki-sync.yml passes the same list to the publish step), so no
+# user-facing sidebar may link into them.
+run "check-wiki"     python3 src/wiki/scripts/check-wiki.py --strict --unpublished designs,internals
+# Report-only until the maintainer pages move to Internals (task 108 step 8
+# adds --strict). Reads the README and every wiki page outside designs/ and
+# internals/; the term list is scripts/insider-words.json.
+gate_count "check-insider-words" python3 scripts/check-insider-words.py --summary
 run "check-slop"     python3 scripts/check-slop.py --strict wiki
 run "voice-floor-parity" python3 scripts/check-voice-floor-parity.py --report
 run "opinion-snapshot-parity" python3 scripts/check-opinion-snapshot-parity.py --report

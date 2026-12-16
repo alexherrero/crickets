@@ -34,11 +34,15 @@ GATE_FILE_RE = re.compile(r"[\w./*-]+\.(?:py|sh|ps1)\b")
 
 
 def battery_gate_lines():
-    """The `run "<name>" <cmd...>` lines from check-all.sh."""
+    """The `run "<name>" <cmd...>` lines from check-all.sh.
+
+    A `gate_count` line is a gate that also shows its count in the table, so
+    it is held to the same rule.
+    """
     lines = []
     for line in CHECK_ALL.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
-        if stripped.startswith('run "'):
+        if stripped.startswith(('run "', 'gate_count "')):
             lines.append(stripped)
     return lines
 
@@ -73,6 +77,9 @@ class TestBatteryMatchesLinuxWorkflow(unittest.TestCase):
         battery = CHECK_ALL.read_text(encoding="utf-8")
         for script, flag in (
             ("check-wiki.py", "--strict"),
+            # crickets keeps designs/ and internals/ off its published wiki;
+            # both places check that no user-facing sidebar links into them.
+            ("check-wiki.py", "--unpublished designs,internals"),
             ("check-no-pii.sh", "--all"),
             # CONS-3 (2026-07-10): check-slop flipped from --report to
             # --strict — this lock stops a silent revert to report-only.

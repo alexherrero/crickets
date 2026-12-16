@@ -14,5 +14,4 @@
 - [Build & distribution](Build-And-Distribution)
 - [Host adapters](Host-Adapters)
 - [Harness interface ↔ AgentM](Harness-Interface)
-### 🧩 [Designs](Designs)
 ### 💡 [Explanation](Explanation)
