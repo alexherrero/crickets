@@ -42,7 +42,7 @@ claude plugin install privacy@crickets
 crickets-update --check   # each host's commit and versions; changes nothing
 ```
 
-It prints one line per host, such as `claude-code: 13 plugins, commit 13e836d5e8e5`. It exits 1 and names each difference when a host is on another commit, a version differs from the release, a plugin is on one host only, or a Claude Code plugin sits outside its cache. `claude plugin list` and `agy plugin list` show the same plugins.
+It prints one line per host, such as `claude-code: 13 plugins, commit 13e836d5e8e5`. It exits 1 and names each difference when a host is on another commit, a version differs from the release, a plugin is on one host only, or a Claude Code plugin sits outside its cache. A Claude Code plugin whose version did not change in a release keeps the commit it was installed from, so it can show an older commit while its files match the release; the check counts it as current and says how many it found. `claude plugin list` and `agy plugin list` show the same plugins.
 
 Some plugins have limited compatibility on Antigravity; see [Compatibility](Compatibility).
 

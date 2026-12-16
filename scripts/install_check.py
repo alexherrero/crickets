@@ -22,7 +22,12 @@ host keeps:
 
 A difference is: a host on another commit than SHA, a plugin whose version
 differs from the one in DIST, a plugin installed on one host but not the other,
-or a Claude Code install path outside its plugin cache. Standard library only.
+or a Claude Code install path outside its plugin cache. A Claude Code plugin
+recorded at an older commit counts as current when its installed files match
+DIST: `claude plugin update` keeps the copy it has, and that copy's recorded
+commit, whenever a release leaves the plugin's version unchanged, so the
+recorded commit alone would report a difference no update can clear. Standard
+library only.
 """
 from __future__ import annotations
 
@@ -33,6 +38,10 @@ import sys
 from pathlib import Path
 
 MARKETPLACE = "crickets"
+# What Claude Code or a run of the plugin adds to an installed copy, which the
+# release never holds: the cache's in-use markers (a folder of one file per
+# process using the copy), its orphan marker, and Python's bytecode caches.
+LOCAL_ONLY = {".in_use", ".orphaned_at", "__pycache__"}
 
 
 def claude_dir() -> Path:
@@ -83,6 +92,41 @@ def dist_versions(dist: Path, host: str) -> "dict[str, str]":
     return out
 
 
+def _tree(root: Path) -> "dict[str, Path] | None":
+    """{relative path: file} under `root`, leaving out what only a local copy
+    holds, or None when `root` is not a readable directory."""
+    if not root.is_dir():
+        return None
+    out = {}
+    try:
+        for dirpath, dirnames, filenames in os.walk(root, onerror=_raise):
+            dirnames[:] = [d for d in dirnames if d not in LOCAL_ONLY]
+            for f in filenames:
+                if f in LOCAL_ONLY or f.endswith(".pyc"):
+                    continue
+                full = Path(dirpath) / f
+                out[full.relative_to(root).as_posix()] = full
+    except OSError:
+        return None
+    return out
+
+
+def _raise(err: OSError) -> None:
+    raise err
+
+
+def same_files(installed: Path, released: Path) -> bool:
+    """True when `installed` holds exactly the files under `released`, byte
+    for byte, apart from what only a local copy adds."""
+    a, b = _tree(installed), _tree(released)
+    if a is None or b is None or a.keys() != b.keys():
+        return False
+    try:
+        return all(a[k].read_bytes() == b[k].read_bytes() for k in a)
+    except OSError:
+        return False
+
+
 def agy_installed(names) -> "dict[str, str]":
     """{plugin: version} for each crickets plugin agy holds a copy of."""
     out = {}
@@ -104,19 +148,30 @@ def report(dist: Path, commit: str) -> "tuple[list[str], list[str]]":
     cache = (claude_dir() / "plugins" / "cache").resolve()
     if claude:
         commits = sorted({e.get("gitCommitSha") or "?" for e in claude.values()})
-        lines.append(f"claude-code: {len(claude)} plugins, commit {', '.join(c[:12] for c in commits)}")
+        line = f"claude-code: {len(claude)} plugins, commit {', '.join(c[:12] for c in commits)}"
+        carried = 0
         for name, e in sorted(claude.items()):
-            if (e.get("gitCommitSha") or "?") != commit:
-                diffs.append(f"claude-code {name}: commit {(e.get('gitCommitSha') or '?')[:12]}, want {short}")
-            if name in want_claude and e.get("version") != want_claude[name]:
-                diffs.append(f"claude-code {name}: version {e.get('version')}, want {want_claude[name]}")
             path = Path(e.get("installPath") or "")
             try:
                 inside = path.resolve().is_relative_to(cache)
             except (OSError, ValueError):
                 inside = False
+            version_ok = name not in want_claude or e.get("version") == want_claude[name]
+            if (e.get("gitCommitSha") or "?") != commit:
+                # Same version and the same files as the release: Claude Code
+                # kept the copy it had, so only its recorded commit is older.
+                if inside and version_ok and name in want_claude and same_files(
+                        path, dist / "claude-code" / "plugins" / name):
+                    carried += 1
+                else:
+                    diffs.append(f"claude-code {name}: commit {(e.get('gitCommitSha') or '?')[:12]}, want {short}")
+            if not version_ok:
+                diffs.append(f"claude-code {name}: version {e.get('version')}, want {want_claude[name]}")
             if not inside:
                 diffs.append(f"claude-code {name}: installed at {path}, not under {cache}")
+        if carried:
+            line += f" ({carried} recorded at an older commit, files match {short})"
+        lines.append(line)
     else:
         lines.append("claude-code: no crickets plugins")
 
