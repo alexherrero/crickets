@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`crickets-update --check` stops reporting plugins that are already current.** Claude Code keeps a plugin's installed copy, and the commit it recorded, when a release leaves that plugin's version alone. The check compared only that commit, so after v9.4.0 it named eight up-to-date plugins and told you to run `crickets-update` again, which changed nothing. `install_check.py` now counts a plugin as current when its installed files match the release's, apart from Claude Code's `.in_use` markers and Python bytecode caches, and the summary line says how many it counted that way. A changed file, a different version or a plugin the release does not hold is still reported. New tests in `test_install_check.py` cover both cases.
+
 ## [v9.4.0] — 2026-12-13 — Minor: a slimmer review stack, loop records that stay, and gates that warn
 
 A build step's review is now one correctness pass that also covers simplicity, and a plan can choose one review over its whole diff instead of one per step, with a report to compare the two. Every loop step keeps its record beside the spec, says whether cross-review fell back, and `/work` won't mark a step done without it. Planning phases recommend Opus. `dependabot-fixer` gets one attempt on a confident cold start, and the commit-message gate warns on voice words instead of blocking. Pairs with agentm's cross-review fallback row, which reads these records (agentm tasks 231, crickets tasks 111 and 112).

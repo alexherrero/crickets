@@ -149,5 +149,55 @@ class Differences(Hosts):
         self.assertEqual(self.diffs(), [])
 
 
+class CarriedCopies(Hosts):
+    """A release that leaves a plugin's version alone leaves Claude Code's copy,
+    and its recorded commit, where they were; the files decide."""
+
+    def setUp(self):
+        super().setUp()
+        for name in PLUGINS:
+            skill = self.dist / "claude-code" / "plugins" / name / "skills" / "s" / "SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text(f"# {name}\n", encoding="utf-8")
+        self.claude(sha=OLD)
+        self.agy()
+        self.cache = self.home / ".claude" / "plugins" / "cache" / "crickets"
+        for name, v in PLUGINS.items():
+            shutil.copytree(self.dist / "claude-code" / "plugins" / name, self.cache / name / v)
+            # What Claude Code and a run of the plugin add to the copy.
+            (self.cache / name / v / ".in_use").mkdir()
+            (self.cache / name / v / ".in_use" / "4242").write_text("", encoding="utf-8")
+            (self.cache / name / v / "skills" / "__pycache__").mkdir()
+            (self.cache / name / v / "skills" / "__pycache__" / "x.pyc").write_bytes(b"\0")
+
+    def test_same_version_older_commit_identical_files_is_current(self):
+        lines, diffs = ic.report(self.dist, SHA)
+        self.assertEqual(diffs, [])
+        self.assertIn(f"2 recorded at an older commit, files match {SHA[:12]}", lines[0])
+
+    def test_a_changed_file_is_still_reported(self):
+        (self.cache / "wiki" / "1.0.2" / "skills" / "s" / "SKILL.md").write_text("# old\n", encoding="utf-8")
+        self.assertEqual(self.diffs(), [f"claude-code wiki: commit {OLD[:12]}, want {SHA[:12]}"])
+
+    def test_an_extra_or_missing_file_is_still_reported(self):
+        (self.cache / "wiki" / "1.0.2" / "skills" / "s" / "gone.md").write_text("x", encoding="utf-8")
+        (self.cache / "privacy" / "1.0.2" / "skills" / "s" / "SKILL.md").unlink()
+        self.assertEqual(sorted(self.diffs()), [f"claude-code privacy: commit {OLD[:12]}, want {SHA[:12]}",
+                                                f"claude-code wiki: commit {OLD[:12]}, want {SHA[:12]}"])
+
+    def test_an_older_version_is_still_reported(self):
+        self.claude(plugins={"privacy": "1.0.1", "wiki": "1.0.2"}, sha=OLD)
+        shutil.copytree(self.cache / "privacy" / "1.0.2", self.cache / "privacy" / "1.0.1")
+        d = self.diffs()
+        self.assertIn("claude-code privacy: version 1.0.1, want 1.0.2", d)
+        self.assertIn(f"claude-code privacy: commit {OLD[:12]}, want {SHA[:12]}", d)
+        self.assertFalse(any(x.startswith("claude-code wiki") for x in d))
+
+    def test_a_plugin_the_release_does_not_hold_is_still_reported(self):
+        self.claude(plugins={**PLUGINS, "gone": "1.0.0"}, sha=OLD)
+        (self.cache / "gone" / "1.0.0").mkdir(parents=True)
+        self.assertIn(f"claude-code gone: commit {OLD[:12]}, want {SHA[:12]}", self.diffs())
+
+
 if __name__ == "__main__":
     unittest.main()
