@@ -1,8 +1,5 @@
 name: Wiki
-description: Template-driven wiki maintenance — the wiki-author skill, the documenter agent, the
-  wiki-watch, wiki-init and recent-wiki-changes commands, and the check-wiki.py linter. Keeps a
-  project's six-section wiki current in the operator's voice, on request (wiki-author) or on a
-  schedule (wiki-watch).
+description: Template-driven wiki maintenance — the wiki-author skill, the documenter agent, the wiki-watch, wiki-init and recent-wiki-changes commands, and the check-wiki.py linter. Keeps a project's six-section wiki current in your own voice, on request (wiki-author) or on a schedule (wiki-watch).
 category: documentation
 requires: []
 standalone: true
@@ -253,7 +250,9 @@ standalone: true
 # tree and points published links into them at the repo source. Both default
 # to no list, so a wiki-init repo publishes as before (crickets task 108 step 1,
 # ported from agentm task 213).
-version: 1.2.0
+# 1.2.1 = the description says "your own voice"; recent-wiki-changes' example and
+# vault_layout.py's comment use placeholder names (task 108 step 2).
+version: 1.2.1
 capabilities: [wiki-maintenance, wiki]
 renamed_from: [wiki-maintenance]
 enhances:

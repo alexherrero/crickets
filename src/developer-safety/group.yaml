@@ -1,5 +1,5 @@
 name: Developer Safety
-description: Universal control + safety layer — kill-switch, commit-on-stop hooks plus commit-no-coauthor / worktrees-operator-initiated conventions. Usable in any session; enhances developer-workflows (its hooks engage across the phase loop) when both are installed.
+description: Control and safety hooks for any session — kill-switch, commit-on-stop, the co-author trailer guard and push guards, plus the conventions that commits carry no co-author trailer and worktrees start only when you ask. Enhances development-lifecycle (its hooks engage across the phase loop) when both are installed.
 category: Coding
 requires: []
 standalone: true
@@ -160,4 +160,6 @@ capabilities: [recoverability]
 # when CRICKETS_HOOKS=off (plan 225, audit U31).
 # 0.10.0 = commit-msg-gate: voice/slop-pack hits on a subject warn and let the commit through; codename
 # hits still block (task 111, audit U43).
-version: 0.10.0
+# 0.10.1 = the description names development-lifecycle, its current name, and says what
+# the hooks and conventions are (task 108 step 2).
+version: 0.10.1

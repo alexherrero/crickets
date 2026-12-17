@@ -67,6 +67,10 @@ def _load(name, path):
 
 diagnose_mod = _load("bugfix_cross_wiring_diagnose", _DIAGNOSE_SRC / "diagnose.py")
 
+# A home path built at run time, so this file never holds one the PII scan
+# would flag.
+_HOME = "/Users/" + "jdoe"
+
 
 def _analysis_hypothesis_seed(result: dict) -> list:
     """The mechanized Analyze-phase seed step (PLAN-wave-d-cross-wiring task 2):
@@ -103,7 +107,7 @@ class BugfixAnalyzeDiagnoseWiringTests(unittest.TestCase):
     def test_layer1_hit_seeds_analysis_before_explorer_dispatch(self):
         traceback_text = (
             "Traceback (most recent call last):\n"
-            '  File "/Users/alexherrero/proj/app.py", line 88, in handle\n'
+            f'  File "{_HOME}/proj/app.py", line 88, in handle\n'
             "    raise ValueError(\"malformed payload: missing 'id' field\")\n"
             "ValueError: malformed payload: missing 'id' field\n"
         )

@@ -14,7 +14,7 @@
 #
 # Patterns caught: emails, personal paths (mac/linux/windows), API key shapes
 # (OpenAI, GitHub, GitLab, AWS), US phone numbers. See ALLOWLIST_PATTERNS below
-# for known-safe substrings (the public handle, RFC 2606 reserved domains, etc.).
+# for known-safe substrings (RFC 2606 reserved domains, documentation examples).
 # A phone number counts only when it stands alone, not as a run of digits inside
 # a hash, a decimal or a longer number (see stands_alone below).
 #
@@ -93,7 +93,6 @@ PATTERNS=(
 # Substrings that are known-safe in this repo. If a match contains any of
 # these patterns, the finding is suppressed.
 ALLOWLIST_PATTERNS=(
-    'alexherrero'                       # public GitHub handle
     '@example\.(com|org|net)'           # RFC 2606 reserved domains
     '555-01[0-9]{2}'                    # NANP reserved phone-number prefix
     'sk-abc123def456ghi789jkl'          # documentation example
@@ -133,9 +132,6 @@ SELF_SKIP_PATHS=(
     'dist/claude-code/plugins/privacy/scripts/check-no-pii.sh'   # generated copy
     'dist/antigravity/plugins/privacy/scripts/check-no-pii.sh'   # AG generated copy
     '.gitleaks.toml'
-    'src/privacy/skills/pii-scrubber/SKILL.md'   # v3.0 SoT copy (example-PII docs)
-    'dist/claude-code/plugins/privacy/skills/pii-scrubber/SKILL.md'   # v3.0 generated copy (same example-PII docs)
-    'dist/antigravity/plugins/privacy/skills/pii-scrubber/SKILL.md'   # v3.0 AG generated copy (same example-PII docs)
     'src/privacy/templates/hooks/pre-push'       # canonical (R2.4 task 7 — moved into src/pii/; re-pointed to src/privacy/ at the AG Wave A rename 2)
     'dist/claude-code/plugins/privacy/templates/hooks/pre-push'  # generated copy
     'dist/antigravity/plugins/privacy/templates/hooks/pre-push'  # AG generated copy

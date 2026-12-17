@@ -65,13 +65,13 @@ PLANTED: dict[str, str] = {
     "phone-us": _join("(415) ", "867", "-", "5309"),
 }
 
-# Deliberately allowlist-shaped content: an RFC 2606 domain, the public
-# handle, the NANP-reserved 555-01xx prefix, and the documented example
+# Deliberately allowlist-shaped content: an RFC 2606 domain, a plain
+# byline, the NANP-reserved 555-01xx prefix, and the documented example
 # key shapes — every category's "safe-looking twin," asserted to produce
 # zero findings so the catch-rate isn't just "the scanner fires on anything."
 CLEAN_CONTROL = "\n".join([
     _join("Contact: someone", "@", "example", ".", "com"),
-    "Maintained by alexherrero.",
+    "Maintained by the crickets authors.",
     _join("Support line: 555", "-", "0142"),
     _join("Example key: sk-", "abc123def456ghi789jkl"),
     _join("Example AWS key: AKIA", "123456789EXAMPLE"),  # AKIA+16 chars, ends in EXAMPLE
@@ -545,6 +545,64 @@ class TestPluginPayloadCopyCatchRate(unittest.TestCase):
     def test_dist_copy_passes_digit_runs_in_longer_tokens(self):
         self.assertEqual(self.digits_result.returncode, 0,
                          f"stderr={self.digits_result.stderr!r}")
+
+
+def _script_list(name: str) -> list[str]:
+    """The quoted entries of one bash array in the canonical scanner."""
+    src = (_ROOT / "src" / "privacy" / "scripts" / "check-no-pii.sh").read_text(encoding="utf-8")
+    body = src.split(f"\n{name}=(\n", 1)[1].split("\n)\n", 1)[0]
+    return [line.strip().split("'")[1] for line in body.splitlines()
+            if line.strip().startswith("'")]
+
+
+class TestShippedPluginsAreScanned(unittest.TestCase):
+    """Task 108 step 2: what ships under dist/ names nobody. The scan reads
+    every tracked dist/ file, the pii-scrubber skill included, and the
+    scanner's own allowlist carries no maintainer's handle."""
+
+    SKILL = "privacy/skills/pii-scrubber/SKILL.md"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.skill_text = (_ROOT / "src" / cls.SKILL).read_text(encoding="utf-8")
+        planted = PLANTED["personal-path-mac"]
+        cls.clean = _make_fixture_repo({f"dist/claude-code/plugins/{cls.SKILL}": cls.skill_text})
+        cls.planted = _make_fixture_repo({
+            f"dist/claude-code/plugins/{cls.SKILL}": cls.skill_text + f"\nSee {planted}\n",
+            "dist/antigravity/plugins/tokens/scripts/example.py": f"# log at {planted}\n",
+        })
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+        for repo in (cls.clean, cls.planted):
+            shutil.rmtree(repo, ignore_errors=True)
+
+    def test_the_shipped_skill_scans_clean(self):
+        result = _run_scanner(self.clean)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_personal_path_planted_in_dist_fails(self):
+        result = _run_scanner(self.planted)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"dist/claude-code/plugins/{self.SKILL}:", result.stderr)
+        self.assertIn("dist/antigravity/plugins/tokens/scripts/example.py:1:", result.stderr)
+
+    def test_no_skill_is_skipped_and_dist_skips_mirror_src(self):
+        skips = _script_list("SELF_SKIP_PATHS")
+        self.assertEqual([p for p in skips if p.endswith("SKILL.md")], [])
+        for path in (p for p in skips if p.startswith("dist/")):
+            parts = path.split("/")  # dist/<host>/plugins/<group>/<rest>
+            self.assertEqual(parts[2], "plugins", path)
+            self.assertIn("/".join(["src", *parts[3:]]), skips, path)
+
+    def test_the_allowlist_names_no_maintainer(self):
+        import json
+        market = json.loads((_ROOT / "dist" / "claude-code" / ".claude-plugin"
+                             / "marketplace.json").read_text(encoding="utf-8"))
+        owner = market["owner"]["name"]
+        for entry in _script_list("ALLOWLIST_PATTERNS"):
+            self.assertNotIn(owner.lower(), entry.lower())
 
 
 if __name__ == "__main__":

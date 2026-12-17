@@ -1,5 +1,5 @@
 name: Obsidian Vault
-description: The Obsidian/Google-Drive vault storage backend for the agentm memory engine — re-homed out of the kernel behind the V5-1 storage seam. Ships the `vault` named backend (and, across V5-2, the vault-specific machinery) as an agentm-discovered scripts/ payload.
+description: An Obsidian vault as the storage backend for the agentm memory engine — the `vault` backend as a scripts/ payload agentm discovers, a session-start check for sync-conflict copies (Google Drive's among them), and the vault-doctor health check.
 category: Coding
 requires: []
 standalone: true
@@ -49,4 +49,6 @@ capabilities: [storage-backend]
 # conventional-clone rungs are gone (agentm task 211).
 # 0.4.6 = conflict-merger-session-start skips when CRICKETS_HOOKS=off (plan 225, audit
 # U31).
-version: 0.4.6
+# 0.4.7 = the description says what the plugin ships, without old milestone labels, and
+# the conflict-merger example uses a placeholder project (task 108 step 2).
+version: 0.4.7

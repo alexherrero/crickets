@@ -60,13 +60,17 @@ def _load(name, path):
 
 diagnose_mod = _load("diagnostics_diagnose", _SRC / "diagnose.py")
 
+# A home path built at run time, so this file never holds one the PII scan
+# would flag.
+_HOME = "/Users/" + "jdoe"
+
 _CORPUS = [
     {
         "expected_namespace": "build",
         "tool": "make",
         "traceback": (
             'Traceback (most recent call last):\n'
-            '  File "/Users/alexherrero/proj/build.py", line 10, in run\n'
+            f'  File "{_HOME}/proj/build.py", line 10, in run\n'
             '    raise RuntimeError("missing dependency: libfoo")\n'
             'RuntimeError: missing dependency: libfoo\n'
         ),
@@ -76,7 +80,7 @@ _CORPUS = [
         "tool": "pytest",
         "traceback": (
             'Traceback (most recent call last):\n'
-            '  File "/Users/alexherrero/proj/tests/test_foo.py", line 22, in test_bar\n'
+            f'  File "{_HOME}/proj/tests/test_foo.py", line 22, in test_bar\n'
             '    assert x == y\n'
             'AssertionError: 1 != 2\n'
         ),

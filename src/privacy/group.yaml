@@ -98,5 +98,8 @@ standalone: true
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
 # 1.0.4 = pii-scrubber stops pointing at .gitleaks.toml, which the scanner never reads (task 224).
-version: 1.0.4
+# 1.0.5 = the scanner's built-in allowlist no longer carries the maintainer's handle, and it
+# now reads pii-scrubber's SKILL.md (src and both generated copies), whose example path is a
+# placeholder (task 108 step 2).
+version: 1.0.5
 capabilities: [pii, privacy]

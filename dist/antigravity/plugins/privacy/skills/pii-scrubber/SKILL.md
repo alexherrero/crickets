@@ -56,7 +56,7 @@ Each finding line is `file:line: <kind> match: <match>`. Present them as a numbe
 
 ```
 1. README.md:42: email match: alice@example.com
-2. docs/install.md:17: personal-path-mac match: /Users/alex/
+2. docs/install.md:17: personal-path-mac match: /Users/<name>/
 3. scripts/run.sh:8: openai-key match: sk-abc123def456ghi789jkl
 ```
 

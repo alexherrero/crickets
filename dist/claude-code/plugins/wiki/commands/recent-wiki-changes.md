@@ -38,7 +38,7 @@ SLUG     MODE         PAGE                                     MODIFIED
 -------  -----------  ---------------------------------------  ----------------
 agentm   how-to       how-to/Use-Recent-Wiki-Changes.md        2026-05-28 09:14
 agentm   explanation  explanation/decisions/0004-diataxis.md   2026-05-27 21:26
-sherwood reference    reference/CI-Conventions.md              2026-05-27 14:00
+myapp    reference    reference/CI-Conventions.md              2026-05-27 14:00
 ...
 
 (N row(s); last 7 day(s); --limit 50)
