@@ -1,5 +1,5 @@
 name: Tokens
-description: Deterministic transcript-JSONL cost analyzer — per-message cost curve, 5h rolling window, floor breakdown, and cache-read vs cache-write vs fresh-input split. Prerequisite for Part C (status-line meter) and Part G (heat-based floor).
+description: Deterministic transcript-JSONL cost analyzer — per-message cost curve, 5h rolling window, floor breakdown, and cache-read vs cache-write vs fresh-input split — plus a status-line cost meter and the /handoff command.
 category: Coding
 requires: []
 standalone: true
@@ -198,6 +198,8 @@ standalone: true
 # (agentm task 227). Quiet when the payload has no rate limits.
 # 0.12.1 = period_spend.collect also returns each message's own timestamp and a sub-agent's type,
 # so development-lifecycle's review_report.py can attribute reviewer sub-agent spend (task 112).
-version: 0.12.1
+# 0.12.2 = the description names the status-line meter and /handoff in place of old milestone
+# labels; handoff_pack.py's comments stop naming private projects (task 108 step 2).
+version: 0.12.2
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]

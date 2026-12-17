@@ -1,5 +1,5 @@
 name: Development Lifecycle
-description: The phase-gated developer loop — /setup /plan /work /release /bugfix — extracted from agentm as a standalone native plugin. The base other dev plugins enhance.
+description: The phase-gated developer loop — /setup /plan /work /release /bugfix, plus /spec, /build-it and /create-it. The base other dev plugins enhance.
 category: Coding
 requires: []
 standalone: true
@@ -862,5 +862,7 @@ standalone: true
 # recommend Opus 5.5; /build-it's reviewer dispatch no longer pins sonnet; the Common
 # Rationalizations tables, Failure-modes lists that only restated rules and the "Nothing
 # happens here" stubs go, and /work states the safety pre-check once.
-version: 2.7.0
+# 2.7.1 = the description lists the loop's commands in place of where the plugin came
+# from (task 108 step 2).
+version: 2.7.1
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]

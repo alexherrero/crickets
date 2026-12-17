@@ -34,8 +34,8 @@ from pathlib import Path
 # `vault_path` and the memory root are two different directories and conflating
 # them is its own silent miss. The kernel is explicit about it:
 #
-#   vault_path()   -> the Obsidian vault      (/Users/…/Vault)
-#   memory_root()  -> the agent's own tree    (/Users/…/Vault/Agent)
+#   vault_path()   -> the Obsidian vault      (<vault>)
+#   memory_root()  -> the agent's own tree    (<vault>/Agent)
 #
 # `memory_root` is `vault_path` joined with `plugins.obsidian-vault.memory_root`
 # from the install config. Anything addressing agent content — memory/,

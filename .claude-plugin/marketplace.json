@@ -54,7 +54,7 @@
       "capabilities": [
         "recoverability"
       ],
-      "description": "Universal control + safety layer — kill-switch, commit-on-stop hooks plus commit-no-coauthor / worktrees-operator-initiated conventions. Usable in any session; enhances developer-workflows (its hooks engage across the phase loop) when both are installed.",
+      "description": "Control and safety hooks for any session — kill-switch, commit-on-stop, the co-author trailer guard and push guards, plus the conventions that commits carry no co-author trailer and worktrees start only when you ask. Enhances development-lifecycle (its hooks engage across the phase loop) when both are installed.",
       "enhances": [
         {
           "group": "development-lifecycle"
@@ -62,7 +62,7 @@
       ],
       "name": "developer-safety",
       "source": "./dist/claude-code/plugins/developer-safety",
-      "version": "0.10.0"
+      "version": "0.10.1"
     },
     {
       "capabilities": [
@@ -76,10 +76,10 @@
         "bugfix",
         "documentation"
       ],
-      "description": "The phase-gated developer loop — /setup /plan /work /release /bugfix — extracted from agentm as a standalone native plugin. The base other dev plugins enhance.",
+      "description": "The phase-gated developer loop — /setup /plan /work /release /bugfix, plus /spec, /build-it and /create-it. The base other dev plugins enhance.",
       "name": "development-lifecycle",
       "source": "./dist/claude-code/plugins/development-lifecycle",
-      "version": "2.7.0"
+      "version": "2.7.1"
     },
     {
       "capabilities": [
@@ -130,10 +130,10 @@
       "capabilities": [
         "storage-backend"
       ],
-      "description": "The Obsidian/Google-Drive vault storage backend for the agentm memory engine — re-homed out of the kernel behind the V5-1 storage seam. Ships the `vault` named backend (and, across V5-2, the vault-specific machinery) as an agentm-discovered scripts/ payload.",
+      "description": "An Obsidian vault as the storage backend for the agentm memory engine — the `vault` backend as a scripts/ payload agentm discovers, a session-start check for sync-conflict copies (Google Drive's among them), and the vault-doctor health check.",
       "name": "obsidian-vault",
       "source": "./dist/claude-code/plugins/obsidian-vault",
-      "version": "0.4.6"
+      "version": "0.4.7"
     },
     {
       "capabilities": [
@@ -143,7 +143,7 @@
       "description": "Scan diffs and the working tree for personal information (emails, personal paths, API keys, phone numbers) before commit or push.",
       "name": "privacy",
       "source": "./dist/claude-code/plugins/privacy",
-      "version": "1.0.4"
+      "version": "1.0.5"
     },
     {
       "capabilities": [
@@ -163,17 +163,17 @@
         "token-audit",
         "tokens"
       ],
-      "description": "Deterministic transcript-JSONL cost analyzer — per-message cost curve, 5h rolling window, floor breakdown, and cache-read vs cache-write vs fresh-input split. Prerequisite for Part C (status-line meter) and Part G (heat-based floor).",
+      "description": "Deterministic transcript-JSONL cost analyzer — per-message cost curve, 5h rolling window, floor breakdown, and cache-read vs cache-write vs fresh-input split — plus a status-line cost meter and the /handoff command.",
       "name": "tokens",
       "source": "./dist/claude-code/plugins/tokens",
-      "version": "0.12.1"
+      "version": "0.12.2"
     },
     {
       "capabilities": [
         "wiki-maintenance",
         "wiki"
       ],
-      "description": "Template-driven wiki maintenance — the wiki-author skill, the documenter agent, the wiki-watch, wiki-init and recent-wiki-changes commands, and the check-wiki.py linter. Keeps a project's six-section wiki current in the operator's voice, on request (wiki-author) or on a schedule (wiki-watch).",
+      "description": "Template-driven wiki maintenance — the wiki-author skill, the documenter agent, the wiki-watch, wiki-init and recent-wiki-changes commands, and the check-wiki.py linter. Keeps a project's six-section wiki current in your own voice, on request (wiki-author) or on a schedule (wiki-watch).",
       "enhances": [
         {
           "capability": "documentation",
@@ -183,7 +183,7 @@
       ],
       "name": "wiki",
       "source": "./dist/claude-code/plugins/wiki",
-      "version": "1.2.0"
+      "version": "1.2.1"
     }
   ],
   "renames": {

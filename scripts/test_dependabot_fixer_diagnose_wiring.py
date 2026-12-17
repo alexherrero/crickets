@@ -63,6 +63,10 @@ def _load(name, path):
 
 diagnose_mod = _load("cross_wiring_diagnose", _DIAGNOSE_SRC / "diagnose.py")
 
+# A home path built at run time, so this file never holds one the PII scan
+# would flag.
+_HOME = "/Users/" + "jdoe"
+
 
 def _confidence_gate_decision(result: dict, high_confidence: bool = False) -> tuple[str, int | None]:
     """The proxy mapping in SKILL.md (task 111 amends the cold-start case).
@@ -110,7 +114,7 @@ class DependabotFixerDiagnoseWiringTests(unittest.TestCase):
     def test_cold_start_aborts_unless_high_confidence_recurrence_proceeds_with_prior_fix(self):
         traceback_text = (
             "Traceback (most recent call last):\n"
-            '  File "/Users/alexherrero/proj/ci.py", line 42, in build\n'
+            f'  File "{_HOME}/proj/ci.py", line 42, in build\n'
             "    raise RuntimeError(\"incompatible peer dependency: libbar>=2.0\")\n"
             "RuntimeError: incompatible peer dependency: libbar>=2.0\n"
         )

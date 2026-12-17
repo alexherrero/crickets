@@ -77,8 +77,8 @@ HANDOFF_MARKER = "<!-- agentm:handoff — agent-authored; not the operator's own
 
 # What a snapshotted note is once it sits in a pack: a copy made for the next
 # sessions, not the note it was copied from. A pack that kept its originals'
-# kinds put a second `kind: tracker` beside the task's own (six in pixelcity's
-# desk/ by 2026-09-29, each still `status: active`), which agentm's
+# kinds put a second `kind: tracker` beside the task's own (six in one
+# project's desk/ by 2026-09-29, each still `status: active`), which agentm's
 # check-tracker-schema fails as a tracker outside a tracker's place, and it
 # carried unregistered values like `backlog` into the corpus. `handoff-artifact`
 # is the record kind agentm's storage rules register for exactly this; a record
@@ -88,7 +88,7 @@ _KIND_FIELDS = ("kind", "type")
 
 # The names a note answers to. A copy that kept them answered to the same
 # names as the note: agentm's search puts an entity page or a note named in a
-# query first, and pixelton's four charter copies each carried `slug: _index`
+# query first, and one project's four charter copies each carried `slug: _index`
 # and the project's aliases, so a question naming the project could find a
 # stale copy as readily as the charter (agentm's vault growth audit,
 # 2026-10-03). The copy keeps its title and body; it drops its identity.
