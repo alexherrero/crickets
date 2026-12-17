@@ -3,7 +3,7 @@
     "name": "alexherrero",
     "url": "https://github.com/alexherrero/crickets"
   },
-  "description": "Template-driven wiki maintenance — the wiki-author skill, the documenter agent, the wiki-watch, wiki-init and recent-wiki-changes commands, and the check-wiki.py linter. Keeps a project's six-section wiki current in your own voice, on request (wiki-author) or on a schedule (wiki-watch).",
+  "description": "Keep a project's wiki true to its code. The wiki-author skill updates pages when you ask. /wiki-watch looks for changes worth documenting on a schedule, and check-wiki.py checks every page's shape and links.",
   "name": "wiki",
-  "version": "1.2.1"
+  "version": "1.2.2"
 }

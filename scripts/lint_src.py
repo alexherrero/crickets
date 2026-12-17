@@ -63,6 +63,7 @@ from src_model import (  # noqa: E402  (after the yaml guard by design)
     KIND_ENUM,
     KIND_HOST_EXPRESSIBLE,
     KNOWN_KIND_DIRS,
+    NEED_NAMES,
     PRIMITIVE_KINDS,
     read_frontmatter,
     strip_frontmatter,
@@ -219,6 +220,34 @@ def lint_tree(src: Path) -> list[str]:
             err(gy, f"'capabilities' must be a list of strings (got {caps!r})", _line_of(gy, "capabilities"))
         elif not caps:
             err(gy, "'capabilities' must be non-empty (declare what this plugin provides)", _line_of(gy, "capabilities"))
+
+        # adds / needs / docs: what the plugin catalog and each plugin's README
+        # are generated from, so every plugin explains itself.
+        adds = d.get("adds")
+        if adds is None:
+            err(gy, "missing required field 'adds' (what the plugin gives you, one plain sentence each)")
+        elif not (isinstance(adds, list) and adds and all(isinstance(a, str) and a.strip() for a in adds)):
+            err(gy, f"'adds' must be a non-empty list of sentences (got {adds!r})", _line_of(gy, "adds"))
+        needs = d.get("needs")
+        if needs is not None and not isinstance(needs, list):
+            err(gy, f"'needs' must be a list (got {needs!r})", _line_of(gy, "needs"))
+            needs = []
+        for entry in needs or []:
+            if not isinstance(entry, dict):
+                err(gy, f"'needs' entry must be a mapping with what/for (got {entry!r})", _line_of(gy, "needs"))
+                continue
+            what = entry.get("what")
+            if not isinstance(what, str) or what not in NEED_NAMES:
+                err(gy, f"'needs' what '{entry.get('what')}' is not one of {sorted(NEED_NAMES)}", _line_of(gy, "needs"))
+            if not (isinstance(entry.get("for"), str) and entry["for"].strip()):
+                err(gy, "'needs' entry is missing 'for' (what in the plugin uses it)", _line_of(gy, "needs"))
+            if "optional" in entry and not isinstance(entry["optional"], bool):
+                err(gy, f"'needs' optional must be a bool (got {entry['optional']!r})", _line_of(gy, "needs"))
+            extra = set(entry) - {"what", "for", "optional"}
+            if extra:
+                err(gy, f"'needs' entry has unknown key(s) {sorted(extra)}", _line_of(gy, "needs"))
+        if "docs" in d and not (isinstance(d["docs"], str) and d["docs"].strip()):
+            err(gy, f"'docs' must be a wiki page name (got {d['docs']!r})", _line_of(gy, "docs"))
 
         # enhances: soft-composition edges — validated; orthogonal to requires/standalone
         enhances = d.get("enhances")

@@ -1,5 +1,5 @@
 name: Design
-description: "Living-design authoring — the /design command (write or update a project's living design note in its vault: objective, current design, open questions, amendment log). Also the cross-model prose pass."
+description: "Write and keep a living design note for each part of a project. Each note covers its purpose, current design, open questions and change log. A prose pass lets a second model simplify a draft while Claude checks that every fact survives."
 category: Coding
 requires: [development-lifecycle]
 standalone: false
@@ -208,4 +208,18 @@ capabilities: [design-docs, design, architecture]
 # the prose-pass skill (0.4.0) says to run it with BypassSandbox: true (plan 225, audit
 # U31, U33).
 # 2.1.2 = /design (1.2.0) recommends Opus 5.5, not Sonnet, for the design phase (task 112, D6).
-version: 2.1.2
+# 2.1.3 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
+version: 2.1.3
+# What the plugin gives you and what it needs; the README and the wiki's
+# plugin catalog are generated from these (see src/SCHEMA.md).
+adds:
+  - "/design writes or updates a design note sized to the work: full, short, or an overview of several parts."
+  - "The prose-pass skill has a second model rewrite a draft in plainer words, then Claude checks every fact before changing anything."
+needs:
+  - what: agentm
+    for: "/design keeps its notes in your AgentM project. Without it, notes go in the repo's `.harness/` folder."
+    optional: true
+  - what: vault
+    for: "prose-pass reads your style notes from the vault. Without one, it stops and tells you so you can edit by hand."
+    optional: true
+docs: Design-Docs

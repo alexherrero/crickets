@@ -12,7 +12,7 @@
       "enhances": [
         {
           "capability": "review",
-          "effect": "/build-it's review passes dispatch the adversarial reviewers (failing test / DEFECT: file:line / NO ISSUES FOUND)",
+          "effect": "/build-it and /work run their review passes with these reviewers.",
           "group": "development-lifecycle"
         }
       ],
@@ -72,6 +72,7 @@
       "category": "Coding",
       "enhances": [
         {
+          "effect": "the stop file, the end-of-session save and the push guard cover every step /work and /release take.",
           "group": "development-lifecycle"
         }
       ],
@@ -116,7 +117,7 @@
       "enhances": [
         {
           "capability": "ci-repair",
-          "effect": "dependabot-fixer's Diagnose step calls diagnose() instead of reasoning fresh every time, with a confidence-gate proxy over the outcome field standing in for /diagnose's absent confidence score",
+          "effect": "dependabot-fixer runs /diagnose on each failure it meets.",
           "group": "maintenance"
         }
       ],
@@ -246,7 +247,7 @@
       "enhances": [
         {
           "capability": "documentation",
-          "effect": "wiki-author and wiki-watch keep a project's wiki current, on request or on a schedule",
+          "effect": "wiki-author and /wiki-watch keep a project's wiki current, on request or on a schedule.",
           "group": "development-lifecycle"
         }
       ],

@@ -1,9 +1,11 @@
 name: Developer Safety
-description: Control and safety hooks for any session — kill-switch, commit-on-stop, the co-author trailer guard and push guards, plus the conventions that commits carry no co-author trailer and worktrees start only when you ask. Enhances development-lifecycle (its hooks engage across the phase loop) when both are installed.
+description: "Guard rails that protect every agent session. A stop file halts the agent. Unfinished work is saved when a session ends. A risky push asks you first. It also carries two opinions you take on by installing it: commits name no AI co-author, and commit subjects carry no internal code names."
 category: Coding
 requires: []
 standalone: true
-enhances: [development-lifecycle]
+enhances:
+  - group: development-lifecycle
+    effect: "the stop file, the end-of-session save and the push guard cover every step /work and /release take."
 capabilities: [recoverability]
 # Per-plugin marketplace version. Bump on every release that ships new/changed
 # primitives so `claude plugin update developer-safety@crickets` actually pulls
@@ -162,4 +164,15 @@ capabilities: [recoverability]
 # hits still block (task 111, audit U43).
 # 0.10.1 = the description names development-lifecycle, its current name, and says what
 # the hooks and conventions are (task 108 step 2).
-version: 0.10.1
+# 0.10.2 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
+version: 0.10.2
+# What the plugin gives you and what it needs; the README and the wiki's
+# plugin catalog are generated from these (see src/SCHEMA.md).
+adds:
+  - "kill-switch: create `STOP` in the project's `.harness/` folder to block the agent's next tool call. Delete it to continue."
+  - "commit-on-stop: saves uncommitted work to a side branch when a session ends."
+  - "push-guard: asks you first before a force push or branch delete."
+  - "coauthor-guard: a git hook that strips AI co-author lines from your commits. It runs in every repo on your machine once you run its installer. It is an opinion; skip it if you don't share it."
+  - "commit-msg-gate: a git hook that blocks commits with internal code names in the subject. Also an opinion."
+  - "The recoverability skill separates actions you can undo (proceed and say so) from ones you can't (stop and ask)."
+docs: Developer-Safety

@@ -1,5 +1,5 @@
 name: Privacy
-description: Scan diffs and the working tree for personal information (emails, personal paths, API keys, phone numbers) before commit or push.
+description: "Catch personal information before it leaves your machine. The pii-scrubber skill scans your diff or working tree for emails, home-folder paths, API keys and phone numbers. It shows each match by file and line and suggests a fix. A pre-push hook you copy into your repo blocks pushes that still have matches."
 category: Coding
 requires: []
 standalone: true
@@ -101,5 +101,13 @@ standalone: true
 # 1.0.5 = the scanner's built-in allowlist no longer carries the maintainer's handle, and it
 # now reads pii-scrubber's SKILL.md (src and both generated copies), whose example path is a
 # placeholder (task 108 step 2).
-version: 1.0.5
+# 1.0.6 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
+version: 1.0.6
 capabilities: [pii, privacy]
+# What the plugin gives you and what it needs; the README and the wiki's
+# plugin catalog are generated from these (see src/SCHEMA.md).
+adds:
+  - "pii-scrubber: scan the diff before a commit or push, fix what it finds, and scan again until clean."
+  - "check-no-pii.sh is the scanner, paired with a pre-push hook template that runs it on every push."
+  - "On request, pii-scrubber reviews how a change handles personal data after a Semgrep scan."
+docs: PII

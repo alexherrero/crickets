@@ -1,5 +1,5 @@
 name: GitHub Projects
-description: One-way, deterministic board-sync — synthesizes a vault project's roadmap/plan/progress state onto a GitHub Project board via six locked per-type templates, a single idempotent project_sync.py write path, and a vault==board drift gate. The vault stays the agent's source of truth; the board is the generated human source.
+description: "Show a project's plans on a GitHub project board. Roadmap, plans and progress copy one way onto the board, so your files stay the source and the board reflects them. A drift check tells you when the two disagree."
 category: Coding
 requires: [development-lifecycle]
 standalone: false
@@ -189,5 +189,19 @@ standalone: false
 # 0.6.5 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
-version: 0.6.5
+# 0.6.6 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
+version: 0.6.6
 capabilities: [board-sync]
+# What the plugin gives you and what it needs; the README and the wiki's
+# plugin catalog are generated from these (see src/SCHEMA.md).
+adds:
+  - "/report-board-drift: checks the board against the plans and posts a single comment. Safe to run on a loop."
+  - "/planner-maintain: fills in missing board items, fixes drifted ones, and asks you about anything it cannot place."
+needs:
+  - what: github-project
+    for: "Both commands read and write a GitHub project board through the `gh` CLI."
+    optional: false
+  - what: agentm
+    for: "The plans it puts on the board come from AgentM."
+    optional: false
+docs: GitHub-Projects

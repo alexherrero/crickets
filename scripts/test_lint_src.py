@@ -38,7 +38,7 @@ class TestLintSrc(unittest.TestCase):
         if body is None:
             body = (f"name: {name}\ndescription: d\n"
                     f"standalone: {str(standalone).lower()}\nrequires: {requires or []}\n"
-                    f"capabilities: [cap]\n")
+                    f"capabilities: [cap]\nadds: [a]\n")
         (d / "group.yaml").write_text(body, encoding="utf-8")
         return d
 
@@ -196,11 +196,59 @@ class TestLintSrc(unittest.TestCase):
 
     # --- enhances / capabilities (soft composition) ---
 
+    # --- adds / needs / docs: what the catalog and the plugin READMEs come from ---
+
+    _BASE = "name: G\ndescription: d\nstandalone: true\nrequires: []\ncapabilities: [cap]\n"
+
+    def test_missing_adds_fails(self):
+        self._group("g", body=self._BASE)
+        errs = lint_src.lint_tree(self.src)
+        self.assertTrue(any("missing required field 'adds'" in e for e in errs), errs)
+
+    def test_empty_adds_fails(self):
+        self._group("g", body=self._BASE + "adds: []\n")
+        errs = lint_src.lint_tree(self.src)
+        self.assertTrue(any("'adds' must be a non-empty list" in e for e in errs), errs)
+
+    def test_valid_needs_and_docs_pass(self):
+        self._group("g", body=self._BASE + "adds: [a]\ndocs: Some-Page\nneeds:\n"
+                              "  - what: agentm\n    for: plans live there\n    optional: false\n"
+                              "  - what: github-project\n    for: the board\n")
+        self.assertEqual(lint_src.lint_tree(self.src), [])
+
+    def test_unknown_need_fails(self):
+        self._group("g", body=self._BASE + "adds: [a]\nneeds:\n  - what: database\n    for: x\n")
+        errs = lint_src.lint_tree(self.src)
+        self.assertTrue(any("'needs' what 'database' is not one of" in e for e in errs), errs)
+
+    def test_a_list_as_need_is_reported_not_a_crash(self):
+        # an unhashable `what` used to raise TypeError inside the `in NEED_NAMES` test
+        self._group("g", body=self._BASE + "adds: [a]\nneeds:\n  - what: [agentm]\n    for: x\n")
+        errs = lint_src.lint_tree(self.src)
+        self.assertTrue(any("'needs' what" in e for e in errs), errs)
+
+    def test_need_without_for_fails(self):
+        self._group("g", body=self._BASE + "adds: [a]\nneeds:\n  - what: vault\n")
+        errs = lint_src.lint_tree(self.src)
+        self.assertTrue(any("missing 'for'" in e for e in errs), errs)
+
+    def test_need_with_bad_optional_or_extra_key_fails(self):
+        self._group("g", body=self._BASE + "adds: [a]\nneeds:\n"
+                              "  - what: vault\n    for: x\n    optional: maybe\n    why: y\n")
+        errs = lint_src.lint_tree(self.src)
+        self.assertTrue(any("optional must be a bool" in e for e in errs), errs)
+        self.assertTrue(any("unknown key(s) ['why']" in e for e in errs), errs)
+
+    def test_empty_docs_fails(self):
+        self._group("g", body=self._BASE + "adds: [a]\ndocs: ''\n")
+        errs = lint_src.lint_tree(self.src)
+        self.assertTrue(any("'docs' must be a wiki page name" in e for e in errs), errs)
+
     def test_valid_enhances_passes(self):
         self._group("wf", body="name: WF\ndescription: d\nstandalone: true\n"
-                                "requires: []\ncapabilities: [review, work]\n")
+                                "requires: []\ncapabilities: [review, work]\nadds: [a]\n")
         self._group("cr", body="name: CR\ndescription: d\nstandalone: true\nrequires: []\n"
-                               "capabilities: [cr-cap]\n"
+                               "capabilities: [cr-cap]\nadds: [a]\n"
                                "enhances:\n  - group: wf\n    capability: review\n    effect: x\n")
         self.assertEqual(lint_src.lint_tree(self.src), [])
 

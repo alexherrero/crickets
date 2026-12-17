@@ -3,7 +3,7 @@
     "name": "alexherrero",
     "url": "https://github.com/alexherrero/crickets"
   },
-  "description": "An Obsidian vault as the storage backend for the agentm memory engine — the `vault` backend as a scripts/ payload agentm discovers, a session-start check for sync-conflict copies (Google Drive's among them), and the vault-doctor health check.",
+  "description": "Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can read and edit yourself. A session-start check looks for conflict copies left by sync services like Google Drive. A read-only health check verifies the vault setup.",
   "name": "obsidian-vault",
-  "version": "0.4.7"
+  "version": "0.4.8"
 }

@@ -1,5 +1,5 @@
 name: Wiki
-description: Template-driven wiki maintenance — the wiki-author skill, the documenter agent, the wiki-watch, wiki-init and recent-wiki-changes commands, and the check-wiki.py linter. Keeps a project's six-section wiki current in your own voice, on request (wiki-author) or on a schedule (wiki-watch).
+description: "Keep a project's wiki true to its code. The wiki-author skill updates pages when you ask. /wiki-watch looks for changes worth documenting on a schedule, and check-wiki.py checks every page's shape and links."
 category: documentation
 requires: []
 standalone: true
@@ -252,10 +252,24 @@ standalone: true
 # ported from agentm task 213).
 # 1.2.1 = the description says "your own voice"; recent-wiki-changes' example and
 # vault_layout.py's comment use placeholder names (task 108 step 2).
-version: 1.2.1
+# 1.2.2 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
+version: 1.2.2
 capabilities: [wiki-maintenance, wiki]
 renamed_from: [wiki-maintenance]
 enhances:
   - group: development-lifecycle
     capability: documentation
-    effect: "wiki-author and wiki-watch keep a project's wiki current, on request or on a schedule"
+    effect: "wiki-author and /wiki-watch keep a project's wiki current, on request or on a schedule."
+# What the plugin gives you and what it needs; the README and the wiki's
+# plugin catalog are generated from these (see src/SCHEMA.md).
+adds:
+  - "wiki-author: say \"update the wiki\" and it drafts the page, shows you the diff and writes it when you approve."
+  - "/wiki-init sets up a wiki's folders, sidebars and section pages while preserving existing files."
+  - "/wiki-watch runs one pass to find changes worth documenting and open a pull request. Run it on a loop or a schedule."
+  - "/recent-wiki-changes lists wiki pages changed lately across your repos."
+  - "check-wiki.py checks each page's type, length, links and sidebar, while the documenter agent writes the pages."
+needs:
+  - what: agentm
+    for: "wiki-author, /wiki-watch and /recent-wiki-changes read your list of repos from AgentM. Without AgentM, wiki-author works in the current repo and the other two do nothing."
+    optional: true
+docs: Wiki-Maintenance

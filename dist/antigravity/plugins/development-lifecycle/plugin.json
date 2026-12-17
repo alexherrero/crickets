@@ -3,7 +3,7 @@
     "name": "alexherrero",
     "url": "https://github.com/alexherrero/crickets"
   },
-  "description": "The phase-gated developer loop — /setup /plan /work /release /bugfix, plus /spec, /build-it and /create-it. The base other dev plugins enhance.",
+  "description": "Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /build-it and /create-it run the same loop on a single task.",
   "name": "development-lifecycle",
-  "version": "2.7.1"
+  "version": "2.7.2"
 }

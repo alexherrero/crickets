@@ -4,8 +4,9 @@
   ],
   "enhances": [
     {
+      "effect": "the stop file, the end-of-session save and the push guard cover every step /work and /release take.",
       "group": "development-lifecycle"
     }
   ],
-  "version": "0.10.1"
+  "version": "0.10.2"
 }

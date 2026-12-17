@@ -1,5 +1,5 @@
 name: Obsidian Vault
-description: An Obsidian vault as the storage backend for the agentm memory engine — the `vault` backend as a scripts/ payload agentm discovers, a session-start check for sync-conflict copies (Google Drive's among them), and the vault-doctor health check.
+description: "Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can read and edit yourself. A session-start check looks for conflict copies left by sync services like Google Drive. A read-only health check verifies the vault setup."
 category: Coding
 requires: []
 standalone: true
@@ -51,4 +51,19 @@ capabilities: [storage-backend]
 # U31).
 # 0.4.7 = the description says what the plugin ships, without old milestone labels, and
 # the conflict-merger example uses a placeholder project (task 108 step 2).
-version: 0.4.7
+# 0.4.8 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
+version: 0.4.8
+# What the plugin gives you and what it needs; the README and the wiki's
+# plugin catalog are generated from these (see src/SCHEMA.md).
+adds:
+  - "AgentM loads this storage plugin to keep its memory as markdown notes in the vault."
+  - "A session-start check lists sync-conflict copies in the vault."
+  - "The vault-doctor skill runs a read-only health check on the vault and its AgentM setup."
+needs:
+  - what: agentm
+    for: "AgentM loads the backend. The conflict check and vault-doctor work without it."
+    optional: false
+  - what: vault
+    for: "Everything here works on a vault folder."
+    optional: false
+docs: Obsidian-Vault-Backend

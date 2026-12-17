@@ -3,7 +3,7 @@
     "name": "alexherrero",
     "url": "https://github.com/alexherrero/crickets"
   },
-  "description": "Deterministic-first failure diagnosis. /diagnose classifies a failure, recalls it via a fingerprint-first exact-match ladder (semantic fallback only on a miss), ranks hypotheses, and writes one scrubbed kind:failure-incident memory entry.",
+  "description": "Diagnose a failure the same way every time. /diagnose classifies a failure and checks your saved notes for past matches. It ranks two or three likely causes and saves a note with personal details removed.",
   "name": "diagnostics",
-  "version": "0.1.11"
+  "version": "0.1.12"
 }

@@ -13,6 +13,13 @@ _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
 
 
+def _load_path(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 def _load(name):
     spec = importlib.util.spec_from_file_location(name, _HERE / f"{name}.py")
     m = importlib.util.module_from_spec(spec)
@@ -83,7 +90,9 @@ class TestBuildClean(unittest.TestCase):
         generate.register(Fake())
         with tempfile.TemporaryDirectory() as t:
             dist = Path(t) / "dist"
-            rc = generate.build(src=_ROOT / "src", dist=dist)
+            # root= a temp dir: the build writes the wiki's plugin catalog there,
+            # never into the real repo.
+            rc = generate.build(src=_ROOT / "src", dist=dist, root=Path(t) / "root")
             self.assertEqual(rc, 0)
             # "research" (wave-c-research task 1): its group.yaml + scripts/
             # dir give it a host-agnostic asset payload, so supports() is
@@ -174,6 +183,89 @@ class TestCheck(unittest.TestCase):
     def test_root_pointer_missing_fails(self):
         (self.root / ".agents" / "plugins" / "marketplace.json").unlink()
         self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
+
+    # -- plugins that explain themselves: the catalog page and plugin READMEs --
+    _ALL = ["code-review", "conventions", "design", "developer-safety",
+            "development-lifecycle", "diagnostics", "github-projects",
+            "maintenance", "obsidian-vault", "privacy", "research",
+            "tokens", "wiki"]
+
+    def _catalog(self):
+        return self.root / generate.CATALOG_REL
+
+    def test_every_plugin_has_a_readme_on_both_hosts(self):
+        for host in ("claude-code", "antigravity"):
+            for slug in self._ALL:
+                readme = self.dist / host / "plugins" / slug / "README.md"
+                self.assertTrue(readme.is_file(), readme)
+                text = readme.read_text(encoding="utf-8")
+                for heading in ("## What it adds", "## What it needs", "## Install"):
+                    self.assertIn(heading, text, f"{host}/{slug}")
+        cc = (self.dist / "claude-code" / "plugins" / "maintenance" / "README.md").read_text(encoding="utf-8")
+        # a plugin that requires another installs it first
+        self.assertLess(cc.index("claude plugin install development-lifecycle@crickets"),
+                        cc.index("claude plugin install maintenance@crickets"))
+
+    def test_catalog_lists_every_plugin_with_works_alone(self):
+        text = self._catalog().read_text(encoding="utf-8")
+        self.assertIn("| Plugin | What it does | Works alone? |", text)
+        rows = [l for l in text.splitlines() if l.startswith("| [")]
+        self.assertEqual(len(rows), len(self._ALL))
+        names = {g.slug: g.name for g in generate.load_groups(_ROOT / "src")}
+        for slug in self._ALL:
+            self.assertTrue(any(f"[{names[slug]}](#" in r for r in rows), slug)
+            self.assertIn(f"`{slug}`", text)
+        # the column says what a plugin needs, from requires and needs
+        self.assertTrue(any(r.startswith("| [Privacy]") and r.endswith("| Yes |") for r in rows))
+        self.assertTrue(any(r.startswith("| [Maintenance]") and "No: needs Development Lifecycle" in r
+                            for r in rows))
+
+    def test_hand_edited_catalog_fails(self):
+        cat = self._catalog()
+        cat.write_text(cat.read_text(encoding="utf-8") + "A hand-written line.\n", encoding="utf-8")
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
+
+    def test_missing_catalog_fails(self):
+        self._catalog().unlink()
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
+
+    def test_hand_edited_readme_fails(self):
+        readme = self.dist / "antigravity" / "plugins" / "privacy" / "README.md"
+        readme.write_text(readme.read_text(encoding="utf-8").replace("Catch", "Find"), encoding="utf-8")
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
+
+    def test_no_insider_words_in_the_catalog_or_any_readme(self):
+        # check-insider-words.py reads wiki pages and the README; the generated
+        # plugin READMEs ship in dist/, so run its own matcher over them here.
+        ciw = _load_path("check_insider_words", _HERE / "check-insider-words.py")
+        rules = ciw.load_rules(_HERE / "insider-words.json")
+        pages = [self._catalog()] + sorted(self.dist.glob("*/plugins/*/README.md"))
+        self.assertEqual(len(pages), 1 + 2 * len(self._ALL))
+        hits = {str(p): ciw.scan_page(p, rules) for p in pages}
+        self.assertEqual({k: v for k, v in hits.items() if v}, {})
+
+    def test_the_committed_catalog_is_the_generated_one(self):
+        # the real repo's page, not the temp build's: a hand edit there fails here too
+        self.assertEqual((_ROOT / generate.CATALOG_REL).read_bytes(), self._catalog().read_bytes())
+
+
+@unittest.skipUnless(HAVE_YAML, "PyYAML required")
+class TestWorksAlone(unittest.TestCase):
+    def _group(self, requires=(), needs=()):
+        src_model = sys.modules["src_model"]
+        return src_model.Group(slug="g", name="G", description="d", category="Coding",
+                               requires=list(requires), standalone=not requires,
+                               needs=[src_model.Need(what=w, for_="x", optional=o) for w, o in needs])
+
+    def test_nothing_needed_works_alone(self):
+        self.assertTrue(self._group().works_alone())
+
+    def test_an_optional_need_still_works_alone(self):
+        self.assertTrue(self._group(needs=[("agentm", True)]).works_alone())
+
+    def test_a_required_plugin_or_need_does_not(self):
+        self.assertFalse(self._group(requires=["development-lifecycle"]).works_alone())
+        self.assertFalse(self._group(needs=[("vault", False)]).works_alone())
 
 
 if __name__ == "__main__":
