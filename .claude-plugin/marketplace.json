@@ -11,17 +11,17 @@
       "capabilities": [
         "adversarial-review"
       ],
-      "description": "Standalone adversarial code review of any diff or PR — the adversarial-reviewer (+ cross-model Gemini) agents, the security-auditor agent, and the evidence-tracker hook. Its reviewers and cross-review.sh run /build-it's review passes when development-lifecycle is installed.",
+      "description": "Its reviewers assume your change has a bug and go looking for it. Each one answers with a failing test, a defect at a file and line, or \"no issues found\". A second reviewer can run on a different model. A security reviewer checks where untrusted input enters your code.",
       "enhances": [
         {
           "capability": "review",
-          "effect": "/build-it's review passes dispatch the adversarial reviewers (failing test / DEFECT: file:line / NO ISSUES FOUND)",
+          "effect": "/build-it and /work run their review passes with these reviewers.",
           "group": "development-lifecycle"
         }
       ],
       "name": "code-review",
       "source": "./dist/claude-code/plugins/code-review",
-      "version": "2.5.2"
+      "version": "2.5.3"
     },
     {
       "capabilities": [
@@ -31,10 +31,10 @@
       "dependencies": [
         "development-lifecycle"
       ],
-      "description": "Release discipline and the shared rules — the ship-release skill (pre-release checklist, changelog-shape, paired-release coordination for cross-repo releases) plus the always-on rules (no skipped tests, version bumps, CI battery, coalescence gate).",
+      "description": "This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions you take on by installing it. Under them, the agent never skips a failing test, bumps versions when shipping, and runs full checks before committing.",
       "name": "conventions",
       "source": "./dist/claude-code/plugins/conventions",
-      "version": "1.0.4"
+      "version": "1.0.5"
     },
     {
       "capabilities": [
@@ -45,24 +45,25 @@
       "dependencies": [
         "development-lifecycle"
       ],
-      "description": "Living-design authoring — the /design command (write or update a project's living design note in its vault: objective, current design, open questions, amendment log). Also the cross-model prose pass.",
+      "description": "Write and keep a living design note for each part of a project. Each note covers its purpose, current design, open questions and change log. A prose pass lets a second model simplify a draft while Claude checks that every fact survives.",
       "name": "design",
       "source": "./dist/claude-code/plugins/design",
-      "version": "2.1.2"
+      "version": "2.1.3"
     },
     {
       "capabilities": [
         "recoverability"
       ],
-      "description": "Control and safety hooks for any session — kill-switch, commit-on-stop, the co-author trailer guard and push guards, plus the conventions that commits carry no co-author trailer and worktrees start only when you ask. Enhances development-lifecycle (its hooks engage across the phase loop) when both are installed.",
+      "description": "Guard rails that protect every agent session. A stop file halts the agent. Unfinished work is saved when a session ends. A risky push asks you first. It also carries two opinions you take on by installing it: commits name no AI co-author, and commit subjects carry no internal code names.",
       "enhances": [
         {
+          "effect": "the stop file, the end-of-session save and the push guard cover every step /work and /release take.",
           "group": "development-lifecycle"
         }
       ],
       "name": "developer-safety",
       "source": "./dist/claude-code/plugins/developer-safety",
-      "version": "0.10.1"
+      "version": "0.10.2"
     },
     {
       "capabilities": [
@@ -76,10 +77,10 @@
         "bugfix",
         "documentation"
       ],
-      "description": "The phase-gated developer loop — /setup /plan /work /release /bugfix, plus /spec, /build-it and /create-it. The base other dev plugins enhance.",
+      "description": "Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /build-it and /create-it run the same loop on a single task.",
       "name": "development-lifecycle",
       "source": "./dist/claude-code/plugins/development-lifecycle",
-      "version": "2.7.1"
+      "version": "2.7.2"
     },
     {
       "capabilities": [
@@ -88,17 +89,17 @@
       "dependencies": [
         "development-lifecycle"
       ],
-      "description": "Deterministic-first failure diagnosis. /diagnose classifies a failure, recalls it via a fingerprint-first exact-match ladder (semantic fallback only on a miss), ranks hypotheses, and writes one scrubbed kind:failure-incident memory entry.",
+      "description": "Diagnose a failure the same way every time. /diagnose classifies a failure and checks your saved notes for past matches. It ranks two or three likely causes and saves a note with personal details removed.",
       "enhances": [
         {
           "capability": "ci-repair",
-          "effect": "dependabot-fixer's Diagnose step calls diagnose() instead of reasoning fresh every time, with a confidence-gate proxy over the outcome field standing in for /diagnose's absent confidence score",
+          "effect": "dependabot-fixer runs /diagnose on each failure it meets.",
           "group": "maintenance"
         }
       ],
       "name": "diagnostics",
       "source": "./dist/claude-code/plugins/diagnostics",
-      "version": "0.1.11"
+      "version": "0.1.12"
     },
     {
       "capabilities": [
@@ -107,10 +108,10 @@
       "dependencies": [
         "development-lifecycle"
       ],
-      "description": "One-way, deterministic board-sync — synthesizes a vault project's roadmap/plan/progress state onto a GitHub Project board via six locked per-type templates, a single idempotent project_sync.py write path, and a vault==board drift gate. The vault stays the agent's source of truth; the board is the generated human source.",
+      "description": "Show a project's plans on a GitHub project board. Roadmap, plans and progress copy one way onto the board, so your files stay the source and the board reflects them. A drift check tells you when the two disagree.",
       "name": "github-projects",
       "source": "./dist/claude-code/plugins/github-projects",
-      "version": "0.6.5"
+      "version": "0.6.6"
     },
     {
       "capabilities": [
@@ -121,29 +122,29 @@
       "dependencies": [
         "development-lifecycle"
       ],
-      "description": "CI workflows + dependency-update tooling — the dependabot-fixer skill that repairs breakage on Dependabot PRs.",
+      "description": "Repair dependency-update pull requests. When a Dependabot pull request breaks CI, the dependabot-fixer skill reads the failing logs and the library's changelog. It makes a small fix, pushes it, and lists what is left for you. Merging stays with you.",
       "name": "maintenance",
       "source": "./dist/claude-code/plugins/maintenance",
-      "version": "0.4.0"
+      "version": "0.4.1"
     },
     {
       "capabilities": [
         "storage-backend"
       ],
-      "description": "An Obsidian vault as the storage backend for the agentm memory engine — the `vault` backend as a scripts/ payload agentm discovers, a session-start check for sync-conflict copies (Google Drive's among them), and the vault-doctor health check.",
+      "description": "Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can read and edit yourself. A session-start check looks for conflict copies left by sync services like Google Drive. A read-only health check verifies the vault setup.",
       "name": "obsidian-vault",
       "source": "./dist/claude-code/plugins/obsidian-vault",
-      "version": "0.4.7"
+      "version": "0.4.8"
     },
     {
       "capabilities": [
         "pii",
         "privacy"
       ],
-      "description": "Scan diffs and the working tree for personal information (emails, personal paths, API keys, phone numbers) before commit or push.",
+      "description": "Catch personal information before it leaves your machine. The pii-scrubber skill scans your diff or working tree for emails, home-folder paths, API keys and phone numbers. It shows each match by file and line and suggests a fix. A pre-push hook you copy into your repo blocks pushes that still have matches.",
       "name": "privacy",
       "source": "./dist/claude-code/plugins/privacy",
-      "version": "1.0.5"
+      "version": "1.0.6"
     },
     {
       "capabilities": [
@@ -152,10 +153,10 @@
       "dependencies": [
         "development-lifecycle"
       ],
-      "description": "Discovery research primitive. idea-search is a read-only scan over the agentm recall engine surfacing existing vault/codebase entries relevant to a question. It only surfaces what is already there: nothing is written, nothing is auto-adopted.",
+      "description": "Search what your memory already holds before you look anywhere else. idea-search queries AgentM's memory for notes and code tied to a question, returning a ranked list. It only reads.",
       "name": "research",
       "source": "./dist/claude-code/plugins/research",
-      "version": "0.3.2"
+      "version": "0.3.3"
     },
     {
       "capabilities": [
@@ -163,27 +164,27 @@
         "token-audit",
         "tokens"
       ],
-      "description": "Deterministic transcript-JSONL cost analyzer — per-message cost curve, 5h rolling window, floor breakdown, and cache-read vs cache-write vs fresh-input split — plus a status-line cost meter and the /handoff command.",
+      "description": "See what a Claude Code session costs. /token-audit breaks a session down by message, five-hour window and cache usage. A status-line meter shows the running cost as you work. /handoff saves an expensive session's results so the next steps can start in fresh, cheaper sessions.",
       "name": "tokens",
       "source": "./dist/claude-code/plugins/tokens",
-      "version": "0.12.2"
+      "version": "0.12.3"
     },
     {
       "capabilities": [
         "wiki-maintenance",
         "wiki"
       ],
-      "description": "Template-driven wiki maintenance — the wiki-author skill, the documenter agent, the wiki-watch, wiki-init and recent-wiki-changes commands, and the check-wiki.py linter. Keeps a project's six-section wiki current in your own voice, on request (wiki-author) or on a schedule (wiki-watch).",
+      "description": "Keep a project's wiki true to its code. The wiki-author skill updates pages when you ask. /wiki-watch looks for changes worth documenting on a schedule, and check-wiki.py checks every page's shape and links.",
       "enhances": [
         {
           "capability": "documentation",
-          "effect": "wiki-author and wiki-watch keep a project's wiki current, on request or on a schedule",
+          "effect": "wiki-author and /wiki-watch keep a project's wiki current, on request or on a schedule.",
           "group": "development-lifecycle"
         }
       ],
       "name": "wiki",
       "source": "./dist/claude-code/plugins/wiki",
-      "version": "1.2.1"
+      "version": "1.2.2"
     }
   ],
   "renames": {

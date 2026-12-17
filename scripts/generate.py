@@ -11,7 +11,8 @@ Deterministic: sorted iteration + stable JSON, so part 4's
 
 CLI:
   build   write dist/ + repo-root marketplace pointer(s) from src/
-  check   exit non-zero if dist/ or the root pointer(s) drift from src/
+  check   exit non-zero if dist/, the root pointer(s) or the plugin catalog
+          page (wiki/architecture/plugins/Plugins.md) drift from src/
   clean   remove dist/ + the root pointer(s)
 
 Requires PyYAML. crickets v3.0 #40, part 2 (root pointers: part 6).
@@ -33,6 +34,7 @@ except ImportError:
     sys.exit(2)
 
 from src_model import Group, build_renames_map, load_groups  # noqa: E402
+from emit_docs import CATALOG_REL, catalog, plugin_readme  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -106,6 +108,7 @@ def _emit(src: Path, dist: Path, root: Path) -> bool:
     groups = load_groups(src)
     if not EMITTERS:
         return False
+    names = {g.slug: g.name for g in groups}
     dist.mkdir(parents=True, exist_ok=True)
     for host, emitter in sorted(EMITTERS.items()):
         # per-host namespace: each emitter writes under dist/<host>/ so the
@@ -121,6 +124,10 @@ def _emit(src: Path, dist: Path, root: Path) -> bool:
             if entry is not None:
                 entries.append(entry)
                 emitted_groups.append(group)
+                # Each plugin explains itself: a README generated from group.yaml.
+                plugin_dir = host_root / "plugins" / group.slug
+                if plugin_dir.is_dir():
+                    write_utf8(plugin_dir / "README.md", plugin_readme(group, host, names))
         # Scoped to groups actually emitted for THIS host — a rename map entry
         # must never point at (or from) a plugin name that doesn't exist in
         # this host's own marketplace.
@@ -134,6 +141,11 @@ def _emit(src: Path, dist: Path, root: Path) -> bool:
     # by the one-line installer; data-driven so it can't drift from the catalog.
     write_utf8(dist / "default-set.json",
                dump_json({"plugins": sorted(g.slug for g in groups)}))
+    # The wiki's plugin catalog, from the same group.yaml data as the READMEs.
+    # Outside dist/ like the root pointers, and covered by `check` the same way.
+    cat = root / CATALOG_REL
+    cat.parent.mkdir(parents=True, exist_ok=True)
+    write_utf8(cat, catalog(groups))
     return True
 
 
@@ -166,8 +178,8 @@ def _diff_root_pointers(committed_root: Path, fresh_root: Path) -> list[str]:
     (a bounded set — never tree-diff the repo root, which would compare the
     whole working tree). Returns drift descriptions (empty == in sync)."""
     diffs: list[str] = []
-    for _host, emitter in sorted(EMITTERS.items()):
-        rel = emitter.root_marketplace_rel
+    rels = [e.root_marketplace_rel for _h, e in sorted(EMITTERS.items())] + [CATALOG_REL]
+    for rel in rels:
         if not rel:
             continue
         cb = (committed_root / rel).read_bytes() if (committed_root / rel).exists() else None
@@ -175,11 +187,11 @@ def _diff_root_pointers(committed_root: Path, fresh_root: Path) -> list[str]:
         if cb == fb:
             continue
         if cb is None:
-            diffs.append(f"missing from repo root (run build): {rel}")
+            diffs.append(f"missing generated file (run build): {rel}")
         elif fb is None:
-            diffs.append(f"stale root pointer (no longer generated): {rel}")
+            diffs.append(f"stale generated file (no longer generated): {rel}")
         else:
-            diffs.append(f"out of date root pointer: {rel}")
+            diffs.append(f"out of date (edit src/, then run build): {rel}")
     return diffs
 
 

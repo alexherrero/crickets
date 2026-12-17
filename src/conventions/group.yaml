@@ -1,5 +1,5 @@
 name: Conventions
-description: Release discipline and the shared rules — the ship-release skill (pre-release checklist, changelog-shape, paired-release coordination for cross-repo releases) plus the always-on rules (no skipped tests, version bumps, CI battery, coalescence gate).
+description: "This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions you take on by installing it. Under them, the agent never skips a failing test, bumps versions when shipping, and runs full checks before committing."
 category: Coding
 requires: [development-lifecycle]
 standalone: false
@@ -140,4 +140,11 @@ capabilities: [releasing-conventions, conventions]
 # 1.0.4 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
-version: 1.0.4
+# 1.0.5 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
+version: 1.0.5
+# What the plugin gives you and what it needs; the README and the wiki's
+# plugin catalog are generated from these (see src/SCHEMA.md).
+adds:
+  - "The ship-release skill runs a pre-release checklist, then handles the version, changelog, tag and GitHub release. It also handles linked releases across two repos."
+  - "The agent follows these rules in every session. Each is an opinion: no skipped tests, a version bump for every shipped change, full checks before a commit, and commit subjects a stranger can read."
+docs: Releasing-Conventions

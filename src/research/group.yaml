@@ -1,9 +1,5 @@
 name: Research
-description: >-
-  Discovery research primitive. idea-search is a read-only scan over the
-  agentm recall engine surfacing existing vault/codebase entries relevant
-  to a question. It only surfaces what is already there: nothing is
-  written, nothing is auto-adopted.
+description: "Search what your memory already holds before you look anywhere else. idea-search queries AgentM's memory for notes and code tied to a question, returning a ranked list. It only reads."
 category: Coding
 requires: [development-lifecycle]
 standalone: false
@@ -69,5 +65,14 @@ standalone: false
 # 0.3.2 = scripts/agentm_home.py finds agentm through AGENTM_HOME, then
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
-version: 0.3.2
+# 0.3.3 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
+version: 0.3.3
 capabilities: [research]
+# What the plugin gives you and what it needs; the README and the wiki's
+# plugin catalog are generated from these (see src/SCHEMA.md).
+adds:
+  - "`idea_search.py` runs a ranked, read-only search of AgentM's memory for a question."
+needs:
+  - what: agentm
+    for: "idea-search searches AgentM's memory. Without AgentM it finds nothing."
+    optional: false

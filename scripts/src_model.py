@@ -282,6 +282,32 @@ def enhances_to_json(enhances: "list[Enhance]") -> list[dict]:
     return out
 
 
+# What a plugin can need from outside crickets, and how the docs name it.
+NEED_NAMES = {
+    "agentm": "AgentM",
+    "vault": "a memory vault",
+    "github-project": "a GitHub project board",
+}
+
+
+@dataclass
+class Need:
+    """One `needs:` entry in group.yaml: something outside crickets the plugin
+    uses (`what`, a NEED_NAMES key), what uses it (`for`, plain words), and
+    whether the plugin's main use works without it (`optional`)."""
+    what: str
+    for_: str
+    optional: bool = False
+
+
+def parse_need(raw) -> Need:
+    """Normalize one `needs:` entry (a mapping with `what`, `for`, `optional`)."""
+    if not isinstance(raw, dict):
+        raise ValueError(f"needs entry must be a mapping, got {raw!r}")
+    return Need(what=str(raw.get("what", "")), for_=str(raw.get("for", "")),
+                optional=bool(raw.get("optional", False)))
+
+
 @dataclass
 class Group:
     slug: str
@@ -309,6 +335,18 @@ class Group:
     # predates a group rename resolves natively instead of `plugin-not-found`.
     # No Antigravity equivalent (named skip — see emit_antigravity.py).
     renamed_from: list[str] = field(default_factory=list)
+    # What the plugin gives you, one plain sentence each (`adds:`), and what it
+    # needs from outside crickets (`needs:`). generate.py writes the plugin
+    # catalog page and each plugin's README from these, with `description`,
+    # `requires` and `docs` (the plugin's wiki page name).
+    adds: list[str] = field(default_factory=list)
+    needs: list["Need"] = field(default_factory=list)
+    docs: str = ""
+
+    def works_alone(self) -> bool:
+        """True when the plugin needs no other plugin and nothing outside crickets
+        for its main use. An optional need does not count."""
+        return not self.requires and not any(not n.optional for n in self.needs)
 
     def has_group_assets(self) -> bool:
         """True when the group carries a host-agnostic group-level asset payload —
@@ -417,6 +455,9 @@ def load_groups(src: Path) -> list[Group]:
             version=str(meta.get("version", "0.1.0")),
             manifest=gy if gy.exists() else None,
             renamed_from=renamed_from,
+            adds=[str(a) for a in (meta.get("adds") or [])],
+            needs=[parse_need(n) for n in (meta.get("needs") or [])],
+            docs=str(meta.get("docs") or ""),
         )
         for kind, (glb, name_of) in PRIMITIVE_KINDS.items():
             for mp in sorted(gd.glob(glb)):

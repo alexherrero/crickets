@@ -1,5 +1,5 @@
 name: Code Review
-description: Standalone adversarial code review of any diff or PR — the adversarial-reviewer (+ cross-model Gemini) agents, the security-auditor agent, and the evidence-tracker hook. Its reviewers and cross-review.sh run /build-it's review passes when development-lifecycle is installed.
+description: "Its reviewers assume your change has a bug and go looking for it. Each one answers with a failing test, a defect at a file and line, or \"no issues found\". A second reviewer can run on a different model. A security reviewer checks where untrusted input enters your code."
 # 0.2.0 = skill enrichment batch: /simplify command (Chesterton's Fence + Rule of 500),
 # security-review skill (three-tier boundary: LLM API / persistence / system execution),
 # testing-strategy skill (DAMP over DRY + Beyonce Rule + Prove-It pattern),
@@ -165,7 +165,8 @@ description: Standalone adversarial code review of any diff or PR — the advers
 # many seconds it has, cross-review.sh turns every crickets hook off for its agy call
 # (CRICKETS_HOOKS=off), review_material.py keeps the anchor's own rules when the
 # material is over the ceiling (plan 225, audit U16, U31).
-version: 2.5.2
+# 2.5.3 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
+version: 2.5.3
 category: Coding
 requires: []
 standalone: true
@@ -173,4 +174,16 @@ capabilities: [adversarial-review]
 enhances:
   - group: development-lifecycle
     capability: review
-    effect: "/build-it's review passes dispatch the adversarial reviewers (failing test / DEFECT: file:line / NO ISSUES FOUND)"
+    effect: "/build-it and /work run their review passes with these reviewers."
+# What the plugin gives you and what it needs; the README and the wiki's
+# plugin catalog are generated from these (see src/SCHEMA.md).
+adds:
+  - "The adversarial-reviewer agent reviews any diff or pull request."
+  - "A cross-model reviewer sends the same review to a second model through the Antigravity `agy` CLI. It tells you when it falls back to one model."
+  - "The security-auditor agent checks model calls, stored data and shell commands for unvalidated input."
+  - "The evidence-tracker hook (Claude Code) requires proof before marking a plan step done. You take on this opinion by installing it."
+needs:
+  - what: agentm
+    for: "The evidence tracker asks AgentM which files are plans. Without it, only plans kept in the repo are checked."
+    optional: true
+docs: Code-Review

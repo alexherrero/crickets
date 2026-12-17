@@ -3,7 +3,7 @@
     "name": "alexherrero",
     "url": "https://github.com/alexherrero/crickets"
   },
-  "description": "Control and safety hooks for any session — kill-switch, commit-on-stop, the co-author trailer guard and push guards, plus the conventions that commits carry no co-author trailer and worktrees start only when you ask. Enhances development-lifecycle (its hooks engage across the phase loop) when both are installed.",
+  "description": "Guard rails that protect every agent session. A stop file halts the agent. Unfinished work is saved when a session ends. A risky push asks you first. It also carries two opinions you take on by installing it: commits name no AI co-author, and commit subjects carry no internal code names.",
   "name": "developer-safety",
-  "version": "0.10.1"
+  "version": "0.10.2"
 }

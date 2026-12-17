@@ -152,7 +152,8 @@ class TestClaudeEmitter(unittest.TestCase):
         # 1.2.0 = opt-in unpublished wiki folders (--unpublished) in check-wiki
         # and the publish transform (crickets task 108 step 1).
         # 1.2.1 = the description and two examples name nobody (task 108 step 2).
-        self.assertEqual(self._plugin_json("wiki")["version"], "1.2.1")
+        # 1.2.2 = a plain-English description; README and catalog entry generated (task 108 step 3).
+        self.assertEqual(self._plugin_json("wiki")["version"], "1.2.2")
         # 0.3.0 = check-no-pii.sh + templates/hooks/pre-push moved into src/pii/
         # so they actually ship inside the plugin payload (R2.4 task 7).
         # 0.3.1 = check-no-pii.sh scan collapsed to one grep per file (fixes a
@@ -182,7 +183,8 @@ class TestClaudeEmitter(unittest.TestCase):
         # 1.0.3 = agentm_home.py looks for no clone (agentm task 211).
         # 1.0.4 = pii-scrubber names the scanner's own allowlist (agentm task 224).
         # 1.0.5 = no maintainer's handle in the allowlist; the skill is scanned (task 108 step 2).
-        self.assertEqual(self._plugin_json("privacy")["version"], "1.0.5")
+        # 1.0.6 = a plain-English description; README and catalog entry generated (task 108 step 3).
+        self.assertEqual(self._plugin_json("privacy")["version"], "1.0.6")
 
     def test_dependencies_from_requires(self):
         # post-seed-retirement: maintenance (ex-github-ci) depends on

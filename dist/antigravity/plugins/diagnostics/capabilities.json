@@ -5,9 +5,9 @@
   "enhances": [
     {
       "capability": "ci-repair",
-      "effect": "dependabot-fixer's Diagnose step calls diagnose() instead of reasoning fresh every time, with a confidence-gate proxy over the outcome field standing in for /diagnose's absent confidence score",
+      "effect": "dependabot-fixer runs /diagnose on each failure it meets.",
       "group": "maintenance"
     }
   ],
-  "version": "0.1.11"
+  "version": "0.1.12"
 }
