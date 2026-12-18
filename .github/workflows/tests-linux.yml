@@ -283,6 +283,120 @@ jobs:
           left="$(find "$home" -name .git -not -path "$home/.claude/plugins/marketplaces/*" -print)"
           if [ -n "$left" ]; then echo "clone(s) left behind:"; echo "$left"; exit 1; fi
           if ls -d "$RUNNER_TEMP"/crickets.* 2>/dev/null; then echo "temporary checkout not removed"; exit 1; fi
+      - name: Uninstall leaves nothing behind
+        # crickets task 108 step 4. `leftovers --own` is the same list
+        # crickets-update --uninstall removes from: plugins and marketplace
+        # in Claude Code's registry and settings, cache copies Claude has not
+        # marked orphaned, crickets-update, its checker and its record.
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          home="$SCRATCH_HOME"
+          HOME="$home" TMPDIR="$RUNNER_TEMP" CRICKETS_GITHUB_REPO="$REPO" "$home/.local/bin/crickets-update" --uninstall
+          curl -fsSL "https://raw.githubusercontent.com/$REPO/$SHA/scripts/install_check.py" -o "$RUNNER_TEMP/install_check.py"
+          HOME="$home" CRICKETS_GITHUB_REPO="$REPO" python3 "$RUNNER_TEMP/install_check.py" leftovers --own
+          echo "nothing crickets installed is left in $home"
+
+  antigravity-install:
+    # crickets task 108 step 4: install the PR's own dist/ into a scratch HOME
+    # with the real `agy`, check what agy loads (scripts/check_agy_install.py:
+    # agy plugin list, agy plugin validate and the shape rules), prove the
+    # check fails on a deliberately broken install, then uninstall and find
+    # nothing left. If agy's installer does not work headlessly here, the job
+    # says so in a notice and runs the shape check over copied folders only.
+    name: antigravity install (real agy)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || inputs.full_battery
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - name: Install Python deps
+        run: pip install pyyaml
+      - name: Install agy (headless)
+        id: agy
+        run: |
+          set -uo pipefail
+          if curl -fsSL https://antigravity.google/cli/install.sh | bash \
+              && { command -v agy || test -x "$HOME/.local/bin/agy"; } \
+              && PATH="$HOME/.local/bin:$PATH" agy --version; then
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+            echo "real=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=agy::agy did not install headlessly; validation skipped, shape check only"
+            echo "real=0" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install into a scratch HOME and check what agy loads
+        env:
+          REAL: ${{ steps.agy.outputs.real }}
+        run: |
+          set -euo pipefail
+          # One HOME per run: $1 is the HOME to fill. With real agy, the
+          # bootstrap installs the PR's checkout; without it, the plugins are
+          # copied in the way agy copies them.
+          fill() {
+            if [ "$REAL" = 1 ]; then
+              HOME="$1" TMPDIR="$RUNNER_TEMP" CRICKETS_SOURCE="$GITHUB_WORKSPACE" bash bootstrap.sh
+            else
+              mkdir -p "$1/.gemini/config/plugins"
+              cp -R dist/antigravity/plugins/. "$1/.gemini/config/plugins/"
+            fi
+          }
+          mode=""; [ "$REAL" = 1 ] || mode="--shape-only"
+          home="$(mktemp -d)"
+          echo "AGY_HOME=$home" >> "$GITHUB_ENV"
+          fill "$home"
+          HOME="$home" python3 scripts/check_agy_install.py --dist dist $mode
+      - name: The check fails on a deliberately broken install
+        env:
+          REAL: ${{ steps.agy.outputs.real }}
+        run: |
+          set -euo pipefail
+          bad="$(mktemp -d)"
+          if [ "$REAL" = 1 ]; then
+            HOME="$bad" TMPDIR="$RUNNER_TEMP" CRICKETS_SOURCE="$GITHUB_WORKSPACE" bash bootstrap.sh
+            mode=""
+          else
+            mkdir -p "$bad/.gemini/config/plugins"
+            cp -R dist/antigravity/plugins/. "$bad/.gemini/config/plugins/"
+            mode="--shape-only"
+          fi
+          # Break one plugin's plugin.json, and take the frontmatter off a
+          # skill in another; the check must fail and name both.
+          python3 - "$bad/.gemini/config/plugins" > "$RUNNER_TEMP/broke.txt" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          names = json.loads(Path("dist/default-set.json").read_text())["plugins"]
+          first = names[0]
+          (root / first / "plugin.json").write_text("{not json")
+          skill = next(s for n in names[1:] for s in sorted((root / n / "skills").glob("*/SKILL.md")))
+          skill.write_text(re.sub(r"\A---\n.*?\n---\n", "", skill.read_text(), flags=re.S))
+          print(first, skill.parent.name)
+          PY
+          read -r json_one skill_one < "$RUNNER_TEMP/broke.txt"
+          rc=0
+          HOME="$bad" python3 scripts/check_agy_install.py --dist dist $mode > "$RUNNER_TEMP/broken.txt" || rc=$?
+          cat "$RUNNER_TEMP/broken.txt"
+          [ "$rc" -eq 1 ] || { echo "expected exit 1 on a broken install, got $rc"; exit 1; }
+          grep -q "FAIL $json_one" "$RUNNER_TEMP/broken.txt" || { echo "did not name $json_one"; exit 1; }
+          grep -q "skills/$skill_one/SKILL.md\|skipped \['$skill_one'\]" "$RUNNER_TEMP/broken.txt" \
+            || { echo "did not name the skill $skill_one"; exit 1; }
+      - name: Uninstall leaves nothing behind
+        if: steps.agy.outputs.real == '1'
+        run: |
+          set -euo pipefail
+          home="$AGY_HOME"
+          HOME="$home" TMPDIR="$RUNNER_TEMP" "$home/.local/bin/crickets-update" --uninstall
+          HOME="$home" python3 scripts/install_check.py leftovers --own
+          HOME="$home" agy plugin list --json | python3 -c '
+          import json, sys
+          left = [p["name"] for p in json.load(sys.stdin)]
+          assert not left, f"agy still lists {left}"
+          print("agy lists no plugins")'
 
   syntax:
     name: syntax

@@ -199,5 +199,100 @@ class CarriedCopies(Hosts):
         self.assertIn(f"claude-code gone: commit {OLD[:12]}, want {SHA[:12]}", self.diffs())
 
 
+REPO = "alexherrero/crickets"
+
+
+class Leftovers(Hosts):
+    """`leftovers` (crickets task 108 step 4): the one list uninstall removes
+    from, and CI checks is empty afterwards."""
+
+    def agy_plugin(self, name, url=f"https://github.com/{REPO}"):
+        d = self.home / ".gemini" / "config" / "plugins" / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "plugin.json").write_text(json.dumps(
+            {"name": name, "version": "1.0.0", "author": {"name": "x", "url": url}}), encoding="utf-8")
+        return d
+
+    def found(self, own=False):
+        return ic.leftovers(REPO, own)
+
+    def test_nothing_installed_is_nothing_left(self):
+        self.assertEqual(self.found(own=True), [])
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(ic.main(["leftovers", "--own"]), 0)
+        self.assertEqual(out.getvalue(), "")
+
+    def test_claude_plugins_and_the_marketplace(self):
+        self.claude(plugins={"privacy": "1.0.2"})
+        reg = self.home / ".claude" / "plugins"
+        (reg / "known_marketplaces.json").write_text(json.dumps({"crickets": {}, "other": {}}))
+        self.assertEqual(self.found()[:2], [("claude-plugin", "privacy@crickets"),
+                                            ("claude-marketplace", "crickets")])
+
+    def test_a_marketplace_with_no_plugins_left(self):
+        reg = self.home / ".claude" / "plugins" / "marketplaces" / "crickets"
+        reg.mkdir(parents=True)
+        self.assertEqual(self.found(), [("claude-marketplace", "crickets")])
+
+    def test_settings_entries_count(self):
+        d = self.home / ".claude"
+        d.mkdir()
+        (d / "settings.json").write_text(json.dumps({
+            "enabledPlugins": {"wiki@crickets": True, "x@other": True},
+            "extraKnownMarketplaces": {"crickets": {}}}))
+        self.assertEqual(self.found(), [("claude-plugin", "wiki@crickets"),
+                                        ("claude-marketplace", "crickets")])
+
+    def test_an_orphaned_cache_copy_is_claudes_to_clean(self):
+        cache = self.home / ".claude" / "plugins" / "cache" / "crickets"
+        (cache / "privacy" / "1.0.2").mkdir(parents=True)
+        (cache / "privacy" / "1.0.2" / ".orphaned_at").write_text("1")
+        (cache / "wiki" / "1.0.2").mkdir(parents=True)
+        self.assertEqual(self.found(), [("claude-cache", str(cache / "wiki" / "1.0.2"))])
+
+    def test_agy_plugins_count_by_their_author_url_only(self):
+        mine = self.agy_plugin("privacy")
+        self.agy_plugin("wiki", url="https://github.com/someone/else")
+        self.agy_plugin("design", url=f"HTTPS://GitHub.com/{REPO}.git/")
+        (self.home / ".gemini" / "config" / "plugins" / "tokens").mkdir()  # no manifest
+        self.assertEqual(self.found(), [
+            ("agy-plugin", f"design\t{self.home / '.gemini/config/plugins/design'}"),
+            ("agy-plugin", f"privacy\t{mine}")])
+
+    def test_a_crickets_record_naming_a_user_plugin_does_not_count_it(self):
+        self.agy_plugin("wiki", url="https://example.com/mine")
+        rec = ic.agy_record()
+        rec.parent.mkdir(parents=True)
+        rec.write_text(json.dumps({"commit": SHA, "plugins": {"wiki": "1.0.0"}}))
+        self.assertEqual(self.found(), [])
+        self.assertEqual(self.found(own=True), [("own", str(rec.parent))])
+
+    def test_own_files_follow_the_environment(self):
+        bin_dir, lib = self.root / "b", self.root / "l"
+        bin_dir.mkdir()
+        (bin_dir / "crickets-update").write_text("#")
+        lib.mkdir()
+        state = self.root / "s"
+        (state / "crickets").mkdir(parents=True)
+        with mock.patch.dict(os.environ, {"CRICKETS_BIN": str(bin_dir), "CRICKETS_LIB": str(lib),
+                                          "XDG_STATE_HOME": str(state)}):
+            self.assertEqual(self.found(own=True), [
+                ("own", str(bin_dir / "crickets-update")), ("own", str(lib)),
+                ("own", str(state / "crickets"))])
+        self.assertEqual(self.found(own=True), [])
+
+    def test_the_cli_exits_1_and_prints_tab_separated_lines(self):
+        self.agy_plugin("privacy")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(ic.main(["leftovers", "--repo", REPO]), 1)
+        self.assertEqual(out.getvalue().splitlines()[0].split("\t")[:2], ["agy-plugin", "privacy"])
+
+    def test_another_repo_owns_other_plugins(self):
+        self.agy_plugin("privacy")
+        self.assertEqual(ic.leftovers("someone/fork", False), [])
+
+
 if __name__ == "__main__":
     unittest.main()

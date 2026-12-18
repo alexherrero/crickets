@@ -1,8 +1,8 @@
 # How to install crickets plugins
 
 > [!NOTE]
-> **Goal:** Install the crickets plugins into Claude Code and/or Antigravity from a released commit, keep them updated, and go back to an earlier release.
-> **Prereqs:** `claude` (Claude Code) and/or `agy` (Antigravity) on your PATH; `git` and `python3`. No clone of crickets.
+> **Goal:** Install the crickets plugins into Claude Code and/or Antigravity from a released commit, keep them updated, go back to an earlier release, and uninstall.
+> **Prereqs:** `claude` (Claude Code) and/or `agy` (Antigravity) on your PATH, with `git` and `python3`. No clone of crickets. The script checks these first and names everything missing before it fetches anything.
 
 crickets ships as **native host plugins** generated from one source ([Build system design](crickets-build-system)). Installs follow the **`stable`** branch on GitHub, which only ever holds a released commit. A candidate is tried on the **`rc`** branch first. The default set is thirteen ([the full roster](Plugins)).
 
@@ -35,6 +35,19 @@ Claude Code keeps one source per marketplace, so this removes the `crickets` mar
 claude plugin marketplace add alexherrero/crickets#stable
 claude plugin install privacy@crickets
 ```
+
+**5. Uninstall.** One command removes crickets from both hosts:
+
+```bash
+crickets-update --uninstall
+```
+
+- **Claude Code**: `crickets-update` uninstalls each crickets plugin and removes the `crickets` marketplace. Options saved for those plugins go with them.
+- **Antigravity**: it uninstalls each plugin whose `plugin.json` names the crickets repository. Your own plugins and AgentM's stay, even one with the same name as a crickets plugin.
+- Then it removes `crickets-update`, its helper in `~/.local/share/crickets`, and its record in `~/.local/state/crickets`. It does this only once nothing is left on either host. If a host command fails, or `claude` or `agy` is not on your PATH, it names what is left, keeps `crickets-update`, and exits 1.
+- Without `crickets-update`, the one-liner does the same: `curl -fsSL https://raw.githubusercontent.com/alexherrero/crickets/stable/bootstrap.sh | bash -s -- --uninstall`.
+
+It never touches AgentM, your vault or your own settings.
 
 ## Verify
 

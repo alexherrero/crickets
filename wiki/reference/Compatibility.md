@@ -7,7 +7,7 @@ crickets runs on Claude Code and Antigravity, on all three OSes — this table s
 | Host | Status | Notes |
 |---|---|---|
 | **Claude Code** (Anthropic CLI / IDE) | ✅ supported | the primary surface; CI-verified on every push |
-| **Antigravity 2.0** + the **`agy`** CLI | ✅ supported | built for `agy` 1.4; CI checks the plugin shape (`check-agy-plugin-shape`), and `agy plugin validate` runs by hand ([what differs](#what-differs-on-antigravity)) |
+| **Antigravity 2.0** + the **`agy`** CLI | ✅ supported | built for `agy` 1.4, checked with 1.6; CI installs into a scratch HOME with the real `agy` and checks what it loads, including `agy plugin validate` ([CI gates](CI-Gates), [what differs](#what-differs-on-antigravity)) |
 
 Every customization declares `supported_hosts:` in its manifest, and the generator emits each plugin only for the hosts it supports. Destination paths per kind: [Per-Host Paths](Per-Host-Paths).
 

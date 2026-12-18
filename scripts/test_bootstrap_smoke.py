@@ -25,8 +25,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -91,7 +93,8 @@ class TestBootstrapSmoke(unittest.TestCase):
     def test_neither_host_present_exits_1_gracefully(self) -> None:
         result = self._run()
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("neither 'claude' nor 'agy' found on PATH", result.stderr)
+        self.assertIn("claude or agy: the host the plugins go into", result.stderr)
+        self.assertNotIn("is commit", result.stdout)  # said before anything is read
         self.assertEqual(self._log_lines(), [])
 
     def test_both_hosts_present_installs_every_default_set_plugin(self) -> None:
@@ -405,6 +408,201 @@ class TestBootstrapSmoke(unittest.TestCase):
         subprocess.run(["bash", str(_BOOTSTRAP)], env=env, cwd=str(self.home),
                        capture_output=True, text=True, timeout=60)
         self.assertEqual(list(tmpdir.iterdir()), [])
+
+    # ── prerequisites and --uninstall (task 108 step 4) ─────────────────────
+
+    def _tools_only(self, *names: str) -> Path:
+        """A PATH folder holding only the named commands, linked to the real
+        ones (python3 is this interpreter)."""
+        d = self.root / "tools"
+        d.mkdir(exist_ok=True)
+        for name in names:
+            real = sys.executable if name == "python3" else shutil.which(name)
+            if real and not (d / name).exists():
+                (d / name).symlink_to(real)
+        return d
+
+    def test_missing_prerequisites_are_reported_together_before_any_fetch(self) -> None:
+        env = self._env()
+        env.pop("CRICKETS_SOURCE")
+        env["PATH"] = str(self._tools_only())  # nothing at all
+        tmpdir = self.root / "tmp"
+        tmpdir.mkdir()
+        env["TMPDIR"] = str(tmpdir)
+        r = subprocess.run([shutil.which("bash"), str(_BOOTSTRAP)], env=env, cwd=str(self.home),
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        for need in ("- python3:", "- git:", "- claude or agy:"):
+            self.assertIn(need, r.stderr)
+        self.assertEqual(list(tmpdir.iterdir()), [])
+        self.assertNotIn("fetching", r.stdout)
+
+    def test_check_needs_no_host(self) -> None:
+        r = self._run_args("--check")
+        self.assertNotIn("missing what this needs", r.stderr)
+
+    def test_check_and_uninstall_together_are_refused(self) -> None:
+        self.assertEqual(self._run_args("--check", "--uninstall").returncode, 2)
+
+    def _mutating_stubs(self, agy_fails: bool = False) -> None:
+        """claude and agy stubs that log, then change the scratch HOME as the
+        real CLIs do: an uninstall drops the registry entry and marks the
+        cache copy orphaned; a marketplace remove drops the marketplace and
+        its plugins; `agy plugin uninstall` deletes the folder."""
+        py = (
+            f"#!{sys.executable}\n"
+            "import json, os, shutil, sys\n"
+            "from pathlib import Path\n"
+            f"open({str(self.log)!r}, 'a').write(os.path.basename(sys.argv[0]) + ' ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+            "home = Path(os.environ['HOME'])\n"
+            "reg = home / '.claude' / 'plugins'\n"
+            "def load(n):\n"
+            "    try: return json.loads((reg / n).read_text())\n"
+            "    except Exception: return {}\n"
+            "def orphan(name):\n"
+            "    for v in (reg / 'cache' / 'crickets' / name).glob('*'):\n"
+            "        (v / '.orphaned_at').write_text('1')\n"
+            "a = sys.argv[1:]\n"
+            "if os.path.basename(sys.argv[0]) == 'claude':\n"
+            "    ip = load('installed_plugins.json')\n"
+            "    if a[:2] == ['plugin', 'uninstall']:\n"
+            "        ip.get('plugins', {}).pop(a[2], None); orphan(a[2].split('@')[0])\n"
+            "    elif a[:3] == ['plugin', 'marketplace', 'remove']:\n"
+            "        km = load('known_marketplaces.json'); km.pop('crickets', None)\n"
+            "        (reg / 'known_marketplaces.json').write_text(json.dumps(km))\n"
+            "        shutil.rmtree(reg / 'marketplaces' / 'crickets', ignore_errors=True)\n"
+            "        for k in [k for k in ip.get('plugins', {}) if k.endswith('@crickets')]:\n"
+            "            ip['plugins'].pop(k); orphan(k.split('@')[0])\n"
+            "    if ip: (reg / 'installed_plugins.json').write_text(json.dumps(ip))\n"
+            "elif a[:2] == ['plugin', 'uninstall']:\n"
+            + ("    sys.exit(1)\n" if agy_fails else
+               "    shutil.rmtree(home / '.gemini' / 'config' / 'plugins' / a[2])\n")
+        )
+        for name in ("claude", "agy"):
+            (self.bin / name).write_text(py, encoding="utf-8")
+            (self.bin / name).chmod(0o755)
+
+    def _installed(self) -> None:
+        """A machine crickets was installed on: two Claude plugins with cache
+        copies, two crickets agy plugins, the user's own agy plugins (one
+        named like a crickets plugin), and crickets-update's own files."""
+        self._marketplace({"source": "github", "repo": "alexherrero/crickets", "ref": "stable"},
+                          installed=["privacy", "wiki"])
+        reg = self.home / ".claude" / "plugins"
+        for p in ("privacy", "wiki"):
+            (reg / "cache" / "crickets" / p / "0.0.1").mkdir(parents=True)
+        (reg / "marketplaces" / "crickets").mkdir(parents=True)
+        agy = self.home / ".gemini" / "config" / "plugins"
+        for name, url in (("privacy", "https://github.com/alexherrero/crickets"),
+                          ("tokens", "https://github.com/alexherrero/crickets"),
+                          ("design", "https://example.com/my-own-design"),
+                          ("agentm", "https://github.com/alexherrero/agentm")):
+            (agy / name).mkdir(parents=True)
+            (agy / name / "plugin.json").write_text(json.dumps(
+                {"name": name, "version": "1.0.0", "author": {"url": url}}))
+        tool = self.home / ".local" / "bin" / "crickets-update"
+        tool.parent.mkdir(parents=True)
+        tool.write_bytes(_BOOTSTRAP.read_bytes())
+        lib = self.home / ".local" / "share" / "crickets"
+        lib.mkdir(parents=True)
+        (lib / "install_check.py").write_bytes((_REPO / "scripts" / "install_check.py").read_bytes())
+        state = self.home / ".local" / "state" / "crickets"
+        state.mkdir(parents=True)
+        (state / "antigravity.json").write_text(json.dumps(
+            {"commit": "x", "ref": "stable", "plugins": {"privacy": "1", "tokens": "1", "design": "1"}}))
+
+    def _leftovers(self, *args) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(_REPO / "scripts" / "install_check.py"),
+                               "leftovers", *args], env=self._env(), capture_output=True, text=True)
+
+    def test_uninstall_removes_both_hosts_then_its_own_files(self) -> None:
+        self._mutating_stubs()
+        self._installed()
+        r = self._run_args("--uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = self._log_lines()
+        self.assertIn("claude plugin uninstall privacy@crickets --scope user", lines)
+        self.assertIn("claude plugin uninstall wiki@crickets --scope user", lines)
+        self.assertIn("claude plugin marketplace remove crickets", lines)
+        self.assertEqual(sorted(ln for ln in lines if ln.startswith("agy ")),
+                         ["agy plugin uninstall privacy", "agy plugin uninstall tokens"])
+        left = self._leftovers("--own")
+        self.assertEqual((left.returncode, left.stdout), (0, ""))
+        agy = self.home / ".gemini" / "config" / "plugins"
+        self.assertEqual(sorted(p.name for p in agy.iterdir()), ["agentm", "design"])
+        for gone in (".local/share/crickets", ".local/state/crickets"):
+            self.assertFalse((self.home / gone).exists(), gone)
+        self.assertIn("crickets is uninstalled", r.stdout)
+
+    def test_the_installed_crickets_update_uninstalls_itself(self) -> None:
+        self._mutating_stubs()
+        self._installed()
+        tool = self.home / ".local" / "bin" / "crickets-update"
+        r = subprocess.run(["bash", str(tool), "--uninstall"], env=self._env(),
+                           cwd=str(self.home), capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(tool.exists())
+
+    def test_uninstall_with_nothing_installed(self) -> None:
+        self._mutating_stubs()
+        r = self._run_args("--uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("no crickets plugins installed", r.stdout)
+        self.assertEqual(self._log_lines(), [])
+
+    def test_a_failed_agy_uninstall_keeps_crickets_update(self) -> None:
+        self._mutating_stubs(agy_fails=True)
+        self._installed()
+        r = self._run_args("--uninstall")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Antigravity plugin privacy", r.stderr)
+        self.assertIn("run agy plugin uninstall privacy", r.stderr)
+        self.assertIn("kept crickets-update", r.stderr)
+        self.assertTrue((self.home / ".local" / "bin" / "crickets-update").is_file())
+        self.assertTrue((self.home / ".local" / "state" / "crickets" / "antigravity.json").is_file())
+        self.assertTrue((self.home / ".local" / "share" / "crickets" / "install_check.py").is_file())
+
+    def test_plugins_of_a_host_not_on_path_are_named_and_kept(self) -> None:
+        self._mutating_stubs()
+        (self.bin / "agy").unlink()
+        self._installed()
+        r = self._run_args("--uninstall")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("put agy on PATH and run crickets-update --uninstall again", r.stderr)
+        self.assertTrue((self.home / ".gemini" / "config" / "plugins" / "privacy").is_dir())
+        self.assertTrue((self.home / ".local" / "bin" / "crickets-update").is_file())
+        # Claude Code's side still went.
+        self.assertIn("claude plugin marketplace remove crickets", self._log_lines())
+
+    def test_uninstall_needs_no_git(self) -> None:
+        self._mutating_stubs()
+        self._installed()
+        env = self._env()
+        env.pop("CRICKETS_SOURCE")
+        env["PATH"] = f"{self.bin}:" + str(self._tools_only("python3", "mktemp", "rm", "rmdir", "cp"))
+        r = subprocess.run([shutil.which("bash"), str(_BOOTSTRAP), "--uninstall"], env=env,
+                           cwd=str(self.home), capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("fetching", r.stdout)
+
+    def test_a_kept_checker_too_old_to_uninstall_fetches_the_ref(self) -> None:
+        self._mutating_stubs()
+        self._installed()
+        (self.home / ".local" / "share" / "crickets" / "install_check.py").write_text(
+            "import sys\nsys.exit(2)\n")
+        r = self._run_args("--uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self._leftovers("--own").returncode, 0)
+
+    def test_a_folder_holding_other_files_stays_and_is_named(self) -> None:
+        self._mutating_stubs()
+        self._installed()
+        (self.home / ".local" / "share" / "crickets" / "notes.txt").write_text("mine")
+        r = self._run_args("--uninstall")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(str(self.home / ".local" / "share" / "crickets"), r.stderr)
+        self.assertTrue((self.home / ".local" / "share" / "crickets" / "notes.txt").is_file())
+        self.assertFalse((self.home / ".local" / "bin" / "crickets-update").exists())
 
 
 if __name__ == "__main__":
