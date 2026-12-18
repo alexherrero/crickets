@@ -7,10 +7,15 @@
     install_check.py record-agy --dist DIR --commit SHA --ref REF
                                                       note the commit agy's
                                                       copies came from
+    install_check.py leftovers [--own] [--repo OWNER/NAME]
+                                                      what crickets installed
+                                                      that is still there; exit
+                                                      1 when anything is
 
 bootstrap.sh (crickets-update) runs this from the temporary checkout of the
-commit it installs (crickets task 107). It reads, and never writes, what each
-host keeps:
+commit it installs (crickets task 107), and `crickets-update --uninstall` runs
+`leftovers` to choose what to remove and to prove it is gone (CI runs the same
+verb). It reads, and never writes, what each host keeps:
 
   Claude Code  ${CLAUDE_CONFIG_DIR:-~/.claude}/plugins/installed_plugins.json
                (each `<plugin>@crickets` entry's version, gitCommitSha and
@@ -203,9 +208,92 @@ def record_agy(dist: Path, commit: str, ref: str) -> Path:
     return path
 
 
+def _repo_url(repo: str) -> str:
+    return f"https://github.com/{repo}".lower()
+
+
+def _same_url(url, repo: str) -> bool:
+    if not isinstance(url, str):
+        return False
+    u = url.strip().lower().rstrip("/")
+    if u.endswith(".git"):
+        u = u[:-4]
+    return u == _repo_url(repo)
+
+
+def agy_owned(repo: str) -> "dict[str, Path]":
+    """{plugin: folder} for each plugin agy holds whose manifest names `repo`
+    as its author's url. A name alone proves nothing: the user may have a
+    plugin of their own called `wiki` or `design`."""
+    out = {}
+    root = agy_dir()
+    if root.is_dir():
+        for d in sorted(root.iterdir()):
+            author = _json(d / "plugin.json").get("author")
+            if d.is_dir() and isinstance(author, dict) and _same_url(author.get("url"), repo):
+                out[d.name] = d
+    return out
+
+
+def own_paths() -> "list[Path]":
+    """The files crickets-update keeps for itself: the script, the folder its
+    checker is copied to, and the folder of the Antigravity record."""
+    def env_dir(name: str, default: Path) -> Path:
+        v = os.environ.get(name, "").strip()
+        return Path(v) if v else default
+    home = Path.home()
+    return [env_dir("CRICKETS_BIN", home / ".local" / "bin") / "crickets-update",
+            env_dir("CRICKETS_LIB", home / ".local" / "share" / "crickets"),
+            agy_record().parent]
+
+
+def leftovers(repo: str, own: bool) -> "list[tuple[str, str]]":
+    """[(kind, what)] for everything crickets installed that is still there.
+
+    kinds: claude-plugin (`<p>@crickets`, from installed_plugins.json or the
+    enabledPlugins of settings.json), claude-marketplace (the registry entry,
+    its settings entry or its folder), claude-cache (an installed copy Claude
+    has not marked `.orphaned_at`; a marked one is Claude's to clean up),
+    agy-plugin (`<name>\\t<folder>`), and with `own` also own (a path)."""
+    out = []
+    plugins_dir = claude_dir() / "plugins"
+    settings = _json(claude_dir() / "settings.json")
+    names = set()
+    reg = _json(plugins_dir / "installed_plugins.json").get("plugins")
+    enabled = settings.get("enabledPlugins")
+    for keys in (reg, enabled):
+        if isinstance(keys, dict):
+            names |= {k for k in keys if isinstance(k, str)
+                      and k.partition("@")[2] == MARKETPLACE}
+    out += [("claude-plugin", k) for k in sorted(names)]
+    extra = settings.get("extraKnownMarketplaces")
+    if MARKETPLACE in _json(plugins_dir / "known_marketplaces.json") \
+            or (isinstance(extra, dict) and MARKETPLACE in extra) \
+            or (plugins_dir / "marketplaces" / MARKETPLACE).exists():
+        out.append(("claude-marketplace", MARKETPLACE))
+    cache = plugins_dir / "cache" / MARKETPLACE
+    if cache.is_dir():
+        for plugin in sorted(p for p in cache.iterdir() if p.is_dir()):
+            for copy in sorted(v for v in plugin.iterdir() if v.is_dir()):
+                if not (copy / ".orphaned_at").exists():
+                    out.append(("claude-cache", str(copy)))
+    out += [("agy-plugin", f"{n}\t{d}") for n, d in agy_owned(repo).items()]
+    if own:
+        out += [("own", str(p)) for p in own_paths() if p.exists() or p.is_symlink()]
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="verb", required=True)
+    lo = sub.add_parser("leftovers", help="list what crickets installed that is "
+                        "still there, one `kind<TAB>what` line each; exit 1 when "
+                        "anything is")
+    lo.add_argument("--own", action="store_true",
+                    help="also list crickets-update, its checker folder and its record")
+    lo.add_argument("--repo", default=os.environ.get("CRICKETS_GITHUB_REPO", "").strip()
+                    or "alexherrero/crickets",
+                    help="owner/name whose Antigravity plugins count as crickets'")
     r = sub.add_parser("report")
     r.add_argument("--dist", type=Path, required=True)
     r.add_argument("--commit", required=True)
@@ -214,6 +302,11 @@ def main(argv=None) -> int:
     a.add_argument("--commit", required=True)
     a.add_argument("--ref", required=True)
     args = ap.parse_args(argv)
+    if args.verb == "leftovers":
+        found = leftovers(args.repo, args.own)
+        for kind, what in found:
+            print(f"{kind}\t{what}")
+        return 1 if found else 0
     if args.verb == "record-agy":
         print(record_agy(args.dist, args.commit, args.ref))
         return 0

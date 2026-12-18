@@ -8,6 +8,8 @@
 #   crickets-update             bring each host to the `stable` branch
 #   crickets-update vX.Y.Z      go back to (or hold at) that release on this machine
 #   crickets-update --check     report each host's commit and versions; change nothing
+#   crickets-update --uninstall remove crickets' plugins from both hosts, then
+#                               crickets-update itself
 #
 # Installs from a released commit and leaves no clone behind. A THIN wrapper
 # over each host's NATIVE plugin install — it never parses manifests or copies
@@ -37,8 +39,123 @@ crickets installer and updater.
   bootstrap.sh | crickets-update            bring each host to the stable branch
   crickets-update vX.Y.Z                     go back to (or hold at) that release
   crickets-update --check [REF]              report each host's commit and versions
+  crickets-update --uninstall                remove crickets' plugins from both hosts,
+                                             then crickets-update and its files
+  (without crickets-update: curl ... | bash -s -- --uninstall)
+Needs python3, git (to fetch a release) and claude or agy (to install into).
 Environment: CRICKETS_GITHUB_REPO, CRICKETS_REF, CRICKETS_BIN, CRICKETS_LIB.
 USAGE
+}
+
+# ── --uninstall ─────────────────────────────────────────────────────────────
+# What crickets left behind comes from one place, `install_check.py leftovers`:
+# it picks what to remove here, decides when everything is gone, and is what CI
+# checks after uninstalling. An Antigravity plugin counts as crickets' only
+# when its manifest names this repo, never by its name alone.
+
+# Run the checker's `leftovers` verb; its lines go to $LEFT. A crash is not
+# "nothing left": exit 1 with no lines, or any other exit, stops the run.
+leftovers() {
+    local rc=0
+    LEFT="$(python3 "$CK" leftovers --repo "$REPO" "$@")" || rc=$?
+    if [ "$rc" -gt 1 ] || { [ "$rc" -eq 1 ] && [ -z "$LEFT" ]; }; then
+        echo "bootstrap: could not list what crickets left (see above)" >&2
+        exit 1
+    fi
+}
+
+# Items of one kind from $LEFT, one per line (for agy-plugin, the name only).
+of_kind() {
+    local kind what rest
+    while IFS=$'\t' read -r kind what rest; do
+        [ "$kind" = "$1" ] && printf '%s\n' "$what"
+    done <<< "$LEFT"
+    return 0
+}
+
+uninstall() {
+    # The kept checker, when it is new enough to know `leftovers`; else the
+    # one in the ref. Copied aside, since the kept one is removed at the end.
+    CK="$TMP/install_check.py"
+    if python3 "$LIB/install_check.py" leftovers --help >/dev/null 2>&1; then
+        cp "$LIB/install_check.py" "$CK"
+    else
+        fetch
+        if ! python3 "$SRC/scripts/install_check.py" leftovers --help >/dev/null 2>&1; then
+            echo "bootstrap: $REPO at $REF cannot uninstall; run: crickets-update --uninstall stable" >&2
+            return 1
+        fi
+        cp "$SRC/scripts/install_check.py" "$CK"
+    fi
+
+    leftovers
+    if [ -z "$LEFT" ]; then
+        echo "==> no crickets plugins installed on either host"
+    fi
+    local p
+    if command -v claude >/dev/null 2>&1; then
+        for p in $(of_kind claude-plugin); do
+            echo "==> Claude Code: uninstalling $p"
+            claude plugin uninstall "$p" --scope user \
+                || echo "    WARN: claude could not uninstall $p (continuing)" >&2
+        done
+        if [ -n "$(of_kind claude-marketplace)" ]; then
+            echo "==> Claude Code: removing the crickets marketplace"
+            claude plugin marketplace remove crickets \
+                || echo "    WARN: claude could not remove the crickets marketplace (continuing)" >&2
+        fi
+    fi
+    if command -v agy >/dev/null 2>&1; then
+        for p in $(of_kind agy-plugin); do
+            echo "==> Antigravity: uninstalling $p"
+            agy plugin uninstall "$p" \
+                || echo "    WARN: agy could not uninstall $p (continuing)" >&2
+        done
+    fi
+
+    # Every host clean before crickets-update goes: while anything is left,
+    # it stays, so there is something to run again.
+    leftovers
+    if [ -n "$LEFT" ]; then
+        echo "bootstrap: crickets is not fully removed. Still there:" >&2
+        local kind what rest
+        while IFS=$'\t' read -r kind what rest; do
+            case "$kind" in
+                claude-*)
+                    if ! command -v claude >/dev/null 2>&1; then
+                        echo "  - Claude Code $what: put claude on PATH and run crickets-update --uninstall again" >&2
+                    elif [ "$kind" = claude-plugin ]; then
+                        echo "  - Claude Code plugin $what: run claude plugin uninstall $what (inside the project, for one installed there)" >&2
+                    elif [ "$kind" = claude-marketplace ]; then
+                        echo "  - Claude Code marketplace crickets: run claude plugin marketplace remove crickets" >&2
+                    else
+                        echo "  - $what: Claude Code no longer lists this copy; delete the folder" >&2
+                    fi ;;
+                agy-plugin)
+                    if ! command -v agy >/dev/null 2>&1; then
+                        echo "  - Antigravity plugin $what ($rest): put agy on PATH and run crickets-update --uninstall again" >&2
+                    else
+                        echo "  - Antigravity plugin $what ($rest): run agy plugin uninstall $what" >&2
+                    fi ;;
+                *) echo "  - $kind $what" >&2 ;;
+            esac
+        done <<< "$LEFT"
+        echo "bootstrap: kept crickets-update and its files, so you can run it again" >&2
+        return 1
+    fi
+
+    # Only crickets' own files go: each known file, then its folder if empty.
+    local state="${XDG_STATE_HOME:-$HOME/.local/state}/crickets"
+    rm -f "$BIN/crickets-update" "$LIB/install_check.py" "$state/antigravity.json"
+    rmdir "$LIB" "$state" 2>/dev/null || true
+    leftovers --own
+    if [ -n "$LEFT" ]; then
+        echo "bootstrap: the plugins are gone; these hold files crickets did not put there, so they stay:" >&2
+        of_kind own | while IFS= read -r what; do echo "  - $what" >&2; done
+        return 1
+    fi
+    echo "==> removed crickets-update and its files"
+    echo "==> done. crickets is uninstalled from every host."
 }
 
 # The whole run is one function, called on the last line. Bash reads all of it
@@ -48,9 +165,11 @@ main() {
 REPO="${CRICKETS_GITHUB_REPO:-alexherrero/crickets}"
 REF="${CRICKETS_REF:-stable}"
 CHECK=0
+UNINSTALL=0
 for arg in "$@"; do
     case "$arg" in
         --check) CHECK=1 ;;
+        --uninstall) UNINSTALL=1 ;;
         -h|--help) usage; exit 0 ;;
         -*) echo "bootstrap: unknown option $arg" >&2; exit 2 ;;
         *) REF="$arg" ;;
@@ -59,21 +178,53 @@ done
 case "$REF" in
     *[!A-Za-z0-9._/-]*|-*|"") echo "bootstrap: not a branch or tag name: $REF" >&2; exit 2 ;;
 esac
+if [ "$CHECK" -eq 1 ] && [ "$UNINSTALL" -eq 1 ]; then
+    echo "bootstrap: --check and --uninstall do not go together" >&2; exit 2
+fi
 # Nothing below reads the terminal or the piped script.
 exec </dev/null
 
-# ── the commit to install, checked out where nothing keeps it ───────────────
+# ── what this run needs, all reported at once, before anything is fetched ───
+missing=""
+command -v python3 >/dev/null 2>&1 || \
+    missing="$missing  - python3: reads each host's plugin lists and the release's catalog\n"
+if [ -z "${CRICKETS_SOURCE:-}" ] && [ "$UNINSTALL" -eq 0 ]; then
+    command -v git >/dev/null 2>&1 || \
+        missing="$missing  - git: fetches $REPO at $REF\n"
+fi
+if [ "$CHECK" -eq 0 ] && [ "$UNINSTALL" -eq 0 ] \
+        && ! command -v claude >/dev/null 2>&1 && ! command -v agy >/dev/null 2>&1; then
+    missing="$missing  - claude or agy: the host the plugins go into (Claude Code, Antigravity, or both)\n"
+fi
+if [ -n "$missing" ]; then
+    printf 'bootstrap: missing what this needs; install it and run again:\n%b' "$missing" >&2
+    exit 1
+fi
+
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/crickets.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
-if [ -n "${CRICKETS_SOURCE:-}" ]; then
-    SRC="$CRICKETS_SOURCE"
-else
-    command -v git >/dev/null 2>&1 || { echo "bootstrap: git is needed to fetch $REPO at $REF" >&2; exit 1; }
-    echo "==> fetching $REPO at $REF (temporary; removed on exit)"
-    git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$REF" \
-        "https://github.com/$REPO.git" "$TMP/crickets"
-    SRC="$TMP/crickets"
+LIB="${CRICKETS_LIB:-$HOME/.local/share/crickets}"
+BIN="${CRICKETS_BIN:-$HOME/.local/bin}"
+
+# ── the commit to install, checked out where nothing keeps it ───────────────
+fetch() {
+    if [ -n "${CRICKETS_SOURCE:-}" ]; then
+        SRC="$CRICKETS_SOURCE"
+    else
+        command -v git >/dev/null 2>&1 || { echo "bootstrap: git is needed to fetch $REPO at $REF" >&2; exit 1; }
+        echo "==> fetching $REPO at $REF (temporary; removed on exit)"
+        git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$REF" \
+            "https://github.com/$REPO.git" "$TMP/crickets"
+        SRC="$TMP/crickets"
+    fi
+}
+
+if [ "$UNINSTALL" -eq 1 ]; then
+    uninstall
+    exit $?
 fi
+
+fetch
 COMMIT="$(git -C "$SRC" rev-parse HEAD 2>/dev/null || echo unknown)"
 echo "==> $REPO $REF is commit $COMMIT"
 
@@ -81,7 +232,6 @@ DIST="$SRC/dist"
 SET_FILE="$DIST/default-set.json"
 # The ref's own checker, else the copy kept from the last install: a release
 # from before crickets task 107 ships none, and going back to one still needs it.
-LIB="${CRICKETS_LIB:-$HOME/.local/share/crickets}"
 CHECKER="$SRC/scripts/install_check.py"
 [ -f "$CHECKER" ] || CHECKER="$LIB/install_check.py"
 if [ ! -f "$SET_FILE" ]; then
@@ -219,7 +369,6 @@ if [ "$installed_any" -eq 0 ]; then
 fi
 
 # ── crickets-update ─────────────────────────────────────────────────────────
-BIN="${CRICKETS_BIN:-$HOME/.local/bin}"
 # Only a ref that has the updater's helper replaces it: going back to an older
 # release keeps the newer crickets-update, which can still come forward.
 if [ -f "$SRC/scripts/install_check.py" ]; then
