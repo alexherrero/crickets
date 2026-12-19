@@ -1,30 +1,16 @@
 <!--
-  This README mirrors the wiki Home (wiki/Home.md): the opener, Get started,
-  Learn more, and the latest-release note are kept in sync with it. The wiki
-  Home is canonical; the README adds only the repo-local sections below it
-  (Contributing, License). Convention: agentm harness/documentation.md
-  § "Home.md and the repo README". Wiki-internal links here are written as full
-  https://github.com/alexherrero/crickets/wiki/<Page> URLs (the README renders
-  on the repo page, not inside the wiki).
+  This README mirrors the wiki Home (wiki/Home.md). Everything above
+  "Contributing" is the same on both pages; only the links differ. Here,
+  links into the wiki are full https://github.com/alexherrero/crickets/wiki/<Page>
+  addresses, because the README renders on the repo page, not inside the wiki.
+  Contributing and License appear only here. The plugin table on both pages is
+  written by scripts/generate.py.
 -->
 <p align="center">
-  <img src="assets/crickets/banner-1600.png" alt="Crickets — Inspired by the Noisy Cricket">
+  <img src="assets/crickets/banner-1600.png" alt="Crickets // Noisy. A loud little toolkit for agentic systems.">
 </p>
 
-<p align="center"><em>The composable plugins that give your agent its hands — so it can actually do the work.</em></p>
-
-<!--
-  Badge convention (plan #15 task 7) — mirrors the harness side (task 6 v2):
-    labelColor = 0a0a0a (ink, brand)
-    color      = auto (semantic green/red on CI; semver-colored on release)
-                 OR f4efe6 (paper) for state-less metadata (e.g. LICENSE)
-    style      = for-the-badge (brutalist, ALL CAPS, sharp corners — matches banner motif)
-    logo       = github (logoColor f4efe6) on CI + release badges
-  CI badge points at the dedicated `ci-all.yml` aggregator workflow which waits
-  for the 3 per-OS workflows on the same commit and reports a combined status —
-  insulates the badge from any other apps' check suites.
-  Compatibility (hosts that run Crickets) lives at wiki/reference/Compatibility.md.
--->
+<p align="center"><em>A loud little toolkit for your coding agents.</em></p>
 
 <p align="center">
   <a href="https://github.com/alexherrero/crickets/actions/workflows/ci-all.yml"><img src="https://img.shields.io/github/actions/workflow/status/alexherrero/crickets/ci-all.yml?branch=main&style=for-the-badge&label=CI&labelColor=0a0a0a&logo=github&logoColor=f4efe6" alt="CI"></a>
@@ -33,40 +19,76 @@
   <a href="LICENSE-CONTENT"><img src="https://img.shields.io/badge/DOCS-CC--BY--4.0-f4efe6?labelColor=0a0a0a&style=for-the-badge" alt="Docs license: CC-BY-4.0"></a>
 </p>
 
-<p align="center"><sub>Works with Claude Code + Antigravity — <a href="https://github.com/alexherrero/crickets/wiki/Compatibility">see compatibility</a></sub></p>
+Crickets is thirteen plugins for Claude Code and Antigravity. Each one gives your agent one more kind of work it can do well: review a change, work through a plan, guard a session, catch personal data before a push, keep a wiki true to its code. One command installs them all, or you can pick the ones you want. Every plugin installs on both from the same source. A few parts run on Claude Code only, and the [plugin catalog](https://github.com/alexherrero/crickets/wiki/Plugins) says which.
 
-If [AgentM](https://github.com/alexherrero/agentm) is the brain, **crickets** is the toolbox of hands: thirteen small, composable plugins (capabilities, skills, hooks, and sub-agents) for the things an agent actually does — review a change, run a phased dev loop, build and maintain a wiki, sync a project board, watch token spend, and more. Each is a focused plugin you install into Claude Code or Antigravity. Add what you need, leave what you don't. Nothing else is required — crickets runs standalone.
+## What does crickets add?
 
-AgentM remembers; crickets acts. No crickets plugin hard-links to AgentM — each one reaches for it through a small discovery bridge and skips gracefully when AgentM isn't installed, so crickets works alone and works smarter the moment AgentM is there too.
+**Without crickets**, your agent checks its own work the way it wrote it. It reads the diff, finds it reasonable, and moves on. A plan lives in one conversation, and a home-folder path or an API key in a commit is yours to spot.
 
-## 🚀 Get started
+**With crickets**, a reviewer assumes your change has a bug and has to show it: a failing test, a defect at a file and line, or "no issues found". When `agy`, Antigravity's command-line tool, is installed, a second reviewer runs on a different model. Guard rails ask before a force push and save unfinished work when a session ends. A scan catches emails, home-folder paths and keys before they leave your machine, and a wiki stays true to its code. On Claude Code you can see what each session costs. With [AgentM](https://github.com/alexherrero/agentm) installed too (a separate memory engine that keeps plans and notes between sessions), `/plan` writes a plan with a check for every step, and `/work` works through it and reviews each step before it marks it done.
 
-Crickets installs into Claude Code and Antigravity with one command. AgentM is its other half; for the full experience, [set it up first](https://github.com/alexherrero/agentm/wiki/Home), then add the crickets plugins.
+## Plugins
+
+Five plugins work alone. Development Lifecycle works alone too, except `/plan`, `/work` and `/setup`, which need AgentM. Six more build on Development Lifecycle. Obsidian Vault needs AgentM and a memory vault, the folder of markdown notes where AgentM keeps what it remembers.
+
+<!-- plugins:start: generated by scripts/generate.py from src/<plugin>/group.yaml; edit those, not this table -->
+| Plugin | What it does | Works alone? |
+|---|---|---|
+| [Code Review](https://github.com/alexherrero/crickets/wiki/Plugins#code-review) | Its reviewers assume your change has a bug and go looking for it. | Yes |
+| [Conventions](https://github.com/alexherrero/crickets/wiki/Plugins#conventions) | This plugin provides rules for testing and releasing, plus a release skill. | No: needs Development Lifecycle |
+| [Design](https://github.com/alexherrero/crickets/wiki/Plugins#design) | Write and keep a living design note for each part of a project. | No: needs Development Lifecycle |
+| [Developer Safety](https://github.com/alexherrero/crickets/wiki/Plugins#developer-safety) | Guard rails that protect every agent session. | Yes |
+| [Development Lifecycle](https://github.com/alexherrero/crickets/wiki/Plugins#development-lifecycle) | Build software step by step with an agent. | No: needs AgentM |
+| [Diagnostics](https://github.com/alexherrero/crickets/wiki/Plugins#diagnostics) | Diagnose a failure the same way every time. | No: needs Development Lifecycle, AgentM and a memory vault |
+| [GitHub Projects](https://github.com/alexherrero/crickets/wiki/Plugins#github-projects) | Show a project's plans on a GitHub project board. | No: needs Development Lifecycle, a GitHub project board and AgentM |
+| [Maintenance](https://github.com/alexherrero/crickets/wiki/Plugins#maintenance) | Repair dependency-update pull requests. | No: needs Development Lifecycle |
+| [Obsidian Vault](https://github.com/alexherrero/crickets/wiki/Plugins#obsidian-vault) | Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can read and edit yourself. | No: needs AgentM and a memory vault |
+| [Privacy](https://github.com/alexherrero/crickets/wiki/Plugins#privacy) | Catch personal information before it leaves your machine. | Yes |
+| [Research](https://github.com/alexherrero/crickets/wiki/Plugins#research) | Search what your memory already holds before you look anywhere else. | No: needs Development Lifecycle and AgentM |
+| [Tokens](https://github.com/alexherrero/crickets/wiki/Plugins#tokens) | See what a Claude Code session costs. | Yes |
+| [Wiki](https://github.com/alexherrero/crickets/wiki/Plugins#wiki) | Keep a project's wiki true to its code. | Yes |
+<!-- plugins:end -->
+
+## Install
+
+One command installs all thirteen plugins into Claude Code, Antigravity or both, whichever it finds. It needs macOS or Linux, Python 3, git, and Claude Code or Antigravity. Windows support is [experimental](https://github.com/alexherrero/crickets/wiki/Compatibility).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alexherrero/crickets/stable/bootstrap.sh | bash
 ```
 
-[See requirements](https://github.com/alexherrero/crickets/wiki/Compatibility) and [install modes](https://github.com/alexherrero/crickets/wiki/Install-Crickets-Plugins) for more information.
+It installs the latest release and leaves `crickets-update` in `~/.local/bin` for updates. To install one plugin on Claude Code instead:
 
-## 📖 Learn more
+```bash
+claude plugin marketplace add alexherrero/crickets#stable && claude plugin install privacy@crickets
+```
 
-The [wiki](https://github.com/alexherrero/crickets/wiki) covers everything there is to know about crickets. A few links to get you started.
+The [install guide](https://github.com/alexherrero/crickets/wiki/Install-Crickets-Plugins) covers choosing plugins, Antigravity, updates and removing crickets.
 
-- [What it can do](https://github.com/alexherrero/crickets/wiki/How-To) — the plugins and the tasks each one handles.
-- [Why it works this way](https://github.com/alexherrero/crickets/wiki/Explanation) — adversarial review, deterministic gates, phase-gating.
-- [Architecture](https://github.com/alexherrero/crickets/wiki/Architecture) — how crickets is built and composed.
-- [Reference](https://github.com/alexherrero/crickets/wiki/Reference) — plugin anatomy, the manifest schema, and the install modes.
+## Try it
 
-> [!NOTE]
-> **Latest release: [v9.5.0](https://github.com/alexherrero/crickets/releases/tag/v9.5.0).** Cross-model review and the prose pass reach Gemini again and follow its next rename, crickets uninstalls from both hosts with one command and checks its prerequisites first, and every plugin's README is generated from its own description. It needs agentm 10.12.0 or later.
+Open a repo with at least two commits in Claude Code and type:
+
+```
+/build-it --check HEAD~1..HEAD --size medium
+```
+
+It reviews your last commit and reports each finding with its file and line. It never edits your code. [Your first ten minutes](https://github.com/alexherrero/crickets/wiki/First-Ten-Minutes) walks you through it with a planted bug.
+
+## Learn more
+
+- [Your first ten minutes](https://github.com/alexherrero/crickets/wiki/First-Ten-Minutes): install, plant a bug, and watch a review catch it.
+- [Plugins](https://github.com/alexherrero/crickets/wiki/Plugins): what each plugin adds and what it needs.
+- [How-to guides](https://github.com/alexherrero/crickets/wiki/How-To): installing, the development loop, code review, wikis and more.
+- [Why it works this way](https://github.com/alexherrero/crickets/wiki/Explanation): adversarial review, checks that run before any opinion, and working in phases.
+- [Reference](https://github.com/alexherrero/crickets/wiki/Reference): compatibility, hooks and troubleshooting.
 
 ---
 
 ## Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for information on how to contribute to crickets.
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to propose a change.
 
 ## License
 
-Multi-licensed so each layer carries the license that fits it: code under [Apache-2.0](LICENSE), content — docs, prompts, prose, and other `.md` — under [CC-BY-4.0](LICENSE-CONTENT), and the "crickets" name and brand under [trademark](TRADEMARK.md). Prompt text embedded in a code file counts as content, even though it lives there. Both licenses allow commercial use and derivative works with attribution — see [NOTICE](NOTICE) for the attribution string.
+Code is under [Apache-2.0](LICENSE), and content (docs, prompts and other prose, including prompt text inside code files) is under [CC-BY-4.0](LICENSE-CONTENT). The "crickets" name and brand are covered by the [trademark notice](TRADEMARK.md). Both licenses allow commercial use and derivative works with attribution; [NOTICE](NOTICE) has the attribution text.

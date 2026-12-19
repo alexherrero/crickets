@@ -248,6 +248,62 @@ class TestCheck(unittest.TestCase):
         # the real repo's page, not the temp build's: a hand edit there fails here too
         self.assertEqual((_ROOT / generate.CATALOG_REL).read_bytes(), self._catalog().read_bytes())
 
+    # -- the README and wiki Home carry the catalog's table between markers --
+    _PAGE = ("# Front door\n\nIntro.\n\n{start}\nhand-written row\n{end}\n\n## Install\n")
+
+    def _front_doors(self):
+        """A root holding a README and a Home with markers, built once."""
+        page = self._PAGE.format(start=generate.TABLE_START, end=generate.TABLE_END)
+        for rel in generate.FRONT_DOORS:
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text(page, encoding="utf-8")
+        generate.build(src=_ROOT / "src", dist=self.dist, root=self.root)
+
+    def test_front_doors_get_the_table_with_their_own_links(self):
+        self._front_doors()
+        readme = (self.root / "README.md").read_text(encoding="utf-8")
+        home = (self.root / "wiki" / "Home.md").read_text(encoding="utf-8")
+        for text in (readme, home):
+            self.assertNotIn("hand-written row", text)
+            self.assertTrue(text.startswith("# Front door\n\nIntro.\n\n"))
+            self.assertTrue(text.endswith("\n\n## Install\n"))
+            rows = [l for l in text.splitlines() if l.startswith("| [")]
+            self.assertEqual(len(rows), len(self._ALL))
+        self.assertIn("| [Privacy](https://github.com/alexherrero/crickets/wiki/Plugins#privacy) |", readme)
+        self.assertIn("| [Privacy](Plugins#privacy) |", home)
+        # same rows as the catalog, links aside
+        cat_rows = [l for l in self._catalog().read_text(encoding="utf-8").splitlines() if l.startswith("| [")]
+        self.assertEqual([r.replace("](Plugins#", "](#") for r in home.splitlines() if r.startswith("| [")],
+                         cat_rows)
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 0)
+
+    def test_hand_edited_front_door_table_fails(self):
+        self._front_doors()
+        home = self.root / "wiki" / "Home.md"
+        home.write_text(home.read_text(encoding="utf-8").replace("| Yes |", "| Maybe |", 1), encoding="utf-8")
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
+
+    def test_front_door_edit_outside_the_markers_passes(self):
+        self._front_doors()
+        readme = self.root / "README.md"
+        readme.write_text(readme.read_text(encoding="utf-8").replace("Intro.", "A new intro."), encoding="utf-8")
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 0)
+
+    def test_front_door_without_markers_fails(self):
+        self._front_doors()
+        readme = self.root / "README.md"
+        readme.write_text(readme.read_text(encoding="utf-8").replace(generate.TABLE_END, ""), encoding="utf-8")
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
+
+    def test_the_committed_front_doors_carry_the_generated_table(self):
+        names = {g.slug: g.name for g in generate.load_groups(_ROOT / "src")}
+        for rel, base in generate.FRONT_DOORS.items():
+            text = (_ROOT / rel).read_text(encoding="utf-8")
+            self.assertEqual(text.count(generate.TABLE_START), 1, rel)
+            self.assertEqual(text.count(generate.TABLE_END), 1, rel)
+            for slug in self._ALL:
+                self.assertIn(f"[{names[slug]}]({base}", text, rel)
+
 
 @unittest.skipUnless(HAVE_YAML, "PyYAML required")
 class TestWorksAlone(unittest.TestCase):

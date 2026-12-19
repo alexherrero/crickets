@@ -44,7 +44,7 @@ The cross-model reviewer sends the review material (diff, contract and rules) to
 
 ## See also
 
-- [Your first code review](01-First-Code-Review) — the hands-on first run.
+- [Your first ten minutes](First-Ten-Minutes) — the hands-on first run.
 - [Development Lifecycle](Development-Lifecycle) — `/build-it` and the rest of the loop.
 - [Code Review](Code-Review) — reviewers, tiers and `review_material.py`.
 - [Evaluator](Evaluator) — the done-check grader (optional in check mode).
