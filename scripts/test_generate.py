@@ -256,7 +256,8 @@ class TestCheck(unittest.TestCase):
         page = self._PAGE.format(start=generate.TABLE_START, end=generate.TABLE_END)
         for rel in generate.FRONT_DOORS:
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / rel).write_text(page, encoding="utf-8")
+            # LF on every OS, as .gitattributes checks the real pages out.
+            generate.write_utf8(self.root / rel, page)
         generate.build(src=_ROOT / "src", dist=self.dist, root=self.root)
 
     def test_front_doors_get_the_table_with_their_own_links(self):
@@ -280,19 +281,19 @@ class TestCheck(unittest.TestCase):
     def test_hand_edited_front_door_table_fails(self):
         self._front_doors()
         home = self.root / "wiki" / "Home.md"
-        home.write_text(home.read_text(encoding="utf-8").replace("| Yes |", "| Maybe |", 1), encoding="utf-8")
+        generate.write_utf8(home, home.read_text(encoding="utf-8").replace("| Yes |", "| Maybe |", 1))
         self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
 
     def test_front_door_edit_outside_the_markers_passes(self):
         self._front_doors()
         readme = self.root / "README.md"
-        readme.write_text(readme.read_text(encoding="utf-8").replace("Intro.", "A new intro."), encoding="utf-8")
+        generate.write_utf8(readme, readme.read_text(encoding="utf-8").replace("Intro.", "A new intro."))
         self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 0)
 
     def test_front_door_without_markers_fails(self):
         self._front_doors()
         readme = self.root / "README.md"
-        readme.write_text(readme.read_text(encoding="utf-8").replace(generate.TABLE_END, ""), encoding="utf-8")
+        generate.write_utf8(readme, readme.read_text(encoding="utf-8").replace(generate.TABLE_END, ""))
         self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
 
     def test_the_committed_front_doors_carry_the_generated_table(self):
