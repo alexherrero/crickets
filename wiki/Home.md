@@ -39,4 +39,4 @@ The [wiki](https://github.com/alexherrero/crickets/wiki) covers everything there
 ---
 
 > [!NOTE]
-> **Latest release: [v9.4.0](https://github.com/alexherrero/crickets/releases/tag/v9.4.0).** A build step's review is one correctness pass, a plan can choose one review over its whole diff, every loop step keeps its record and says whether cross-review fell back, planning phases recommend Opus, and the commit-message gate warns on voice words. It needs agentm 10.12.0 or later.
+> **Latest release: [v9.5.0](https://github.com/alexherrero/crickets/releases/tag/v9.5.0).** Cross-model review and the prose pass reach Gemini again and follow its next rename, crickets uninstalls from both hosts with one command and checks its prerequisites first, and every plugin's README is generated from its own description. It needs agentm 10.12.0 or later.
