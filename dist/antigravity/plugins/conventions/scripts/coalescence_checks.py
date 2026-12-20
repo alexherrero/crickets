@@ -27,7 +27,8 @@ pass, dark-registry reconciliation, an orphan census) stay session discipline
 
 crickets itself carries no local Completed-Features.md — its narrative lives
 in agentm's combined "agentm and its sibling toolkit crickets" timeline page
-(wiki/reference/Completed-Features.md there). `check_narrative_row` falls
+(wiki/internals/Completed-Features.md there; wiki/reference/ before agentm
+moved it, and still tried second). `check_narrative_row` falls
 back to agentm's copy via the same env-var / conventional-clone cascade every
 other agentm-sibling-dependent script in this codebase already uses
 (agentm_bridge.py, scripts/src_model.py's `find_agentm_scripts_dir`) — DC-2:
@@ -54,7 +55,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_NARRATIVE_PAGE = Path("wiki/reference/Completed-Features.md")
+# Where a project keeps its Completed-Features page, tried in order: agentm
+# moved its own to wiki/internals/ (it is not a user-facing page), and the
+# check found nothing and skipped on every release until this list named it.
+NARRATIVE_PAGES = (Path("wiki/internals/Completed-Features.md"),
+                   Path("wiki/reference/Completed-Features.md"))
+DEFAULT_NARRATIVE_PAGE = NARRATIVE_PAGES[0]
 DEFAULT_HARNESS_DIRNAME = ".harness"
 
 
@@ -94,10 +100,10 @@ def find_agentm_narrative_page() -> "Path | None":
     candidates: "list[Path]" = []
     env_dir = os.environ.get("AGENTM_SCRIPTS_DIR", "").strip()
     if env_dir:
-        candidates.append(
-            Path(os.path.expanduser(env_dir)).parent / "wiki" / "reference" / "Completed-Features.md"
-        )
-    candidates += [d / "Completed-Features.md" for d in _agentm_dirs(Path("wiki") / "reference")]
+        tree = Path(os.path.expanduser(env_dir)).parent
+        candidates += [tree / rel for rel in NARRATIVE_PAGES]
+    for rel in NARRATIVE_PAGES:
+        candidates += [d / rel.name for d in _agentm_dirs(rel.parent)]
     for c in candidates:
         if c.is_file():
             return c.resolve()
@@ -109,7 +115,9 @@ def check_narrative_row(tag: str, repo_name: str, repo_root: Path, *,
                          fallback_page: "Path | None" = None) -> CheckResult:
     """(1) The release's tag must have a matching row in the project's
     Completed-Features.md-equivalent narrative timeline page."""
-    page = narrative_page or (repo_root / DEFAULT_NARRATIVE_PAGE)
+    page = narrative_page or next(
+        (repo_root / rel for rel in NARRATIVE_PAGES if (repo_root / rel).is_file()),
+        repo_root / DEFAULT_NARRATIVE_PAGE)
     used_fallback = False
     if not page.is_file():
         used_fallback = True
@@ -118,8 +126,11 @@ def check_narrative_row(tag: str, repo_name: str, repo_root: Path, *,
             return CheckResult(
                 "narrative-row", "skip",
                 f"no Completed-Features-equivalent narrative page found locally "
-                f"({repo_root / DEFAULT_NARRATIVE_PAGE}) or via the agentm-sibling "
-                f"fallback — skipping (this project hasn't adopted the convention)",
+                f"({' or '.join(str(repo_root / rel) for rel in NARRATIVE_PAGES)}) "
+                f"or via the agentm-sibling "
+                f"fallback — skipping (this project hasn't adopted the convention; "
+                f"an installed agentm release carries no wiki, so point "
+                f"AGENTM_SCRIPTS_DIR at an agentm clone's scripts/ to check agentm's page)",
             )
     text = page.read_text(encoding="utf-8")
     pattern = re.compile(rf"\b{re.escape(repo_name)}\s+{re.escape(tag)}\b")

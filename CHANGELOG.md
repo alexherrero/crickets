@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The release check finds the Completed-Features page again** (`conventions` 1.0.6). agentm moved its timeline page from `wiki/reference/` to `wiki/internals/`, and `coalescence_checks.py` looked only in the old folder, so its narrative-row check skipped on every crickets release instead of checking that the release has a row. It now looks in `wiki/internals/` first and `wiki/reference/` second, both in the project and in agentm. An installed agentm release carries no wiki, so the skip line and `ship-release` now say to point `AGENTM_SCRIPTS_DIR` at an agentm clone.
+
 ## [v9.5.0] — 2026-12-19 — Minor: Gemini answers again, a one-command uninstall, and plugins that explain themselves
 
 Cross-model review and the prose pass reach Gemini again after `agy` 1.6.1 renamed its models, and now follow a version-only rename on their own. Crickets uninstalls from both hosts with one command and checks its prerequisites before it installs. Every plugin's README and the plugin catalog are generated from the plugin's own description.

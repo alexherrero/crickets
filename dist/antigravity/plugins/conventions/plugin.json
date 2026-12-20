@@ -5,5 +5,5 @@
   },
   "description": "This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions you take on by installing it. Under them, the agent never skips a failing test, bumps versions when shipping, and runs full checks before committing.",
   "name": "conventions",
-  "version": "1.0.5"
+  "version": "1.0.6"
 }
