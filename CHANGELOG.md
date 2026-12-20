@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v9.5.0] — 2026-12-19 — Minor: Gemini answers again, a one-command uninstall, and plugins that explain themselves
+
+Cross-model review and the prose pass reach Gemini again after `agy` 1.6.1 renamed its models, and now follow a version-only rename on their own. Crickets uninstalls from both hosts with one command and checks its prerequisites before it installs. Every plugin's README and the plugin catalog are generated from the plugin's own description.
+
+### Added
+
+- **`crickets-update --uninstall` removes crickets from both hosts** (task 108 step 4, #328). It removes crickets' plugins from Claude Code and Antigravity, then its own files, only once `install_check.py leftovers` finds nothing left on either host. An Antigravity plugin counts as crickets' only when its `plugin.json` names this repo. `bootstrap.sh` now reports every missing prerequisite before it fetches anything, and CI installs from GitHub on Antigravity against the real `agy`, then uninstalls.
+- **Plugins explain themselves** (every plugin a patch; task 108 step 3, #327). Each `group.yaml` carries a plain-English description plus what the plugin adds, what it needs (AgentM, a vault or a GitHub project board) and its docs. `generate.py` writes a README into each plugin on both hosts and the wiki's plugin catalog, with a Works alone? column, from them.
+
+### Changed
+
+- **Designs and an Internals home stay off the published wiki** (`wiki` 1.2.0; task 108 step 1, #325). `check-wiki` and the publish step take an opt-in list of unpublished folders (`--unpublished designs,internals`): a user-facing sidebar may not link into them, and the publish step drops them and points links at the file in the repo. An insider-words check runs report-only.
+- **What ships no longer names the maintainer** (task 108 step 2, #326). Plugin descriptions and bundled scripts drop personal references. The PII scanner's built-in allowlist no longer carries the maintainer's handle, and the scanner now reads the `pii-scrubber` skill too, whose example path is a placeholder (`privacy` 1.0.5).
+
 ### Fixed
 
 - **`/create-it`'s voice pass follows the next model rename too** (`development-lifecycle` 2.7.4). It passed `--model "Gemini Hydrogen (High)"` to `prose_pass.py`, and a model passed by name is asked for exactly as given, never renamed. The voice pass now passes no model, so the prose pass asks for its own default, the `wording` tier, and follows `agy`'s next rename of it.
