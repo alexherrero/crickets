@@ -141,7 +141,11 @@ capabilities: [releasing-conventions, conventions]
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
 # 1.0.5 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
-version: 1.0.5
+# 1.0.6 = coalescence_checks.py finds a Completed-Features page under wiki/internals/ as
+# well as wiki/reference/, in the project and in agentm, which moved its page there; the
+# narrative-row check had skipped on every crickets release since. Its skip line and
+# ship-release (0.3.2) say an installed agentm carries no wiki, so AGENTM_SCRIPTS_DIR names a clone.
+version: 1.0.6
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:

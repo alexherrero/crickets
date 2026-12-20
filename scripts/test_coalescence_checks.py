@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
@@ -75,6 +77,70 @@ class NarrativeRowTests(unittest.TestCase):
                 "v3.27.0", "crickets", Path(tmp), narrative_page=page,
             )
             self.assertEqual(result.status, "pass")
+
+    # agentm moved its Completed-Features page from wiki/reference/ to
+    # wiki/internals/; the lookup found nothing and the check skipped on every
+    # crickets release (seen cutting crickets v9.5.0, 2026-12-19). These drive
+    # the real lookup, with no page passed in.
+
+    _ROWS = ("| Date | Feature | Release | Roadmap id |\n"
+             "|---|---|---|---|\n"
+             "| 2026-12-19 | Gemini answers again | crickets v9.5.0 ([PR #332](x)) | — |\n")
+
+    def _agentm_tree(self, tmp: Path, folder: str) -> Path:
+        tree = tmp / "agentm"
+        (tree / "scripts").mkdir(parents=True)
+        page = tree / "wiki" / folder / "Completed-Features.md"
+        page.parent.mkdir(parents=True)
+        page.write_text(self._ROWS, encoding="utf-8")
+        return tree
+
+    def _check_via_agentm(self, tmp: Path, tree: Path, tag: str):
+        repo = tmp / "crickets"
+        repo.mkdir()
+        with mock.patch.dict(os.environ, {"AGENTM_SCRIPTS_DIR": str(tree / "scripts")}), \
+                mock.patch.object(cc, "_agentm_dirs", lambda rel: []):
+            return cc.check_narrative_row(tag, "crickets", repo)
+
+    def test_agentm_page_under_internals_passes_a_listed_tag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = self._agentm_tree(Path(tmp), "internals")
+            result = self._check_via_agentm(Path(tmp), tree, "v9.5.0")
+            self.assertEqual(result.status, "pass", result.message)
+            self.assertIn(str(Path("wiki") / "internals"), result.message)
+
+    def test_agentm_page_under_internals_fails_an_unlisted_tag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = self._agentm_tree(Path(tmp), "internals")
+            result = self._check_via_agentm(Path(tmp), tree, "v9.6.0")
+            self.assertEqual(result.status, "fail", result.message)
+
+    def test_agentm_page_at_the_old_reference_path_is_still_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = self._agentm_tree(Path(tmp), "reference")
+            result = self._check_via_agentm(Path(tmp), tree, "v9.5.0")
+            self.assertEqual(result.status, "pass", result.message)
+
+    def test_agentm_home_lookup_tries_internals(self):
+        # The locator agentm_home.py answers with a folder under the agentm
+        # tree; the internals folder must be one of the ones asked for.
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = self._agentm_tree(Path(tmp), "internals")
+            with mock.patch.dict(os.environ, {"AGENTM_SCRIPTS_DIR": ""}), \
+                    mock.patch.object(cc, "_agentm_dirs", lambda rel: [tree / rel]):
+                self.assertEqual(cc.find_agentm_narrative_page(),
+                                 (tree / "wiki" / "internals" / "Completed-Features.md").resolve())
+
+    def test_own_page_under_internals_or_reference_is_found(self):
+        for folder in ("internals", "reference"):
+            with self.subTest(folder=folder), tempfile.TemporaryDirectory() as tmp:
+                repo = Path(tmp)
+                page = repo / "wiki" / folder / "Completed-Features.md"
+                page.parent.mkdir(parents=True)
+                page.write_text(self._ROWS.replace("crickets", "agentm"), encoding="utf-8")
+                result = cc.check_narrative_row(
+                    "v9.5.0", "agentm", repo, fallback_page=repo / "missing.md")
+                self.assertEqual(result.status, "pass", result.message)
 
     def test_no_page_anywhere_skips_gracefully(self):
         with tempfile.TemporaryDirectory() as tmp:
