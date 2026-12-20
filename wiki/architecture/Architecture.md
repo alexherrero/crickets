@@ -60,7 +60,7 @@ A plugin checks for the other one when it runs. Nothing breaks when it isn't the
 
 ## What AgentM adds
 
-[AgentM](https://github.com/alexherrero/agentm) is a separate install that keeps plans and memory between sessions. Some plugins never touch it. Some use it when it is there and do a little less without it. A few, such as Research and Diagnostics, can't do their main job without it. Development Lifecycle needs it for three commands: `/plan` writes a plan, `/work` works through it, and `/setup` sets a project up. [What AgentM adds](What-AgentM-Adds) has the full table.
+[AgentM](https://github.com/alexherrero/agentm) is a separate install that keeps plans and memory between sessions. Some plugins never touch it. Some use it when it is there and do a little less without it. A few, such as Research and Diagnostics, can't do their main job without it. Development Lifecycle needs it for the five commands that keep a plan: `/plan` writes one, `/work` works through it, `/release` ships it, `/bugfix` records and fixes a bug, and `/setup` sets a project up. [What AgentM adds](What-AgentM-Adds) has the full table.
 
 ## Going deeper
 

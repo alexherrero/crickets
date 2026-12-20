@@ -1,47 +1,45 @@
 # How to run the development loop
 
 > [!NOTE]
-> **Goal:** Take a change from a rough brief to a shipped feature by running it through the phase loop — `/plan` → `/work` → `/release` — one gated step at a time, with the plan and its progress kept on disk so the change can span several sessions.
-> **Prereqs:** the `development-lifecycle` plugin installed ([Install crickets plugins](Install-Crickets-Plugins)). Optional: agentm as the memory layer, for vault-backed state.
+> **Goal:** Take a change from a rough brief to a shipped feature with `/plan`, `/work` and `/release`, one checked step at a time, across as many sessions as it takes.
+> **Prereqs:** the Development Lifecycle plugin and [AgentM](https://github.com/alexherrero/agentm), which keeps your plans and their progress between sessions ([Install crickets](Install-Crickets-Plugins)). Without AgentM, `/plan`, `/work`, `/setup`, `/release` and `/bugfix` stop and say so; `/build-it` and `/create-it` still work.
 
-This is the core loop the `development-lifecycle` plugin gives you. Each phase does one job and then stops, and the plan, its progress, and the project's state live in files rather than in the conversation — which is what lets you pick a change back up in a later session. Run the phases in order; for a bug, take the shorter `/bugfix` track instead.
-
-## Prerequisites
-
-- The `development-lifecycle` plugin installed on your host ([Install crickets plugins](Install-Crickets-Plugins)).
-- A change to make — a feature, a refactor, or a bug report.
+Each phase does one job and then stops. The plan and its progress are saved as files, so you can pick a change back up in a later session. Run the phases in order. For a bug, use the shorter `/bugfix` instead.
 
 ## Steps
 
-1. **Plan.** Run `/plan <brief>` to turn your brief into a task list with pass/fail criteria, written to `PLAN.md`. No code is written in this phase — it's just the plan. Each task gets a spec (`/plan` runs `/spec` for one that has none), and each step names it: `**Anchor:**` is the spec's path, `**Profile:**` is `build`, `create` or `both`, and `**Size:**` is `small`, `medium` or `large`. A step with none of the three counts as build, medium, anchored to the plan. (When you have more than one change in flight at once, give each its own name — see [Run a named plan](Run-A-Named-Plan).)
+1. **Plan.** Run `/plan <brief>`. It turns your brief into a list of steps, each with a check that says when it is done, and writes no code. Each step names three things: its **Anchor**, the spec it is graded against (`/plan` runs `/spec` to write one when there is none); its **Profile**, `build` for code or `create` for art, sound, a UI look or prose; and its **Size**, `small`, `medium` or `large`. To keep more than one change going at once, give each plan a name: see [Run a named plan](Run-A-Named-Plan).
 
-2. **Work.** Run `/work` to implement the plan. It works the tasks in order, one at a time, running each step's loop (`/build-it` or `/create-it`, from the step's Profile and Size) and updating `progress.md` as it goes, and it stops only when a safety check fails or it needs a decision from you — otherwise it runs to the end of the plan. For a larger change, `/work` itself spawns the plan its own isolated worktree (via the host's native worktree primitive) and closes it out with an auto-merging pull request, when [`isolation.mode: worktree-per-plan`](Run-A-Named-Plan) is configured or you ask for a worktree explicitly — you don't run a separate spawn or integrate command. Review happens here too: each step's loop runs a direction check before any code, the repo's own checks, then review passes that assume the code has bugs, and a done-check. There is no separate review phase.
+2. **Work.** Run `/work`. It works through the steps in order, running `/build-it` or `/create-it` for each one and logging its progress. It stops only when a step fails a safety check or needs a decision from you. Review happens inside each step: a check of the approach before any code, the repo's own tests, review passes that assume the code has bugs, and a final done-check. You can also have `/work` give each plan its own git worktree and land it through a pull request that merges when its checks pass: [Run a named plan](Run-A-Named-Plan) says how.
 
-3. **Release.** Run `/release` as the pre-merge gate: a clean working tree, every check green, and the changelog updated before the change ships.
+3. **Release.** Run `/release`. It checks for a clean working tree, passing checks and an updated changelog before the change ships.
 
 ## Start from an idea, not a brief
 
-When the change is still fuzzy, do the authoring steps first — they feed into `/plan`:
+When the change is still fuzzy, start here. Both feed `/plan`:
 
-- `/spec` writes the anchor every task is graded against: Goal, Done when, Rules (each with its source), Not doing, and Open questions. When the brief is ambiguous it asks at most five batched questions first, and you approve the spec once. `/plan` sends a task that has no spec to `/spec`.
-- `/design` writes the decision into the area's living design note, so the plan you hand to `/work` honours it.
+- `/spec` writes what the work is graded against: the goal, what done means, the rules and where each comes from, what is out of scope, and open questions. If the brief is unclear it asks you up to five questions first. You approve the spec once.
+- `/design`, from the Design plugin, records the decision in that part of the project's design note, so the plan follows it.
 
 ## Build and check one piece of code
 
-`/build-it <task>` runs the whole loop for a single piece of code: anchor, size, direction check, make, the repo's own checks, review passes, and a done-report. `/build-it --check <PR number | A..B | diff file>` reviews a change someone already made and never edits it. `/work` runs it for each build step, so you only run it yourself for a one-off or with `--check`. Details: [Development Lifecycle](Development-Lifecycle).
+`/build-it <task>` runs the whole loop for one piece of code: the spec, a size, a check of the approach, the code, the repo's own checks, review passes and a done-report. `/build-it --check <PR, A..B or diff file>` reviews a change someone already made and never edits it ([Review a change](Use-Code-Review)). `/work` runs `/build-it` for each code step, so you run it yourself for a one-off or a review. Details: [Development Lifecycle](Development-Lifecycle).
 
 ## Make and check art, sound, UI look or prose
 
-`/create-it <what to make>` runs the same loop for work graded against a reference: it needs a spec with a `reference/` folder and a 5 to 10 line likeness list, measures every PNG and WAV, and ends with a done-report that shows the paired images and a playtest checklist for you to try. `/work` runs it for each create step; run it yourself for a one-off. Details: [Development Lifecycle](Development-Lifecycle).
+`/create-it <what to make>` runs the same loop for work graded against something that already exists. Its spec has a `reference/` folder and a short list of what the result must match. It measures every PNG and WAV it makes, and its done-report shows each result beside its reference with a checklist for you to try. `/work` runs it for each create step. Details: [Development Lifecycle](Development-Lifecycle).
 
 ## Fixing a bug
 
-For a defect, use `/bugfix <report>` instead of `/plan` + `/work`. It runs a shorter, different track — Report → Analyze → Fix → Verify — aimed at a single fix rather than a feature. Its Verify step runs `/build-it --check` on the fix.
+For a bug, use `/bugfix <report>` instead of `/plan` and `/work`. It reports, analyzes, fixes and verifies one bug, and its verify step runs `/build-it --check` on the fix.
 
-## Related
+## Verify
 
-- [Development Lifecycle](Development-Lifecycle) — the plugin these phase commands belong to, and how it composes with the rest.
-- [Run a named plan](Run-A-Named-Plan) — run the loop against a named plan when several are in flight at once.
-- [Author a design](Author-A-Design) — the design step upstream of `/plan`.
-- [Why phase-gating](Why-Phase-Gating) — why the loop is gated and its state lives on disk.
-- [Install crickets plugins](Install-Crickets-Plugins) — get `development-lifecycle` onto your host.
+After `/plan`, the plan is saved and `/work` names it when it starts. As `/work` runs, each finished step is ticked in the plan and logged in its progress file. Close the session and start a new one: `/work` picks up at the first step that isn't ticked.
+
+## See also
+
+- [Development Lifecycle](Development-Lifecycle): every command in the plugin.
+- [Run a named plan](Run-A-Named-Plan): several plans at once.
+- [Author a design](Author-A-Design): the design note `/plan` follows.
+- [Why phase-gating](Why-Phase-Gating): why each phase stops, and why the plan lives in files.

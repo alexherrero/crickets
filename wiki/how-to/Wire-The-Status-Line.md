@@ -1,40 +1,58 @@
-# How to wire a plugin's status line into Claude Code
+# How to turn on the status-line meter
 
 > [!NOTE]
-> **Goal:** Point Claude Code's status line at the `tokens` plugin's script — a one-time, one-line settings change every status-line plugin needs, since only one command can own the status line at a time.
-> **Prereqs:** `tokens` installed ([Install crickets plugins](Install-Crickets-Plugins)) — the cost and floor-share badges ship in the same plugin, no separate install needed.
+> **Goal:** Show the Tokens plugin's meter under the prompt in Claude Code: how full the context window is, and what the session has cost so far.
+> **Prereqs:** Claude Code with the Tokens plugin installed ([Install crickets](Install-Crickets-Plugins)), and `python3`.
 
-Claude Code's status line is a single, exclusive slot: `.claude/settings.json` names exactly one command to run after every response, and its stdout becomes the status bar. Because two plugins can't both own that slot automatically, installing `tokens` puts the script in place but does not — and structurally cannot — wire itself in for you. This is the one manual step.
+Claude Code runs one command for its status line, named in your settings, so installing a plugin can't turn the meter on for you. You do it once: save a small script that finds the meter, then name that script in your settings. The script always runs the newest installed copy, so updates don't break it.
 
 ## Steps
 
-1. **Find the plugin's installed path.** After installing `tokens@crickets`, its script lives at `<plugin-root>/scripts/status_line_meter.py` — Claude Code resolves `${CLAUDE_PLUGIN_ROOT}` to that path for you, so you don't need to hunt for an absolute path.
+1. **Save the script** as `~/.claude/crickets-status-line.sh`:
 
-2. **Add a `statusLine` entry to `.claude/settings.json`** (project-level `.claude/settings.json`, or your user-level `~/.claude/settings.json` if you want it everywhere):
+   ```bash
+   #!/bin/bash
+   # Run crickets' status-line meter from the newest installed Tokens plugin.
+   dir=$(ls -d "$HOME"/.claude/plugins/cache/crickets/tokens/*/ 2>/dev/null | sort -V | tail -1)
+   [ -n "$dir" ] && exec python3 "${dir}scripts/status_line_meter.py"
+   ```
+
+   Then make it runnable:
+
+   ```bash
+   chmod +x ~/.claude/crickets-status-line.sh
+   ```
+
+2. **Name it in your settings.** Add this to `~/.claude/settings.json` for every project, or to a project's `.claude/settings.json` for that project only:
 
    ```json
    {
      "statusLine": {
        "type": "command",
-       "command": "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/status_line_meter.py"
+       "command": "~/.claude/crickets-status-line.sh"
      }
    }
    ```
 
-   If you already have a `statusLine` entry from another tool, only one can be active — replace it, or wrap both commands in a shell script that prints whichever line you want.
+   Only one status line can be set. If you already have one, this replaces it.
 
-3. **Start a new session (or restart the current one).** The status line updates after your next response.
+3. **Send a message.** The meter appears under the prompt after Claude's next reply.
 
-4. **Optional: turn on the budget-readout badge.** The used-%, cost, and floor-share badges work with no further setup. To also see a rolling 5-hour/weekly spend readout against a ceiling, set `CRICKETS_BUDGET_5H` and/or `CRICKETS_BUDGET_WEEKLY` (USD) in your shell environment before starting Claude Code. See [Status Line Meter](Status-Line-Meter#configuration) for the full badge/config breakdown.
+4. **Optional: show spending against a budget.** Set `CRICKETS_BUDGET_5H` and `CRICKETS_BUDGET_WEEKLY` to a dollar amount in your shell before you start Claude Code. The meter then shows what you've spent in the last five hours and the last week against each one.
 
-## Verifying it worked
+## Verify
 
-Send one message. The status bar should show `▌NN%` (context window used) at minimum. Once the transcript has at least one assistant response with usage data, you'll also see `⌊NN%⌋` (floor-share) and `$N.NN` (session cost).
+The meter shows `▌42%`, how full the context window is. Once Claude has replied, it adds `⌊18%⌋`, the share of the session's cost spent on what loads at the start of every turn, and `$0.14`, the session's cost so far.
 
-If nothing appears: check `python3 <path-to>/status_line_meter.py <<< '{}'` runs without error from a shell, and that `.claude/settings.json` is valid JSON (a malformed `statusLine` block is silently ignored by some hosts rather than erroring).
+If nothing appears, run the script by hand:
+
+```bash
+echo '{"context_window": {"used_percentage": 42}}' | ~/.claude/crickets-status-line.sh
+```
+
+It should print `▌42%`. If it prints nothing, the Tokens plugin isn't installed: `claude plugin list` shows what is. If it prints the meter but Claude Code doesn't, check that `settings.json` is valid JSON.
 
 ## See also
 
-- [Status Line Meter](Status-Line-Meter) — what each badge means and how it degrades.
-- [Token-Audit](Token-Audit) — the pricing source the cost badges reuse.
-- [Compatibility](Compatibility) — which hosts support the status-line surface this wiring step targets.
+- [Tokens](Plugins#tokens): the plugin, with `/token-audit` and `/handoff`.
+- [Compatibility](Compatibility): the meter is Claude Code only.
