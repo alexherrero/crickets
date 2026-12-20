@@ -43,7 +43,7 @@ Its reviewers assume your change has a bug and go looking for it. Each one answe
 
 **Works without, but uses when present:**
 
-- AgentM. The evidence tracker asks AgentM which files are plans. Without it, only plans kept in the repo are checked.
+- AgentM. The evidence tracker, a hook that stops a plan step being marked done before its files were read, asks AgentM where your plans are. Without it, it checks only plans kept in the repo.
 
 **Adds to other plugins when both are installed:**
 
@@ -81,8 +81,8 @@ Write and keep a living design note for each part of a project. Each note covers
 
 **Works without, but uses when present:**
 
-- AgentM. /design keeps its notes in your AgentM project. Without it, notes go in the repo's `.harness/` folder.
-- A memory vault. prose-pass reads your style notes from the vault. Without one, it stops and tells you so you can edit by hand.
+- AgentM. /design writes a design note for each part of a project and keeps the notes in your AgentM project. Without it, the notes go in a `.harness/` folder inside the repo.
+- A memory vault. prose-pass, which tightens a note's wording with a second model, reads your style notes from the vault. With no vault, it stops and says so, and you edit by hand.
 
 ## Developer Safety
 
@@ -139,8 +139,8 @@ Diagnose a failure the same way every time. /diagnose classifies a failure and c
 **Needs:**
 
 - The Development Lifecycle plugin, installed with it.
-- AgentM. /diagnose saves each incident through AgentM.
-- A memory vault. Incident notes are written into your memory vault.
+- AgentM. /diagnose, which works out why something failed, saves each failure through AgentM. Without it, /diagnose stops with an error and saves nothing.
+- A memory vault. Each failure becomes a note in your vault, so the same failure is recognised next time.
 
 **Adds to other plugins when both are installed:**
 
@@ -161,7 +161,7 @@ Show a project's plans on a GitHub project board. Roadmap, plans and progress co
 
 - The Development Lifecycle plugin, installed with it.
 - A GitHub project board. Both commands read and write a GitHub project board through the `gh` CLI.
-- AgentM. The plans it puts on the board come from AgentM.
+- AgentM. /report-board-drift reports where a GitHub project board and your plans differ, and /planner-maintain updates the board to match. The plans come from AgentM. Without it, both write nothing and say why.
 
 ## Maintenance
 
@@ -191,8 +191,8 @@ Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can re
 
 **Needs:**
 
-- AgentM. AgentM loads the backend. The conflict check and vault-doctor work without it.
-- A memory vault. Everything here works on a vault folder.
+- AgentM. The plugin keeps AgentM's memory in an Obsidian vault, so its main job needs AgentM. Without it, only two checks run: one for copies a sync service left behind, and vault-doctor, a read-only health check.
+- A memory vault. The vault is a folder of Markdown notes you can open in Obsidian.
 
 ## Privacy
 
@@ -221,7 +221,7 @@ Search what your memory already holds before you look anywhere else. idea-search
 **Needs:**
 
 - The Development Lifecycle plugin, installed with it.
-- AgentM. idea-search searches AgentM's memory. Without AgentM it finds nothing.
+- AgentM. idea-search, which looks for what you already know before you search anywhere else, searches AgentM's memory. Without AgentM it finds nothing.
 
 ## Tokens
 
@@ -240,7 +240,7 @@ See what a Claude Code session costs. /token-audit breaks a session down by mess
 
 **Works without, but uses when present:**
 
-- AgentM. /handoff saves into your AgentM project's folder for hand-off files. Without AgentM, /handoff asks where to save.
+- AgentM. /handoff, which saves an expensive session's results so the next steps can start fresh, saves them in your AgentM project. Without AgentM, it asks where to save.
 
 ## Wiki
 
@@ -260,7 +260,7 @@ Keep a project's wiki true to its code. The wiki-author skill updates pages when
 
 **Works without, but uses when present:**
 
-- AgentM. wiki-author, /wiki-watch and /recent-wiki-changes read your list of repos from AgentM. Without AgentM, wiki-author works in the current repo and the other two do nothing.
+- AgentM. wiki-author updates a wiki page, /wiki-watch keeps a wiki current on a schedule, and /recent-wiki-changes lists pages that changed. All three read your list of repos from AgentM. Without AgentM, wiki-author works in the current repo and the other two do nothing.
 
 **Adds to other plugins when both are installed:**
 

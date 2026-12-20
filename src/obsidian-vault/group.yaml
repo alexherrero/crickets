@@ -52,7 +52,8 @@ capabilities: [storage-backend]
 # 0.4.7 = the description says what the plugin ships, without old milestone labels, and
 # the conflict-merger example uses a placeholder project (task 108 step 2).
 # 0.4.8 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
-version: 0.4.8
+# 0.4.9 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
+version: 0.4.9
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:
@@ -61,9 +62,9 @@ adds:
   - "The vault-doctor skill runs a read-only health check on the vault and its AgentM setup."
 needs:
   - what: agentm
-    for: "AgentM loads the backend. The conflict check and vault-doctor work without it."
+    for: "The plugin keeps AgentM's memory in an Obsidian vault, so its main job needs AgentM. Without it, only two checks run: one for copies a sync service left behind, and vault-doctor, a read-only health check."
     optional: false
   - what: vault
-    for: "Everything here works on a vault folder."
+    for: "The vault is a folder of Markdown notes you can open in Obsidian."
     optional: false
 docs: Obsidian-Vault-Backend

@@ -57,7 +57,8 @@ enhances:
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
 # 0.1.12 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
-version: 0.1.12
+# 0.1.13 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
+version: 0.1.13
 capabilities: [diagnostics]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
@@ -66,8 +67,8 @@ adds:
   - "The Maintenance plugin's dependabot-fixer uses this diagnosis engine."
 needs:
   - what: agentm
-    for: "/diagnose saves each incident through AgentM."
+    for: "/diagnose, which works out why something failed, saves each failure through AgentM. Without it, /diagnose stops with an error and saves nothing."
     optional: false
   - what: vault
-    for: "Incident notes are written into your memory vault."
+    for: "Each failure becomes a note in your vault, so the same failure is recognised next time."
     optional: false

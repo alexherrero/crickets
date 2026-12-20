@@ -190,7 +190,8 @@ standalone: false
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
 # 0.6.6 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
-version: 0.6.6
+# 0.6.7 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
+version: 0.6.7
 capabilities: [board-sync]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
@@ -202,6 +203,6 @@ needs:
     for: "Both commands read and write a GitHub project board through the `gh` CLI."
     optional: false
   - what: agentm
-    for: "The plans it puts on the board come from AgentM."
+    for: "/report-board-drift reports where a GitHub project board and your plans differ, and /planner-maintain updates the board to match. The plans come from AgentM. Without it, both write nothing and say why."
     optional: false
 docs: GitHub-Projects

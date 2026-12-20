@@ -66,7 +66,8 @@ standalone: false
 # ~/.local/share/agentm/current, and nothing else: the recorded-clone and
 # conventional-clone rungs are gone (agentm task 211).
 # 0.3.3 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
-version: 0.3.3
+# 0.3.4 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
+version: 0.3.4
 capabilities: [research]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
@@ -74,5 +75,5 @@ adds:
   - "`idea_search.py` runs a ranked, read-only search of AgentM's memory for a question."
 needs:
   - what: agentm
-    for: "idea-search searches AgentM's memory. Without AgentM it finds nothing."
+    for: "idea-search, which looks for what you already know before you search anywhere else, searches AgentM's memory. Without AgentM it finds nothing."
     optional: false

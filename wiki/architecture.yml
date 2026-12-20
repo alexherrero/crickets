@@ -9,13 +9,13 @@
 # sequence verbatim. `host-adapters` matches a known pillar template by slug but is
 # free-formed here to hold its 4th-place slot (and to carry crickets-specific
 # wording). PII guardrails fold into `build-and-distribution`; the harness seam with
-# AgentM is its own component. See wiki/designs/wiki-section-taxonomy.md
+# AgentM is its own component (what-agentm-adds, once harness-interface). See wiki/designs/wiki-section-taxonomy.md
 # (part: crickets-dogfood).
 architecture:
   components:
     - slug: plugins
       title: Plugins
-      summary: The shipped plugins (development-lifecycle · developer-safety · code-review · github-ci · wiki-maintenance · pii) and what each contains.
+      summary: The thirteen plugins, what each adds and what each needs; generated from each plugin's group.yaml.
       overview: Plugins
     - slug: customization-model
       title: Customization model
@@ -29,7 +29,7 @@ architecture:
       title: Host adapters
       summary: The per-host surface mapping (Claude Code · Antigravity) and where each authored primitive lands.
       overview: Host-Adapters
-    - slug: harness-interface
-      title: Harness interface ↔ AgentM
-      summary: The seam between this toolkit and the sibling `agentm` harness — what each owns, and how they compose without depending on each other.
-      overview: Harness-Interface
+    - slug: what-agentm-adds
+      title: What AgentM adds
+      summary: What each plugin does with AgentM installed and without it; the table is generated from each plugin's needs.
+      overview: What-AgentM-Adds

@@ -5,5 +5,5 @@
   },
   "description": "Diagnose a failure the same way every time. /diagnose classifies a failure and checks your saved notes for past matches. It ranks two or three likely causes and saves a note with personal details removed.",
   "name": "diagnostics",
-  "version": "0.1.12"
+  "version": "0.1.13"
 }

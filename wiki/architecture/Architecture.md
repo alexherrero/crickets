@@ -1,42 +1,77 @@
 <!-- mode: index -->
-# Architecture
+# How crickets fits together
 
-Crickets is a toolkit of composable plugins for Claude Code and Antigravity. Its architecture is the machinery that builds those plugins, lets them compose, and lets them reach into AgentM — the capabilities themselves come after.
+Crickets is a set of plugins for two hosts, the coding-agent apps Claude Code and Antigravity. Here's how the plugins are built, how each host gets them, how they add to each other, and what AgentM adds.
 
-![High-level crickets architecture: a primitive is authored once in src/, the build system composes it and generates a native plugin for Claude Code and Antigravity, the plugins compose via the enhances config, and a one-way bridge reaches into the AgentM substrate of memory, opinions, and personas when AgentM is installed](diagrams/crickets-architecture.svg)
+```mermaid
+flowchart LR
+    subgraph build["Built once"]
+        src["src/<br/>(one folder per plugin)"]
+        cc["dist/claude-code/"]
+        ag["dist/antigravity/"]
+        src -- "generate.py" --> cc
+        src -- "generate.py" --> ag
+    end
+    stable["stable branch<br/>(releases only)"]
+    host["Claude Code<br/>or Antigravity"]
+    cc -- "release" --> stable
+    ag -- "release" --> stable
+    stable -- "installer or plugin command" --> host
+    subgraph session["In your session"]
+        dl["Development Lifecycle"]
+        cr["Code Review"]
+        am[("AgentM<br/>(optional)")]
+        cr -. "adds its reviewers" .-> dl
+        am -. "keeps plans" .-> dl
+    end
+    host --> session
+```
 
-## The architecture
+Solid arrows happen for every install. Dotted arrows happen when the other piece is installed too.
 
-Underneath the plugins, crickets is four systems:
+## One source, two hosts
 
-- **The build system** — every primitive is authored once; the build composes it and generates a native plugin, and a check fails if the generated copies ever drift from the source. → [Build & distribution](Build-And-Distribution) · [design](crickets-build-system)
-- **Per-host generation** — the build targets each host's surface, so the same primitive lands correctly in Claude Code and in Antigravity. → [Host adapters](Host-Adapters)
-- **The `enhances` config** — a manifest model that lets one plugin add to another when both are installed, without either reaching into the other's code. → [Customization model](Customization-Model) · [design](crickets-composition)
-- **Reaching into AgentM** — a one-way bridge crickets uses to find and use AgentM's memory, opinions, and personas when AgentM is installed, and to skip gracefully when it isn't. → [Harness interface](Harness-Interface) · [design](crickets-composition)
+Each plugin is written once, in its own folder under `src/`. `generate.py` turns that folder into a native plugin for each host. It writes them to `dist/claude-code/` and `dist/antigravity/`, which are committed. A check in CI rebuilds both and fails if either differs from what is committed. So neither host's copy can drift from the source.
 
-Crickets stands on the AgentM substrate; see [AgentM's architecture](https://github.com/alexherrero/agentm/wiki/Architecture) to read more about what's underneath.
+A release moves the `stable` branch to the released commit. The installer and each host's plugin command read `stable`, so you always get a release.
 
-## The plugins available
+## What differs on each host
 
-The capabilities crickets ships — built, generated, and composed by the systems above:
+The plugins are the same on both hosts, apart from three things:
 
-- [Development-lifecycle](crickets-development-lifecycle) — the dev loop: plan, work, review, release, and the rest of a feature's life.
-- [Code review](crickets-code-review) — adversarial review of a change: assume there's a bug and prove otherwise.
-- [Design](crickets-design) — writing design docs at the right size, from a quick sketch to a full architecture.
-- [Developer safety](crickets-developer-safety) — the safety net for an autonomous session: stop/redirect controls, a recoverability check, auto-saved work.
-- [Wiki](crickets-wiki) — keeping the docs true to the code, in your house voice.
-- [GitHub projects](crickets-github-projects) — mirroring your plans and progress onto a GitHub board, one way.
-- [Maintenance](crickets-maintenance) — keeping a shipped codebase healthy: dependency repair, security patches, tech-debt tracking.
-- [Conventions](crickets-conventions) — the house standards for testing, releasing, docs, and more, kept in one place.
-- [Token audit](crickets-token-audit) — measuring what a session costs, with a live meter.
-- [Privacy](crickets-privacy) — keeping secrets and personal data out of what gets committed or shared.
-- [Research](crickets-research) — bringing in what the agent hasn't seen: codebase search, web lookups, scheduled learning *(designed, not yet built)*.
-- [Diagnostics](crickets-diagnostics) — analyzing failures and suggesting what went wrong; it diagnoses, it doesn't fix *(designed, not yet built)*.
-- [Reporting](crickets-reporting) — the operator-facing digest of what autonomous work did *(designed, not yet built)*.
-- [Obsidian vault](crickets-obsidian-vault) — keeps the vault in a synced folder.
-- [vault-git](crickets-vault-git) — how the vault's history and off-device backup run today, outside crickets *(plugin closed, not needed)*.
+- **Commands.** A command is something you type, like `/plan`. Antigravity plugins have no commands, so each command ships as a skill, a set of instructions the agent loads when you call it. You still type it as `/name`. Antigravity has its own `/plan`, so crickets' is `/development-lifecycle:plan` there.
+- **Hooks.** A hook is a small script the host runs at a set moment, such as before each tool call. Hooks run on both. On Antigravity a small adapter turns each hook's answer into the form Antigravity reads. Two hooks are Claude Code only.
+- **Claude Code only.** A few parts have nowhere to go on Antigravity. The status-line meter, which shows a session's cost under the prompt, is one.
 
-## Recent changes
+[Compatibility](Compatibility) lists every difference, plugin by plugin.
 
-> [!NOTE]
-> **Latest: the design set is complete and published ([v3.23.0](https://github.com/alexherrero/crickets/releases/tag/v3.23.0), 2026-07-01).** Every plugin now has a combined Architecture + Reference page, and each decision lives in its design's own history — the standalone ADR model is retired. See [Designs](Designs) for the full set.
+## How plugins add to each other
+
+Plugins connect in two ways:
+
+- **Requires** means installed together. Six plugins require Development Lifecycle. Claude Code installs it with any of them, and the one-command installer installs every plugin on both hosts.
+- **Adds to** means a plugin does more when another one is installed, and works without it:
+  - Code Review gives its reviewers to `/build-it` and `/work`, which build a change and work through a plan.
+  - Developer Safety guards every step `/work` and `/release` take. `/release` cuts a release. You can stop a session by creating a stop file, unfinished work is saved when a session ends, and a force push asks first.
+  - Wiki is where Development Lifecycle sends you for docs. `/work` and `/release` point to `wiki-author`, which updates a page when you ask. `/wiki-watch` catches the wiki up on a schedule.
+  - Diagnostics records each failure that Maintenance's `dependabot-fixer` meets while it repairs a dependency-update pull request.
+
+A plugin checks for the other one when it runs. Nothing breaks when it isn't there.
+
+## What AgentM adds
+
+[AgentM](https://github.com/alexherrero/agentm) is a separate install that keeps plans and memory between sessions. Some plugins never touch it. Some use it when it is there and do a little less without it. A few, such as Research and Diagnostics, can't do their main job without it. Development Lifecycle needs it for three commands: `/plan` writes a plan, `/work` works through it, and `/setup` sets a project up. [What AgentM adds](What-AgentM-Adds) has the full table.
+
+## Going deeper
+
+- [Plugins](Plugins): what each plugin adds and what it needs.
+- [What AgentM adds](What-AgentM-Adds): plugin by plugin, with AgentM and without it.
+- [Compatibility](Compatibility): what runs on each host and each OS.
+
+These pages are written for people who work on crickets:
+
+- [Build & distribution](Build-And-Distribution)
+- [Customization model](Customization-Model)
+- [Host adapters](Host-Adapters)
+
+[Home](Home)
