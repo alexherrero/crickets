@@ -42,7 +42,7 @@ def good_build() -> "sd.Spec":
         profile="build",
         goal="cross-review.sh picks its model by tier.",
         done_when=[
-            "`cross-review.sh --tier high` asks agy for Gemini 4 Neon (High) with a 300s timeout",
+            "`cross-review.sh --tier high` asks agy for Gemini Neon (High) with a 300s timeout",
             "an unknown tier exits 2 before agy is called",
         ],
         rules=[sd.Rule("No Co-Authored-By trailer on commits", "AGENTS.md § Commit messages")],

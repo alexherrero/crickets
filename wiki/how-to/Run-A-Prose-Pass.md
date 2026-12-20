@@ -31,7 +31,7 @@ The pass is two steps: **Gemini simplifies, Claude verifies.** A simplification 
      -o /tmp/my-design.revised.md
    ```
 
-   The script assembles one prompt — task rules, your fact-guards, your voice pack inlined verbatim from the vault, the document — and sends it to `agy` in a single call, on Gemini 4 Hydrogen (High) unless you set `--model` or `PROSE_PASS_MODEL`. Structure is enforced mechanically: frontmatter, headings, table layouts, and the Document History section must come back byte-identical, and the body may not be longer than the original (the retry says "cut, never add"), with one retry before it gives up.
+   The script assembles one prompt — task rules, your fact-guards, your voice pack inlined verbatim from the vault, the document — and sends it to `agy` in a single call, on Gemini Hydrogen (High) unless you set `--model` or `PROSE_PASS_MODEL`. Structure is enforced mechanically: frontmatter, headings, table layouts, and the Document History section must come back byte-identical, and the body may not be longer than the original (the retry says "cut, never add"), with one retry before it gives up.
 
 4. **Verify and apply.** Diff the revision against the original and work the `prose-pass` skill's checklist: every fact-guard held, technical claims spot-checked against the code they describe, operator-authored lines restored verbatim, banned vocabulary scanned. Apply corrections to the revised file.
 

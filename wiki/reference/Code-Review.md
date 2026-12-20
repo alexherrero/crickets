@@ -58,9 +58,11 @@ You do not need to configure anything. The plugin works out of the box. The cros
 
 | Tier | Model | Print timeout | Material ceiling | Use for |
 |---|---|---|---|---|
-| `default` | Gemini 4 Neon (Medium) | 180 s | 80 KB | Ordinary review passes. |
-| `high` | Gemini 4 Neon (High) | 300 s | 130 KB | Direction checks; correctness on large tasks. |
-| `wording` | Gemini 4 Hydrogen (High) | 180 s | 80 KB | Wording and voice only. |
+| `default` | Gemini Neon (Medium) | 180 s | 80 KB | Ordinary review passes. |
+| `high` | Gemini Neon (High) | 300 s | 130 KB | Direction checks; correctness on large tasks. |
+| `wording` | Gemini Hydrogen (High) | 180 s | 80 KB | Wording and voice only. |
+
+The names are the ones `agy models` prints. When `agy` renames a tier's model only by its version number ("Gemini 4 Neon (High)" to "Gemini Neon (High)"), the script asks once more under the new name and says so on stderr. Any other rename falls back to a same-model review, and `CROSS_REVIEW_MODEL` names a model `agy` serves. A model you name there is used as given.
 
 An unknown tier, or any unknown argument, exits 2 before `agy` is called and prints no `CROSS-REVIEW-DEGRADED` line.
 

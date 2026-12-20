@@ -87,17 +87,21 @@ set -uo pipefail
 
 # Model tiers. A tier is one model, one print timeout and one material
 # ceiling; --tier <name> or CROSS_REVIEW_TIER picks it (the flag wins).
-#   default -- Gemini 4 Neon (Medium): the reviewer for ordinary passes.
-#   high    -- Gemini 4 Neon (High), 300s: direction checks and correctness on
+#   default -- Gemini Neon (Medium): the reviewer for ordinary passes.
+#   high    -- Gemini Neon (High), 300s: direction checks and correctness on
 #              large tasks, where a slower, deeper read is worth the wait.
-#   wording -- Gemini 4 Hydrogen (High): wording and voice only.
+#   wording -- Gemini Hydrogen (High): wording and voice only.
 # The names are agy's display strings, exactly as `agy models` prints them --
-# `--model` takes them verbatim. Confirmed served on agy 1.5.14 (2026-11-21).
+# `--model` takes them verbatim. Confirmed served on agy 1.6.1 (2026-12-19),
+# which dropped the "4" from "Gemini 4 Neon (Medium)" and the rest.
 # agy rejects a name it no longer serves with "is not recognized as a known
-# model" on stderr and exit 1 in about 3s, so a retired pin degrades every
-# review (as "Gemini 3.1 Pro (High)" did from 2026-10-16); the marker then
-# says agy does not serve the model. When `agy models` changes,
-# CROSS_REVIEW_MODEL names another model without editing this file, and
+# model" on stderr, exit 1 and its "Available models:" list, in about 3s. A
+# pin renamed only by its version number (a token of digits and dots: "4",
+# "5.5") is asked for once more under the one listed name it matches
+# (served_as); any other rename degrades every review (as "Gemini 3.1 Pro
+# (High)" did from 2026-10-16), and the marker says agy does not serve the
+# model. When `agy models` changes, CROSS_REVIEW_MODEL names another model
+# without editing this file (a model named there is never swapped), and
 # CROSS_REVIEW_TIMEOUT_SECS / CROSS_REVIEW_MAX_BYTES override the tier's print
 # timeout and material ceiling the same way.
 #
@@ -127,9 +131,9 @@ TIER="${CROSS_REVIEW_TIER:-default}"
 # one function after sourcing the script; the override logic below stays real.
 tier_defaults() {
   case "$1" in
-    default) MODEL="Gemini 4 Neon (Medium)";   PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
-    high)    MODEL="Gemini 4 Neon (High)";     PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=130000 ;;
-    wording) MODEL="Gemini 4 Hydrogen (High)"; PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
+    default) MODEL="Gemini Neon (Medium)";   PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
+    high)    MODEL="Gemini Neon (High)";     PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=130000 ;;
+    wording) MODEL="Gemini Hydrogen (High)"; PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
     *) return 1 ;;
   esac
 }
@@ -140,7 +144,8 @@ tier_defaults() {
 # environment, not a reason to lose the review.
 tier_settings() {
   tier_defaults "$1" || return 1
-  [[ -n "${CROSS_REVIEW_MODEL:-}" ]] && MODEL="$CROSS_REVIEW_MODEL"
+  MODEL_IS_PIN=1
+  [[ -n "${CROSS_REVIEW_MODEL:-}" ]] && { MODEL="$CROSS_REVIEW_MODEL"; MODEL_IS_PIN=""; }
   case "${CROSS_REVIEW_TIMEOUT_SECS:-}" in
     '') ;;
     *[!0-9]*) echo "cross-review: ignoring CROSS_REVIEW_TIMEOUT_SECS='${CROSS_REVIEW_TIMEOUT_SECS}', not a positive number of seconds" >&2 ;;
@@ -181,7 +186,8 @@ claude_models() {
     high) MODEL="Claude Opus 5.5 (High)";     CLAUDE_MODEL=opus ;;
     *)    MODEL="Claude Sonnet 5.5 (Medium)"; CLAUDE_MODEL=sonnet ;;
   esac
-  [[ -n "${CROSS_REVIEW_MODEL:-}" ]] && MODEL="$CROSS_REVIEW_MODEL"
+  MODEL_IS_PIN=1
+  [[ -n "${CROSS_REVIEW_MODEL:-}" ]] && { MODEL="$CROSS_REVIEW_MODEL"; MODEL_IS_PIN=""; }
   [[ -n "${CROSS_REVIEW_CLAUDE_MODEL:-}" ]] && CLAUDE_MODEL="$CROSS_REVIEW_CLAUDE_MODEL"
   return 0
 }
@@ -343,6 +349,31 @@ needs_login() {
   exit 3
 }
 
+# model_key <name> -- a model name without its version tokens (words made only
+# of digits and dots), spaces squeezed: "Gemini 4 Neon (High)" and
+# "Gemini Neon (High)" both give "Gemini Neon (High)".
+model_key() {
+  printf '%s\n' "$1" | awk '{ out = ""; for (i = 1; i <= NF; i++) if ($i !~ /^[0-9][0-9.]*$/) out = out (out == "" ? "" : " ") $i; print out }'
+}
+
+# served_as <model> <listing> -- prints the one model in agy's "Available
+# models:" listing that is <model> under another version number, and returns
+# 0; returns 1 when no listed model, or more than one, matches.
+served_as() {
+  local want line found="" n=0
+  want=$(model_key "$1")
+  while IFS= read -r line; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    [[ -z "$line" || "$line" == "Available models:" || "$line" == "$1" ]] && continue
+    if [[ "$(model_key "$line")" == "$want" ]]; then
+      found="$line"; n=$((n + 1))
+    fi
+  done <<< "$2"
+  (( n == 1 )) || return 1
+  printf '%s\n' "$found"
+}
+
 # degrade <exit-code> <reason> [<stderr line>...] -- the one way this script
 # gives up on a cross-model review. The marker is the only line it prints on
 # stdout; the remaining arguments go to stderr, one per line, verbatim.
@@ -394,6 +425,16 @@ ask_agy() {
   fi
   if [[ -n "$rejected" ]] && { [[ -z "$output" ]] || (( rc != 0 )); }; then
     listing=$(sed -n '/^Available models:/,$p' "$agy_stderr")
+    # A pinned name agy now serves under another version number: ask once
+    # more under that name. A model the caller named is never swapped.
+    local renamed
+    if [[ -n "${MODEL_IS_PIN:-}" ]] && renamed=$(served_as "$MODEL" "$listing"); then
+      echo "cross-review: agy no longer serves '${MODEL}'; asking for '${renamed}', the same model under its new version name" >&2
+      MODEL="$renamed"
+      MODEL_IS_PIN=""
+      ask_agy "$1" "$label"
+      return
+    fi
     degrade 1 "agy does not serve model '${MODEL}' (see agy models; CROSS_REVIEW_MODEL names another)" \
       "cross-review: agy rejected --model '${MODEL}'${label} (exit $rc after ${elapsed}s)" \
       "$rejected" ${listing:+"$listing"}
