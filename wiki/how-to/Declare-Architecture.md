@@ -1,33 +1,31 @@
 # How to declare a project's Architecture
 
 > [!NOTE]
-> **Goal:** Write a `wiki/architecture.yml` manifest so the wiki grows an **Architecture** section — one landing per large component, plus the nested sidebar — without hand-building any of the scaffolding.
-> **Prereqs:** the `wiki-maintenance` plugin installed ([Install crickets plugins](Install-Crickets-Plugins)); a scaffolded `wiki/` ([Provision a repo's wiki](Provision-A-Repo-Wiki)); `PyYAML` available (`pip install pyyaml` — the manifest reader needs it); run from the target repo's root.
+> **Goal:** List your project's main parts in `wiki/architecture.yml`, and have `/wiki-init` add an Architecture section with a page for each part.
+> **Prereqs:** the Wiki plugin ([Install crickets](Install-Crickets-Plugins)), a repo with a `wiki/` folder ([Provision a repo's wiki](Provision-A-Repo-Wiki)), and PyYAML for Python 3 (`pip install pyyaml`).
 
-Architecture is the one wiki section whose contents are **per-project**. Rather than hard-code its sub-sections, the generator reads a small manifest — `wiki/architecture.yml` — listing each large component. No manifest means no Architecture section (the section is gated on `bool(components)`); a malformed manifest **fails closed** and scaffolds nothing.
+Every project's Architecture section is different, so `/wiki-init` builds it from a short list you write. With no list there is no Architecture section. If the list has a mistake, `/wiki-init` says what is wrong and writes nothing.
 
 ## Steps
 
-1. **Name your components.** Pick the handful of large parts a reader needs to understand the system — typically 3–6. Each becomes one folder, `architecture/<slug>/`, with its own overview landing. Decide their order now: the manifest order *is* the render order, top to bottom in the sidebar.
+1. **Pick your main parts.** Choose the few large parts a reader needs to understand the project, usually three to six. Each gets its own folder and page. The order you list them in is the order they appear.
 
-2. **Write `wiki/architecture.yml`.** Give each component four required keys — `slug` (folder name), `title` (display name), `summary` (the landing's one-liner), `overview` (the landing's basename within the folder):
+2. **Write `wiki/architecture.yml`.** Give each part four keys: `slug` (its folder name), `title` (the name readers see), `summary` (one line about it) and `overview` (its page's file name, without `.md`):
 
    ```yaml
    architecture:
      components:
        - slug: ingest
          title: Ingest pipeline
-         summary: How raw events are received, validated, and queued.
+         summary: How raw events are received, checked and queued.
          overview: Ingest-Pipeline
        - slug: store
          title: Storage layer
-         summary: The durable store and its schema.
+         summary: The store that keeps the data, and its schema.
          overview: Storage-Layer
    ```
 
-   Any missing key on a component is a fail-closed error — the generator writes nothing until it's fixed.
-
-3. **(Optional) toggle a recurring pillar.** Three components recur across paired repos and ship as one-word toggles under `pillars:` — `host-adapters`, `sibling-interface`, `distribution` — each expanding to a repo-agnostic template:
+3. **Optional: add a ready-made part.** Three common parts come ready-made, each with its own wording: `host-adapters`, `sibling-interface` and `distribution`. Name them under `pillars:`:
 
    ```yaml
    architecture:
@@ -35,35 +33,31 @@ Architecture is the one wiki section whose contents are **per-project**. Rather 
      components:
        - slug: core
          title: Core engine
-         summary: The evaluation loop everything else feeds.
+         summary: The loop everything else feeds.
          overview: Core-Engine
    ```
 
-   **Pillars expand first**, in declared order, ahead of free-form components — so a pillar lands at the top of the section. To place a recurring component lower (or to give it repo-specific wording), free-form it under `components:` with the **same slug** instead: a `components:` entry whose slug matches a pillar overrides that template's fields **in place**, keeping its position.
+   Ready-made parts come first. To move one lower, or to word it your own way, list it under `components:` with the same `slug` instead.
 
-4. **Preview the scaffold.** From the repo root:
+4. **Run `/wiki-init`** from the repo. It reads the list, shows the pages it would add, and writes them when you say yes.
 
-   ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki_init.py" --preview
-   ```
+5. **Add the parts to the main sidebar.** `/wiki-init` never changes a file that already exists, so an existing `wiki/_Sidebar.md` keeps its old list. Add an Architecture line, with one indented line under it for each part, linking to that part's page.
 
-   It reads the manifest and prints the gap-fill plan, writing nothing. On Claude Code, `/wiki-init` runs this for you.
+6. **Write each part's page.** `/wiki-init` adds each page as a short placeholder. Replace it with what the part is, how it works, and how it connects to the others. [Update a wiki page](Update-A-Wiki-Page) can do this for you.
 
-5. **Apply.** Drop `--preview` (add `--yes` to skip the prompt once you've read the plan):
+## Verify
 
-   ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki_init.py" --yes
-   ```
+The repo has `wiki/architecture/Architecture.md`, plus a folder and a page for each part, and the wiki check passes:
 
-6. **Fill the overview landings.** The generator scaffolds each `architecture/<slug>/<Overview>.md` as an `<!-- mode: index -->` stub. Replace each stub with a real component overview — what the part *is*, how it works, how it fits its siblings.
+```bash
+python3 .github/scripts/check-wiki.py --strict
+```
 
-## What the generator scaffolds
+Running `/wiki-init` again adds nothing.
 
-For a manifest of N components, gap-fill creates: the **Architecture** section landing (`architecture/Architecture.md`) + its `_Sidebar.md`; one `architecture/<slug>/<Overview>.md` landing + `architecture/<slug>/_Sidebar.md` per component, in manifest order; and the **third-level nest** on the root `_Sidebar.md` — the Architecture bullet expands into one indented sub-bullet per component, each linking to its overview. Architecture is the only section that nests on the root; the run is idempotent, so a second pass is a no-op.
+## See also
 
-## Related
-
-- [Provision a repo's wiki](Provision-A-Repo-Wiki) — scaffold the six-section frame first; this how-to fills its Architecture section.
-- [Repo layout](Repo-Layout) — where `wiki/architecture.yml` and the `architecture/` tree sit in the repo.
-- [Wiki-Maintenance plugin](Wiki-Maintenance) — the plugin that bundles `wiki-init` and the gate.
-- [Wiki Section Taxonomy](crickets-wiki) — why Architecture is a per-project manifest instead of hard-coded sub-sections.
+- [Provision a repo's wiki](Provision-A-Repo-Wiki): set up the wiki first.
+- [Update a wiki page](Update-A-Wiki-Page): write each part's page.
+- [Wiki](Plugins#wiki): the plugin.
+- [Compatibility](Compatibility): what runs on each host.

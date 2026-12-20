@@ -311,7 +311,7 @@ class TestCheck(unittest.TestCase):
         self.assertNotIn("hand-written row", text)
         self.assertIn("| Plugin | Without AgentM | What it uses AgentM for |", text)
         self.assertIn("| [Development Lifecycle](Plugins#development-lifecycle) | "
-                      "Works, except `/plan`, `/work` and `/setup` |", text)
+                      "Works, except `/plan`, `/work`, `/setup`, `/release` and `/bugfix` |", text)
         self.assertTrue(text.startswith("# Front door\n\nIntro.\n\n"))
         self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 0)
 
@@ -411,7 +411,7 @@ class TestWorksInPart(unittest.TestCase):
     def test_the_committed_table_says_partly_for_development_lifecycle(self):
         text = (_ROOT / "README.md").read_text(encoding="utf-8")
         row = next(l for l in text.splitlines() if l.startswith("| [Development Lifecycle]"))
-        self.assertTrue(row.endswith("| Partly: `/plan`, `/work` and `/setup` need AgentM |"), row)
+        self.assertTrue(row.endswith("| Partly: `/plan`, `/work`, `/setup`, `/release` and `/bugfix` need AgentM |"), row)
 
 
 @unittest.skipUnless(HAVE_YAML, "PyYAML required")

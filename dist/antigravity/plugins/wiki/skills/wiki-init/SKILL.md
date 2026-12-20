@@ -3,7 +3,7 @@ name: wiki-init
 description: "Scaffold a repo's wiki to the wiki-maintenance intent-group structure (folders, per-folder sidebars, section landings). Idempotent + preview-first; never clobbers existing pages."
 ---
 
-**Usage:** `/wiki-init ['optional — "--preview"', '--sections a,b,c', '--name <project>']`
+**Usage:** `/wiki-init ['optional — "--preview"', '--sections a,b,c', '--name <project>', '--visibility public|private|internal', '--no-ci']`
 
 You are provisioning the current repo's wiki to the **wiki-maintenance intent-group
 structure** (ADR 0018). This is an **agent action** — plugins have no target-repo
@@ -13,8 +13,9 @@ install hook, so you run the bundled scaffolder yourself.
 
 ## What it does
 
-Scaffolds `wiki/` with the section folders (default `get-started · do · reference ·
-why`; override with `--sections`), each with a **section-index landing**
+Scaffolds `wiki/` with the section folders (default `how-to · reference · architecture ·
+designs · explanation · operational`, where `architecture` needs a `wiki/architecture.yml`
+and `operational` a non-public repo; override with `--sections`), each with a **section-index landing**
 (`<!-- mode: index -->`) + a per-folder `_Sidebar.md`, plus the curated `Home.md`
 and the root `_Sidebar.md`. The scaffold is **gate-passing by construction** — a
 fresh wiki/ has zero hard `check-wiki` issues.
@@ -40,7 +41,8 @@ overwrites an operator-authored page**; a second run is a no-op.
    keep the interactive guard.)
 
 3. `--sections a,b,c` selects the folder set; `--name <project>` sets the
-   Home/_Sidebar titles (defaults to the repo directory name).
+   Home/_Sidebar titles (defaults to the repo directory name); `--visibility
+   public|private|internal` overrides the detected visibility when `gh` can't see the repo.
 
 ## Cost warning on non-public targets
 

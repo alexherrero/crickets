@@ -6,7 +6,7 @@ crickets ships 13 plugins. Install the ones you want: each one says what it adds
 
 [AgentM](https://github.com/alexherrero/agentm) is a separate memory engine for coding agents: it keeps plans and notes between sessions. A memory vault is the folder of markdown notes where AgentM keeps that memory. A GitHub project board is the planning board GitHub offers beside a repo.
 
-Six plugins need Development Lifecycle installed. Development Lifecycle needs AgentM: /plan, /work and /setup keep plans through AgentM and stop without it. /build-it and /create-it work on their own. A plugin that needs Development Lifecycle needs AgentM itself only where its own list below says so.
+Six plugins need Development Lifecycle installed. Development Lifecycle needs AgentM: /plan, /work, /setup, /release and /bugfix keep plans through AgentM and stop without it. /build-it and /create-it work on their own. A plugin that needs Development Lifecycle needs AgentM itself only where its own list below says so.
 
 ## What's here
 
@@ -16,7 +16,7 @@ Six plugins need Development Lifecycle installed. Development Lifecycle needs Ag
 | [Conventions](#conventions) | This plugin provides rules for testing and releasing, plus a release skill. | No: needs Development Lifecycle |
 | [Design](#design) | Write and keep a living design note for each part of a project. | No: needs Development Lifecycle |
 | [Developer Safety](#developer-safety) | Guard rails that protect every agent session. | Yes |
-| [Development Lifecycle](#development-lifecycle) | Build software step by step with an agent. | Partly: `/plan`, `/work` and `/setup` need AgentM |
+| [Development Lifecycle](#development-lifecycle) | Build software step by step with an agent. | Partly: `/plan`, `/work`, `/setup`, `/release` and `/bugfix` need AgentM |
 | [Diagnostics](#diagnostics) | Diagnose a failure the same way every time. | No: needs Development Lifecycle, AgentM and a memory vault |
 | [GitHub Projects](#github-projects) | Show a project's plans on a GitHub project board. | No: needs Development Lifecycle, a GitHub project board and AgentM |
 | [Maintenance](#maintenance) | Repair dependency-update pull requests. | No: needs Development Lifecycle |
@@ -123,7 +123,7 @@ Build software step by step with an agent. Write a spec and turn it into a plan 
 
 **Needs:**
 
-- AgentM. /plan, /work and /setup keep plans through AgentM and stop without it. /build-it and /create-it work on their own.
+- AgentM. /plan, /work, /setup, /release and /bugfix keep plans through AgentM and stop without it. /build-it and /create-it work on their own.
 
 ## Diagnostics
 

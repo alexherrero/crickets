@@ -1,79 +1,72 @@
-# How to install crickets plugins
+# How to install crickets
 
 > [!NOTE]
-> **Goal:** Install the crickets plugins into Claude Code and/or Antigravity from a released commit, keep them updated, go back to an earlier release, and uninstall.
-> **Prereqs:** `claude` (Claude Code) and/or `agy` (Antigravity) on your PATH, with `git` and `python3`. No clone of crickets. The script checks these first and names everything missing before it fetches anything.
+> **Goal:** Choose your plugins, install them on Claude Code or Antigravity, keep them up to date, go back to an earlier release, and uninstall them.
+> **Prereqs:** macOS or Linux, `python3`, `git`, and `claude` (Claude Code) or `agy` (Antigravity) on your PATH. The installer checks these first and names anything missing before it downloads a thing.
 
-crickets ships as **native host plugins** generated from one source ([Build system design](crickets-build-system)). Installs follow the **`stable`** branch on GitHub, which only ever holds a released commit. A candidate is tried on the **`rc`** branch first. The default set is thirteen ([the full roster](Plugins)).
+Crickets installs from its `stable` branch, which only ever holds a released version. Nothing is cloned onto your machine.
 
 ## Steps
 
-**1. Install.** The one-liner installs the default set on whichever host is present:
+**1. Choose your plugins.** The [plugin table](Home#plugins) says what each plugin adds and whether it works alone. [What AgentM adds](What-AgentM-Adds) says what each one does with AgentM and without it. Then pick how to install:
+
+- **Everything, on both hosts.** The one-line installer in step 2 installs all thirteen plugins on whichever of Claude Code and Antigravity you have. On Antigravity this is the only way: the installer always installs every plugin.
+- **Only some, on Claude Code.** Add crickets as a marketplace and install each plugin by name. Claude Code also installs any plugin it requires, such as Development Lifecycle:
+
+  ```bash
+  claude plugin marketplace add alexherrero/crickets#stable
+  claude plugin install code-review@crickets
+  ```
+
+  Install more the same way. The rest of this page is for the one-line installer. If you install by name, Claude Code's own `claude plugin update` and `claude plugin uninstall` look after your plugins instead: `crickets-update` always installs the full set.
+
+**2. Install.**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alexherrero/crickets/stable/bootstrap.sh | bash
 ```
 
-- **Claude Code** gets the GitHub marketplace at `stable` (`alexherrero/crickets#stable`) and installs each plugin into its plugin cache, `~/.claude/plugins/cache/crickets/`.
-- **Antigravity** has no marketplace, so the script checks the same commit out into a temporary folder, has `agy` copy each plugin from it (into `~/.gemini/config/plugins/`), and removes the folder.
-- Plugins install dependency-first: six require `development-lifecycle`, and `agy` resolves no dependencies itself.
-- The script also installs itself as `~/.local/bin/crickets-update`.
+- On **Claude Code** it adds the `crickets` marketplace at `stable` and installs each plugin.
+- On **Antigravity**, which has no marketplace, it downloads the release to a temporary folder, has `agy` install each plugin from it, and deletes the folder.
+- It also installs itself as `crickets-update` in `~/.local/bin`, for the steps below.
 
-**2. Update.** Run `crickets-update`. It moves both hosts to whatever `stable` holds now and reports whether they agree.
+**3. Update.** Run `crickets-update`. It moves both hosts to the current release and tells you whether they match.
 
-**3. Go back to a release.** Name the release tag:
+**4. Go back to an earlier release.** Name its version:
 
 ```bash
 crickets-update v8.2.0
 ```
 
-Claude Code keeps one source per marketplace, so this removes the `crickets` marketplace and adds it back at the tag. Removing it uninstalls its plugins, and the script reinstalls the same set. **Options you saved for those plugins are reset.** `crickets-update` with no tag comes forward to `stable` again.
+On Claude Code this removes the `crickets` marketplace and adds it back at that version, which reinstalls every plugin. **Options you saved for crickets plugins are reset.** Run `crickets-update` with no version to come back to the current release.
 
-**4. One plugin only (Claude Code).** Add the marketplace and install by name:
+## Verify
 
 ```bash
-claude plugin marketplace add alexherrero/crickets#stable
-claude plugin install privacy@crickets
+crickets-update --check
 ```
 
-**5. Uninstall.** One command removes crickets from both hosts:
+It changes nothing. It prints one line per host, such as `claude-code: 13 plugins, commit 13e836d5e8e5`, and exits 1 if the hosts disagree, a plugin is missing on one of them, or a version doesn't match the release. A Claude Code plugin that didn't change in a release can show an older commit; the check counts it as current. `claude plugin list` and `agy plugin list` show the same plugins.
+
+A few parts work only on Claude Code. [Compatibility](Compatibility) lists them.
+
+## Uninstall
+
+One command removes crickets from both hosts:
 
 ```bash
 crickets-update --uninstall
 ```
 
-- **Claude Code**: `crickets-update` uninstalls each crickets plugin and removes the `crickets` marketplace. Options saved for those plugins go with them.
-- **Antigravity**: it uninstalls each plugin whose `plugin.json` names the crickets repository. Your own plugins and AgentM's stay, even one with the same name as a crickets plugin.
-- Then it removes `crickets-update`, its helper in `~/.local/share/crickets`, and its record in `~/.local/state/crickets`. It does this only once nothing is left on either host. If a host command fails, or `claude` or `agy` is not on your PATH, it names what is left, keeps `crickets-update`, and exits 1.
-- Without `crickets-update`, the one-liner does the same: `curl -fsSL https://raw.githubusercontent.com/alexherrero/crickets/stable/bootstrap.sh | bash -s -- --uninstall`.
+- On **Claude Code** it uninstalls each crickets plugin and removes the `crickets` marketplace. Options you saved for those plugins go too.
+- On **Antigravity** it uninstalls only the plugins that came from crickets. Your own plugins stay, even one with the same name.
+- Then it deletes `crickets-update` and its files in `~/.local/share/crickets` and `~/.local/state/crickets`. If anything is still installed, or `claude` or `agy` can't be found, it lists what is left, keeps `crickets-update`, and stops.
 
-It never touches AgentM, your vault or your own settings.
-
-## Verify
-
-```bash
-crickets-update --check   # each host's commit and versions; changes nothing
-```
-
-It prints one line per host, such as `claude-code: 13 plugins, commit 13e836d5e8e5`. It exits 1 and names each difference when a host is on another commit, a version differs from the release, a plugin is on one host only, or a Claude Code plugin sits outside its cache. A Claude Code plugin whose version did not change in a release keeps the commit it was installed from, so it can show an older commit while its files match the release; the check counts it as current and says how many it found. `claude plugin list` and `agy plugin list` show the same plugins.
-
-Some plugins have limited compatibility on Antigravity; see [Compatibility](Compatibility).
-
-## For maintainers: moving `rc` and `stable`
-
-`scripts/promote.py` pushes commits that are already on `main`. Nothing is committed to `rc` or `stable` directly.
-
-```bash
-python3 scripts/promote.py rc v8.3.0     # on main, checks green, a fast-forward
-python3 scripts/promote.py stable        # to the commit rc holds; green; a fast-forward
-python3 scripts/promote.py stable --rollback v8.2.0   # an earlier release, for everyone
-```
-
-Add `--dry-run` to see the move first.
+It never touches AgentM, your vault or your own settings. If `crickets-update` is gone, the one-line installer does the same job: add `-s -- --uninstall` after `bash`.
 
 ## See also
 
-- [Modify a crickets plugin](Modify-A-Plugin): the source → generate → dogfood loop.
-- [Try a change and release it](Develop-And-Release): the dev session, the candidate on `rc` and the release on `stable`.
-- [CI gates](CI-Gates): the release version check that keeps updates reachable.
-- [Compatibility](Compatibility): the per-host component and hook matrix.
+- [Your first ten minutes](First-Ten-Minutes): a first real result after installing.
+- [What AgentM adds](What-AgentM-Adds): what each plugin does with AgentM and without it.
+- [Compatibility](Compatibility): what runs on each host.
+- [Troubleshooting](Troubleshooting): when something doesn't install.
