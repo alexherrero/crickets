@@ -34,8 +34,9 @@ except ImportError:
     sys.exit(2)
 
 from src_model import Group, build_renames_map, load_groups  # noqa: E402
-from emit_docs import (CATALOG_REL, FRONT_DOORS, TABLE_END, TABLE_START,  # noqa: E402
-                       catalog, plugin_readme, splice_table)
+from emit_docs import (AGENTM_END, AGENTM_PAGE, AGENTM_START,  # noqa: E402
+                       CATALOG_REL, FRONT_DOORS, TABLE_END, TABLE_START,
+                       catalog, plugin_readme, splice_agentm, splice_table)
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -149,21 +150,35 @@ def _emit(src: Path, dist: Path, root: Path, pages_from: Path | None = None) -> 
     cat = root / CATALOG_REL
     cat.parent.mkdir(parents=True, exist_ok=True)
     write_utf8(cat, catalog(groups))
-    # The front doors' plugin table, from the same data. A page that is not
-    # there is skipped; one without its markers is left out, and check()
-    # reports it.
-    for rel, link_base in FRONT_DOORS.items():
+    # The tables spliced into hand-written pages, from the same data: the
+    # front doors' plugin table and the "What AgentM adds" table. A page that
+    # is not there is skipped; one without its markers is left out, and
+    # check() reports it.
+    for rel, fill, what in _spliced_pages(groups):
         page = (pages_from or root) / rel
         if not page.is_file():
             continue
-        filled = splice_table(page.read_text(encoding="utf-8"), groups, link_base)
+        filled = fill(page.read_text(encoding="utf-8"))
         if filled is None:
-            print(f"generate: {rel} has no plugin table markers; its table was not written",
+            print(f"generate: {rel} has no {what} markers; its table was not written",
                   file=sys.stderr)
             continue
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         write_utf8(root / rel, filled)
     return True
+
+
+def _spliced_pages(groups: list[Group]):
+    """(page, fill, what) for each hand-written page holding a generated table."""
+    pages = [(rel, lambda text, base=base: splice_table(text, groups, base), "plugin table")
+             for rel, base in FRONT_DOORS.items()]
+    pages.append((AGENTM_PAGE, lambda text: splice_agentm(text, groups), "AgentM table"))
+    return pages
+
+
+# Each spliced page's markers, for check()'s message.
+_SPLICE_MARKERS = {**{rel: (TABLE_START, TABLE_END, "the plugin table") for rel in FRONT_DOORS},
+                   AGENTM_PAGE: (AGENTM_START, AGENTM_END, "the AgentM table")}
 
 
 def build(src: Path = SRC, dist: Path = DIST, root: Path = ROOT) -> int:
@@ -213,19 +228,20 @@ def _diff_root_pointers(committed_root: Path, fresh_root: Path) -> list[str]:
 
 
 def _diff_front_doors(committed_root: Path, fresh_root: Path) -> list[str]:
-    """Each README/Home that exists must hold its markers once and carry the
-    table a fresh build writes between them."""
+    """Each page with a generated table (README, Home, What AgentM adds) that
+    exists must hold its markers once and carry the table a fresh build
+    writes between them."""
     diffs: list[str] = []
-    for rel in FRONT_DOORS:
+    for rel, (start, end, what) in _SPLICE_MARKERS.items():
         committed = committed_root / rel
         if not committed.is_file():
             continue
         fresh = fresh_root / rel
         if not fresh.is_file():
-            diffs.append(f"{rel}: needs one {TABLE_START!r} line followed by one "
-                         f"{TABLE_END!r} line around the plugin table")
+            diffs.append(f"{rel}: needs one {start!r} line followed by one "
+                         f"{end!r} line around {what}")
         elif committed.read_bytes() != fresh.read_bytes():
-            diffs.append(f"plugin table out of date (edit src/, then run build): {rel}")
+            diffs.append(f"{what[4:]} out of date (edit src/, then run build): {rel}")
     return diffs
 
 

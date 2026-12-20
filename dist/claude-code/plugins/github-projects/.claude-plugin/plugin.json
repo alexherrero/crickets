@@ -8,5 +8,5 @@
   ],
   "description": "Show a project's plans on a GitHub project board. Roadmap, plans and progress copy one way onto the board, so your files stay the source and the board reflects them. A drift check tells you when the two disagree.",
   "name": "github-projects",
-  "version": "0.6.6"
+  "version": "0.6.7"
 }

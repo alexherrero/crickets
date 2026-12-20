@@ -32,7 +32,7 @@
 - [Customization model](Customization-Model)
 - [Build & distribution](Build-And-Distribution)
 - [Host adapters](Host-Adapters)
-- [Harness interface ↔ AgentM](Harness-Interface)
+- [What AgentM adds](What-AgentM-Adds)
 ### 💡 [Explanation](Explanation)
 - [Purpose and scope](Purpose-And-Scope)
 - [Why adversarial review](Why-Adversarial-Review)

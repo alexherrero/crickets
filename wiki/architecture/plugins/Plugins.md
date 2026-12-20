@@ -43,7 +43,7 @@ Its reviewers assume your change has a bug and go looking for it. Each one answe
 
 **Works without, but uses when present:**
 
-- AgentM. The evidence tracker asks AgentM which files are plans. Without it, only plans kept in the repo are checked.
+- AgentM. The evidence tracker, a hook that stops a plan step being marked done before its files were read, asks AgentM where your plans are. Without it, it checks only plans kept in the repo.
 
 **Adds to other plugins when both are installed:**
 
@@ -81,8 +81,8 @@ Write and keep a living design note for each part of a project. Each note covers
 
 **Works without, but uses when present:**
 
-- AgentM. /design keeps its notes in your AgentM project. Without it, notes go in the repo's `.harness/` folder.
-- A memory vault. prose-pass reads your style notes from the vault. Without one, it stops and tells you so you can edit by hand.
+- AgentM. /design keeps its notes in your AgentM project. Without it, notes go in a `.harness/` folder inside the repo.
+- A memory vault. prose-pass, which tightens a note's wording with a second model, reads your style notes from the vault. With no vault, it stops and says so, and you edit by hand.
 
 ## Developer Safety
 
@@ -139,7 +139,7 @@ Diagnose a failure the same way every time. /diagnose classifies a failure and c
 **Needs:**
 
 - The Development Lifecycle plugin, installed with it.
-- AgentM. /diagnose saves each incident through AgentM.
+- AgentM. /diagnose saves each incident through AgentM. Without it, /diagnose stops with an error and saves nothing.
 - A memory vault. Incident notes are written into your memory vault.
 
 **Adds to other plugins when both are installed:**
@@ -161,7 +161,7 @@ Show a project's plans on a GitHub project board. Roadmap, plans and progress co
 
 - The Development Lifecycle plugin, installed with it.
 - A GitHub project board. Both commands read and write a GitHub project board through the `gh` CLI.
-- AgentM. The plans it puts on the board come from AgentM.
+- AgentM. /report-board-drift and /planner-maintain compare your plans with a GitHub project board, and the plans come from AgentM. Without it, both write nothing and say why.
 
 ## Maintenance
 
@@ -191,8 +191,8 @@ Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can re
 
 **Needs:**
 
-- AgentM. AgentM loads the backend. The conflict check and vault-doctor work without it.
-- A memory vault. Everything here works on a vault folder.
+- AgentM. The plugin keeps AgentM's memory in an Obsidian vault, so without AgentM there is nothing to keep. Two checks still run: one for copies a sync service left behind, and vault-doctor, a read-only health check.
+- A memory vault. Both checks look at that vault folder.
 
 ## Privacy
 

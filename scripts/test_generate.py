@@ -296,6 +296,48 @@ class TestCheck(unittest.TestCase):
         generate.write_utf8(readme, readme.read_text(encoding="utf-8").replace(generate.TABLE_END, ""))
         self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
 
+    # The "What AgentM adds" page: the same splice, its own markers.
+    def _agentm_page(self):
+        emit_docs = sys.modules["emit_docs"]
+        page = self._PAGE.format(start=emit_docs.AGENTM_START, end=emit_docs.AGENTM_END)
+        path = self.root / emit_docs.AGENTM_PAGE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        generate.write_utf8(path, page)
+        generate.build(src=_ROOT / "src", dist=self.dist, root=self.root)
+        return path
+
+    def test_agentm_page_gets_the_table(self):
+        text = self._agentm_page().read_text(encoding="utf-8")
+        self.assertNotIn("hand-written row", text)
+        self.assertIn("| Plugin | Without AgentM | What it uses AgentM for |", text)
+        self.assertIn("| [Development Lifecycle](Plugins#development-lifecycle) | "
+                      "Works, except `/plan`, `/work` and `/setup` |", text)
+        self.assertTrue(text.startswith("# Front door\n\nIntro.\n\n"))
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 0)
+
+    def test_hand_edited_agentm_table_fails(self):
+        path = self._agentm_page()
+        generate.write_utf8(path, path.read_text(encoding="utf-8").replace("| Needs it |", "| Mostly works |", 1))
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
+
+    def test_agentm_page_edit_outside_the_markers_passes(self):
+        path = self._agentm_page()
+        generate.write_utf8(path, path.read_text(encoding="utf-8").replace("Intro.", "A new intro."))
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 0)
+
+    def test_agentm_page_without_markers_fails(self):
+        emit_docs = sys.modules["emit_docs"]
+        path = self._agentm_page()
+        generate.write_utf8(path, path.read_text(encoding="utf-8").replace(emit_docs.AGENTM_END, ""))
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
+
+    def test_the_committed_agentm_page_carries_the_generated_table(self):
+        emit_docs = sys.modules["emit_docs"]
+        text = (_ROOT / emit_docs.AGENTM_PAGE).read_text(encoding="utf-8")
+        self.assertEqual(text.count(emit_docs.AGENTM_START), 1)
+        self.assertEqual(text.count(emit_docs.AGENTM_END), 1)
+        self.assertIn("| [Research](Plugins#research) | Needs it |", text)
+
     def test_the_committed_front_doors_carry_the_generated_table(self):
         names = {g.slug: g.name for g in generate.load_groups(_ROOT / "src")}
         for rel, base in generate.FRONT_DOORS.items():
@@ -370,6 +412,40 @@ class TestWorksInPart(unittest.TestCase):
         text = (_ROOT / "README.md").read_text(encoding="utf-8")
         row = next(l for l in text.splitlines() if l.startswith("| [Development Lifecycle]"))
         self.assertTrue(row.endswith("| Partly: `/plan`, `/work` and `/setup` need AgentM |"), row)
+
+
+@unittest.skipUnless(HAVE_YAML, "PyYAML required")
+class TestAgentmTable(unittest.TestCase):
+    """One row per plugin that names AgentM in needs:, worded from optional
+    and only; plugins that don't name it are listed once below."""
+
+    def _group(self, slug, needs=()):
+        src_model = sys.modules["src_model"]
+        return src_model.Group(slug=slug, name=slug.title(), description="d", category="Coding",
+                               requires=[], standalone=True,
+                               needs=[src_model.Need(what=w, for_=f, optional=o, only=tuple(on))
+                                      for w, f, o, on in needs])
+
+    def _table(self, groups):
+        return sys.modules["emit_docs"].agentm_table(groups)
+
+    def test_rows_follow_optional_and_only(self):
+        rows = self._table([
+            self._group("aa", [("agentm", "Uses plans.", True, [])]),
+            self._group("bb", [("agentm", "Keeps plans.", False, ["/plan"])]),
+            self._group("cc", [("agentm", "Saves incidents.", False, []),
+                               ("vault", "Writes notes.", False, [])]),
+        ])
+        self.assertIn("| [Aa](Plugins#aa) | Mostly works | Uses plans. |", rows)
+        self.assertIn("| [Bb](Plugins#bb) | Works, except `/plan` | Keeps plans. |", rows)
+        self.assertIn("| [Cc](Plugins#cc) | Needs it | Saves incidents. Writes notes. |", rows)
+
+    def test_plugins_without_agentm_are_named_once(self):
+        rows = self._table([self._group("aa"), self._group("bb"),
+                            self._group("cc", [("vault", "Notes.", False, [])]),
+                            self._group("dd", [("agentm", "x", True, [])])])
+        self.assertEqual(rows[-1], "Aa, Bb and Cc don't use AgentM themselves.")
+        self.assertEqual(sum(1 for r in rows if r.startswith("| [")), 1)
 
 
 if __name__ == "__main__":

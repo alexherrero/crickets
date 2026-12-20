@@ -21,7 +21,7 @@
       ],
       "name": "code-review",
       "source": "./dist/claude-code/plugins/code-review",
-      "version": "2.5.4"
+      "version": "2.5.5"
     },
     {
       "capabilities": [
@@ -48,7 +48,7 @@
       "description": "Write and keep a living design note for each part of a project. Each note covers its purpose, current design, open questions and change log. A prose pass lets a second model simplify a draft while Claude checks that every fact survives.",
       "name": "design",
       "source": "./dist/claude-code/plugins/design",
-      "version": "2.1.4"
+      "version": "2.1.5"
     },
     {
       "capabilities": [
@@ -99,7 +99,7 @@
       ],
       "name": "diagnostics",
       "source": "./dist/claude-code/plugins/diagnostics",
-      "version": "0.1.12"
+      "version": "0.1.13"
     },
     {
       "capabilities": [
@@ -111,7 +111,7 @@
       "description": "Show a project's plans on a GitHub project board. Roadmap, plans and progress copy one way onto the board, so your files stay the source and the board reflects them. A drift check tells you when the two disagree.",
       "name": "github-projects",
       "source": "./dist/claude-code/plugins/github-projects",
-      "version": "0.6.6"
+      "version": "0.6.7"
     },
     {
       "capabilities": [
@@ -134,7 +134,7 @@
       "description": "Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can read and edit yourself. A session-start check looks for conflict copies left by sync services like Google Drive. A read-only health check verifies the vault setup.",
       "name": "obsidian-vault",
       "source": "./dist/claude-code/plugins/obsidian-vault",
-      "version": "0.4.8"
+      "version": "0.4.9"
     },
     {
       "capabilities": [

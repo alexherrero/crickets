@@ -210,7 +210,8 @@ capabilities: [design-docs, design, architecture]
 # 2.1.2 = /design (1.2.0) recommends Opus 5.5, not Sonnet, for the design phase (task 112, D6).
 # 2.1.3 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
 # 2.1.4 = prose_pass.py defaults to Gemini Hydrogen (High), agy 1.6.1's name for it; the default, renamed only by its version number, is asked for once more under the listed name, and --model or PROSE_PASS_MODEL is never swapped.
-version: 2.1.4
+# 2.1.5 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
+version: 2.1.5
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:
@@ -218,9 +219,9 @@ adds:
   - "The prose-pass skill has a second model rewrite a draft in plainer words, then Claude checks every fact before changing anything."
 needs:
   - what: agentm
-    for: "/design keeps its notes in your AgentM project. Without it, notes go in the repo's `.harness/` folder."
+    for: "/design keeps its notes in your AgentM project. Without it, notes go in a `.harness/` folder inside the repo."
     optional: true
   - what: vault
-    for: "prose-pass reads your style notes from the vault. Without one, it stops and tells you so you can edit by hand."
+    for: "prose-pass, which tightens a note's wording with a second model, reads your style notes from the vault. With no vault, it stops and says so, and you edit by hand."
     optional: true
 docs: Design-Docs
