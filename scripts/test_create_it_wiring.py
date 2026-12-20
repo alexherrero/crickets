@@ -109,13 +109,17 @@ class HelpersAreNamedTests(unittest.TestCase):
 
     def test_the_prose_pass_flags_it_uses_exist_and_the_model_is_the_wording_tier(self):
         pp = PROSE_PASS.read_text(encoding="utf-8")
-        for flag in ("--fact-guard-text", "--model", "-o"):
+        for flag in ("--fact-guard-text", "-o"):
             self.assertIn(flag, self.text)
             self.assertIn('"%s"' % flag, pp)
-        model = re.search(r'--model "([^"]+)"', self.text).group(1)
+        # The voice pass leaves the model to prose_pass.py's default: a model
+        # passed with --model is asked for as given and never follows an agy
+        # rename, so a name written here breaks again at the next one.
+        self.assertNotIn("--model", self.text)
+        default = re.search(r'^MODEL_DEFAULT = "([^"]+)"', pp, re.M).group(1)
         cr = CROSS_REVIEW.read_text(encoding="utf-8")
         wording = re.search(r'wording\)\s+MODEL="([^"]+)"', cr).group(1)
-        self.assertEqual(model, wording, "the voice pass must ask for the wording tier's model")
+        self.assertEqual(default, wording, "the voice pass must ask for the wording tier's model")
 
 
 class FormatsMatchTests(unittest.TestCase):
