@@ -244,10 +244,10 @@ def lint_tree(src: Path) -> list[str]:
             if "optional" in entry and not isinstance(entry["optional"], bool):
                 err(gy, f"'needs' optional must be a bool (got {entry['optional']!r})", _line_of(gy, "needs"))
             only = entry.get("only")
-            if only is not None and not (isinstance(only, list) and only
-                                         and all(isinstance(c, str) and c.startswith("/") for c in only)):
+            if "only" in entry and not (isinstance(only, list) and only
+                                        and all(isinstance(c, str) and c.startswith("/") for c in only)):
                 err(gy, f"'needs' only must be a non-empty list of /commands (got {only!r})", _line_of(gy, "needs"))
-            if only is not None and entry.get("optional") is True:
+            if "only" in entry and entry.get("optional") is True:
                 err(gy, "'needs' only names the commands that cannot run without it, so it cannot be optional", _line_of(gy, "needs"))
             extra = set(entry) - {"what", "for", "optional", "only"}
             if extra:

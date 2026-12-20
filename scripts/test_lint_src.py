@@ -245,7 +245,7 @@ class TestLintSrc(unittest.TestCase):
         self.assertEqual(lint_src.lint_tree(self.src), [])
 
     def test_need_with_bad_only_fails(self):
-        for only in ("/plan", "[]", "[plan]"):
+        for only in ("/plan", "[]", "[plan]", "null"):
             with self.subTest(only=only):
                 self._group("g", body=self._BASE + "adds: [a]\nneeds:\n"
                                       f"  - what: agentm\n    for: x\n    only: {only}\n")

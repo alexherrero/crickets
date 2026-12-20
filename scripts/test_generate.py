@@ -358,6 +358,13 @@ class TestWorksInPart(unittest.TestCase):
         self.assertFalse(g.works_in_part())
         self.assertEqual(self._text(g), "No: needs Development Lifecycle; `/plan` needs AgentM")
 
+    def test_parse_need_refuses_a_string_only(self):
+        # A bare string would otherwise be split into its characters.
+        with self.assertRaises(ValueError):
+            sys.modules["src_model"].parse_need({"what": "agentm", "for": "x", "only": "/plan"})
+        need = sys.modules["src_model"].parse_need({"what": "agentm", "for": "x", "only": ["/plan"]})
+        self.assertEqual(need.only, ("/plan",))
+
     def test_the_committed_table_says_partly_for_development_lifecycle(self):
         text = (_ROOT / "README.md").read_text(encoding="utf-8")
         row = next(l for l in text.splitlines() if l.startswith("| [Development Lifecycle]"))

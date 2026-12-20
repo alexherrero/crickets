@@ -307,9 +307,12 @@ def parse_need(raw) -> Need:
     `only`)."""
     if not isinstance(raw, dict):
         raise ValueError(f"needs entry must be a mapping, got {raw!r}")
+    only = raw.get("only") or []
+    if not isinstance(only, list):
+        raise ValueError(f"needs only must be a list of /commands, got {only!r}")
     return Need(what=str(raw.get("what", "")), for_=str(raw.get("for", "")),
                 optional=bool(raw.get("optional", False)),
-                only=tuple(str(c) for c in (raw.get("only") or ())))
+                only=tuple(str(c) for c in only))
 
 
 @dataclass
