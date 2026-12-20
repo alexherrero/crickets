@@ -203,6 +203,6 @@ needs:
     for: "Both commands read and write a GitHub project board through the `gh` CLI."
     optional: false
   - what: agentm
-    for: "/report-board-drift and /planner-maintain compare your plans with a GitHub project board, and the plans come from AgentM. Without it, both write nothing and say why."
+    for: "/report-board-drift reports where a GitHub project board and your plans differ, and /planner-maintain updates the board to match. The plans come from AgentM. Without it, both write nothing and say why."
     optional: false
 docs: GitHub-Projects

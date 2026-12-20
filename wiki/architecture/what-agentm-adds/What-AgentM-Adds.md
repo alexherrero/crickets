@@ -13,14 +13,14 @@ The table comes from what each plugin says it needs, the same source as the [plu
 | Plugin | Without AgentM | What it uses AgentM for |
 |---|---|---|
 | [Code Review](Plugins#code-review) | Mostly works | The evidence tracker, a hook that stops a plan step being marked done before its files were read, asks AgentM where your plans are. Without it, it checks only plans kept in the repo. |
-| [Design](Plugins#design) | Mostly works | /design keeps its notes in your AgentM project. Without it, notes go in a `.harness/` folder inside the repo. prose-pass, which tightens a note's wording with a second model, reads your style notes from the vault. With no vault, it stops and says so, and you edit by hand. |
+| [Design](Plugins#design) | Mostly works | /design writes a design note for each part of a project and keeps the notes in your AgentM project. Without it, the notes go in a `.harness/` folder inside the repo. prose-pass, which tightens a note's wording with a second model, reads your style notes from the vault. With no vault, it stops and says so, and you edit by hand. |
 | [Development Lifecycle](Plugins#development-lifecycle) | Works, except `/plan`, `/work` and `/setup` | /plan, /work and /setup keep plans through AgentM and stop without it. /build-it and /create-it work on their own. |
-| [Diagnostics](Plugins#diagnostics) | Needs it | /diagnose saves each incident through AgentM. Without it, /diagnose stops with an error and saves nothing. Incident notes are written into your memory vault. |
-| [GitHub Projects](Plugins#github-projects) | Needs it | /report-board-drift and /planner-maintain compare your plans with a GitHub project board, and the plans come from AgentM. Without it, both write nothing and say why. |
-| [Obsidian Vault](Plugins#obsidian-vault) | Needs it | The plugin keeps AgentM's memory in an Obsidian vault, so without AgentM there is nothing to keep. Two checks still run: one for copies a sync service left behind, and vault-doctor, a read-only health check. Both checks look at that vault folder. |
-| [Research](Plugins#research) | Needs it | idea-search searches AgentM's memory. Without AgentM it finds nothing. |
-| [Tokens](Plugins#tokens) | Mostly works | /handoff saves into your AgentM project's folder for hand-off files. Without AgentM, /handoff asks where to save. |
-| [Wiki](Plugins#wiki) | Mostly works | wiki-author, /wiki-watch and /recent-wiki-changes read your list of repos from AgentM. Without AgentM, wiki-author works in the current repo and the other two do nothing. |
+| [Diagnostics](Plugins#diagnostics) | Needs it | /diagnose, which works out why something failed, saves each failure through AgentM. Without it, /diagnose stops with an error and saves nothing. Each failure becomes a note in your vault, so the same failure is recognised next time. |
+| [GitHub Projects](Plugins#github-projects) | Needs it | /report-board-drift reports where a GitHub project board and your plans differ, and /planner-maintain updates the board to match. The plans come from AgentM. Without it, both write nothing and say why. |
+| [Obsidian Vault](Plugins#obsidian-vault) | Needs it | The plugin keeps AgentM's memory in an Obsidian vault, so its main job needs AgentM. Without it, only two checks run: one for copies a sync service left behind, and vault-doctor, a read-only health check. The vault is a folder of Markdown notes you can open in Obsidian. |
+| [Research](Plugins#research) | Needs it | idea-search, which looks for what you already know before you search anywhere else, searches AgentM's memory. Without AgentM it finds nothing. |
+| [Tokens](Plugins#tokens) | Mostly works | /handoff, which saves an expensive session's results so the next steps can start fresh, saves them in your AgentM project. Without AgentM, it asks where to save. |
+| [Wiki](Plugins#wiki) | Mostly works | wiki-author updates a wiki page, /wiki-watch keeps a wiki current on a schedule, and /recent-wiki-changes lists pages that changed. All three read your list of repos from AgentM. Without AgentM, wiki-author works in the current repo and the other two do nothing. |
 
 Conventions, Developer Safety, Maintenance and Privacy don't use AgentM themselves.
 <!-- agentm:end -->

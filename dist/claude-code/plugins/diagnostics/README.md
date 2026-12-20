@@ -15,8 +15,8 @@ Diagnose a failure the same way every time. /diagnose classifies a failure and c
 **Needs:**
 
 - The Development Lifecycle plugin, installed with it.
-- AgentM. /diagnose saves each incident through AgentM. Without it, /diagnose stops with an error and saves nothing.
-- A memory vault. Incident notes are written into your memory vault.
+- AgentM. /diagnose, which works out why something failed, saves each failure through AgentM. Without it, /diagnose stops with an error and saves nothing.
+- A memory vault. Each failure becomes a note in your vault, so the same failure is recognised next time.
 
 [AgentM](https://github.com/alexherrero/agentm) is a separate memory engine for coding agents: it keeps plans and notes between sessions. A memory vault is the folder of markdown notes where AgentM keeps that memory.
 

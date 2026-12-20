@@ -201,7 +201,8 @@ standalone: true
 # 0.12.2 = the description names the status-line meter and /handoff in place of old milestone
 # labels; handoff_pack.py's comments stop naming private projects (task 108 step 2).
 # 0.12.3 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
-version: 0.12.3
+# 0.12.4 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
+version: 0.12.4
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]
 # What the plugin gives you and what it needs; the README and the wiki's
@@ -213,6 +214,6 @@ adds:
   - "A hook logs each session's cost on your machine (Claude Code)."
 needs:
   - what: agentm
-    for: "/handoff saves into your AgentM project's folder for hand-off files. Without AgentM, /handoff asks where to save."
+    for: "/handoff, which saves an expensive session's results so the next steps can start fresh, saves them in your AgentM project. Without AgentM, it asks where to save."
     optional: true
 docs: Token-Audit

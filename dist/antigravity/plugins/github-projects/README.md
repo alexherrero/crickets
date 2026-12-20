@@ -16,7 +16,7 @@ Show a project's plans on a GitHub project board. Roadmap, plans and progress co
 
 - The Development Lifecycle plugin, installed with it.
 - A GitHub project board. Both commands read and write a GitHub project board through the `gh` CLI.
-- AgentM. /report-board-drift and /planner-maintain compare your plans with a GitHub project board, and the plans come from AgentM. Without it, both write nothing and say why.
+- AgentM. /report-board-drift reports where a GitHub project board and your plans differ, and /planner-maintain updates the board to match. The plans come from AgentM. Without it, both write nothing and say why.
 
 [AgentM](https://github.com/alexherrero/agentm) is a separate memory engine for coding agents: it keeps plans and notes between sessions. A GitHub project board is the planning board GitHub offers beside a repo.
 

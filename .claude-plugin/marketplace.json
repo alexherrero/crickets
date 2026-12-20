@@ -156,7 +156,7 @@
       "description": "Search what your memory already holds before you look anywhere else. idea-search queries AgentM's memory for notes and code tied to a question, returning a ranked list. It only reads.",
       "name": "research",
       "source": "./dist/claude-code/plugins/research",
-      "version": "0.3.3"
+      "version": "0.3.4"
     },
     {
       "capabilities": [
@@ -167,7 +167,7 @@
       "description": "See what a Claude Code session costs. /token-audit breaks a session down by message, five-hour window and cache usage. A status-line meter shows the running cost as you work. /handoff saves an expensive session's results so the next steps can start in fresh, cheaper sessions.",
       "name": "tokens",
       "source": "./dist/claude-code/plugins/tokens",
-      "version": "0.12.3"
+      "version": "0.12.4"
     },
     {
       "capabilities": [
@@ -184,7 +184,7 @@
       ],
       "name": "wiki",
       "source": "./dist/claude-code/plugins/wiki",
-      "version": "1.2.2"
+      "version": "1.2.3"
     }
   ],
   "renames": {

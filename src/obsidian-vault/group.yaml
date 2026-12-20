@@ -62,9 +62,9 @@ adds:
   - "The vault-doctor skill runs a read-only health check on the vault and its AgentM setup."
 needs:
   - what: agentm
-    for: "The plugin keeps AgentM's memory in an Obsidian vault, so without AgentM there is nothing to keep. Two checks still run: one for copies a sync service left behind, and vault-doctor, a read-only health check."
+    for: "The plugin keeps AgentM's memory in an Obsidian vault, so its main job needs AgentM. Without it, only two checks run: one for copies a sync service left behind, and vault-doctor, a read-only health check."
     optional: false
   - what: vault
-    for: "Both checks look at that vault folder."
+    for: "The vault is a folder of Markdown notes you can open in Obsidian."
     optional: false
 docs: Obsidian-Vault-Backend

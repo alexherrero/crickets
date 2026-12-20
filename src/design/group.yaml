@@ -219,7 +219,7 @@ adds:
   - "The prose-pass skill has a second model rewrite a draft in plainer words, then Claude checks every fact before changing anything."
 needs:
   - what: agentm
-    for: "/design keeps its notes in your AgentM project. Without it, notes go in a `.harness/` folder inside the repo."
+    for: "/design writes a design note for each part of a project and keeps the notes in your AgentM project. Without it, the notes go in a `.harness/` folder inside the repo."
     optional: true
   - what: vault
     for: "prose-pass, which tightens a note's wording with a second model, reads your style notes from the vault. With no vault, it stops and says so, and you edit by hand."

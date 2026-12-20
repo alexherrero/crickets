@@ -736,7 +736,7 @@ class TestCricketsDogfoodLock(unittest.TestCase):
         components = self._components()
         self.assertEqual([c.slug for c in components],
                          ["plugins", "customization-model", "build-and-distribution",
-                          "host-adapters", "harness-interface"])
+                          "host-adapters", "what-agentm-adds"])
         existing = {p.relative_to(self.WIKI).as_posix()
                     for p in self.WIKI.rglob("*") if p.is_file()}
         plan = wi.compute_scaffold_plan(existing, self._active_sections(), components)

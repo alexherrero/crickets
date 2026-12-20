@@ -67,8 +67,8 @@ adds:
   - "The Maintenance plugin's dependabot-fixer uses this diagnosis engine."
 needs:
   - what: agentm
-    for: "/diagnose saves each incident through AgentM. Without it, /diagnose stops with an error and saves nothing."
+    for: "/diagnose, which works out why something failed, saves each failure through AgentM. Without it, /diagnose stops with an error and saves nothing."
     optional: false
   - what: vault
-    for: "Incident notes are written into your memory vault."
+    for: "Each failure becomes a note in your vault, so the same failure is recognised next time."
     optional: false

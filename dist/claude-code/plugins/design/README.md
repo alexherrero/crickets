@@ -18,7 +18,7 @@ Write and keep a living design note for each part of a project. Each note covers
 
 **Works without, but uses when present:**
 
-- AgentM. /design keeps its notes in your AgentM project. Without it, notes go in a `.harness/` folder inside the repo.
+- AgentM. /design writes a design note for each part of a project and keeps the notes in your AgentM project. Without it, the notes go in a `.harness/` folder inside the repo.
 - A memory vault. prose-pass, which tightens a note's wording with a second model, reads your style notes from the vault. With no vault, it stops and says so, and you edit by hand.
 
 [AgentM](https://github.com/alexherrero/agentm) is a separate memory engine for coding agents: it keeps plans and notes between sessions. A memory vault is the folder of markdown notes where AgentM keeps that memory.

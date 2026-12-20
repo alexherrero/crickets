@@ -8,5 +8,5 @@
   ],
   "description": "Search what your memory already holds before you look anywhere else. idea-search queries AgentM's memory for notes and code tied to a question, returning a ranked list. It only reads.",
   "name": "research",
-  "version": "0.3.3"
+  "version": "0.3.4"
 }

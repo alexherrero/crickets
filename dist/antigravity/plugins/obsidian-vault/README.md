@@ -15,8 +15,8 @@ Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can re
 
 **Needs:**
 
-- AgentM. The plugin keeps AgentM's memory in an Obsidian vault, so without AgentM there is nothing to keep. Two checks still run: one for copies a sync service left behind, and vault-doctor, a read-only health check.
-- A memory vault. Both checks look at that vault folder.
+- AgentM. The plugin keeps AgentM's memory in an Obsidian vault, so its main job needs AgentM. Without it, only two checks run: one for copies a sync service left behind, and vault-doctor, a read-only health check.
+- A memory vault. The vault is a folder of Markdown notes you can open in Obsidian.
 
 [AgentM](https://github.com/alexherrero/agentm) is a separate memory engine for coding agents: it keeps plans and notes between sessions. A memory vault is the folder of markdown notes where AgentM keeps that memory.
 
