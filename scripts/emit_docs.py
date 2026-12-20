@@ -69,13 +69,26 @@ def _plugin_name(slug: str, names: dict[str, str]) -> str:
     return f"the {names.get(slug, slug)} plugin"
 
 
+def _commands_need(n) -> str:
+    """'`/plan`, `/work` and `/setup` need AgentM' for a need with `only`."""
+    verb = "needs" if len(n.only) == 1 else "need"
+    return f"{_join([f'`{c}`' for c in n.only])} {verb} {NEED_NAMES[n.what]}"
+
+
 def works_alone_text(group: Group, names: dict[str, str]) -> str:
-    """'Yes', or 'No: needs …' naming each required plugin and outside need."""
+    """'Yes'; 'Partly: `/x` needs …' when only named commands need something
+    outside crickets; or 'No: needs …' naming each required plugin and outside
+    need."""
     if group.works_alone():
         return "Yes"
+    hard = [n for n in group.needs if not n.optional]
+    if group.works_in_part():
+        return "Partly: " + "; ".join(_commands_need(n) for n in hard)
     parts = [names.get(r, r) for r in sorted(group.requires)]
-    parts += [NEED_NAMES[n.what] for n in group.needs if not n.optional]
-    return "No: needs " + _join(parts)
+    parts += [NEED_NAMES[n.what] for n in hard if not n.only]
+    text = "No: needs " + _join(parts)
+    partial = [_commands_need(n) for n in hard if n.only]
+    return text + "".join(f"; {p}" for p in partial)
 
 
 def _needs_lines(group: Group, names: dict[str, str], explain: bool = True) -> list[str]:
@@ -256,7 +269,8 @@ def catalog(groups: list[Group]) -> str:
         "",
         f"crickets ships {len(groups)} plugins. Install the ones you want: each one says "
         "what it adds and what it needs. A plugin that works alone needs no other plugin, "
-        "no AgentM, no vault and no project board.",
+        "no AgentM, no vault and no project board. One that works alone partly runs "
+        "without them, apart from the commands its row names.",
         "",
         " ".join(NEED_MEANINGS[w] for w in NEED_NAMES),
         "",

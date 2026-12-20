@@ -38,7 +38,7 @@ Five plugins work alone. Development Lifecycle works alone too, except `/plan`, 
 | [Conventions](https://github.com/alexherrero/crickets/wiki/Plugins#conventions) | This plugin provides rules for testing and releasing, plus a release skill. | No: needs Development Lifecycle |
 | [Design](https://github.com/alexherrero/crickets/wiki/Plugins#design) | Write and keep a living design note for each part of a project. | No: needs Development Lifecycle |
 | [Developer Safety](https://github.com/alexherrero/crickets/wiki/Plugins#developer-safety) | Guard rails that protect every agent session. | Yes |
-| [Development Lifecycle](https://github.com/alexherrero/crickets/wiki/Plugins#development-lifecycle) | Build software step by step with an agent. | No: needs AgentM |
+| [Development Lifecycle](https://github.com/alexherrero/crickets/wiki/Plugins#development-lifecycle) | Build software step by step with an agent. | Partly: `/plan`, `/work` and `/setup` need AgentM |
 | [Diagnostics](https://github.com/alexherrero/crickets/wiki/Plugins#diagnostics) | Diagnose a failure the same way every time. | No: needs Development Lifecycle, AgentM and a memory vault |
 | [GitHub Projects](https://github.com/alexherrero/crickets/wiki/Plugins#github-projects) | Show a project's plans on a GitHub project board. | No: needs Development Lifecycle, a GitHub project board and AgentM |
 | [Maintenance](https://github.com/alexherrero/crickets/wiki/Plugins#maintenance) | Repair dependency-update pull requests. | No: needs Development Lifecycle |

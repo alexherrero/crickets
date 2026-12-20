@@ -324,5 +324,45 @@ class TestWorksAlone(unittest.TestCase):
         self.assertFalse(self._group(needs=[("vault", False)]).works_alone())
 
 
+@unittest.skipUnless(HAVE_YAML, "PyYAML required")
+class TestWorksInPart(unittest.TestCase):
+    """A need that names the commands using it (`only`) leaves the rest of the
+    plugin working alone, and the table says which commands need what."""
+
+    def _group(self, requires=(), needs=()):
+        src_model = sys.modules["src_model"]
+        return src_model.Group(slug="g", name="G", description="d", category="Coding",
+                               requires=list(requires), standalone=not requires,
+                               needs=[src_model.Need(what=w, for_="x", only=tuple(o)) for w, o in needs])
+
+    def _text(self, group):
+        return sys.modules["emit_docs"].works_alone_text(group, {"development-lifecycle": "Development Lifecycle"})
+
+    def test_named_commands_make_it_partly(self):
+        g = self._group(needs=[("agentm", ["/plan", "/work", "/setup"])])
+        self.assertFalse(g.works_alone())
+        self.assertTrue(g.works_in_part())
+        self.assertEqual(self._text(g), "Partly: `/plan`, `/work` and `/setup` need AgentM")
+
+    def test_one_command_reads_needs(self):
+        g = self._group(needs=[("vault", ["/recall"])])
+        self.assertEqual(self._text(g), "Partly: `/recall` needs a memory vault")
+
+    def test_a_need_without_commands_is_still_no(self):
+        g = self._group(needs=[("agentm", ["/plan"]), ("vault", [])])
+        self.assertFalse(g.works_in_part())
+        self.assertEqual(self._text(g), "No: needs a memory vault; `/plan` needs AgentM")
+
+    def test_a_required_plugin_is_still_no(self):
+        g = self._group(requires=["development-lifecycle"], needs=[("agentm", ["/plan"])])
+        self.assertFalse(g.works_in_part())
+        self.assertEqual(self._text(g), "No: needs Development Lifecycle; `/plan` needs AgentM")
+
+    def test_the_committed_table_says_partly_for_development_lifecycle(self):
+        text = (_ROOT / "README.md").read_text(encoding="utf-8")
+        row = next(l for l in text.splitlines() if l.startswith("| [Development Lifecycle]"))
+        self.assertTrue(row.endswith("| Partly: `/plan`, `/work` and `/setup` need AgentM |"), row)
+
+
 if __name__ == "__main__":
     unittest.main()

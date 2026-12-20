@@ -30,7 +30,7 @@ Five plugins work alone. Development Lifecycle works alone too, except `/plan`, 
 | [Conventions](Plugins#conventions) | This plugin provides rules for testing and releasing, plus a release skill. | No: needs Development Lifecycle |
 | [Design](Plugins#design) | Write and keep a living design note for each part of a project. | No: needs Development Lifecycle |
 | [Developer Safety](Plugins#developer-safety) | Guard rails that protect every agent session. | Yes |
-| [Development Lifecycle](Plugins#development-lifecycle) | Build software step by step with an agent. | No: needs AgentM |
+| [Development Lifecycle](Plugins#development-lifecycle) | Build software step by step with an agent. | Partly: `/plan`, `/work` and `/setup` need AgentM |
 | [Diagnostics](Plugins#diagnostics) | Diagnose a failure the same way every time. | No: needs Development Lifecycle, AgentM and a memory vault |
 | [GitHub Projects](Plugins#github-projects) | Show a project's plans on a GitHub project board. | No: needs Development Lifecycle, a GitHub project board and AgentM |
 | [Maintenance](Plugins#maintenance) | Repair dependency-update pull requests. | No: needs Development Lifecycle |

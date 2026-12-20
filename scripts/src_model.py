@@ -293,19 +293,23 @@ NEED_NAMES = {
 @dataclass
 class Need:
     """One `needs:` entry in group.yaml: something outside crickets the plugin
-    uses (`what`, a NEED_NAMES key), what uses it (`for`, plain words), and
-    whether the plugin's main use works without it (`optional`)."""
+    uses (`what`, a NEED_NAMES key), what uses it (`for`, plain words),
+    whether the plugin's main use works without it (`optional`), and, when
+    only some of its commands need it, which (`only`, e.g. `/plan`)."""
     what: str
     for_: str
     optional: bool = False
+    only: tuple[str, ...] = ()
 
 
 def parse_need(raw) -> Need:
-    """Normalize one `needs:` entry (a mapping with `what`, `for`, `optional`)."""
+    """Normalize one `needs:` entry (a mapping with `what`, `for`, `optional`,
+    `only`)."""
     if not isinstance(raw, dict):
         raise ValueError(f"needs entry must be a mapping, got {raw!r}")
     return Need(what=str(raw.get("what", "")), for_=str(raw.get("for", "")),
-                optional=bool(raw.get("optional", False)))
+                optional=bool(raw.get("optional", False)),
+                only=tuple(str(c) for c in (raw.get("only") or ())))
 
 
 @dataclass
@@ -347,6 +351,13 @@ class Group:
         """True when the plugin needs no other plugin and nothing outside crickets
         for its main use. An optional need does not count."""
         return not self.requires and not any(not n.optional for n in self.needs)
+
+    def works_in_part(self) -> bool:
+        """True when the plugin needs no other plugin and every outside need
+        it cannot do without names the commands that use it (`only`): the
+        rest of the plugin works alone."""
+        hard = [n for n in self.needs if not n.optional]
+        return not self.requires and bool(hard) and all(n.only for n in hard)
 
     def has_group_assets(self) -> bool:
         """True when the group carries a host-agnostic group-level asset payload —

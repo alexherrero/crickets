@@ -885,4 +885,5 @@ needs:
   - what: agentm
     for: "/plan, /work and /setup keep plans through AgentM and stop without it. /build-it and /create-it work on their own."
     optional: false
+    only: [/plan, /work, /setup]
 docs: Development-Lifecycle
