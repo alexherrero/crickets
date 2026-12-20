@@ -255,7 +255,7 @@ standalone: true
 # 1.2.2 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
 # 1.2.3 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
 # 1.2.4 = /wiki-init's text names its real default sections and --visibility (task 108 step 7).
-version: 1.2.4
+version: 1.2.5
 capabilities: [wiki-maintenance, wiki]
 renamed_from: [wiki-maintenance]
 enhances:
@@ -274,4 +274,4 @@ needs:
   - what: agentm
     for: "wiki-author updates a wiki page, /wiki-watch keeps a wiki current on a schedule, and /recent-wiki-changes lists pages that changed. All three read your list of repos from AgentM. Without AgentM, wiki-author works in the current repo and the other two do nothing."
     optional: true
-docs: Wiki-Maintenance
+docs: Wiki

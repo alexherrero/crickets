@@ -28,9 +28,9 @@ The whole loop runs on disk instead of in the conversation. The plan lives in fi
 | Direction | Plugin | How |
 |---|---|---|
 | Enhances (soft) | — | None. Development Lifecycle is the base, not an enhancer. |
-| Enhanced by (soft) | [Code Review](Code-Review) · [Developer Safety](Developer-Safety) · [Wiki Maintenance](Wiki-Maintenance) | Code Review's reviewers and `cross-review.sh` run `/build-it`'s review passes; Developer Safety adds its recoverability control across the loop; Wiki Maintenance keeps the wiki current on request (`wiki-author`) or on a schedule (`wiki-watch`), and no phase command dispatches it — each only when installed alongside. |
+| Enhanced by (soft) | [Code Review](Code-Review) · [Developer Safety](Developer-Safety) · [Wiki Maintenance](Wiki) | Code Review's reviewers and `cross-review.sh` run `/build-it`'s review passes; Developer Safety adds its recoverability control across the loop; Wiki Maintenance keeps the wiki current on request (`wiki-author`) or on a schedule (`wiki-watch`), and no phase command dispatches it — each only when installed alongside. |
 | Requires (hard) | — | None. Development Lifecycle is fully standalone (`requires: []`). |
-| Required by (hard) | [Design Docs](Design-Docs) · [GitHub CI](GitHub-CI) · [GitHub Projects](GitHub-Projects) · [Releasing Conventions](Releasing-Conventions) | Each declares `requires: [development-lifecycle]` — they extend the phase loop and do not install without it. |
+| Required by (hard) | [Design Docs](Design) · [GitHub CI](Maintenance) · [GitHub Projects](GitHub-Projects) · [Releasing Conventions](Conventions) | Each declares `requires: [development-lifecycle]` — they extend the phase loop and do not install without it. |
 
 ### Why not
 

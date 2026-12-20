@@ -145,10 +145,10 @@ capabilities: [releasing-conventions, conventions]
 # well as wiki/reference/, in the project and in agentm, which moved its page there; the
 # narrative-row check had skipped on every crickets release since. Its skip line and
 # ship-release (0.3.2) say an installed agentm carries no wiki, so AGENTM_SCRIPTS_DIR names a clone.
-version: 1.0.6
+version: 1.0.7
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:
   - "The ship-release skill runs a pre-release checklist, then handles the version, changelog, tag and GitHub release. It also handles linked releases across two repos."
   - "The agent follows these rules in every session. Each is an opinion: no skipped tests, a version bump for every shipped change, full checks before a commit, and commit subjects a stranger can read."
-docs: Releasing-Conventions
+docs: Conventions

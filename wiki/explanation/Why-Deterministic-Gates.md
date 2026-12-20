@@ -1,15 +1,10 @@
 # Why deterministic gates run first
 
-Crickets gates every change on deterministic checks — typecheck, lint, tests, build — before any LLM judgment is consulted. Deterministic checks are cheap, repeatable, and truthful: a test either passes or it doesn't, and it says so the same way every time. LLM judgment is expensive and can be sycophantic — it may bless output a compiler would reject.
+Every change in crickets goes through the project's own checks, such as its tests, before any model gives an opinion. Those checks are cheap and give the same answer every time. They don't flatter either: a test passes or it fails. A model's judgment costs more, and it can be talked into approving code a compiler would reject.
 
-So the order is fixed: machines verify what machines can verify; the LLM augments at the margins — review, naming, intent — and never replaces the gate. A green LLM opinion sitting on top of red tests is worthless, so the red tests run first and win.
+So the order is fixed. Machines check what machines can check. The model adds what they can't, such as whether a change does what was asked, and never stands in for them. A model's approval on top of failing tests is worth nothing, so the tests run first, and they win.
 
-## Research & precedent
+## See also
 
-- **Continuous-integration gating** — the established practice of blocking a merge on automated checks rather than on human (or model) sign-off alone.
-- **LLM-as-judge reliability** — using a model to grade output is useful but unreliable as a *sole* gate; deterministic checks anchor it so the judgment has something solid to stand on.
-
-## Related
-
-- [Why adversarial review](Why-Adversarial-Review)
-- [Why phase-gating](Why-Phase-Gating)
+- [Why adversarial review](Why-Adversarial-Review): how the review after the checks is framed.
+- [Why phase-gating](Why-Phase-Gating): why each session does one job.

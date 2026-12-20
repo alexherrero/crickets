@@ -48,6 +48,9 @@
 - [Why adversarial review](Why-Adversarial-Review)
 - [Why deterministic gates run first](Why-Deterministic-Gates)
 - [Why phase-gating](Why-Phase-Gating)
-- [V3 Retrospective](v3-retrospective)
-- [Repo layout](Repo-Layout)
+- [Why token efficiency](Why-Token-Efficiency)
 - [Obsidian vault backend](Obsidian-Vault-Backend)
+- For people who work on crickets:
+  - [Repo layout](Repo-Layout)
+  - [One-way vault-to-board sync](One-Way-Vault-To-Board-Synthesis)
+  - [Looking back at version 3](v3-retrospective)

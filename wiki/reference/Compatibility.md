@@ -31,7 +31,7 @@ Claude Code supports every plugin fully; the **Support** column reflects Antigra
 | `github-projects` | ✅ Supported | — |
 | `obsidian-vault` | ✅ Supported | — |
 | `conventions` | ✅ Supported | — |
-| `tokens` | ⚠️ Partial | `status-line-meter` is Claude Code only (no status-line surface on Antigravity); `token-audit`'s `/token-audit` command and `session-cost-capture` (reads `~/.claude/projects`) are Claude-only |
+| `tokens` | ❌ Claude only | Antigravity gets the plugin's scripts but nothing to run: `/token-audit`, `/handoff`, the status-line meter and the `session-cost-capture` hook all need Claude Code |
 | `diagnostics` | ✅ Supported | — |
 | `research` | ✅ Supported | — |
 

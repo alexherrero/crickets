@@ -3,7 +3,7 @@ name: kill-switch
 description: Operator emergency halt for long-running agent sessions. Fires on PreToolUse (matcher `.*`); if `.harness/STOP` exists in the project root, blocks the tool call with a stderr message. Touch the file to halt, remove it to resume.
 kind: hook
 supported_hosts: [claude-code, antigravity]
-version: 0.1.0
+version: 0.1.1
 ---
 
 # kill-switch — operator emergency halt
@@ -53,11 +53,11 @@ Per-repo only: `<project-root>/.harness/STOP`. Device-scope (`~/.harness/STOP` h
 - **`.claude/settings.json` malformed:** Claude Code refuses to load any hooks. Validate JSON with `python3 -m json.tool .claude/settings.json`.
 - **`.harness/STOP` is a directory or symlink:** `[[ -f ... ]]` only matches regular files. A directory or symlink at that path causes the hook to behave as if STOP is absent. Don't create non-file entries at `.harness/STOP`.
 
-## Host support — Claude-effective, Antigravity observe-only
+## Host support — effective on both hosts
 
 `kill-switch` is **fully effective on Claude Code**: the `PreToolUse` hook returns exit 2, which Claude honors by **blocking** the tool call.
 
-On **Antigravity** the hook **fires but cannot halt** the tool call. Antigravity plugin hooks are observe/side-effect-only — the host ignores the hook's exit code and never reads its stdout — so a `kill-switch` exit-2 is logged as a hook failure but the tool still runs. It ships (it does no harm) but is **Claude-only-effective**; `commit-on-stop` (a pure side-effect) works on both hosts. For an effective halt on Antigravity, use the manual-rule equivalent: add an always-on rule — *"before each step, check whether `.harness/STOP` exists; if yes, halt and inform the operator"* — best-effort (the agent has to remember), without the per-tool-call precision of the Claude hook.
+It is **effective on Antigravity** too. `agy` 1.4 runs plugin hooks from the plugin's `hooks.json`, and the generated adapter turns exit 2 into `agy`'s deny, with the script's message as the reason. Watched inside `agy` 1.4.11 on 2026-10-30: the call is blocked while `.harness/STOP` exists and runs once it's gone. See [Compatibility](https://github.com/alexherrero/crickets/wiki/Compatibility).
 
 ## See also
 

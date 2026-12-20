@@ -4,7 +4,7 @@ Contributions are welcome. Fork the repo, work on a branch, and open a pull requ
 
 - **Get your bearings.** [Plugin anatomy](https://github.com/alexherrero/crickets/wiki/Plugin-Anatomy) explains what a plugin is and how it's built; see [Authoring a plugin](#authoring-a-plugin) below for the step-by-step.
 - **Test locally before you push.** Run `bash scripts/check-all.sh` — the details are in [How to test locally](#how-to-test-locally) below.
-- **Keep secrets and personal data out.** This is a public repo, so a PII scan runs in CI and blocks anything it finds. See [PII Guardrail](https://github.com/alexherrero/crickets/wiki/PII) for what's blocked and how to run the check yourself.
+- **Keep secrets and personal data out.** This is a public repo, so a PII scan runs in CI and blocks anything it finds. See [Privacy](https://github.com/alexherrero/crickets/wiki/Privacy) for what's blocked and how to add the check before each push.
 - **What CI does with your PR.** Every push runs three per-OS workflows (Linux, macOS, Windows) in parallel; all of them need to be green before a PR can merge.
 - **Review turnaround.** Expect a first review within about a week.
 

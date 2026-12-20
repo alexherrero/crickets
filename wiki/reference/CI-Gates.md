@@ -73,5 +73,5 @@ When a new check earns its keep, add it in **both places**: a `run` line in `scr
 - [Compatibility](Compatibility) — supported hosts + the per-plugin/hook support matrices.
 - [Modify a plugin](Modify-A-Plugin) — the edit → generate → dogfood loop the gates protect.
 - [Manifest schema](Manifest-Schema) — the contract `lint_src` enforces.
-- [PII Guardrail](PII) — the interactive layer of the PII defense the gates back-stop.
+- [PII Guardrail](Privacy) — the interactive layer of the PII defense the gates back-stop.
 - [Obsidian vault backend](Obsidian-Vault-Backend) — the vault backend plugin (sole vault-backend implementation since V5-3) whose conformance-suite gate is described above.

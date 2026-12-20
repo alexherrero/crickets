@@ -1,61 +1,36 @@
 <!-- mode: explanation -->
 # Developer Safety
 
-## Architecture
+The Developer Safety plugin keeps you in charge of an agent that works on its own. The longer an agent runs without you watching, the more you want a way to stop it, the confidence that nothing is lost if a session ends badly, and a clear line between what it may do alone and what it must ask about. It needs nothing else to work.
 
-Developer Safety keeps you in control of an agent that works on its own. The longer an agent runs unattended, the more you want three things: a way to stop it, a way to redirect it without starting over, and the confidence that nothing is lost if a session ends unexpectedly. This plugin gives you all three — a kill switch, a steering note, and an automatic snapshot of in-flight work — plus a few ground rules for what the agent may decide for itself. It needs nothing else to work, and its safety hooks quietly engage across the rest of your workflow when the other plugins are installed.
+## What it does
 
-### Diagram
+- **A stop switch.** Create a file named `STOP` in the project's `.harness/` folder and the agent stops before its next step. Delete the file and it carries on, with no restart.
+- **A snapshot when a turn ends.** If a turn ends with changes that aren't committed, the plugin saves a copy of them out of the way, under `refs/auto-save/`. Your branch and your files stay as they were, and nothing is pushed. If a session dies mid-change, the work is still there.
+- **A check before risky pushes.** Before the agent runs a `git push` that could lose work, one that forces, deletes a branch or tag, mirrors or prunes, you're asked first.
+- **A rule for deciding alone.** Before it acts, the agent asks whether the action can be undone. If it can, such as an ordinary push, a tag or a merged pull request, it goes ahead and tells you. If it can't, such as rewriting history others share or deleting work that exists nowhere else, it stops and asks.
 
-How the hooks wrap the running workflow — every tool call passes the operator's live controls, guided by the recoverability doctrine, with a snapshot catching anything unsaved:
+To steer an agent that's running, type the new instruction into the prompt.
 
-![Developer Safety wrapping the workflow: the development-lifecycle phase loop (/plan, /work, /release, /bugfix) sends every tool call through the kill-switch hook — fed by the operator's STOP trigger file — before it runs, the recoverability doctrine guides each call, and commit-on-stop snapshots a dirty working tree to refs/auto-save at each turn's end](../reference/diagrams/developer-safety-hooks.svg)
+## Two git hooks you can add
 
-### How it works
+The plugin also carries two git hooks. They work for any tool that commits through git, not only your agent, so you add them yourself:
 
-Developer Safety runs on two hooks. The **kill switch** checks before every step: drop in a `STOP` file and the agent stops at once; delete it and it carries on — no restart. **commit-on-stop** is the safety net: when a turn ends with unsaved changes, it records a snapshot of your work to a separate ref, so a session that ends unexpectedly never loses what was in flight. To redirect a running agent, type the new instruction into the prompt; a `STEER.md` note hook existed and was retired because it never fired (plan 223).
+- **`coauthor-guard`** takes out any `Co-Authored-By` line that names an AI agent, so commits are credited to you. A line naming a person stays. You install it once for every repo on the machine with the `install-global.sh` script in the plugin's `hooks/coauthor-guard/` folder, and the plugin tells you at the start of a session if that install breaks.
+- **`commit-msg-gate`** rejects a commit subject that uses an internal code name. You copy it into each repo where you want it.
 
-Under the hooks sits the **recoverability** doctrine — the judgment the agent applies on its own. Before it acts, it asks one question: can this be undone? If it can, it goes ahead and tells you; if it can't, it stops and checks with you first. Two short conventions round it out: no `Co-Authored-By` line on commits, and new worktrees only when you ask for one. One thing to know — the hooks do their full job on Claude Code; on Antigravity `kill-switch` and `commit-on-stop` still fire but can't block, and `steer` doesn't fire at all, so there you lean on an always-on rule that checks the same trigger files before each step.
+## On Antigravity
 
-### Composition
+The stop switch and the snapshot work on both hosts. [Compatibility](Compatibility) has the details for each hook.
 
-| Direction | Plugin | How |
-|---|---|---|
-| Enhances (soft) | [Development Lifecycle](Development-Lifecycle) | The three hooks engage across the phase loop, and the `recoverability` skill is the full doctrine behind the 80-word recoverability-gate summary in `/work`, `/bugfix` and `/release` — only when both are installed. |
-| Enhanced by (soft) | — | None. |
-| Requires (hard) | — | None. Developer Safety is fully standalone. |
-| Required by (hard) | — | None. |
+## When not to use it
 
-### Why not
-
-Developer Safety is opinionated, and it will not fit every setup. Reach for something else if:
-
-- You prefer a different control model — a custom pre-tool hook, a wrapper script, or your host's own interrupt — over trigger files under `.harness/`.
-- You disagree with a convention it ships: some teams do want a `Co-Authored-By` trailer, or a looser worktree policy. The snippets encode a specific stance.
-- The change is small or throwaway and you don't need a halt/snapshot safety net — for a quick one-off session the hooks add machinery you won't use.
-
-## Reference
-
-### Commands & skills
-
-Each primitive links to the source that implements it.
-
-| Primitive | Kind | What it does |
-|---|---|---|
-| [`recoverability`](https://github.com/alexherrero/crickets/blob/main/src/developer-safety/skills/recoverability/SKILL.md) | skill | Classify every action recoverable vs unrecoverable; proceed on one, stop on the other. |
-| [`kill-switch`](https://github.com/alexherrero/crickets/blob/main/src/developer-safety/hooks/kill-switch/hook.md) | hook | Blocks every tool call while `.harness/STOP` exists — an operator emergency halt (Claude-effective). |
-| [`commit-on-stop`](https://github.com/alexherrero/crickets/blob/main/src/developer-safety/hooks/commit-on-stop/hook.md) | hook | Snapshots a dirty tree to a hidden `refs/auto-save/<ts>` ref at Stop, without touching your work (both hosts). |
-| [`commit-no-coauthor`](https://github.com/alexherrero/crickets/blob/main/src/developer-safety/snippets/commit-no-coauthor.md) | snippet | The no-`Co-Authored-By`-trailer commit convention. |
-| [`worktrees-operator-initiated`](https://github.com/alexherrero/crickets/blob/main/src/developer-safety/snippets/worktrees-operator-initiated.md) | snippet | Worktrees are first-class but operator-initiated — never spawned autonomously. |
-
-### Configuration
-
-No configuration — the plugin works out of the box. The kill switch is driven by a trigger file you create under `.harness/` (`STOP`), and recovery snapshots land on `refs/auto-save/` refs.
+- You never leave an agent running on its own.
+- You already have your own stop switch or snapshot tooling.
+- You want the agent to ask before every push, not only the ones that can't be undone. Then use your host's permission settings instead.
 
 ## See also
 
-- [Hooks](Hooks) — the full hook catalog and per-host effectiveness.
-- [Compatibility](Compatibility) — per-hook Antigravity effectiveness (observe-only vs. doesn't fire at all).
-- [Developer-safety design](crickets-developer-safety) · [Composition design](crickets-composition) — the deeper design.
-
-[Reference](Reference) · [Architecture](Architecture) · [Home](Home)
+- [Hooks](Hooks): every crickets hook and what fires it.
+- [Developer Safety](Plugins#developer-safety) in the plugin list.
+- [Compatibility](Compatibility): what runs on each host.
