@@ -865,7 +865,8 @@ standalone: true
 # 2.7.1 = the description lists the loop's commands in place of where the plugin came
 # from (task 108 step 2).
 # 2.7.2 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
-version: 2.7.2
+# 2.7.3 = create-it's voice-pass example names Gemini Hydrogen (High), agy 1.6.1's name for the wording model.
+version: 2.7.3
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

@@ -385,11 +385,11 @@ class PromptAssemblyTests(unittest.TestCase):
         self.assertIn(SAMPLE_DOC, prompt)
 
     def test_argv_prompt_first_flags_after(self):
-        argv = prose_pass.build_agy_argv("THE PROMPT", "Gemini 4 Argon (High)", "480s")
+        argv = prose_pass.build_agy_argv("THE PROMPT", "Gemini Helium (High)", "480s")
         # -p <prompt> must come before any flag: flags placed before the
         # prompt silently drop it (cross-review.sh's hard-won lesson).
         self.assertEqual(argv[:3], ["agy", "-p", "THE PROMPT"])
-        self.assertEqual(argv[3:], ["--model", "Gemini 4 Argon (High)",
+        self.assertEqual(argv[3:], ["--model", "Gemini Helium (High)",
                                     "--print-timeout", "480s"])
 
 
@@ -822,18 +822,18 @@ class EndToEndTests(unittest.TestCase):
             self.assertFalse((tmp / "args.json").exists())
 
 
-# agy 1.4.0 as it stood on 2026-10-16: it serves only the models `agy models`
-# listed that day and rejects any other name in its own words, exit 1,
-# nothing on stdout. Each call appends the model it was asked for.
+# agy as it stood on 2026-12-19 (1.6.1): it serves only the models `agy models`
+# listed that day and rejects any other name in its own words, then its model
+# list, exit 1, nothing on stdout. Each call appends the model it was asked for.
 _AGY_1_4_0_IMPL = """\
 import sys
 from pathlib import Path
-SERVED = ["Gemini 4 Hydrogen (High)", "Gemini 4 Hydrogen (Medium)", "Gemini 4 Hydrogen (Low)",
-          "Gemini 4 Argon (Medium)", "Gemini 4 Argon (High)", "Gemini 4 Argon (Low)",
-          "Gemini 3.8 Flash (High)", "Gemini 3.8 Flash (Medium)", "Gemini 3.8 Flash (Low)",
-          "Claude Opus 5.5 (Low)", "Claude Opus 5.5 (Medium)", "Claude Opus 5.5 (High)",
-          "Claude Sonnet 5.5 (Low)", "Claude Sonnet 5.5 (Medium)", "Claude Sonnet 5.5 (High)",
-          "GPT-OSS 120B (Medium)"]
+SERVED = ["Gemini Neon (High)", "Gemini Neon (XHigh)", "Gemini Neon (Medium)", "Gemini Neon (Low)",
+          "Gemini Carbon (Medium)", "Gemini Carbon (High)", "Gemini Carbon (Low)", "Gemini Helium (High)",
+          "Gemini Helium (XHigh)", "Gemini Helium (Medium)", "Gemini Helium (Low)", "Gemini Hydrogen (High)",
+          "Gemini Hydrogen (XHigh)", "Gemini Hydrogen (Medium)", "Gemini Hydrogen (Low)", "Orchestrator (Neon)",
+          "Orchestrator (Carbon)", "Claude Opus 5.5 (Low)", "Claude Opus 5.5 (Medium)", "Claude Opus 5.5 (High)",
+          "Claude Sonnet 5.5 (Low)", "Claude Sonnet 5.5 (Medium)", "Claude Sonnet 5.5 (High)"]
 model = sys.argv[sys.argv.index("--model") + 1]
 with open(Path(__file__).resolve().parent / "models.log", "a", encoding="utf-8") as f:
     f.write(model + "\\n")
@@ -869,7 +869,7 @@ class ModelTests(unittest.TestCase):
         r, asked = self._run()
         self.assertEqual(r.returncode, 0, f"stdout={r.stdout!r} stderr={r.stderr!r}")
         self.assertEqual(r.stdout, SAMPLE_DOC)
-        self.assertEqual(asked, ["Gemini 4 Hydrogen (High)"])
+        self.assertEqual(asked, ["Gemini Hydrogen (High)"])
 
     def test_default_model_is_the_wording_tier_of_cross_review(self):
         # The loop's wording and voice model. cross-review.sh's tier table is the
@@ -878,23 +878,86 @@ class ModelTests(unittest.TestCase):
         m = re.search(r'wording\)\s+MODEL="([^"]+)"', table)
         self.assertIsNotNone(m, "cross-review.sh has no wording tier")
         self.assertEqual(prose_pass.MODEL_DEFAULT, m.group(1))
-        self.assertEqual(prose_pass.MODEL_DEFAULT, "Gemini 4 Hydrogen (High)")
+        self.assertEqual(prose_pass.MODEL_DEFAULT, "Gemini Hydrogen (High)")
 
     def test_env_names_another_model(self):
-        r, asked = self._run(env_extra={"PROSE_PASS_MODEL": "Gemini 3.8 Flash (High)"})
+        r, asked = self._run(env_extra={"PROSE_PASS_MODEL": "Gemini Carbon (High)"})
         self.assertEqual(r.returncode, 0, f"stderr={r.stderr!r}")
-        self.assertEqual(asked, ["Gemini 3.8 Flash (High)"])
+        self.assertEqual(asked, ["Gemini Carbon (High)"])
 
     def test_empty_env_keeps_the_default(self):
         r, asked = self._run(env_extra={"PROSE_PASS_MODEL": ""})
         self.assertEqual(r.returncode, 0, f"stderr={r.stderr!r}")
-        self.assertEqual(asked, ["Gemini 4 Hydrogen (High)"])
+        self.assertEqual(asked, ["Gemini Hydrogen (High)"])
 
     def test_flag_beats_env(self):
-        r, asked = self._run("--model", "Gemini 4 Argon (Medium)",
-                             env_extra={"PROSE_PASS_MODEL": "Gemini 3.8 Flash (High)"})
+        r, asked = self._run("--model", "Gemini Helium (Medium)",
+                             env_extra={"PROSE_PASS_MODEL": "Gemini Carbon (High)"})
         self.assertEqual(r.returncode, 0, f"stderr={r.stderr!r}")
-        self.assertEqual(asked, ["Gemini 4 Argon (Medium)"])
+        self.assertEqual(asked, ["Gemini Helium (Medium)"])
+
+    # agy renames models by version number now and then (1.6.1 dropped the
+    # "4" from "Gemini 4 Hydrogen (High)"). The default renamed that way is
+    # asked for once more under its new name; a model the caller named never is.
+    def _renamed_impl(self):
+        return _AGY_1_4_0_IMPL.replace('"Gemini Hydrogen (High)"', '"Gemini 5 Hydrogen (High)"')
+
+    def _run_impl(self, impl_src: str, *extra_args: str, env_extra: dict | None = None):
+        tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp_dir.cleanup)
+        tmp = Path(tmp_dir.name)
+        _make_vault(tmp)
+        impl = _write_fake_agy(tmp, impl_src)
+        r = _run_pass(tmp, "--fact-guard-text", "a truth", *extra_args,
+                      fake_impl=impl, env_extra=env_extra)
+        log = tmp / "models.log"
+        return r, (log.read_text(encoding="utf-8").splitlines() if log.exists() else [])
+
+    def test_the_default_renamed_by_version_is_asked_for_under_its_new_name(self):
+        r, asked = self._run_impl(self._renamed_impl())
+        self.assertEqual(r.returncode, 0, f"stdout={r.stdout!r} stderr={r.stderr!r}")
+        self.assertEqual(r.stdout, SAMPLE_DOC)
+        self.assertEqual(asked, ["Gemini Hydrogen (High)", "Gemini 5 Hydrogen (High)"])
+        self.assertIn("prose-pass: agy no longer serves 'Gemini Hydrogen (High)'; asking for "
+                      "'Gemini 5 Hydrogen (High)', the same model under its new version name",
+                      r.stderr.splitlines())
+
+    def test_a_named_model_is_never_swapped(self):
+        # "Gemini 4 Carbon (High)" matches the listed "Gemini Carbon (High)" by
+        # the version rule, but it was named, so it is used as given.
+        r, asked = self._run_impl(self._renamed_impl(),
+                                  env_extra={"PROSE_PASS_MODEL": "Gemini 4 Carbon (High)"})
+        self.assertEqual(r.returncode, 1, f"stderr={r.stderr!r}")
+        self.assertTrue(r.stdout.startswith("PROSE-PASS-DEGRADED: agy call failed"))
+        self.assertEqual(asked, ["Gemini 4 Carbon (High)"])
+
+    def test_the_default_named_explicitly_is_never_swapped(self):
+        # From the correctness review: naming the default's own name is still
+        # naming it, by --model or PROSE_PASS_MODEL.
+        for via, extra_args, env_extra in (
+            ("env", (), {"PROSE_PASS_MODEL": prose_pass.MODEL_DEFAULT}),
+            ("flag", ("--model", prose_pass.MODEL_DEFAULT), None),
+        ):
+            with self.subTest(via=via):
+                r, asked = self._run_impl(self._renamed_impl(), *extra_args, env_extra=env_extra)
+                self.assertEqual(r.returncode, 1, f"stdout={r.stdout!r} stderr={r.stderr!r}")
+                self.assertTrue(r.stdout.startswith("PROSE-PASS-DEGRADED: agy call failed"))
+                self.assertEqual(asked, [prose_pass.MODEL_DEFAULT])
+
+    def test_served_as(self):
+        listing = ('error: invalid model selection (--model "X" --effort ""): model X is not '
+                   "recognized as a known model or custom model in settings\nAvailable models:\n"
+                   + "".join(f"  {m}\n" for m in ["Gemini Neon (High)", "Gemini 5 Hydrogen (High)",
+                                                  "Claude Opus 6 (High)"]))
+        self.assertEqual(prose_pass.served_as("Gemini 4 Hydrogen (High)", listing),
+                         "Gemini 5 Hydrogen (High)")
+        self.assertEqual(prose_pass.served_as("Claude Opus 5.5 (High)", listing), "Claude Opus 6 (High)")
+        self.assertIsNone(prose_pass.served_as("Gemini Carbon (High)", listing))
+        # two candidates, or no rejection in stderr: no guess
+        self.assertIsNone(prose_pass.served_as(
+            "Gemini Neon (High)", listing + "  Gemini 7 Neon (High)\n  Gemini 8 Neon (High)\n"))
+        self.assertIsNone(prose_pass.served_as("Gemini 4 Hydrogen (High)", "Available models:\n"
+                                               "  Gemini Hydrogen (High)\n"))
 
     def test_a_model_agy_no_longer_serves_degrades_visibly(self):
         # The 2026-10-16 shape. The marker is what the documenter and /design

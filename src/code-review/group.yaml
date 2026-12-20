@@ -166,7 +166,8 @@ description: "Its reviewers assume your change has a bug and go looking for it. 
 # (CRICKETS_HOOKS=off), review_material.py keeps the anchor's own rules when the
 # material is over the ceiling (plan 225, audit U16, U31).
 # 2.5.3 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
-version: 2.5.3
+# 2.5.4 = cross-review.sh asks agy 1.6.1 for its models by their new names (Gemini Neon (Medium), Gemini Neon (High), Gemini Hydrogen (High)); a pin agy renames only by its version number is asked for once more under the listed name, and a model named in CROSS_REVIEW_MODEL is never swapped.
+version: 2.5.4
 category: Coding
 requires: []
 standalone: true
