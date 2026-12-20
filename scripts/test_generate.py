@@ -248,6 +248,63 @@ class TestCheck(unittest.TestCase):
         # the real repo's page, not the temp build's: a hand edit there fails here too
         self.assertEqual((_ROOT / generate.CATALOG_REL).read_bytes(), self._catalog().read_bytes())
 
+    # -- the README and wiki Home carry the catalog's table between markers --
+    _PAGE = ("# Front door\n\nIntro.\n\n{start}\nhand-written row\n{end}\n\n## Install\n")
+
+    def _front_doors(self):
+        """A root holding a README and a Home with markers, built once."""
+        page = self._PAGE.format(start=generate.TABLE_START, end=generate.TABLE_END)
+        for rel in generate.FRONT_DOORS:
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            # LF on every OS, as .gitattributes checks the real pages out.
+            generate.write_utf8(self.root / rel, page)
+        generate.build(src=_ROOT / "src", dist=self.dist, root=self.root)
+
+    def test_front_doors_get_the_table_with_their_own_links(self):
+        self._front_doors()
+        readme = (self.root / "README.md").read_text(encoding="utf-8")
+        home = (self.root / "wiki" / "Home.md").read_text(encoding="utf-8")
+        for text in (readme, home):
+            self.assertNotIn("hand-written row", text)
+            self.assertTrue(text.startswith("# Front door\n\nIntro.\n\n"))
+            self.assertTrue(text.endswith("\n\n## Install\n"))
+            rows = [l for l in text.splitlines() if l.startswith("| [")]
+            self.assertEqual(len(rows), len(self._ALL))
+        self.assertIn("| [Privacy](https://github.com/alexherrero/crickets/wiki/Plugins#privacy) |", readme)
+        self.assertIn("| [Privacy](Plugins#privacy) |", home)
+        # same rows as the catalog, links aside
+        cat_rows = [l for l in self._catalog().read_text(encoding="utf-8").splitlines() if l.startswith("| [")]
+        self.assertEqual([r.replace("](Plugins#", "](#") for r in home.splitlines() if r.startswith("| [")],
+                         cat_rows)
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 0)
+
+    def test_hand_edited_front_door_table_fails(self):
+        self._front_doors()
+        home = self.root / "wiki" / "Home.md"
+        generate.write_utf8(home, home.read_text(encoding="utf-8").replace("| Yes |", "| Maybe |", 1))
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
+
+    def test_front_door_edit_outside_the_markers_passes(self):
+        self._front_doors()
+        readme = self.root / "README.md"
+        generate.write_utf8(readme, readme.read_text(encoding="utf-8").replace("Intro.", "A new intro."))
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 0)
+
+    def test_front_door_without_markers_fails(self):
+        self._front_doors()
+        readme = self.root / "README.md"
+        generate.write_utf8(readme, readme.read_text(encoding="utf-8").replace(generate.TABLE_END, ""))
+        self.assertEqual(generate.check(src=_ROOT / "src", dist=self.dist, root=self.root), 1)
+
+    def test_the_committed_front_doors_carry_the_generated_table(self):
+        names = {g.slug: g.name for g in generate.load_groups(_ROOT / "src")}
+        for rel, base in generate.FRONT_DOORS.items():
+            text = (_ROOT / rel).read_text(encoding="utf-8")
+            self.assertEqual(text.count(generate.TABLE_START), 1, rel)
+            self.assertEqual(text.count(generate.TABLE_END), 1, rel)
+            for slug in self._ALL:
+                self.assertIn(f"[{names[slug]}]({base}", text, rel)
+
 
 @unittest.skipUnless(HAVE_YAML, "PyYAML required")
 class TestWorksAlone(unittest.TestCase):
@@ -266,6 +323,53 @@ class TestWorksAlone(unittest.TestCase):
     def test_a_required_plugin_or_need_does_not(self):
         self.assertFalse(self._group(requires=["development-lifecycle"]).works_alone())
         self.assertFalse(self._group(needs=[("vault", False)]).works_alone())
+
+
+@unittest.skipUnless(HAVE_YAML, "PyYAML required")
+class TestWorksInPart(unittest.TestCase):
+    """A need that names the commands using it (`only`) leaves the rest of the
+    plugin working alone, and the table says which commands need what."""
+
+    def _group(self, requires=(), needs=()):
+        src_model = sys.modules["src_model"]
+        return src_model.Group(slug="g", name="G", description="d", category="Coding",
+                               requires=list(requires), standalone=not requires,
+                               needs=[src_model.Need(what=w, for_="x", only=tuple(o)) for w, o in needs])
+
+    def _text(self, group):
+        return sys.modules["emit_docs"].works_alone_text(group, {"development-lifecycle": "Development Lifecycle"})
+
+    def test_named_commands_make_it_partly(self):
+        g = self._group(needs=[("agentm", ["/plan", "/work", "/setup"])])
+        self.assertFalse(g.works_alone())
+        self.assertTrue(g.works_in_part())
+        self.assertEqual(self._text(g), "Partly: `/plan`, `/work` and `/setup` need AgentM")
+
+    def test_one_command_reads_needs(self):
+        g = self._group(needs=[("vault", ["/recall"])])
+        self.assertEqual(self._text(g), "Partly: `/recall` needs a memory vault")
+
+    def test_a_need_without_commands_is_still_no(self):
+        g = self._group(needs=[("agentm", ["/plan"]), ("vault", [])])
+        self.assertFalse(g.works_in_part())
+        self.assertEqual(self._text(g), "No: needs a memory vault; `/plan` needs AgentM")
+
+    def test_a_required_plugin_is_still_no(self):
+        g = self._group(requires=["development-lifecycle"], needs=[("agentm", ["/plan"])])
+        self.assertFalse(g.works_in_part())
+        self.assertEqual(self._text(g), "No: needs Development Lifecycle; `/plan` needs AgentM")
+
+    def test_parse_need_refuses_a_string_only(self):
+        # A bare string would otherwise be split into its characters.
+        with self.assertRaises(ValueError):
+            sys.modules["src_model"].parse_need({"what": "agentm", "for": "x", "only": "/plan"})
+        need = sys.modules["src_model"].parse_need({"what": "agentm", "for": "x", "only": ["/plan"]})
+        self.assertEqual(need.only, ("/plan",))
+
+    def test_the_committed_table_says_partly_for_development_lifecycle(self):
+        text = (_ROOT / "README.md").read_text(encoding="utf-8")
+        row = next(l for l in text.splitlines() if l.startswith("| [Development Lifecycle]"))
+        self.assertTrue(row.endswith("| Partly: `/plan`, `/work` and `/setup` need AgentM |"), row)
 
 
 if __name__ == "__main__":

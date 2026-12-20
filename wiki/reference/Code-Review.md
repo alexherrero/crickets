@@ -123,7 +123,7 @@ Each override applies on top of the chosen tier.
 
 ## See also
 
-- [First code review](01-First-Code-Review) — the tutorial.
+- [Your first ten minutes](First-Ten-Minutes) — the tutorial.
 - [Review an existing change](Use-Code-Review) — the how-to.
 - [Why adversarial review](Why-Adversarial-Review) — why the assume-bugs framing works.
 - [Code-review design](crickets-code-review) · [Composition design](crickets-composition) — the deeper design.

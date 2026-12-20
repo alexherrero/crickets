@@ -34,7 +34,8 @@ except ImportError:
     sys.exit(2)
 
 from src_model import Group, build_renames_map, load_groups  # noqa: E402
-from emit_docs import CATALOG_REL, catalog, plugin_readme  # noqa: E402
+from emit_docs import (CATALOG_REL, FRONT_DOORS, TABLE_END, TABLE_START,  # noqa: E402
+                       catalog, plugin_readme, splice_table)
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -101,10 +102,12 @@ def register(emitter: HostEmitter) -> None:
     EMITTERS[emitter.host] = emitter
 
 
-def _emit(src: Path, dist: Path, root: Path) -> bool:
+def _emit(src: Path, dist: Path, root: Path, pages_from: Path | None = None) -> bool:
     """Run every registered emitter into `dist/<host>/`, and write each host's
-    repo-ROOT marketplace pointer under `root/`. Returns False (no-op) when no
-    emitters are registered. Shared by build() + check()."""
+    repo-ROOT marketplace pointer under `root/`. The README and wiki Home are
+    read from `pages_from` (default `root`) and written to `root` with their
+    plugin table filled in. Returns False (no-op) when no emitters are
+    registered. Shared by build() + check()."""
     groups = load_groups(src)
     if not EMITTERS:
         return False
@@ -146,6 +149,20 @@ def _emit(src: Path, dist: Path, root: Path) -> bool:
     cat = root / CATALOG_REL
     cat.parent.mkdir(parents=True, exist_ok=True)
     write_utf8(cat, catalog(groups))
+    # The front doors' plugin table, from the same data. A page that is not
+    # there is skipped; one without its markers is left out, and check()
+    # reports it.
+    for rel, link_base in FRONT_DOORS.items():
+        page = (pages_from or root) / rel
+        if not page.is_file():
+            continue
+        filled = splice_table(page.read_text(encoding="utf-8"), groups, link_base)
+        if filled is None:
+            print(f"generate: {rel} has no plugin table markers; its table was not written",
+                  file=sys.stderr)
+            continue
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        write_utf8(root / rel, filled)
     return True
 
 
@@ -195,6 +212,23 @@ def _diff_root_pointers(committed_root: Path, fresh_root: Path) -> list[str]:
     return diffs
 
 
+def _diff_front_doors(committed_root: Path, fresh_root: Path) -> list[str]:
+    """Each README/Home that exists must hold its markers once and carry the
+    table a fresh build writes between them."""
+    diffs: list[str] = []
+    for rel in FRONT_DOORS:
+        committed = committed_root / rel
+        if not committed.is_file():
+            continue
+        fresh = fresh_root / rel
+        if not fresh.is_file():
+            diffs.append(f"{rel}: needs one {TABLE_START!r} line followed by one "
+                         f"{TABLE_END!r} line around the plugin table")
+        elif committed.read_bytes() != fresh.read_bytes():
+            diffs.append(f"plugin table out of date (edit src/, then run build): {rel}")
+    return diffs
+
+
 def check(src: Path = SRC, dist: Path = DIST, root: Path = ROOT) -> int:
     """Fail (exit 1) if the committed dist/ OR the repo-root marketplace
     pointer(s) differ from a fresh generation — the generated-in-sync CI gate."""
@@ -202,10 +236,11 @@ def check(src: Path = SRC, dist: Path = DIST, root: Path = ROOT) -> int:
     with tempfile.TemporaryDirectory() as t:
         fresh = Path(t) / "dist"
         fresh_root = Path(t) / "root"
-        if not _emit(src, fresh, fresh_root):
+        if not _emit(src, fresh, fresh_root, pages_from=root):
             print("generate: no host emitters registered — nothing to check", file=sys.stderr)
             return 0
-        diffs = _diff_trees(dist, fresh) + _diff_root_pointers(root, fresh_root)
+        diffs = (_diff_trees(dist, fresh) + _diff_root_pointers(root, fresh_root)
+                 + _diff_front_doors(root, fresh_root))
     if diffs:
         print("generate: generated output is OUT OF SYNC with src/ — run "
               "`python3 scripts/generate.py build` and commit:", file=sys.stderr)

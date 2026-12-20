@@ -1,9 +1,9 @@
 **[Home](Home)**
 
 ### 🔧 [How-to](How-To)
+- [Your first ten minutes](First-Ten-Minutes)
 - [Install plugins](Install-Crickets-Plugins)
 - [Try a change and release it](Develop-And-Release)
-- [Using code review](01-First-Code-Review)
 - [Provision a repo's wiki](Provision-A-Repo-Wiki)
 - [Declare a project's Architecture](Declare-Architecture)
 - [Maintain a wiki — wiki-watcher](Run-The-Wiki-Watcher)

@@ -869,7 +869,8 @@ standalone: true
 # 2.7.4 = create-it's voice pass (0.2.1) names no model: prose_pass.py asks for its own
 # default, the wording tier, and follows agy's next rename of it; a model passed with
 # --model is asked for as given and never renamed.
-version: 2.7.4
+# 2.7.5 = needs: AgentM names the commands that use it (only: /plan, /work, /setup), so the catalog and the README say the plugin works alone partly (task 108 step 5).
+version: 2.7.5
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
@@ -885,4 +886,5 @@ needs:
   - what: agentm
     for: "/plan, /work and /setup keep plans through AgentM and stop without it. /build-it and /create-it work on their own."
     optional: false
+    only: [/plan, /work, /setup]
 docs: Development-Lifecycle

@@ -80,7 +80,7 @@
       "description": "Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /build-it and /create-it run the same loop on a single task.",
       "name": "development-lifecycle",
       "source": "./dist/claude-code/plugins/development-lifecycle",
-      "version": "2.7.4"
+      "version": "2.7.5"
     },
     {
       "capabilities": [

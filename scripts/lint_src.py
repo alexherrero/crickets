@@ -243,7 +243,13 @@ def lint_tree(src: Path) -> list[str]:
                 err(gy, "'needs' entry is missing 'for' (what in the plugin uses it)", _line_of(gy, "needs"))
             if "optional" in entry and not isinstance(entry["optional"], bool):
                 err(gy, f"'needs' optional must be a bool (got {entry['optional']!r})", _line_of(gy, "needs"))
-            extra = set(entry) - {"what", "for", "optional"}
+            only = entry.get("only")
+            if "only" in entry and not (isinstance(only, list) and only
+                                        and all(isinstance(c, str) and c.startswith("/") for c in only)):
+                err(gy, f"'needs' only must be a non-empty list of /commands (got {only!r})", _line_of(gy, "needs"))
+            if "only" in entry and entry.get("optional") is True:
+                err(gy, "'needs' only names the commands that cannot run without it, so it cannot be optional", _line_of(gy, "needs"))
+            extra = set(entry) - {"what", "for", "optional", "only"}
             if extra:
                 err(gy, f"'needs' entry has unknown key(s) {sorted(extra)}", _line_of(gy, "needs"))
         if "docs" in d and not (isinstance(d["docs"], str) and d["docs"].strip()):

@@ -239,6 +239,25 @@ class TestLintSrc(unittest.TestCase):
         self.assertTrue(any("optional must be a bool" in e for e in errs), errs)
         self.assertTrue(any("unknown key(s) ['why']" in e for e in errs), errs)
 
+    def test_need_with_only_commands_passes(self):
+        self._group("g", body=self._BASE + "adds: [a]\nneeds:\n"
+                              "  - what: agentm\n    for: x\n    only: [/plan, /work]\n")
+        self.assertEqual(lint_src.lint_tree(self.src), [])
+
+    def test_need_with_bad_only_fails(self):
+        for only in ("/plan", "[]", "[plan]", "null"):
+            with self.subTest(only=only):
+                self._group("g", body=self._BASE + "adds: [a]\nneeds:\n"
+                                      f"  - what: agentm\n    for: x\n    only: {only}\n")
+                errs = lint_src.lint_tree(self.src)
+                self.assertTrue(any("only must be a non-empty list of /commands" in e for e in errs), errs)
+
+    def test_optional_need_with_only_fails(self):
+        self._group("g", body=self._BASE + "adds: [a]\nneeds:\n"
+                              "  - what: agentm\n    for: x\n    optional: true\n    only: [/plan]\n")
+        errs = lint_src.lint_tree(self.src)
+        self.assertTrue(any("cannot be optional" in e for e in errs), errs)
+
     def test_empty_docs_fails(self):
         self._group("g", body=self._BASE + "adds: [a]\ndocs: ''\n")
         errs = lint_src.lint_tree(self.src)
