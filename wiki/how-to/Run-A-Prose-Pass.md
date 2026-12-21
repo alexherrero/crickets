@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **Goal:** Simplify a finished design note (or any authored prose) with a second model, then verify nothing drifted before deploying the result.
-> **Prereqs:** the `design` plugin installed ([Install crickets plugins](Install-Crickets-Plugins)); the `agy` CLI authenticated; a vault configured with your voice pack (`agentm_config --vault-path`).
+> **Prereqs:** the `design` plugin installed ([Install crickets plugins](Install-Crickets-Plugins)); the `agy` CLI signed in; a vault with your voice notes, set with `python3 ~/.local/share/agentm/current/scripts/agentm_config.py --vault-path <path>`.
 
 The pass is two steps: **Gemini simplifies, Claude verifies.** A simplification pass run by the model that wrote the prose is an echo chamber — it cannot see the sentences only the author can parse. The `prose-pass` skill sends the document to Gemini (via `agy`) for the readability edit, then your agent verifies every guarded fact held before anything overwrites the original. It is the prose sibling of code-review's `cross-review.sh`.
 
@@ -16,26 +16,20 @@ The pass is two steps: **Gemini simplifies, Claude verifies.** A simplification 
 2. **Write the fact-guard list.** Three to eight lines, each a truth in this document that a simplifier could plausibly invert:
 
    ```text
-   volatile decay only lowers retrieval rank — nothing is deleted
-   inbox triage auto-applies, it is not a review gate
-   re-audit triggers are conditions to revisit, never commitments
+   archived items are hidden from search, not deleted
+   the nightly job only reports; it never merges anything
+   the retry limit is three attempts, then it stops
    ```
 
-   The list is mandatory — the script refuses to run without it. The first un-guarded pass introduced exactly these inversions.
+   The list is required: the pass refuses to run without it.
 
-3. **Run the script:**
+3. **Ask for the pass.** In a session, ask for a prose pass on the file and give it your guard list, for example: `run a prose pass on docs/intro.md with these guards: …`. The `prose-pass` skill takes it from there.
 
-   ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prose_pass.py" wiki/designs/my-design.md \
-     --fact-guard guards.txt \
-     -o /tmp/my-design.revised.md
-   ```
+   It sends `agy` one prompt: the rules, your guards, your voice notes from the vault and the document. It uses Gemini Hydrogen (High) unless you set `PROSE_PASS_MODEL`. The headings, tables and frontmatter must come back unchanged, and the text may not get longer. If either check fails it retries once, then gives up.
 
-   The script assembles one prompt — task rules, your fact-guards, your voice pack inlined verbatim from the vault, the document — and sends it to `agy` in a single call, on Gemini Hydrogen (High) unless you set `--model` or `PROSE_PASS_MODEL`. Structure is enforced mechanically: frontmatter, headings, table layouts, and the Document History section must come back byte-identical, and the body may not be longer than the original (the retry says "cut, never add"), with one retry before it gives up.
+4. **Check the result.** Your agent compares the revision with the original and works through a checklist: every guard held, technical claims checked against the code, lines you wrote yourself restored word for word, and filler words removed. Read the diff it shows you.
 
-4. **Verify and apply.** Diff the revision against the original and work the `prose-pass` skill's checklist: every fact-guard held, technical claims spot-checked against the code they describe, operator-authored lines restored verbatim, banned vocabulary scanned. Apply corrections to the revised file.
-
-5. **Deploy and record.** Only after the checklist passes, copy the revision over the original and add a row to the document's Document History — one row per day, consolidated.
+5. **Apply it.** Only after the checklist passes does the revision replace the original.
 
 ## Troubleshooting
 
@@ -43,15 +37,14 @@ The pass is two steps: **Gemini simplifies, Claude verifies.** A simplification 
 |---|---|---|
 | `PROSE-PASS-DEGRADED: agy CLI unavailable` (exit 1) | `agy` is not installed | Install `agy`, or run the skill's Claude-only fallback pass |
 | `PROSE-PASS-NEEDS-LOGIN: agy is signed out: ...` (exit 3) | `agy` has no session, so its sign-in timed out | Run `agy` in a terminal, finish the sign-in it opens, then run the pass again. There is no Claude-only fallback for this one |
-| `PROSE-PASS-DEGRADED: agy call failed` (exit 1), and stderr says the model `is not recognized as a known model` | `agy` no longer serves the model the script asked for | Pick a name from `agy models` and set `PROSE_PASS_MODEL` or pass `--model`; update the `design` plugin for a newer default |
-| `PROSE-PASS-DEGRADED: vault unresolved` / `voice pack unresolved` (exit 1) | No vault path configured, or no voice kernel (`standards/user-preferences.md`) or overlay in the vault | `agentm_config --vault-path <path>`, or pass `--vault-path` / `--voice-kernel` / `--overlay` explicitly |
+| `PROSE-PASS-DEGRADED: agy call failed` (exit 1), and stderr says the model `is not recognized as a known model` | `agy` no longer serves the model the pass asked for | Pick a name from `agy models` and set `PROSE_PASS_MODEL`, or update crickets for a newer default |
+| `PROSE-PASS-DEGRADED: vault unresolved` / `voice pack unresolved` (exit 1) | No vault path set, or no voice notes (`standards/user-preferences.md`) in the vault | Run `python3 ~/.local/share/agentm/current/scripts/agentm_config.py --vault-path <path>`, or add the voice notes to the vault |
 | `a FACT-GUARD list is required` (exit 2) | No guards passed | Write the guard list (step 2); it is not optional |
-| `argument --timeout: ... is not a Go duration` (exit 2) | `--timeout` got something agy can't read | Pass seconds (`300`) or a Go duration (`90s`, `5m`, `1h30m`) |
 | `structural contract violated twice` (exit 2) | The model kept rewriting structure, or kept returning a revision with more words than the original | Re-run; if it persists, pass sections separately or fall back to the Claude-only pass |
-| Revision reads generic, voice gone | Overlay didn't match the genre | Point `--overlay` at the right file under `standards/voice/` |
+| Revision reads generic, voice gone | No voice note matched this kind of document | Add one under `standards/voice/` in the vault |
 
 ## See also
 
 - [Author a design](Author-A-Design) — write the design note this pass can polish
 - [Review an existing change](Use-Code-Review) — the code sibling of this pass
-- [Manifest schema](Manifest-Schema) — skill primitive frontmatter reference
+- [Code Review](Code-Review) — the second-model review this pass is modelled on

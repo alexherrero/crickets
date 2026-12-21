@@ -1,48 +1,37 @@
-# How to install the vault backing plugin
+# How to install the vault backend
 
 > [!NOTE]
-> **Goal:** Install the `obsidian-vault` plugin and point the engine at your MemoryVault so `storage.backend=vault` resolves to it. `obsidian-vault` has been the only live vault backend since agentm v5.5.0 (the V5-3 cutover, 2026-06-17) — the kernel's built-in vault backend was deleted at that release, so there is no parallel-run step and nothing to fall back to.
-> **Prereqs:** an agentm engine present (the backend only runs under it); an existing MemoryVault directory (a plain folder, optionally Drive-synced — see [Back the vault with Drive](https://github.com/alexherrero/agentm/wiki/Back-The-Vault-With-Drive)); the crickets plugin marketplace registered (`claude plugin marketplace add alexherrero/crickets`).
+> **Goal:** Keep AgentM's memory in an Obsidian vault, through the `obsidian-vault` plugin.
+> **Prereqs:** AgentM installed, and a folder for the vault. It can sit inside Google Drive to share it between machines ([AgentM's Google Drive guide](https://github.com/alexherrero/agentm/wiki/Setup-Guide#sync-with-google-drive)).
 
 ## Steps
 
-1. Install the `obsidian-vault` plugin.
+1. **Install the plugin.** The one-line installer already includes it. To add it on its own on Claude Code:
 
    ```bash
    claude plugin install obsidian-vault@crickets
    ```
 
-   Dogfooding a sibling checkout instead of the installed plugin cache? Point `$OBSIDIAN_VAULT_SCRIPTS` at `<crickets-checkout>/src/obsidian-vault/scripts` — discovery checks that env override first, then a sibling `crickets/src/obsidian-vault/scripts` checkout next to your agentm checkout, then the installed plugin cache last.
-
-2. Point the engine at your vault and select the `vault` backend — one command does both:
+2. **Point AgentM at your vault.** This saves the vault's path and switches AgentM to the vault backend:
 
    ```bash
-   python3 scripts/agentm_config.py --vault-path "/path/to/your/MemoryVault"
+   python3 ~/.local/share/agentm/current/scripts/agentm_config.py --vault-path "/path/to/your/vault"
    ```
 
-   (run from your agentm checkout, or wherever `agentm_config.py` is installed). This writes `plugins.obsidian-vault.vault_path` and sets `storage.backend=vault` in `~/.claude/.agentm-config.json`.
-
-3. Confirm the engine discovers the plugin and resolves to it — run the verify step below; a `[OK]` on the `backend` row means selection resolved to `obsidian-vault`.
+3. **Check it.** Run `/vault-doctor` in a session.
 
 ## Verify
 
-Run the `vault-doctor` skill (or its read-only probe directly) for a one-pass health check — it confirms the configured `vault_path` is a real MemoryVault, that selection resolves `vault` to this plugin, and that no GDrive/DriveFS sync-conflict files remain:
-
-```bash
-python3 "$CLAUDE_PLUGIN_ROOT/scripts/doctor_vault.py"
-# three [OK]/[WARN]/[FAIL] rows: vault-path / backend / conflicts; exit 1 only on a FAIL
-```
-
-The probe is read-only (constructs no backend, writes neither the vault nor `~/.claude/.agentm-config.json`). Three `[OK]` rows and exit 0 mean the plugin is wired up.
+`/vault-doctor` reports three rows: the vault path, the backend and conflicts. Three `[OK]` rows mean the plugin is set up. It only reads: it changes neither your vault nor AgentM's settings.
 
 ## Troubleshooting
 
-- **Engine refuses loudly on `storage.backend=vault`**: the plugin isn't discoverable — not installed at the native plugin cache, not found via `$OBSIDIAN_VAULT_SCRIPTS`, and no sibling checkout. Install it (step 1) or point `$OBSIDIAN_VAULT_SCRIPTS` at its `scripts/` dir. The engine never silently demotes to `device-local` — a loud refusal is by design.
-- **Vault path unreachable (e.g. GDrive unmounted)**: `python3 "$CLAUDE_PLUGIN_ROOT/scripts/doctor_vault.py"` reports the `vault-path` row as `[FAIL]` rather than the engine silently falling back — remount the drive and re-run.
-- **No session-start nudge on Antigravity**: expected — Antigravity has no `SessionStart` event, so the conflict-merger nudge is Claude-Code-only. The detector stays reachable on demand via the `vault-doctor` skill and `doctor_vault.py`'s `conflicts` check (run it at session start). See [Antigravity limitations → Hooks](Antigravity-Limitations#2--hooks).
+- **AgentM refuses to start the vault backend.** It can't find the plugin. Install it (step 1). AgentM never quietly falls back to another backend.
+- **The vault path row says `[FAIL]`.** The folder can't be reached, for example because Google Drive isn't mounted. Mount it and run `/vault-doctor` again.
+- **It lists conflict files.** Google Drive made conflicted copies of some notes. Merge or delete each copy. The plugin also lists them when a session starts.
 
 ## See also
 
-- [Obsidian vault backend](Obsidian-Vault-Backend) — the reference for the seam verbs, capability descriptor, and discovery/lock contract.
-- [Install crickets plugins](Install-Crickets-Plugins) — the general plugin install paths.
-- [CI gates](CI-Gates) — the gate battery the conformance-suite proof joins.
+- [Obsidian vault backend](Obsidian-Vault-Backend): what the plugin does and when to use it.
+- [Install crickets plugins](Install-Crickets-Plugins): install, update and uninstall.
+- [Hooks](Hooks): the check that lists conflict files when a session starts.

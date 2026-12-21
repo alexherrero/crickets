@@ -1,3 +1,4 @@
+<!-- mode: explanation -->
 # V3 Retrospective — what we shipped, what we learned, what's next
 
 > [!NOTE]

@@ -84,6 +84,9 @@ class TestBatteryMatchesLinuxWorkflow(unittest.TestCase):
             # CONS-3 (2026-07-10): check-slop flipped from --report to
             # --strict — this lock stops a silent revert to report-only.
             ("check-slop.py", "--strict"),
+            # The insider-words check blocks once maintainer pages live in
+            # internals/; this lock stops a silent revert to report-only.
+            ("check-insider-words.py", "--strict"),
         ):
             for name, text in (("check-all.sh", battery), ("tests-linux.yml", self.linux)):
                 pattern = re.compile(re.escape(script) + r"[^\n]*" + re.escape(flag))

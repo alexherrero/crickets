@@ -1,49 +1,46 @@
-# How to run the wiki-watcher
+# How to run the wiki watcher
 
 > [!NOTE]
-> **Goal:** Run the `wiki-watch` engine over a watched repo and drive it on a loop, so the `documenter` keeps a wiki in sync — PR by default, direct-commit opt-in per trusted repo.
-> **Prereqs:** the Wiki plugin installed ([Install crickets](Install-Crickets-Plugins)); the watched repo registered in `repo_registry` (`<vault>/_meta/repos.json`) with a `wiki_path`; `git` and — for PR dispatch — an authenticated `gh`. Optional: a durable-memory vault for cross-device cursors + audit log; without one, state falls back to `<repo>/.harness/wiki-watch/`.
+> **Goal:** Keep a repo's wiki in step with its code: the watcher looks for changes worth documenting and has the agent write the wiki update, as a pull request by default.
+> **Prereqs:** the Wiki plugin ([Install crickets](Install-Crickets-Plugins)); AgentM with a vault, which keeps the watcher's place between runs; `git`, and `gh` signed in for pull requests.
 
-The wiki-watcher is an **idempotent single-cycle engine you run on a loop**, not a daemon: one invocation runs one `poll → detect → judge → dispatch` cycle and exits. It's cooldown-gated and cursor-backed, so re-running it (`/loop` or cron) never drops a change or double-dispatches. The full config contract is in [Wiki-watch config](Wiki-Watch-Config).
+Each run of `/wiki-watch` checks once and stops. It remembers where it got to, and it waits 15 minutes between runs, so running it again and again on a schedule never misses a change or writes one twice. [Wiki watch config](Wiki-Watch-Config) has every setting.
 
 ## Steps
 
-1. **Enable it for this host** (opt-in). In `<install-prefix>/.agentm-config.json` (default `~/.claude`) set `{"wiki_watch": {"enabled": true}}`. Absent or falsey leaves the watcher off.
+1. **Turn it on for this machine.** In `~/.claude/.agentm-config.json`, set `{"wiki_watch": {"enabled": true}}`.
 
-2. **Opt the repo in.** Create `<repo>/.harness/wiki-watch.json` — its *presence* is the per-repo opt-in. Set `watch_sources` (paths to watch) and `dispatch_mode` (`"pr"` or `"direct"`). Field shapes + defaults: [Wiki-watch config](Wiki-Watch-Config).
+2. **Turn it on for the repo.** Create `.harness/wiki-watch.json` in the repo. The file being there is what turns it on. Set `watch_sources`, the paths to watch, and `dispatch_mode`: `"pr"` to get a pull request, or `"direct"` to commit straight to the default branch.
 
-3. **Register the repo** in `repo_registry` (`<vault>/_meta/repos.json`) with a `wiki_path` so the engine knows which wiki to write, then confirm it resolves:
-
-   ```bash
-   python3 scripts/wiki_watch_config.py wiki-target <repo-root> [--slug X]
-   ```
-
-   It prints the resolved target (exit `0`) or a `{"skipped": …}` reason (exit `1`).
-
-4. **Run one cycle.** On Claude Code, `/wiki-watch` (or `/wiki-watch --repo <name>`):
+3. **Register the repo with AgentM,** so the watcher knows which wiki to write:
 
    ```bash
-   python3 scripts/wiki_watch_cycle.py run --repo <repo-root> [--slug X] [--no-cooldown]
+   python3 ~/.local/share/agentm/current/scripts/repo_registry.py register <name> --root /path/to/repo --wiki /path/to/repo/wiki
    ```
 
-   One cycle detects changes since the cursor, judges which are doc-worthy (docs always, code maybe, tests/CI never), dispatches the `documenter`, advances the cursor, and prints a JSON report. A cooldown (default 15 min) skips within-window re-runs; `--no-cooldown` forces one.
+   Leave out `--wiki` if the wiki is the repo's own `wiki/` folder.
 
-5. **Review the output** by `dispatch_mode`. The flow is always branch → documenter authors → commit → PII guard → push:
-   - **`pr` (default):** opens a pull request via `gh` — open it and merge (the PR is the human-review boundary).
-   - **`direct` (opt-in):** commits straight to the wiki's default branch — inspect the commit.
+4. **Run it once.** In a session in the repo, run `/wiki-watch`, or `/wiki-watch --repo <name>` from anywhere. It looks at what changed since its last run, picks what's worth documenting (docs always, code sometimes, tests and CI never), has the agent write the update, and prints a short report.
 
-   The full behavior table (branch naming, the `gh`-unavailable skip) is in [Wiki-watch config](Wiki-Watch-Config).
+5. **Review what it wrote.**
+   - **`pr`:** it opens a pull request. Read it and merge it.
+   - **`direct`:** it commits to the default branch. Read the commit.
 
-6. **Drive it on a loop.** Re-invoke under the host's loop — `/loop /wiki-watch`, or a cron line:
+6. **Run it on a schedule.** On Claude Code, `/loop /wiki-watch` keeps it going in a session. For a schedule without a session, use cron:
 
    ```bash
-   */30 * * * * cd <repo> && claude -p "/wiki-watch"
+   */30 * * * * cd /path/to/repo && claude -p "/wiki-watch"
    ```
 
-   The cooldown + cursors make repeated runs safe. Antigravity has no installable scheduling path for a shipped plugin yet, so the loop is Claude-first — run the skill manually there ([Antigravity limitations](Antigravity-Limitations)).
+   Antigravity can't schedule a plugin, so there run `/wiki-watch` yourself, or from cron ([Antigravity limitations](Antigravity-Limitations)).
+
+## Troubleshooting
+
+- **It did nothing.** That's usually right: it only runs where both switches are on, and it waits 15 minutes between runs. Check both, then that `gh` is signed in.
+- **It skipped with "no desk".** It found no AgentM vault to keep its place in. Set one up with AgentM, then run it again.
 
 ## Related
 
-- [Wiki-watch config](Wiki-Watch-Config) — the three config sources, state/audit, and what's watched vs. filtered.
-- [Antigravity limitations](Antigravity-Limitations) — the scheduling gap that makes the loop Claude-first.
-- [Update a wiki page](Update-A-Wiki-Page): the same writer, on request.
+- [Wiki watch config](Wiki-Watch-Config): every setting, and what's watched.
+- [Update a wiki page](Update-A-Wiki-Page): the same writer, when you ask for a page.
+- [Antigravity limitations](Antigravity-Limitations): why there's no schedule on Antigravity.

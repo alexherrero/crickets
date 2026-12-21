@@ -1,3 +1,4 @@
+<!-- mode: how-to -->
 # How to configure `main` branch protection
 
 > [!NOTE]

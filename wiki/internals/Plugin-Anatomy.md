@@ -1,3 +1,4 @@
+<!-- mode: reference -->
 # Plugin anatomy
 
 A crickets plugin is a **functional group of primitives**. These primitives include skills, agents, commands, and hooks. You author them once under `src/<group>/`. A build script generates them into a native host plugin at `dist/<host>/plugins/<group>/`. The host's plugin manager installs this folder. The group folder *is* the plugin. Its name is the plugin slug. crickets doesn't redefine the host plugin format. It generates files into that format. This page outlines the crickets-side anatomy. It shows what you find in a plugin and how plugins relate. Read [the v3 design](crickets-build-system) to learn why you build it this way. Read [Compatibility](Compatibility) for host coverage.

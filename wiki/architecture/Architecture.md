@@ -68,10 +68,6 @@ A plugin checks for the other one when it runs. Nothing breaks when it isn't the
 - [What AgentM adds](What-AgentM-Adds): plugin by plugin, with AgentM and without it.
 - [Compatibility](Compatibility): what runs on each host and each OS.
 
-These pages are written for people who work on crickets:
-
-- [Build & distribution](Build-And-Distribution)
-- [Customization model](Customization-Model)
-- [Host adapters](Host-Adapters)
+Working on crickets itself? The pages for people who change it are in [Internals](Internals), in the repository. They go deeper into the build, the kinds of thing a plugin ships, and how each host is targeted.
 
 [Home](Home)

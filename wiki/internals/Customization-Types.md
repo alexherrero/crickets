@@ -1,3 +1,4 @@
+<!-- mode: reference -->
 # Customization types
 
 crickets recognizes seven primitive kinds. You declare the kind in each primitive's `kind` field. You author a primitive under its kind's subdir inside a plugin group. You use the path `src/<group>/<subdir>/<name>`. The generator emits it into that group's plugin. It emits for each host in its `supported_hosts`. See [Per-host paths](Per-Host-Paths) for where each lands. See [Manifest Schema](Manifest-Schema) for the frontmatter contract.

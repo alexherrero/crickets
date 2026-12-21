@@ -2,7 +2,33 @@
 
 ### 🔒 [Internals](Internals)
 - [Designs](Designs)
-- [Hook adapter and authoring](Hook-Adapter)
-- [How crickets targets each host](Host-Support)
-- [Maintainer troubleshooting](Maintainer-Troubleshooting)
-- [Record a design decision](Record-An-Architectural-Decision)
+- How crickets is built:
+  - [Build & distribution](Build-And-Distribution)
+  - [Customization model](Customization-Model)
+  - [Host adapters](Host-Adapters)
+  - [How crickets targets each host](Host-Support)
+  - [Repo layout](Repo-Layout)
+- Changing a plugin:
+  - [Plugin anatomy](Plugin-Anatomy)
+  - [Customization types](Customization-Types)
+  - [Manifest schema](Manifest-Schema)
+  - [Per-host paths](Per-Host-Paths)
+  - [Add a plugin](Add-A-Plugin)
+  - [Add a skill](Add-A-Skill)
+  - [Modify a plugin](Modify-A-Plugin)
+  - [Hook adapter and authoring](Hook-Adapter)
+- Checking and releasing:
+  - [CI gates](CI-Gates)
+  - [Try a change and release it](Develop-And-Release)
+  - [Configure main branch protection](Configure-Main-Branch-Protection)
+  - [Maintainer troubleshooting](Maintainer-Troubleshooting)
+- Plans, workers and boards:
+  - [Named plans](Named-Plans)
+  - [Run isolated tasks](Run-Isolated-Tasks)
+  - [Coordinator roles](Coordinator-Roles)
+  - [Run a coordinator-directed worker team](Run-A-Coordinator-Directed-Worker-Team)
+  - [Sync a project board](Sync-A-Project-Board)
+  - [One-way vault-to-board sync](One-Way-Vault-To-Board-Synthesis)
+- Decisions and history:
+  - [Record a design decision](Record-An-Architectural-Decision)
+  - [Looking back at version 3](v3-retrospective)

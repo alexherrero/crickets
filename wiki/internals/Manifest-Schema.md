@@ -1,3 +1,4 @@
+<!-- mode: reference -->
 # Manifest schema
 
 You configure crickets primitives and plugins with YAML manifests. You use two layers. The per-primitive **frontmatter** describes the primitive. You place this atop each `SKILL.md` / `hook.md` / agent `.md` / …. The per-group **`group.yaml`** describes the plugin. The `scripts/lint_src.py` script validates both layers. You run this script in CI + `check-all.sh`. You can find the source of truth at [`src/SCHEMA.md`](https://github.com/alexherrero/crickets/blob/main/src/SCHEMA.md).

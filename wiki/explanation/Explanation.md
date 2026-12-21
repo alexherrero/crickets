@@ -28,11 +28,7 @@ AgentM remembers; crickets acts. These pages explain why crickets works the way 
 
 Code Review, Development Lifecycle and GitHub Projects are described in [Reference](Reference).
 
-## For people who work on crickets
-
-- [Repo layout](Repo-Layout): what each folder in the repo holds.
-- [One-way vault-to-board sync](One-Way-Vault-To-Board-Synthesis): why the project board is written from the vault and never the other way.
-- [Looking back at version 3](v3-retrospective): what shipped, and what was learned.
+Working on crickets itself? The pages for people who change it are in [Internals](Internals), in the repository.
 
 ## See also
 

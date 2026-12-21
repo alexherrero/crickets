@@ -347,7 +347,7 @@ def catalog(groups: list[Group]) -> str:
         "## See also",
         "",
         "[Install crickets plugins](Install-Crickets-Plugins) · [Compatibility](Compatibility) · "
-        "[Plugin anatomy](Plugin-Anatomy) · [Home](Home)",
+        "[What AgentM adds](What-AgentM-Adds) · [Home](Home)",
         "",
     ]
     return "\n".join(out)

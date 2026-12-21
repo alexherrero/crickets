@@ -1,3 +1,4 @@
+<!-- mode: how-to -->
 # How to sync a vault project to its GitHub Project board
 
 > [!NOTE]

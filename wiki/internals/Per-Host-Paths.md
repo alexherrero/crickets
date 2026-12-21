@@ -1,3 +1,4 @@
+<!-- mode: reference -->
 # Per-host paths
 
 crickets generates native host plugins from `src/<group>/` into committed `dist/<host>/plugins/<group>/`. This uses the [source → generator model](crickets-build-system#overview). Each primitive `kind` lands at a host-specific path inside that plugin. The host's plugin manager installs the whole plugin (`claude plugin install` / `agy plugin install <path>`). Nothing is copied into `.claude/` or the project tree. This page shows the kind → in-plugin path lookup, per host.
