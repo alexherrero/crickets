@@ -202,7 +202,7 @@ standalone: true
 # labels; handoff_pack.py's comments stop naming private projects (task 108 step 2).
 # 0.12.3 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
 # 0.12.4 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
-version: 0.12.4
+version: 0.12.5
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]
 # What the plugin gives you and what it needs; the README and the wiki's
@@ -216,4 +216,4 @@ needs:
   - what: agentm
     for: "/handoff, which saves an expensive session's results so the next steps can start fresh, saves them in your AgentM project. Without AgentM, it asks where to save."
     optional: true
-docs: Token-Audit
+docs: Tokens

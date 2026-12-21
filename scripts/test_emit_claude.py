@@ -155,7 +155,8 @@ class TestClaudeEmitter(unittest.TestCase):
         # 1.2.2 = a plain-English description; README and catalog entry generated (task 108 step 3).
         # 1.2.3 = needs: says what each command does without AgentM (task 108 step 6).
         # 1.2.4 = /wiki-init names its real default sections and --visibility (task 108 step 7).
-        self.assertEqual(self._plugin_json("wiki")["version"], "1.2.4")
+        # 1.2.5 = docs: points at the renamed Wiki page (task 108 step 7).
+        self.assertEqual(self._plugin_json("wiki")["version"], "1.2.5")
         # 0.3.0 = check-no-pii.sh + templates/hooks/pre-push moved into src/pii/
         # so they actually ship inside the plugin payload (R2.4 task 7).
         # 0.3.1 = check-no-pii.sh scan collapsed to one grep per file (fixes a
@@ -186,7 +187,8 @@ class TestClaudeEmitter(unittest.TestCase):
         # 1.0.4 = pii-scrubber names the scanner's own allowlist (agentm task 224).
         # 1.0.5 = no maintainer's handle in the allowlist; the skill is scanned (task 108 step 2).
         # 1.0.6 = a plain-English description; README and catalog entry generated (task 108 step 3).
-        self.assertEqual(self._plugin_json("privacy")["version"], "1.0.6")
+        # 1.0.7 = docs: points at the renamed Privacy page (task 108 step 7).
+        self.assertEqual(self._plugin_json("privacy")["version"], "1.0.7")
 
     def test_dependencies_from_requires(self):
         # post-seed-retirement: maintenance (ex-github-ci) depends on

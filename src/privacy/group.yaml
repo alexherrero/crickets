@@ -102,7 +102,7 @@ standalone: true
 # now reads pii-scrubber's SKILL.md (src and both generated copies), whose example path is a
 # placeholder (task 108 step 2).
 # 1.0.6 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
-version: 1.0.6
+version: 1.0.7
 capabilities: [pii, privacy]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
@@ -110,4 +110,4 @@ adds:
   - "pii-scrubber: scan the diff before a commit or push, fix what it finds, and scan again until clean."
   - "check-no-pii.sh is the scanner, paired with a pre-push hook template that runs it on every push."
   - "On request, pii-scrubber reviews how a change handles personal data after a Semgrep scan."
-docs: PII
+docs: Privacy

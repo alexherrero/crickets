@@ -51,7 +51,7 @@ Its reviewers assume your change has a bug and go looking for it. Each one answe
 
 ## Conventions
 
-`conventions` · [More about Conventions](Releasing-Conventions)
+`conventions` · [More about Conventions](Conventions)
 
 This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions you take on by installing it. Under them, the agent never skips a failing test, bumps versions when shipping, and runs full checks before committing.
 
@@ -66,7 +66,7 @@ This plugin provides rules for testing and releasing, plus a release skill. The 
 
 ## Design
 
-`design` · [More about Design](Design-Docs)
+`design` · [More about Design](Design)
 
 Write and keep a living design note for each part of a project. Each note covers its purpose, current design, open questions and change log. A prose pass lets a second model simplify a draft while Claude checks that every fact survives.
 
@@ -165,7 +165,7 @@ Show a project's plans on a GitHub project board. Roadmap, plans and progress co
 
 ## Maintenance
 
-`maintenance` · [More about Maintenance](GitHub-CI)
+`maintenance` · [More about Maintenance](Maintenance)
 
 Repair dependency-update pull requests. When a Dependabot pull request breaks CI, the dependabot-fixer skill reads the failing logs and the library's changelog. It makes a small fix, pushes it, and lists what is left for you. Merging stays with you.
 
@@ -196,7 +196,7 @@ Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can re
 
 ## Privacy
 
-`privacy` · [More about Privacy](PII)
+`privacy` · [More about Privacy](Privacy)
 
 Catch personal information before it leaves your machine. The pii-scrubber skill scans your diff or working tree for emails, home-folder paths, API keys and phone numbers. It shows each match by file and line and suggests a fix. A pre-push hook you copy into your repo blocks pushes that still have matches.
 
@@ -225,7 +225,7 @@ Search what your memory already holds before you look anywhere else. idea-search
 
 ## Tokens
 
-`tokens` · [More about Tokens](Token-Audit)
+`tokens` · [More about Tokens](Tokens)
 
 See what a Claude Code session costs. /token-audit breaks a session down by message, five-hour window and cache usage. A status-line meter shows the running cost as you work. /handoff saves an expensive session's results so the next steps can start in fresh, cheaper sessions.
 
@@ -244,7 +244,7 @@ See what a Claude Code session costs. /token-audit breaks a session down by mess
 
 ## Wiki
 
-`wiki` · [More about Wiki](Wiki-Maintenance)
+`wiki` · [More about Wiki](Wiki)
 
 Keep a project's wiki true to its code. The wiki-author skill updates pages when you ask. /wiki-watch looks for changes worth documenting on a schedule, and check-wiki.py checks every page's shape and links.
 

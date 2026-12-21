@@ -1,20 +1,17 @@
 # Why phase-gating
 
-Why each session runs exactly one phase, and why the state that carries between them lives on disk rather than in the conversation.
+Each session does one job and then stops: you plan in one session, build in the next, and release in another. What carries from one to the next is saved in files, not in the conversation.
 
-A session does one phase and then stops. You plan in a plan session; you write code in a work session, where each step's loop also reviews what it built; you ship in a release session — one responsibility at a time, never all of them braided into a single sprawling pass. And because the next session is a fresh start, the handoff happens through a durable file, not the chat history. Context is ephemeral — it evaporates the moment a session ends — so the thing that lets the next session pick up where this one left off has to outlive the conversation. That is what `.harness/PLAN.md` and `progress.md` are for: the file is the memory. Whatever isn't written down is gone, so we write it down.
+## One job per session
 
-## How the gating works
+A session that plans, codes, reviews and ships all at once does none of them well. Splitting the work into steps, plan then work then release, gives each step one job and a check at its end. You don't write code while planning, and you don't merge while building. Each piece stays small enough to finish and check before the next starts.
 
-Crickets and AgentM split the development lifecycle into discrete, gated phases — plan → work → release — instead of freestyling all of it in one pass. Each phase has an entry condition, a single responsibility, and an exit gate: you don't write code in the plan phase, and you don't merge in the work phase.
+## Saved in files, not in the chat
 
-The payoff is that context stays scoped and verification stays honest. A single sprawling session blurs planning, coding, and review until none is done well; gated phases keep each step small enough to finish and check before the next begins. It adapts the **Stage-Gate** model from product development — staged work with explicit go/no-go gates — to an agent loop.
+A conversation is gone the moment the session ends, and long ones get compacted along the way, losing detail. So `/plan` writes the plan to a file, and `/work` ticks off each step and logs what it did as it goes. With AgentM these files live in your AgentM project. The next session reads them and picks up where the last one stopped, even if it's a different day or a different host. What isn't written down is lost, so it gets written down.
 
-## Research & precedent
+## See also
 
-- **Phase-gate (Stage-Gate) process** — Robert G. Cooper's staged model with go/no-go decision gates between phases ([phase-gate process](https://en.wikipedia.org/wiki/Phase-gate_process)).
-
-## Related
-
-- [Why deterministic gates run first](Why-Deterministic-Gates)
-- [Purpose and scope](Purpose-And-Scope)
+- [Run the development loop](Run-The-Development-Loop): the commands, step by step.
+- [Why deterministic gates run first](Why-Deterministic-Gates): the check at the end of each step.
+- [Why token efficiency](Why-Token-Efficiency): why a fresh session is also a cheaper one.
