@@ -1,8 +1,8 @@
-<!-- Status: implemented — the wiki-maintenance wiki-watcher. Config contract: three sources (enablement · run-config · wiki-target), no dedicated config file, run-config never in the vault (the vault holds the cross-device index; the on-host marker holds run config). -->
+<!-- Status: implemented — the wiki plugin's wiki-watcher. Config contract: three sources (enablement · run-config · wiki-target), no dedicated config file, run-config never in the vault (the vault holds the cross-device index; the on-host marker holds run config). -->
 
 # Wiki-watch config
 
-The **wiki-watcher** keeps a wiki in sync with its source repo automatically. Your docs track your code instead of drifting. It watches your repo's docs and code for **doc-worthy** changes. It looks at `PLAN.md`, `ROADMAP.md`, `designs/`, ADRs, tracked `.md`, and source files. When it finds a change, it dispatches the `documenter` to author the wiki update and open a PR for review.
+The **wiki-watcher** keeps a wiki in sync with its source repo automatically. Your docs track your code instead of drifting. It watches your repo's docs and code for **doc-worthy** changes. It looks at your plan files, `designs/`, decision records, tracked `.md`, and source files. When it finds a change, it dispatches the `documenter` to author the wiki update and open a PR for review.
 
 It is an **idempotent single-cycle engine you run on a loop**. Each invocation runs one `detect → judge → author → dispatch` cycle and exits. You re-invoke it with Claude Code `/loop` or cron. This keeps your wiki up to date **asynchronously as you work**. Cursors and a processed-set make repeated runs safe.
 

@@ -22,7 +22,7 @@ See [Hooks](Hooks) for what each `hooks/<name>/` dir contains. It also shows how
 
 - **Plugin manifest.** Claude Code reads `.claude-plugin/plugin.json`. Antigravity reads `plugin.json` at the plugin root.
 - **Hook manifest.** Claude wraps the hook records in `hooks/hooks.json`. Antigravity keys them in `hooks.json` at the plugin root. In it, `PreToolUse` and `PostToolUse` take matcher groups, while `SessionStart`, `PreInvocation` and `Stop` take a flat list of handlers. See [Compatibility](Compatibility) for details.
-- **Commands, agents and rules.** A command becomes a skill on Antigravity. An agent loses its `tools:` and `model:` lines. A rule, snippet or output style gains a `trigger:`. [Compatibility](Compatibility#what-differs-on-antigravity) says why.
+- **Commands, agents and rules.** A command becomes a skill on Antigravity. An agent loses its `tools:` and `model:` lines. A rule, snippet or output style gains a `trigger:`. [How crickets targets each host](Host-Support#what-differs-on-antigravity) says why.
 - **Snippets.** Antigravity ships instruction files. A `snippet` emits to `rules/<name>.md`. Claude Code has no instruction-file primitive in the plugin surface. You will see snippets dropped. The generator logs each drop.
 - **Marketplace pointer** (repo root, for `<host> plugin marketplace add`): Claude uses `.claude-plugin/marketplace.json`. Antigravity uses `.agents/plugins/marketplace.json`.
 - **MCP servers.** No `mcp-server` primitive ships today. It is reserved-unused. The host shapes differ when one lands. Claude Code reads `.mcp.json` (or inline config). Antigravity reads `mcp_config.json`. Antigravity requires a `serverUrl` and strict JSON. It has **no `timeout`** field.

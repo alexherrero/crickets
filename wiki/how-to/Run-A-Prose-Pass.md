@@ -11,7 +11,7 @@ The pass is two steps: **Gemini simplifies, Claude verifies.** A simplification 
 
 ## Steps
 
-1. **Settle the content first.** Run the pass on a document whose meaning is final — a design note whose amendment log is current, a page after a truth audit. The pass improves readability; it never decides what the document says.
+1. **Settle the content first.** Run the pass on a document whose meaning is final — a design note whose log of changes is current, a page you've checked against the code. The pass improves readability; it never decides what the document says.
 
 2. **Write the fact-guard list.** Three to eight lines, each a truth in this document that a simplifier could plausibly invert:
 
@@ -54,5 +54,4 @@ The pass is two steps: **Gemini simplifies, Claude verifies.** A simplification 
 
 - [Author a design](Author-A-Design) — write the design note this pass can polish
 - [Review an existing change](Use-Code-Review) — the code sibling of this pass
-- [Record an architectural decision](Record-An-Architectural-Decision) — where meaning changes go (never through this pass)
 - [Manifest schema](Manifest-Schema) — skill primitive frontmatter reference
