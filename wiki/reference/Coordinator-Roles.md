@@ -2,7 +2,7 @@
 # Coordinator roles
 
 > [!NOTE]
-> **Status: implemented — one role left.** The roster shipped as four role definitions in `developer-workflows` 0.8.0 (now `development-lifecycle`). Crickets plan 105 retired three of them: `researcher`, `tech-lead` and `project-manager` (`development-lifecycle` 2.0.0). `worker` is the one coordinator role, at `src/development-lifecycle/agents/worker.md`.
+> **One role left.** The roster once had four roles. `development-lifecycle` 2.0.0 retired three of them: `researcher`, `tech-lead` and `project-manager`. `worker` is the one coordinator role, at `src/development-lifecycle/agents/worker.md`.
 
 The **coordinator roster** is now one role definition on the `development-lifecycle` phase loop. `worker` wraps `/work` without adding a new engine or sub-agent. It names the executor persona in the coordinator flow (author a plan → execute it in a worktree → integrate it) and binds to the step commands.
 

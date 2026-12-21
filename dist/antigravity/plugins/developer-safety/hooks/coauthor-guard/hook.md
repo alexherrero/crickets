@@ -3,7 +3,7 @@ name: coauthor-guard
 description: Deterministic prepare-commit-msg git hook that strips every Co-Authored-By trailer naming an AI agent from a commit message, installed once for every repo on the machine through a global core.hooksPath. Additive enforcement on top of the existing commit-no-coauthor snippet + host includeCoAuthoredBy setting — not a replacement for that floor.
 kind: hook
 supported_hosts: [claude-code, antigravity]
-version: 0.2.4
+version: 0.2.5
 ---
 
 # coauthor-guard — deterministic agent Co-Authored-By strip
@@ -61,7 +61,7 @@ What it does:
 
 **One repo only:** copy `coauthor-guard.sh` to that repo's `.git/hooks/prepare-commit-msg` and `chmod +x` it.
 
-**Keeping it installed.** On Claude Code a SessionStart check (`check-global.sh`) prints one warning line if the install breaks: the global `core.hooksPath` names a directory that no longer exists (git then runs no hooks at all), the installed files are incomplete or damaged, or the directory is there but the config was unset. It also warns when the install is older than the plugin running the check: a plugin update changes nothing in the install, which is a copy. Each dispatcher carries a `dispatcher-version` number for this, and an older plugin copy stays quiet about a newer install. The check is read-only and says nothing on a healthy machine, one that never installed, or one whose `core.hooksPath` is relative. Antigravity has no SessionStart event, so run `--check` by hand there, and re-run the installer after each plugin update.
+**Keeping it installed.** On Claude Code a SessionStart check (`check-global.sh`) prints one warning line if the install breaks: the global `core.hooksPath` names a directory that no longer exists (git then runs no hooks at all), the installed files are incomplete or damaged, or the directory is there but the config was unset. It also warns when the install is older than the plugin running the check: a plugin update changes nothing in the install, which is a copy. Each dispatcher carries a `dispatcher-version` number for this, and an older plugin copy stays quiet about a newer install. The check is read-only and says nothing on a healthy machine, one that never installed, or one whose `core.hooksPath` is relative. The same check runs on Antigravity, through its `SessionStart` hook. Re-run the installer after each plugin update.
 
 ## Git LFS
 

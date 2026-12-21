@@ -6,7 +6,7 @@ This area holds the pages written for the people who maintain crickets rather th
 ## What lives here
 
 - **[Designs](Designs)** — the design records: what each plugin and the build are meant to do and why, with a dated log of later changes. They stay in `wiki/designs/`, because the planning tools and the design-index checks read them from that path. They belong to this area even though they sit in their own folder.
-- **Maintainer pages** — the CI gates, release history, coordinator and board pages that only matter when you change crickets itself. They move into this folder as the user-facing wiki is rewritten.
+- **Maintainer pages** — the CI gates, release history, coordinator and board pages that only matter when you change crickets itself. They move into this folder as the user-facing wiki is rewritten. So far: [Hook adapter and authoring](Hook-Adapter), [How crickets targets each host](Host-Support), [Maintainer troubleshooting](Maintainer-Troubleshooting) and [Record a design decision](Record-An-Architectural-Decision).
 
 ## How it stays private
 

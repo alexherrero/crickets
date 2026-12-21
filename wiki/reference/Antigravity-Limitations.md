@@ -1,100 +1,64 @@
-<!-- Status: implemented. You use this register to track Antigravity (agy) host gaps. These gaps constrain crickets primitives. You will see seven rows today (scheduling · hooks, resolved · multi-agent orchestration · scheduled-task durability · agent tool allowlists · built-in name clashes · the 24 KB skill limit). You must append a row when a new agy gap blocks or degrades a crickets customization. You must strike the row and append "resolved YYYY-MM-DD" when the host ships the missing surface. Compatibility summarizes these gaps. It links here for the detail. -->
-
+<!-- mode: reference -->
 # Antigravity Limitations
 
-Antigravity (`agy`) lacks a few host surfaces. Your crickets primitives depend on these surfaces. You use this register to track each gap. Each entry names the gap. It describes how the gap hits your primitives. It details the workaround you ship in the meantime. It states the condition that lets you close the gap. You strike through the entry when Antigravity ships a missing surface. You keep the struck entry as history. The [agy CLI plugin docs](https://antigravity.google/docs/cli-plugins) describe what the host exposes today.
+Antigravity (`agy`) is missing a few things crickets would use. Each one is listed here with what it changes for you, what crickets does about it, and what would close it. [Compatibility](Compatibility) has the short version per plugin. The [agy CLI plugin docs](https://antigravity.google/docs/cli-plugins) say what the host offers today.
 
 ## ⚡ Quick Reference
 
-| # | Gap | Affected surface | Mitigation | Re-assess when | Status |
-|---|---|---|---|---|---|
-| 1 | **Scheduling / triggers** — no installable trigger path for a shipped plugin | wiki-watcher scheduling | Claude-first scheduling (`/loop` / cron); the watcher *engine* is cross-host | `agy` ships a file-based or plugin-installable scheduled-task surface | 🟡 mitigated |
-| ~~2~~ | ~~**Hooks** — no file-based hook surface (Python decorators only)~~ | ~~the crickets hooks~~ | `agy` 1.4 reads `hooks.json`; crickets ships its hooks through an adapter ([Hooks](Hooks)) | ~~`agy` ships a file-based / plugin-installable hook surface~~ | ✅ resolved 2026-10-30 |
-| 3 | **Multi-agent orchestration** — no plugin-author spawn-policy surface | orchestration policy | the sub-agent-as-skill pattern (ship agents the parent can spawn) | `agy` exposes a plugin-author orchestration surface | 🟡 mitigated |
-| 4 | **Scheduled-task durability** — an in-flight scheduled task does not survive an app restart/sleep; it silently transitions to `CANCELED` instead of firing late or catching up | wiki-watcher scheduling · the agentm runner | rely on OS cron/launchd, not Antigravity's native Scheduled Tasks, for anything that must survive the app being closed | `agy` ships a persistence/catch-up guarantee for its scheduled-task primitive | 🟡 mitigated |
-| 5 | **Agent tool allowlists** — `agy` wants `tools:` as a list of its own tool names, and rejects a Claude model tier | every crickets agent | the emitter drops `tools:` and `model:`; the agent uses the session's tools and model | `agy` documents its agent tool names, or a Claude name maps to one | 🟡 mitigated |
-| 6 | **Built-in name clashes** — `agy`'s own `/plan` wins over a skill called `plan` | `/plan` from `development-lifecycle` | type `/development-lifecycle:plan` | `agy` namespaces plugin skills by default, or stops reserving the name | 🟡 mitigated |
-| 7 | **24 KB skill limit** — `agy` loads only the first 24 KB of a `SKILL.md` | `/work` | a long body moves to `references/`, behind a short `SKILL.md` that says to read it first | `agy` lifts the limit | 🟡 mitigated |
+| # | What's missing | What it affects | What to do | Status |
+|---|---|---|---|---|
+| 1 | A way for a plugin to schedule itself | `/wiki-watch` | Start it by hand, or from cron | 🟡 worked around |
+| 2 | Plugin hooks that can block or add context | the crickets hooks | Nothing: `agy` 1.4 added them | ✅ resolved 2026-10-30 |
+| 3 | A way for a plugin to decide when sub-agents start | the crickets agents | Nothing: the agent in charge starts them | 🟡 worked around |
+| 4 | Scheduled tasks that survive a restart | anything you schedule inside Antigravity | Use cron or launchd for anything that must run | 🟡 worked around |
+| 5 | Per-agent tool lists and models | every crickets agent | Nothing: agents use the session's tools and model | 🟡 worked around |
+| 6 | Plugin commands that can share a built-in's name | `/plan` | Type `/development-lifecycle:plan` | 🟡 worked around |
+| 7 | Skills longer than 24 KB | `/work` | Nothing: crickets splits the long ones | 🟡 worked around |
 
-## 1 — Scheduling / triggers
+## 1. Scheduling
 
-**The gap.** Antigravity registers its scheduled-task primitive (triggers) as Python code at agent-creation time. You use `every(seconds, callback)`. You use `on_file_change(path, callback)`. You use custom async functions via `LocalAgentConfig(triggers=[...])`. You lack file-based config. You lack a plugin-installable trigger path. You lack a SessionStart-equivalent hook. A shipped plugin cannot register a trigger.
+A plugin can't register a scheduled task in Antigravity. Antigravity's triggers are Python code an agent sets up when it's created, and there's no file a plugin could ship instead.
 
-**Why it matters.** The wiki-watcher is an idempotent single-cycle engine. Something must re-invoke it on a loop. You drive the loop with `/loop` or cron on Claude Code. You lack an installable path to schedule it on Antigravity. Therefore, wiki-watcher **scheduling is Claude-first**. The watcher engine (config, cursors, significance, dispatch — all stdlib) runs cross-host. You test it on both. Only the scheduling wiring remains Claude-first.
+`/wiki-watch` checks your repo once and stops, so something has to run it again and again. On Claude Code that's `/loop` or cron. On Antigravity, start it yourself, or from cron or launchd. The watcher itself works the same on both hosts.
 
-**Mitigation.** You ship the engine cross-host. You ship the scheduling wiring for Claude Code. You document Antigravity scheduling as manual. The agentm **V7 scheduled-sidecar** provides the cross-host answer. This future cross-host scheduling primitive provides an Antigravity-trigger path if it lands.
+This closes when `agy` lets a plugin ship a scheduled task.
 
-**Re-assess when** `agy` ships a file-based or plugin-installable scheduled-task surface. You can also accept a SessionStart-equivalent hook. You close this gap once the watcher can self-schedule on Antigravity without a Python SDK environment.
+## 2. Hooks (resolved 2026-10-30)
 
-## ~~2 — Hooks~~ — resolved 2026-10-30
+Before `agy` 1.4, Antigravity ran plugin hooks but ignored what they answered. The stop switch couldn't stop anything, and nothing could add context at the start of a session.
 
-**The gap (history).** Under `agy` 1.0.2, hooks were Python decorators registered at agent creation, with no `hooks.json` and no `SessionStart` or pre-prompt event. crickets shipped its hooks anyway, and `agy` ran them observe-only: it ignored exit codes and never read stdout. That left `kill-switch` advisory, and the `SessionStart` hooks Claude-only.
+`agy` 1.4 reads a `hooks.json` from each plugin and acts on a hook's answer. crickets runs every hook through a small adapter that translates between the two hosts. `evidence-tracker` is still Claude Code only, because it's built around Claude Code's own tool details.
 
-**What changed.** `agy` 1.4 loads a `hooks.json` from the plugin root, with six events (`SessionStart`, `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, `Stop`) and a JSON answer contract. `PreInvocation` receives the user's last message, which is the pre-prompt event the old gap waited for.
+## 3. Starting sub-agents
 
-**What crickets does.** Every hook runs through `hooks/_agy_hook_adapter.py`, which runs the Claude-style script unchanged and translates its answer ([Hooks](Hooks) has the table). The old emitter wrote the 1.0.2-era shape, so `agy` 1.4 skipped the whole `hooks.json` of two plugins for want of a `command` on a mis-shaped `Stop` entry; the plugin shape gate (`check-agy-plugin-shape`) now fails CI on that.
+In Antigravity, the agent you're talking to decides when to start a sub-agent. A plugin can ship the sub-agents, but it can't say when to use them.
 
-**What is still Claude-only.** `evidence-tracker`, for reasons that are about Claude's payloads, not about `agy`'s events. The PowerShell twins are not wired for `agy`.
+crickets ships its agents, and Antigravity's agent starts them when it judges it should. This closes when `agy` lets a plugin set that.
 
-## 3 — Multi-agent orchestration
+## 4. Scheduled tasks don't survive a restart
 
-**The gap.** Antigravity's multi-agent orchestration is **operator-facing**. The parent agent decides when to spawn subagents. It uses the built-in `start_subagent` tool (`CapabilitiesConfig(enable_subagents=True)`). You lack a plugin-author surface for orchestration *policy*. You cannot specify which subagents to spawn. You cannot specify when to spawn them. You cannot specify their context.
+If Antigravity closes or your machine sleeps while a scheduled task is waiting, the task is cancelled. It doesn't run late when Antigravity comes back.
 
-**Why it matters.** You use crickets to supply the *agents available* to spawn. This is the sub-agent-as-skill pattern. You ship `SKILL.md` agents. The parent treats them as callable subagents. You cannot supply the spawn decisions.
+Use Antigravity's scheduled tasks only for work that can wait while the app stays open. For anything that must run, such as a nightly job, use cron or launchd. This closes when `agy` runs a missed task on its next start.
 
-**Mitigation.** You control the sub-agent-as-skill pattern with crickets. The parent agent handles the spawning. You need a new customization kind for deeper policy. This lets you specify spawn rules via a manifest. The value of this over dynamic agent reasoning is unclear.
+## 5. Agent tools and models
 
-**Re-assess when** `agy` exposes a plugin-author orchestration-policy surface.
+A crickets agent lists the tools it may use and, sometimes, a Claude model. `agy` wants its own tool names and skips an agent that names a Claude model.
 
-## 4 — Scheduled-task durability
+So the Antigravity copy of each agent leaves both out, and the agent uses the session's tools and model. A read-only agent such as `adversarial-reviewer` stays read-only only because its instructions say so. This closes when `agy` publishes its tool names.
 
-**The gap.** Antigravity's scheduled-task primitive drops an in-flight task across an app restart or a machine sleep. You verified this hands-on on 2026-07-06 (agentm-runner.md's Wave-B close-out). You scheduled a task to fire in 180 seconds. You terminated the app before the fire time. You reopened the app well after the fire time. The task did not fire on reopen. The tool `manage_task` reported its status as `CANCELED`. The agent environment logged `[Notice] All your subagents and background tasks have been stopped due to server restart.` The host drops the task. It does not defer it. It does not re-queue it.
+## 6. Name clashes
 
-**Why it matters.** This is distinct from gap #1 (no plugin-installable trigger path). The native surface drops a task when the app closes. This affects tasks scheduled directly by an operator or an agent. Some features depend on "missed while off, catches up on wake". The agentm runner's `lookback` window is one example. A future wiki-watcher schedule is another. You cannot rely on Antigravity's native Scheduled Tasks for this guarantee. A plugin-installable trigger cannot fix this.
+A built-in Antigravity command wins over a plugin skill with the same name. `/plan` starts Antigravity's own planning mode. Type `/development-lifecycle:plan` to run the crickets one. Other names may clash too: `/help` lists the built-ins.
 
-**Mitigation.** You use OS cron/launchd for anything that must survive the device sleeping or the app closing. It runs independent of Antigravity's app lifecycle. You use Antigravity Scheduled Tasks for same-session, app-stays-open workloads. You cannot use it as a durable heartbeat.
+This closes when `agy` keeps plugin skills apart from its own commands, or stops reserving the name.
 
-**Re-assess when** `agy` ships a persistence or catch-up guarantee for its scheduled-task primitive. For example, a due-but-missed task fires on next app open instead of canceling.
+## 7. Long skills
 
-## 5 — Agent tool allowlists
-
-**The gap.** A crickets agent lists `tools: Read, Glob, Grep, Bash` (Claude's names) and some name a Claude `model:`. `agy` wants `tools:` as a YAML list of its own tool names (`view_file`, `run_command`, ...) and rejects a Claude model tier. Either mismatch makes `agy` skip the whole agent; `agy plugin validate` reported nine agents skipped this way on 2026-10-30.
-
-**Why it matters.** A read-only agent such as `adversarial-reviewer` lost its tool restriction on the way to `agy`, so on `agy` it is read-only by its instructions alone.
-
-**Mitigation.** The emitter drops `tools:` and `model:` for Antigravity. The agent inherits the session's tools and model.
-
-**Re-assess when** `agy` documents its agent tool names, so a Claude name can be mapped to one.
-
-## 6 — Built-in name clashes
-
-**The gap.** `agy` has built-in slash commands, and a built-in wins a name clash with a plugin skill. `/plan` is one: it starts `agy`'s planning mode, not the crickets plan phase. Watched on 2026-10-30, and the same run showed the crickets skill was still listed.
-
-**Mitigation.** Type `/development-lifecycle:plan`. The prefixed form ran the crickets skill. Other names may clash too; `/help` in an interactive session lists the built-ins.
-
-**Re-assess when** `agy` namespaces plugin skills by default or stops reserving the name.
-
-## 7 — 24 KB skill limit
-
-**The gap.** `agy` loads only the first 24 KB of a `SKILL.md` body and warns on the rest. `/work` (30 KB) is over it; `/plan` (16 KB), `/release` (10 KB) and the wiki plugin's `wiki-author` (6 KB) fit. The wiki plugin's `diataxis-author` (50 KB) was the other skill over the limit until crickets plan 105 folded it into `wiki-author`.
-
-**Mitigation.** The emitter keeps the whole body in `references/` and writes a short `SKILL.md` that tells the agent to read it first. Relative links in the moved body get the extra `../` they need.
-
-**Re-assess when** `agy` lifts the limit.
-
-## Resolving a gap
-
-When Antigravity ships the surface a gap's re-assess trigger names:
-
-1. You confirm crickets can use it without a Python SDK environment.
-2. You update the affected crickets primitive to use the new surface. You note it in the CHANGELOG.
-3. You record it **here**. You strike the Quick Reference row (`~~ … ~~`). You set its Status to **✅ resolved YYYY-MM-DD**. You leave the `## N — <gap>` section in place as history. It records the gap and your workaround.
-
-(A new gap follows the same row and section shape. It opens at Status `🟡 mitigated`.)
+`agy` reads only the first 24 KB of a skill. `/work` is longer than that. For a long skill, crickets keeps the full text in a `references/` folder, behind a short skill that tells the agent to read it first. This closes when `agy` lifts the limit.
 
 ## Related
 
-- [Compatibility](Compatibility) — the supported-hosts contract. It summarizes these gaps and links here.
-- [Hooks](Hooks) — the hook catalog and per-host effectiveness.
-- [Run the wiki-watcher](Run-The-Wiki-Watcher) — the watcher. Scheduling gap #1 constrains it.
-- [Wiki-watch config](Wiki-Watch-Config) — the config the watcher reads.
+- [Compatibility](Compatibility): what works on each host, per plugin and per hook.
+- [Hooks](Hooks): every hook crickets ships.
+- [Run the wiki watcher](Run-The-Wiki-Watcher): how to run the watcher in limitation 1.

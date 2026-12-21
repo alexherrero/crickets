@@ -18,7 +18,6 @@
 - [Run the wiki watcher](Run-The-Wiki-Watcher)
 - For people who work on crickets:
   - [Try a change and release it](Develop-And-Release)
-  - [Record a design decision](Record-An-Architectural-Decision)
   - [Run isolated tasks](Run-Isolated-Tasks)
   - [Configure main branch protection](Configure-Main-Branch-Protection)
   - [Run a coordinator-directed worker team](Run-A-Coordinator-Directed-Worker-Team)

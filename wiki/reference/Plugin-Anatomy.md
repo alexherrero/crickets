@@ -41,16 +41,16 @@ Plugins use three relationships. They scale in coupling.
 - **`requires`** — It acts as a hard dependency. On Claude Code, the manifest's native `dependencies` auto-installs the base. On Antigravity, the plugin ships thin. You must install the base first.
 - **`enhances`** — It acts as a soft dependency. The plugin works alone. It augments a target when you install both. It engages via a capability probe instead of a hard link.
 
-Here is a representative set of shipped plugins. You can find the full roster in the [Designs](Designs) section.
+Here is a representative set of shipped plugins. [Plugins](Plugins) lists them all.
 
 | Plugin | Standalone? | Relation to the base |
 |---|---|---|
 | `development-lifecycle` | ✅ (base) | declares the capabilities others target (`setup` … `documentation`) |
 | `developer-safety` | ✅ | enhances `development-lifecycle` |
-| `code-review` | ✅ | enhances `development-lifecycle`' `review` |
-| `wiki-maintenance` | ✅ | enhances `development-lifecycle`' `documentation` |
-| `pii` | ✅ | independent |
-| `github-ci` | ❌ requires `development-lifecycle` | hard dependency |
+| `code-review` | ✅ | enhances `development-lifecycle`'s `review` |
+| `wiki` | ✅ | enhances `development-lifecycle`'s `documentation` |
+| `privacy` | ✅ | independent |
+| `maintenance` | ❌ requires `development-lifecycle` | hard dependency |
 
 ## From source to installed
 

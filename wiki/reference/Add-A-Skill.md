@@ -5,7 +5,7 @@
 > **Goal:** Add a skill to a crickets plugin — author the `SKILL.md`, regenerate, and dogfood it.
 > **Prereqs:** crickets cloned; Python 3 + PyYAML; `claude` and/or `agy`. You know what the skill does and which hosts it targets.
 
-A skill lives **inside a plugin group** — `src/<group>/skills/<name>/SKILL.md`. Pick the group it belongs to (e.g. `pii`, `wiki-maintenance`); if it needs a new one, [add the plugin first](Add-A-Plugin).
+A skill lives **inside a plugin group** — `src/<group>/skills/<name>/SKILL.md`. Pick the group it belongs to (e.g. `privacy`, `wiki`); if it needs a new one, [add the plugin first](Add-A-Plugin).
 
 ## Steps
 

@@ -38,7 +38,6 @@ Steps for getting one thing done with crickets. To look up a command or setting,
 | How-to | What it does |
 |---|---|
 | [Try a change and release it](Develop-And-Release) | Take a change through a candidate to a release. |
-| [Record a design decision](Record-An-Architectural-Decision) | Log a decision in the design it changes. |
 | [Run isolated tasks](Run-Isolated-Tasks) | Run work in its own checkout, away from `main`. |
 | [Configure main branch protection](Configure-Main-Branch-Protection) | Set the rules the merge checks expect. |
 | [Run a coordinator-directed worker team](Run-A-Coordinator-Directed-Worker-Team) | Coordinate several workers on one plan. |

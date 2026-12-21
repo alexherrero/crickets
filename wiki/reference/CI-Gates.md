@@ -16,7 +16,7 @@ bash scripts/check-all.sh
 | Gate | What it checks |
 |---|---|
 | `lint_src` | `src/` source of truth — `group.yaml` + every primitive's frontmatter (incl. the `standalone ⟺ requires: []` invariant and `enhances:` cross-references, and each agent's `tools:` allowlist against what the agent says it may do) |
-| `capability naming` | `check-capability-naming.py` — plugin and capability names obey the AG naming rule |
+| `capability naming` | `check-capability-naming.py` — plugin and capability names follow the naming rule |
 | `no-dangling-name` | `check-no-dangling-name.py` — repo-wide gate against dangling references to a retired/renamed plugin or capability name |
 | `no-duplicate-diagnosis` | `check-no-duplicate-diagnosis.py` — the "no two diagnosis engines" regression net; bespoke failure-classification logic must delegate to `diagnose.py`, never re-grow its own inline category/confidence judgment |
 | `no-harness-paths` | `check-no-harness-paths.py` — no plugin names the vault's retired harness directory, tests included: a project's homes are its own `tasks/`, `designs/` and `desk/`, and a plugin asks agentm for them. A line may keep the word with a `harness-deprecation:` marker. The script's `EXEMPT` list names the files the in-flight part 15 landings still clear, and a listed file with no hits left fails the gate, so the list only shrinks. `--inventory` prints every hit by plugin. agentm runs the same gate under the same name |
@@ -29,7 +29,7 @@ bash scripts/check-all.sh
 | `version bump` | each plugin whose `src/<slug>/**` changed must bump its `group.yaml` `version:` (compares against `origin/main`; graceful-skips when that ref is unresolvable) |
 | `release version bump` | `check-release-version-bump.py` — each plugin whose `dist/<host>/plugins/<slug>/` differs from the last `vX.Y.Z` tag must carry a higher version than it had there, so `crickets-update` can reach the change; catches `dist/`-only changes such as a generator edit; skips when no release tag is merged into HEAD |
 | `check-wiki` | the wiki linter, `--strict` (Diátaxis modes, links, sidebars, basename collisions) |
-| `check-slop` | the deterministic anti-slop voice gate, `--strict` (blocking on error- or warning-tier findings since 2026-07-10, CONS-3 — the verdict's ruling 2; suggestion-tier findings, e.g. term-of-art words with a documented carve-out, never fail by the gate's own design) against the versioned rule pack (`src/wiki/skills/wiki-author/style/voice-rules.json`) |
+| `check-slop` | the deterministic anti-slop voice gate, `--strict` (blocking on error- or warning-tier findings since 2026-07-10; suggestion-tier findings, e.g. term-of-art words with a documented carve-out, never fail by the gate's own design) against the versioned rule pack (`src/wiki/skills/wiki-author/style/voice-rules.json`) |
 | `voice-floor-parity` | `check-voice-floor-parity.py --report` — the overlay→floor promotion parity gate: keeps `base-style-guide.md`'s `banned:` line honest against the rule pack; report-only, same posture as the opinion-parity gates below |
 | `check-syntax` | `bash -n` every `.sh` (CI also AST-parses every `.ps1`) |
 | `check-hook-parity` | Asserts every `developer-safety` hook keeps its `.sh`/`.ps1` twins behaviorally paired — neither twin may reference a workspace-relative `.harness/…` path without first resolving the workspace from the host's hook-input contract (`workspacePaths` + a `cd`/`Set-Location`). |
@@ -73,5 +73,5 @@ When a new check earns its keep, add it in **both places**: a `run` line in `scr
 - [Compatibility](Compatibility) — supported hosts + the per-plugin/hook support matrices.
 - [Modify a plugin](Modify-A-Plugin) — the edit → generate → dogfood loop the gates protect.
 - [Manifest schema](Manifest-Schema) — the contract `lint_src` enforces.
-- [PII Guardrail](Privacy) — the interactive layer of the PII defense the gates back-stop.
-- [Obsidian vault backend](Obsidian-Vault-Backend) — the vault backend plugin (sole vault-backend implementation since V5-3) whose conformance-suite gate is described above.
+- [Privacy](Privacy) — the interactive layer of the PII defense the gates back-stop.
+- [Obsidian vault backend](Obsidian-Vault-Backend) — the vault backend plugin (the only vault backend) whose conformance-suite gate is described above.
