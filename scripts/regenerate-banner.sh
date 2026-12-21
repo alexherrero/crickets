@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
-# regenerate-banner.sh — re-render the Crickets brand banner PNGs from assets/banner.html
+# regenerate-banner.sh — re-render the Crickets brand banner PNGs from assets/banner.html,
+# and the social preview PNG from assets/social-preview.html
 #
-# Run whenever you change `assets/banner.html`:
+# Run whenever banner.html or social-preview.html changes:
 #   bash scripts/regenerate-banner.sh
 #
-# Renders 2 PNGs via headless Chrome:
+# Renders 3 PNGs via headless Chrome:
 #   assets/crickets/banner-1600.png (1600×430, README hero size)
 #   assets/crickets/banner-3200.png (3200×860, retina/2x)
+#   assets/crickets/social-preview-1280.png (1280×640, the picture shown when a
+#     link to the repository is shared; upload it by hand under the repository's
+#     Settings → Social preview, since GitHub has no command for it)
 #
 # The banner is a static brand asset — no release-version dependency.
-# Mirrors agentm/scripts/regenerate-banner.sh exactly (plan #15 task 7).
 # Reqs: a Chrome install (macOS, Linux apt, or Windows in Git Bash / MSYS).
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BANNER_SRC="$REPO_ROOT/assets/banner.html"
+SOCIAL_SRC="$REPO_ROOT/assets/social-preview.html"
 OUT_DIR="$REPO_ROOT/assets/crickets"
 
 # ---------- detect headless Chrome (cross-platform) ----------
@@ -49,12 +53,13 @@ CHROME="$(detect_chrome)" || {
 }
 
 [ -f "$BANNER_SRC" ] || { echo "ERROR: banner source missing at $BANNER_SRC" >&2; exit 1; }
+[ -f "$SOCIAL_SRC" ] || { echo "ERROR: social preview source missing at $SOCIAL_SRC" >&2; exit 1; }
 
 # ---------- render ----------
 mkdir -p "$OUT_DIR"
 
 render() {
-  local w="$1" h="$2" out="$3"
+  local w="$1" h="$2" out="$3" src="${4:-$BANNER_SRC}"
   echo "Rendering ${w}×${h} → $out ..."
   # --virtual-time-budget gives Google Fonts (Inter Tight + JetBrains Mono) time to load
   # over the network before screenshot capture; without it the cream tagline plate
@@ -65,11 +70,12 @@ render() {
     --virtual-time-budget=10000 \
     --default-background-color=00000000 \
     --screenshot="$out" \
-    "file://$BANNER_SRC" 2>/dev/null
+    "file://$src" 2>/dev/null
 }
 
 render 1600 430 "$OUT_DIR/banner-1600.png"
 render 3200 860 "$OUT_DIR/banner-3200.png"
+render 1280 640 "$OUT_DIR/social-preview-1280.png" "$SOCIAL_SRC"
 
 # Portable file-size readout
 fsize() {
@@ -82,5 +88,6 @@ echo ""
 echo "Done."
 echo "  $OUT_DIR/banner-1600.png ($(fsize "$OUT_DIR/banner-1600.png") bytes)"
 echo "  $OUT_DIR/banner-3200.png ($(fsize "$OUT_DIR/banner-3200.png") bytes)"
+echo "  $OUT_DIR/social-preview-1280.png ($(fsize "$OUT_DIR/social-preview-1280.png") bytes)"
 echo ""
-echo "Commit the regenerated banners alongside any banner.html design changes."
+echo "Commit the regenerated PNGs alongside any banner.html or social-preview.html design changes."
