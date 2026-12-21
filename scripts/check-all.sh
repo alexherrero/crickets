@@ -20,9 +20,9 @@
 # version bump · release version bump (a plugin whose dist/ changed since the
 # last vX.Y.Z tag has a higher version than it had there) · check-wiki --strict
 # --unpublished designs,internals (a user-facing sidebar links nothing in the
-# two folders the publish step leaves out) · check-insider-words (report-only:
-# internal vocabulary on the README and user-facing wiki pages, its count shown
-# in the table) · check-slop --strict (CONS-3, flipped
+# two folders the publish step leaves out) · check-insider-words --strict
+# (blocking: no internal vocabulary on the README or user-facing wiki pages,
+# its count shown in the table) · check-slop --strict (CONS-3, flipped
 # from report-only 2026-07-10 — blocks on warning-tier+; suggestion-tier
 # never fails, by the gate's own design) · check-syntax · hook-parity ·
 # check-no-pii · opinion-snapshot-parity + opinion-self-provider-drift +
@@ -110,10 +110,10 @@ run "release version bump" python3 scripts/check-release-version-bump.py
 # published (wiki-sync.yml passes the same list to the publish step), so no
 # user-facing sidebar may link into them.
 run "check-wiki"     python3 src/wiki/scripts/check-wiki.py --strict --unpublished designs,internals
-# Report-only until the maintainer pages move to Internals (task 108 step 8
-# adds --strict). Reads the README and every wiki page outside designs/ and
-# internals/; the term list is scripts/insider-words.json.
-gate_count "check-insider-words" python3 scripts/check-insider-words.py --summary
+# Blocking since the maintainer pages moved to Internals. Reads the README and
+# every wiki page outside designs/ and internals/; the term list is
+# scripts/insider-words.json.
+gate_count "check-insider-words" python3 scripts/check-insider-words.py --strict --summary
 run "check-slop"     python3 scripts/check-slop.py --strict wiki
 run "voice-floor-parity" python3 scripts/check-voice-floor-parity.py --report
 run "opinion-snapshot-parity" python3 scripts/check-opinion-snapshot-parity.py --report

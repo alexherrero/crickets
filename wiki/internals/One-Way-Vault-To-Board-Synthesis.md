@@ -1,3 +1,4 @@
+<!-- mode: explanation -->
 # One-way vault-to-board synthesis
 
 > [!NOTE]

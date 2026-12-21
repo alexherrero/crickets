@@ -268,4 +268,4 @@ Keep a project's wiki true to its code. The wiki-author skill updates pages when
 
 ## See also
 
-[Install crickets plugins](Install-Crickets-Plugins) · [Compatibility](Compatibility) · [Plugin anatomy](Plugin-Anatomy) · [Home](Home)
+[Install crickets plugins](Install-Crickets-Plugins) · [Compatibility](Compatibility) · [What AgentM adds](What-AgentM-Adds) · [Home](Home)

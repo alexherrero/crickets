@@ -1,27 +1,24 @@
 <!-- mode: index -->
 # Reference
 
-Look up how crickets is built — what a plugin is, the kinds you can author, where each one lands, the manifest it declares, and the host hooks.
+Look up a command or a setting, or check what works on your host.
 
 ## What's here
 
 | Page | What it covers |
 |---|---|
-| [Plugin anatomy](Plugin-Anatomy) | What a crickets plugin *is* and how it's put together — the anchor; start here. |
-| [Customization Types](Customization-Types) | The kinds of thing a plugin can ship: skills, agents, commands, hooks, snippets. |
-| [Per-Host Paths](Per-Host-Paths) | Where each kind ends up once a plugin is built, on each host. |
-| [Manifest Schema](Manifest-Schema) | The frontmatter and `group.yaml` a plugin declares. |
-| [Compatibility](Compatibility) | Which hosts are supported, and how well each plugin and hook runs. |
-| [CI gates](CI-Gates) | The checks that run locally and in CI. |
-| [Troubleshooting](Troubleshooting) | Symptom-first lookup when something stops working. |
-| [Antigravity Limitations](Antigravity-Limitations) | What Antigravity can't do yet, and how crickets works around it. |
-| [Hooks](Hooks) | The full list of hooks and how they work. |
+| [Compatibility](Compatibility) | What runs on each host and each operating system. |
+| [Troubleshooting](Troubleshooting) | Find what you're seeing, then follow the steps. |
+| [Hooks](Hooks) | Every hook crickets ships, and which host it runs on. |
+| [Antigravity Limitations](Antigravity-Limitations) | What Antigravity can't do yet, and what to do instead. |
+| [Development Lifecycle](Development-Lifecycle) | The phase commands and their settings. |
+| [Code Review](Code-Review) | The reviewers and the second-model review. |
+| [GitHub Projects](GitHub-Projects) | The project-board commands and their fields. |
 | [Evaluator](Evaluator) | The read-only grader that scores work against a rubric. |
-| [Wiki Watch Config](Wiki-Watch-Config) | How to configure the wiki-watcher. |
-| [Add a plugin](Add-A-Plugin) | Create a new plugin from scratch. |
-| [Add a skill](Add-A-Skill) | Add a skill to an existing plugin. |
-| [Modify a plugin](Modify-A-Plugin) | Change a plugin and rebuild it. |
+| [Wiki Watch Config](Wiki-Watch-Config) | How to configure the wiki watcher. |
+
+Working on crickets itself? The pages for people who change it are in [Internals](Internals), in the repository.
 
 ## See also
 
-[How-to](How-To) · [Architecture](Architecture) · [Designs](Designs) · [Home](Home)
+[How-to](How-To) · [Architecture](Architecture) · [Home](Home)

@@ -104,9 +104,9 @@ Every materialized item carries the same six fields, in this order. These are bo
 
 | Field | Role | Values |
 |---|---|---|
-| Track | the work stream | free-form (house convention: `V4`→`V7`, Backlog, Ideas) |
+| Track | the work stream | free-form, for example a release name, Backlog or Ideas |
 | Type | one of the seven types | the one value enforced in code |
-| Priority | fix-first ordering | free-form (house convention: `P0`–`P3`) |
+| Priority | fix-first ordering | free-form, for example `P0` to `P3` |
 | Start | start date | `YYYY-MM-DD` |
 | Target | target date | `YYYY-MM-DD` |
 | Status | lifecycle state | free-form |
@@ -150,7 +150,7 @@ The render is deterministic: the same item always renders the same body, with a 
 
 | Mechanism | Behaviour |
 |---|---|
-| Drift gate | `check_project_sync.py` checks the board still matches the vault; it runs in the local gate battery and in CI |
+| Drift gate | `check_project_sync.py` checks the board still matches the vault; a project can run it in its own CI |
 | Graceful-skip | no `project.json` or no `gh` → the gate skips cleanly, never an error |
 | Phase commands | the `development-lifecycle` `/plan` · `/work` · `/release` · `/bugfix` commands post nothing to the board; `/report-board-drift` (on a loop or cron) and `/planner-maintain` keep it current |
 
@@ -158,11 +158,6 @@ The gate surfaces four kinds of drift: an item with no issue yet, an issue missi
 
 ## See also
 
-- [One-way vault-to-board synthesis](One-Way-Vault-To-Board-Synthesis) — the *why*: one-way deterministic synthesis, the vault-as-source-of-truth, and the meta-loop.
-- [Sync a project board](Sync-A-Project-Board) — the operator recipe for a board sync + the inaugural backfill.
 - [Development Lifecycle](Development-Lifecycle) — the base plugin `github-projects` requires.
-- [CI gates](CI-Gates) — the gate battery `check_project_sync.py` joins.
-- [Plugin anatomy](Plugin-Anatomy) — what a crickets plugin's `scripts/` payload is.
-- [GitHub Projects design](crickets-github-projects) — the locked design calls (the taxonomy, materialization, field schema, silent-source, and surface) and the why-not-the-alternative for each.
 
 [Reference](Reference) · [Architecture](Architecture) · [Home](Home)

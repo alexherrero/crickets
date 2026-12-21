@@ -4,7 +4,7 @@
 > **Goal:** Find a project by name, confirm it's the one you mean, and read a short orientation of where it stands, without changing anything.
 > **Prereqs:** the `development-lifecycle` plugin installed ([Install crickets plugins](Install-Crickets-Plugins)). Without agentm the command still finds a project, but shows no plans: development-lifecycle reads them through agentm (see [Development Lifecycle](Development-Lifecycle)).
 
-Use `/open <name>` when you pick a project back up and need its state before deciding anything. It is the one way to open a project: crickets plan 105 retired the `/orient` alias and `/queue-status-lite`. It is read-only. It never resumes work or activates a plan.
+Use `/open <name>` when you pick a project back up and need its state before deciding anything. It is read-only. It never resumes work or activates a plan.
 
 ## Steps
 
@@ -34,5 +34,5 @@ Use `/open <name>` when you pick a project back up and need its state before dec
 
 ## Related
 
-- [Named plans](Named-Plans) — how plans and their trackers are named and resolved.
+- [Run a named plan](Run-A-Named-Plan) — how plans are named, and how to pick one.
 - [Development Lifecycle](Development-Lifecycle) — the phase-loop plugin this command belongs to.

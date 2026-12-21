@@ -44,7 +44,7 @@ Development Lifecycle is opinionated about how a change should move from brief t
 
 ### Commands & skills
 
-Each primitive links to the source that implements it. The commands are host-symmetric. The three agents are host-symmetric. The two hooks are Claude-only ([Antigravity limitations](Antigravity-Limitations)).
+Each primitive links to the source that implements it. The commands and the three agents work on both hosts, and so does the one hook. On Antigravity, type `/development-lifecycle:plan` for `/plan` ([Antigravity limitations](Antigravity-Limitations)).
 
 | Primitive | Kind | What it does |
 |---|---|---|
@@ -74,11 +74,9 @@ There is no plugin configuration. The phase commands read and write the project'
 
 ## See also
 
-- [Named plans](Named-Plans) · [Open a project by name](Open-A-Project-By-Name) — These documents cover the multi-plan surface.
-- [Run a named plan](Run-A-Named-Plan) · [Run isolated tasks](Run-Isolated-Tasks) — These documents detail the worktree lifecycle. They include `/work`'s own auto-spawn and auto-close-out.
+- [Run a named plan](Run-A-Named-Plan) · [Open a project by name](Open-A-Project-By-Name) — several plans in one project, and a plan's own worktree.
 - [Evaluator](Evaluator) — This document explains the grader's dispatch contract and the done-check.
 - [Code Review](Code-Review) · [Developer Safety](Developer-Safety) — These are the sibling plugins that enhance the loop.
 - [Why phase-gating](Why-Phase-Gating) · [Why adversarial review](Why-Adversarial-Review) — These documents explain why the loop is shaped this way.
-- [Development lifecycle design](crickets-development-lifecycle) · [Composition design](crickets-composition) — These documents detail the deeper design.
 
 [Reference](Reference) · [Architecture](Architecture) · [Home](Home)

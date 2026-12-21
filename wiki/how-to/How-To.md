@@ -28,21 +28,11 @@ Steps for getting one thing done with crickets. To look up a command or setting,
 |---|---|
 | [Author a design](Author-A-Design) | Write or update the design note for one part of a project. |
 | [Run a named plan](Run-A-Named-Plan) | Work one plan when several are active. |
-| [Sync a project board](Sync-A-Project-Board) | Show your plans and progress on a GitHub project board. |
 | [Install the vault backend](Install-The-Vault-Backend) | Keep AgentM's memory in an Obsidian vault. |
 | [Open a project by name](Open-A-Project-By-Name) | Find a project and get a short status. |
 | [Run a cross-model prose pass](Run-A-Prose-Pass) | Have a second model tighten a finished document. |
 
-## For people who work on crickets
-
-| How-to | What it does |
-|---|---|
-| [Try a change and release it](Develop-And-Release) | Take a change through a candidate to a release. |
-| [Run isolated tasks](Run-Isolated-Tasks) | Run work in its own checkout, away from `main`. |
-| [Configure main branch protection](Configure-Main-Branch-Protection) | Set the rules the merge checks expect. |
-| [Run a coordinator-directed worker team](Run-A-Coordinator-Directed-Worker-Team) | Coordinate several workers on one plan. |
-
-Building or changing a plugin is in [Reference](Reference): [Add a plugin](Add-A-Plugin), [Add a skill](Add-A-Skill), [Modify a plugin](Modify-A-Plugin) and [Plugin anatomy](Plugin-Anatomy).
+Working on crickets itself? Building a plugin, running the checks and cutting a release are covered in [Internals](Internals), in the repository.
 
 ## See also
 

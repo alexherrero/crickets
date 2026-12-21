@@ -13,7 +13,7 @@ Code Review gives your agent a skeptical second pair of eyes on any change. It d
 
 It reviews a diff or a PR adversarially. A reviewer reads the change. It assumes the change contains a bug. When Gemini is available, a second reviewer does the same from a different model. The two reviewers do not share one model's blind spots. Each reviewer returns an actionable result. It returns a failing test, a `DEFECT: file:line`, or `NO ISSUES FOUND`. It never returns loose prose.
 
-When you install `development-lifecycle`, these reviewers run `/build-it`'s review passes: in each `/work` step's loop, and in `/build-it --check <PR number | A..B | diff file>` on a change someone already made. The correctness pass also flags missing and unproven tests: a behaviour change with no test that would catch its regression, a claim no test would fail on, a regression test never shown to fail on the pre-fix code, or an assertion too generic to name the behaviour. These checks came from the `testing-strategy` skill, which crickets plan 105 retired along with `security-review`. `security-auditor` is the extra pass when a change touches auth, secrets, shell execution or network input. The plugin ships no commands of its own. An `evidence-tracker` hook stops a task from being ticked off. The agent must read the spec and test files first.
+When you install `development-lifecycle`, these reviewers run `/build-it`'s review passes: in each `/work` step's loop, and in `/build-it --check <PR number | A..B | diff file>` on a change someone already made. The correctness pass also flags missing and unproven tests: a behaviour change with no test that would catch its regression, a claim no test would fail on, a regression test never shown to fail on the pre-fix code, or an assertion too generic to name the behaviour. `security-auditor` is the extra pass when a change touches auth, secrets, shell execution or network input. The plugin ships no commands of its own. An `evidence-tracker` hook stops a task from being ticked off. The agent must read the spec and test files first.
 
 ### Composition
 
@@ -126,6 +126,5 @@ Each override applies on top of the chosen tier.
 - [Your first ten minutes](First-Ten-Minutes) — the tutorial.
 - [Review an existing change](Use-Code-Review) — the how-to.
 - [Why adversarial review](Why-Adversarial-Review) — why the assume-bugs framing works.
-- [Code-review design](crickets-code-review) · [Composition design](crickets-composition) — the deeper design.
 
 [Reference](Reference) · [Architecture](Architecture) · [Home](Home)

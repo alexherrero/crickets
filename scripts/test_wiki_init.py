@@ -734,9 +734,10 @@ class TestCricketsDogfoodLock(unittest.TestCase):
         # sidebars + every architecture/<component>/ landing + sidebar from the real
         # architecture.yml — is already on disk, so the gap-fill plan is empty.
         components = self._components()
+        # The three maintainer components moved to wiki/internals/ (task 108
+        # step 8) and left the manifest, so wiki-init doesn't scaffold them again.
         self.assertEqual([c.slug for c in components],
-                         ["plugins", "customization-model", "build-and-distribution",
-                          "host-adapters", "what-agentm-adds"])
+                         ["plugins", "what-agentm-adds"])
         existing = {p.relative_to(self.WIKI).as_posix()
                     for p in self.WIKI.rglob("*") if p.is_file()}
         plan = wi.compute_scaffold_plan(existing, self._active_sections(), components)
@@ -755,7 +756,7 @@ class TestCricketsDogfoodLock(unittest.TestCase):
         generated = wi.render_root_sidebar(self._active_sections(), "crickets", components)
         self.assertEqual(_component_refs(real, overviews),
                          _component_refs(generated, overviews))
-        # and they are exactly the five components, in manifest order:
+        # and they are exactly the manifest's components, in manifest order:
         self.assertEqual(_component_refs(real, overviews),
                          [(c.title, c.overview) for c in components])
 
@@ -766,7 +767,7 @@ class TestCricketsDogfoodLock(unittest.TestCase):
         overviews = {c.overview for c in components}
         real = (self.WIKI / "_Sidebar.md").read_text(encoding="utf-8")
         generated = wi.render_root_sidebar(self._active_sections(), "crickets", components)
-        drifted = real.replace("- [Host adapters](Host-Adapters)\n", "")
+        drifted = real.replace("- [What AgentM adds](What-AgentM-Adds)\n", "")
         self.assertNotEqual(real, drifted, "fixture line not found — test is stale")
         self.assertNotEqual(_component_refs(drifted, overviews),
                             _component_refs(generated, overviews))

@@ -1,34 +1,21 @@
-# crickets' Architecture manifest — the five structural components of the toolkit,
-# in locked order. Read by `wiki-init` (the wiki-maintenance plugin) to scaffold and
-# render the Architecture section of the wiki.
+# crickets' Architecture manifest: the components the published Architecture
+# section shows, in order. Read by `wiki-init` (the wiki plugin) to scaffold and
+# render that section.
 #
-# All five are free-formed under `components:` with NO `pillars:` toggles — on
-# purpose. Pillars expand first (in declared order) ahead of free-form components,
-# so toggling `host-adapters` as a pillar would hoist it to position 0 and break the
-# locked plugins-first order. Free-forming every component keeps the declared
-# sequence verbatim. `host-adapters` matches a known pillar template by slug but is
-# free-formed here to hold its 4th-place slot (and to carry crickets-specific
-# wording). PII guardrails fold into `build-and-distribution`; the harness seam with
-# AgentM is its own component (what-agentm-adds, once harness-interface). See wiki/designs/wiki-section-taxonomy.md
-# (part: crickets-dogfood).
+# Every component is free-formed under `components:` with no `pillars:` toggles,
+# so the declared order is kept verbatim.
+#
+# Three earlier components (customization-model, build-and-distribution,
+# host-adapters) were written for people who change crickets. Their pages now
+# live in wiki/internals/ (task 108 step 8), so they are left out here: listing
+# them would make `wiki-init` scaffold their folders under wiki/architecture/
+# again. See wiki/designs/wiki-section-taxonomy.md (part: crickets-dogfood).
 architecture:
   components:
     - slug: plugins
       title: Plugins
       summary: The thirteen plugins, what each adds and what each needs; generated from each plugin's group.yaml.
       overview: Plugins
-    - slug: customization-model
-      title: Customization model
-      summary: The primitive types (skills · commands · agents · hooks · …) and the `enhances:` soft-composition model that lets plugins layer.
-      overview: Customization-Model
-    - slug: build-and-distribution
-      title: Build & distribution
-      summary: How `src/` is generated into committed `dist/` native host plugins and shipped (bootstrap · marketplace · `--plugin-dir`); the PII guardrails gate the push.
-      overview: Build-And-Distribution
-    - slug: host-adapters
-      title: Host adapters
-      summary: The per-host surface mapping (Claude Code · Antigravity) and where each authored primitive lands.
-      overview: Host-Adapters
     - slug: what-agentm-adds
       title: What AgentM adds
       summary: What each plugin does with AgentM installed and without it; the table is generated from each plugin's needs.

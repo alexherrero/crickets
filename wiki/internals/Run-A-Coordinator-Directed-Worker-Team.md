@@ -1,3 +1,4 @@
+<!-- mode: how-to -->
 # How to run a coordinator-directed worker team
 
 > [!NOTE]

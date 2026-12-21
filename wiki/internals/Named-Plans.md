@@ -1,3 +1,4 @@
+<!-- mode: reference -->
 # Named plans
 
 The `development-lifecycle` phase commands `/work`, `/plan` and `/release` accept an optional `--name <slug>` flag. A name selects a task: `tasks/NNN-<verb-slug>/` with its `plan.md`, `progress.md` and `tracker.md`, wherever agentm keeps the project's tasks. This lets you hold several concurrent plans in one project. A plan also has a tracker whenever agentm names one, and the commands read its status before the plan's `**Status:**` line (see [Trackers](#trackers)). A bare invocation in a project that keeps tasks asks which task. In a repo with no vault, agentm keeps a repo-local layout instead — a singleton `.harness/PLAN.md` or a flat `.harness/PLAN-<slug>.md` — and the commands follow it (see [A repo with no vault](#a-repo-with-no-vault)).
