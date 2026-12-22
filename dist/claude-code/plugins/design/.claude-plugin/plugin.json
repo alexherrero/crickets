@@ -8,5 +8,5 @@
   ],
   "description": "Write and keep a living design note for each part of a project. Each note covers its purpose, current design, open questions and change log. A prose pass lets a second model simplify a draft while Claude checks that every fact survives.",
   "name": "design",
-  "version": "2.1.6"
+  "version": "2.2.0"
 }

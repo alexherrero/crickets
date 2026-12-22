@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`cross-review.sh --tiers`** (`code-review` 2.6.0; task 113) prints which model families each tier prefers, one line per tier, for agentm's daily model check to read.
+
+### Changed
+
+- **Reviews and prose passes choose their Gemini model from what `agy` serves** (`code-review` 2.6.0, `design` 2.2.0; task 113). `cross-review.sh` and `prose_pass.py` read `agy models` first and ask for the first family they prefer, newest version first, so a renamed or retired model no longer stops them. Wording and prose now use Helium (High), with Hydrogen second; ordinary and high-tier reviews stay on Neon. When no preferred family is served, the `DEGRADED` line lists the models that are. The list costs about 3 seconds a run. `CROSS_REVIEW_MODEL`, `PROSE_PASS_MODEL` and `--model` work as before and skip the list.
+
 ### Fixed
 
 - **`wiki-author` works in a repo with no AgentM** (`wiki` 1.2.6; task 109 step 1). A new script, `wiki_context.py`, finds the vault's voice lessons, the project's design records and the registered repos. When AgentM or its vault is missing it says "no vault" and the page is written from the repo alone. Before, the skill ran an empty path, and with AgentM installed it called a command that always failed (alexherrero/agentm#814).

@@ -56,13 +56,15 @@ You do not need to configure anything. The plugin works out of the box. The cros
 
 `cross-review.sh` picks its Gemini model by tier. Select one with `--tier <name>` or the `CROSS_REVIEW_TIER` environment variable; the flag wins. With neither, the tier is `default`.
 
-| Tier | Model | Print timeout | Material ceiling | Use for |
+| Tier | Model it prefers | Print timeout | Material ceiling | Use for |
 |---|---|---|---|---|
-| `default` | Gemini Neon (Medium) | 180 s | 80 KB | Ordinary review passes. |
-| `high` | Gemini Neon (High) | 300 s | 130 KB | Direction checks; correctness on large tasks. |
-| `wording` | Gemini Hydrogen (High) | 180 s | 80 KB | Wording and voice only. |
+| `default` | Neon at Medium | 180 s | 80 KB | Ordinary review passes. |
+| `high` | Neon at High | 300 s | 130 KB | Direction checks; correctness on large tasks. |
+| `wording` | Helium at High, then Hydrogen at High | 180 s | 80 KB | Wording and voice only. |
 
-The names are the ones `agy models` prints. When `agy` renames a tier's model only by its version number ("Gemini 4 Neon (High)" to "Gemini Neon (High)"), the script asks once more under the new name and says so on stderr. Any other rename falls back to a same-model review, and `CROSS_REVIEW_MODEL` names a model `agy` serves. A model you name there is used as given.
+The script reads `agy models` before each review and asks for the newest version of the first model on the tier's list. When `agy` serves none of them, it prints a `CROSS-REVIEW-DEGRADED` line that names the models `agy` does serve, and Claude reviews the change instead. To choose a model yourself, set `CROSS_REVIEW_MODEL` to a name `agy models` prints. It is used as given.
+
+On Antigravity the reviewer is Claude, chosen the same way: Opus at High for the `high` tier, Sonnet at Medium for the others. `cross-review.sh --tiers` prints both tables.
 
 An unknown tier, or any unknown argument, exits 2 before `agy` is called and prints no `CROSS-REVIEW-DEGRADED` line.
 

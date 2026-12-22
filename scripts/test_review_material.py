@@ -704,7 +704,7 @@ class CapTests(Fixture):
 
     def test_tier_ceilings_match_cross_review_sh(self):
         text = _CROSS.read_text(encoding="utf-8")
-        table = dict(re.findall(r"^\s*(default|high|wording)\)\s+MODEL=.*?MAX_MATERIAL_BYTES=(\d+)",
+        table = dict(re.findall(r"^\s*(default|high|wording)\)\s+FAMILIES=.*?MAX_MATERIAL_BYTES=(\d+)",
                                 text, re.MULTILINE))
         self.assertEqual({k: int(v) for k, v in table.items()}, rm.TIER_CEILINGS)
 
