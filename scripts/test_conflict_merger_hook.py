@@ -17,10 +17,11 @@ that travel with it:
 The rewired hook loads this plugin's `scripts/vault_conflicts.py` via
 `$CLAUDE_PLUGIN_ROOT` and imports `_conflict_family` from the present engine
 (LC-3). So the harness sets `CLAUDE_PLUGIN_ROOT` to the plugin source dir and a
-fake `HOME` whose `Antigravity/agentm` symlink points at the located agentm clone
-(so the hook's `$HOME/Antigravity/agentm/scripts/harness_memory.py` candidate
-resolves). When no clone is reachable (crickets CI in isolation) the whole case
-**graceful-skips** to keep the gate deterministic. POSIX-only (bash hook; the
+fake `HOME` whose `.local/share/agentm/current` symlink points at the located
+agentm tree, because the installed release is the only place `agentm_home.py`
+looks when `AGENTM_HOME` is unset. When no agentm tree is reachable the whole
+case **graceful-skips**; CI's obsidian-vault conformance job checks agentm out
+and runs it. POSIX-only (bash hook; the
 pwsh twin mirrors the behavior but has no test harness, matching the repo posture).
 """
 from __future__ import annotations
@@ -78,19 +79,18 @@ class TestConflictMergerHook(unittest.TestCase):
         self.conflict = self._task_dir() / _CONFLICT_NAME
         self.conflict.write_text("# conflicted copy\n", encoding="utf-8")
 
-        # Neutral cwd for the hook subprocess (keeps the hook's relative
-        # harness_memory.py candidates — ../agentm, ../../agentm — from
-        # accidentally resolving against the real machine layout).
+        # Neutral cwd for the hook subprocess.
         self.cwd = self.root / "cwd"
         self.cwd.mkdir()
 
         # Fake HOME: config carries vault_path (the fallback under test) and a
-        # symlink so the hook's "$HOME/Antigravity/agentm/scripts/harness_memory.py"
-        # candidate resolves to the located clone regardless of the host machine.
+        # symlink that puts the located agentm tree where an installed release
+        # lives, the one place agentm_home.py looks under HOME.
         self.fake_home = self.root / "home"
         (self.fake_home / ".claude").mkdir(parents=True)
-        (self.fake_home / "Antigravity").mkdir(parents=True)
-        os.symlink(self.agentm_repo, self.fake_home / "Antigravity" / "agentm")
+        installed = self.fake_home / ".local" / "share" / "agentm"
+        installed.mkdir(parents=True)
+        os.symlink(self.agentm_repo, installed / "current")
         self._write_config(vault_path=str(self.vault))
 
     def tearDown(self) -> None:
@@ -115,6 +115,8 @@ class TestConflictMergerHook(unittest.TestCase):
         env.pop("MEMORY_ROOT", None)
         env.pop("MEMORY_VAULT_PATH", None)
         env.pop("AGENTM_INSTALL_PREFIX", None)
+        # A session's own AGENTM_HOME would be used instead of the fake HOME's.
+        env.pop("AGENTM_HOME", None)
         env.update(over)
         return env
 
