@@ -69,6 +69,9 @@ def _write_pair(tmp: str, no_pii_agentm: str, wiki_agentm: str,
     agentm_dir = (Path(tmp) / "agentm-scripts")
     _write(agentm_dir / "check-no-pii.sh", no_pii_agentm)
     _write(agentm_dir / "check-wiki.py", wiki_agentm)
+    for name in parity.IDENTICAL_WIKI_SCRIPTS:
+        _write(crickets_wiki.parent / name, "same = True\n")
+        _write(agentm_dir / name, "same = True\n")
     return crickets_no_pii, crickets_wiki, agentm_dir
 
 
@@ -83,6 +86,20 @@ class TestIdenticalSetsPass(unittest.TestCase):
                 "--agentm-scripts-dir", str(agentm_dir),
             ])
             self.assertEqual(rc, 0)
+
+
+class TestSharedScriptsAreIdentical(unittest.TestCase):
+    def test_a_changed_or_missing_copy_fails(self):
+        for change in (lambda p: p.write_text("same = False\n"), Path.unlink):
+            for name in parity.IDENTICAL_WIKI_SCRIPTS:
+                with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                    crickets_no_pii, crickets_wiki, agentm_dir = _write_pair(
+                        tmp, _NO_PII_BASE, _WIKI_BASE)
+                    change(agentm_dir / name)
+                    self.assertEqual(parity.main([
+                        "--crickets-no-pii-script", str(crickets_no_pii),
+                        "--crickets-wiki-script", str(crickets_wiki),
+                        "--agentm-scripts-dir", str(agentm_dir)]), 1)
 
 
 class TestDocumentedExemptionTolerated(unittest.TestCase):

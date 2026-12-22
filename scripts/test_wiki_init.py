@@ -2,7 +2,9 @@
 import contextlib
 import importlib.util
 import io
+import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -562,6 +564,104 @@ class TestProvisionCI(unittest.TestCase):
             self.assertEqual(p2["workflows"], [])     # all present
             self.assertFalse(p2["gate"])              # gate present
             self.assertFalse(p2["transform"])         # transform present
+
+
+class TestDeclaredFolders(unittest.TestCase):
+    """wiki/wiki.json declares the folders and who reads them."""
+    FOLDERS = {"how-to": "user", "reference": "user", "architecture": "user",
+               "contributing": "contributor", "internals": "unpublished"}
+    MANIFEST = ("architecture:\n  components:\n"
+                "    - {slug: engine, title: Engine, summary: s, overview: Engine}\n"
+                "    - {slug: cli, title: CLI, summary: s, overview: Command-Line}\n")
+
+    def _repo(self, td, folders=None):
+        wiki = Path(td) / "repo" / "wiki"
+        wiki.mkdir(parents=True)
+        (wiki / "wiki.json").write_text(json.dumps({"folders": folders or self.FOLDERS}))
+        return wiki
+
+    def _run(self, wiki, *extra):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = wi.main(["--root", str(wiki), "--visibility", "public", "--yes", *extra])
+        return rc, out.getvalue() + err.getvalue()
+
+    def _hard(self, wiki):
+        return [(i.rule, i.path.name, i.message) for i in cw.collect_issues(wiki)
+                if i.severity == "hard"]
+
+    def test_scaffolds_the_declared_folders_and_passes_the_gate(self):
+        with tempfile.TemporaryDirectory() as td:
+            wiki = self._repo(td)
+            rc, text = self._run(wiki)
+            self.assertEqual(rc, 0, text)
+            self.assertEqual({d.name for d in wiki.iterdir() if d.is_dir()}, set(self.FOLDERS))
+            self.assertEqual(self._hard(wiki), [])
+            side, home = (wiki / "_Sidebar.md").read_text(), (wiki / "Home.md").read_text()
+            for page in (side, home):
+                self.assertNotIn("Internals", page)
+                self.assertNotIn("internals", page)
+                self.assertLess(page.index("(Reference)"), page.index("or contributors"))
+                self.assertLess(page.index("or contributors"), page.index("(Contributing)"))
+            self.assertIn("(Internals)", (wiki / "internals" / "_Sidebar.md").read_text())
+            self.assertIn("nothing to do", self._run(wiki)[1])
+
+    def test_a_component_page_that_moved_is_not_recreated(self):
+        with tempfile.TemporaryDirectory() as td:
+            wiki = self._repo(td)
+            (wiki / "architecture.yml").write_text(self.MANIFEST)
+            (wiki / "internals").mkdir()
+            (wiki / "internals" / "Engine.md").write_text("# Engine\n\nProse.\n")
+            (wiki / "internals" / "_Sidebar.md").write_text("[I](Internals)\n[E](Engine)\n")
+            rc, text = self._run(wiki)
+            self.assertEqual(rc, 0, text)
+            self.assertFalse((wiki / "architecture" / "engine").exists())
+            self.assertTrue((wiki / "architecture" / "cli" / "Command-Line.md").is_file())
+            self.assertNotIn("Engine", (wiki / "_Sidebar.md").read_text())
+            self.assertEqual([i for i in self._hard(wiki) if i[0] in "agj"], [])
+
+    def test_a_bad_config_or_an_undeclared_section_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as td:
+            wiki = self._repo(td, {"designs": "secret"})
+            rc, text = self._run(wiki)
+            self.assertEqual((rc, sorted(p.name for p in wiki.iterdir())), (1, ["wiki.json"]))
+            self.assertIn("audience 'secret'", text)
+        with tempfile.TemporaryDirectory() as td:
+            wiki = self._repo(td)
+            rc, text = self._run(wiki, "--sections", "how-to,notes")
+            self.assertEqual((rc, sorted(p.name for p in wiki.iterdir())), (1, ["wiki.json"]))
+            self.assertIn("does not declare notes", text)
+
+    def test_the_vendored_scripts_run_on_their_own_and_hide_the_folder(self):
+        with tempfile.TemporaryDirectory() as td:
+            wiki = self._repo(td)
+            self._run(wiki)
+            repo, scripts = wiki.parent, wiki.parent / ".github" / "scripts"
+            def run(name, *args):
+                return subprocess.run([sys.executable, str(scripts / name), *args],
+                                      cwd=repo, capture_output=True, text=True)
+            r = run("check-wiki.py", "--strict", "--root", "wiki")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            shutil.copytree(wiki, repo / "wiki-repo")
+            r = run("wiki_publish_transform.py", "wiki-repo", "--repo", "o/r")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            left = {p.name for p in (repo / "wiki-repo").iterdir()}
+            self.assertEqual(left, {"Home.md", "_Sidebar.md", "how-to", "reference",
+                                    "architecture", "contributing"})
+
+    def test_copies_too_old_to_read_the_config_are_replaced(self):
+        with tempfile.TemporaryDirectory() as td:
+            wiki = self._repo(td)
+            scripts = wiki.parent / ".github" / "scripts"
+            scripts.mkdir(parents=True)
+            for name in ("check-wiki.py", "wiki_publish_transform.py"):
+                (scripts / name).write_text("# from before wiki.json\n")
+            self._run(wiki)
+            for name in ("check-wiki.py", "wiki_publish_transform.py", "wiki_config.py"):
+                self.assertEqual((scripts / name).read_bytes(), (SCRIPTS / name).read_bytes())
+            (scripts / "wiki_config.py").unlink()
+            self._run(wiki)
+            self.assertTrue((scripts / "wiki_config.py").is_file())
 
 
 class TestCostWarning(unittest.TestCase):

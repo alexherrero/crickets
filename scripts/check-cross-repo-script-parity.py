@@ -45,6 +45,11 @@ Known, intentional one-sided divergence (as of CONS-2 task 4, 2026-07-10):
     synthetic hook identity). This check only compares PATTERNS kind names --
     the actual detection contract -- never these repo-specific lists.
 
+Two of the wiki scripts ARE meant to be byte-identical, and this gate compares
+them so: wiki_config.py (how wiki/wiki.json is read) and
+wiki_publish_transform.py. Neither has anything of its own repo in it, and a
+difference between them could publish a folder one repo keeps off its wiki.
+
 Exit 0: every kind/rule matches (modulo the documented exemption above), or
         agentm is absent (graceful skip -- printed distinctly from a match)
 Exit 1: an undocumented kind/rule divergence was found
@@ -73,6 +78,9 @@ _DEFAULT_CRICKETS_WIKI = _REPO_ROOT / "src" / "wiki" / "scripts" / "check-wiki.p
 
 # See the module docstring's "Known, intentional one-sided divergence" note.
 ALLOWED_CRICKETS_ONLY_RULES = {"m", "n", "o"}
+
+# Kept byte-identical in both repos, beside each repo's check-wiki.py.
+IDENTICAL_WIKI_SCRIPTS = ("wiki_config.py", "wiki_publish_transform.py")
 
 _RULE_DEF_RE = re.compile(r"^\s*def rule_([a-z])_", re.MULTILINE)
 _PATTERN_KIND_RE = re.compile(r"^\s*'([a-zA-Z][a-zA-Z0-9-]*)\|", re.MULTILINE)
@@ -129,6 +137,19 @@ def compare_no_pii_kinds(crickets_text: str, agentm_text: str) -> list[str]:
     return findings
 
 
+def compare_identical(crickets_dir: Path, agentm_dir: Path) -> list[str]:
+    findings = []
+    for name in IDENTICAL_WIKI_SCRIPTS:
+        ours, theirs = crickets_dir / name, agentm_dir / name
+        if not ours.is_file() or not theirs.is_file():
+            missing = [str(p) for p in (ours, theirs) if not p.is_file()]
+            findings.append(f"{name}: missing at {', '.join(missing)} -- both repos carry it")
+        elif ours.read_bytes() != theirs.read_bytes():
+            findings.append(f"{name}: the two copies differ -- they are kept "
+                            f"byte-identical, so make the same change in both repos")
+    return findings
+
+
 def _parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="check-cross-repo-script-parity", description=__doc__)
     p.add_argument("--crickets-no-pii-script", default=None, type=Path)
@@ -177,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         crickets_wiki.read_text(encoding="utf-8"),
         agentm_wiki.read_text(encoding="utf-8"),
     )
+    findings += compare_identical(crickets_wiki.parent, agentm_dir)
 
     if findings:
         print(f"check-cross-repo-script-parity: {len(findings)} undocumented "
@@ -186,7 +208,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("check-cross-repo-script-parity: check-no-pii.sh + check-wiki.py "
               "detection contracts match agentm (modulo the documented "
-              "component-overview rule exemption) — in sync")
+              "component-overview rule exemption), and the shared wiki scripts are "
+              "identical — in sync")
 
     if args.report:
         return 0

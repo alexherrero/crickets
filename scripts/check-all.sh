@@ -19,7 +19,7 @@
 # hooks.json — the checkable half of `agy plugin validate`) ·
 # version bump · release version bump (a plugin whose dist/ changed since the
 # last vX.Y.Z tag has a higher version than it had there) · check-wiki --strict
-# --unpublished designs,internals (a user-facing sidebar links nothing in the
+# (a user-facing sidebar links nothing in the
 # two folders the publish step leaves out) · check-insider-words --strict
 # (blocking: no internal vocabulary on the README or user-facing wiki pages,
 # its count shown in the table) · check-slop --strict (CONS-3, flipped
@@ -106,10 +106,9 @@ run "dist-references" python3 scripts/check-dist-references.py
 run "agy plugin shape" python3 scripts/check-agy-plugin-shape.py
 run "version bump"   python3 scripts/check-version-bump.py
 run "release version bump" python3 scripts/check-release-version-bump.py
-# --unpublished: designs/ and internals/ stay in the repo but are never
-# published (wiki-sync.yml passes the same list to the publish step), so no
-# user-facing sidebar may link into them.
-run "check-wiki"     python3 src/wiki/scripts/check-wiki.py --strict --unpublished designs,internals
+# wiki/wiki.json marks designs/ and internals/ unpublished (the publish step
+# reads the same file), so no user-facing sidebar may link into them.
+run "check-wiki"     python3 src/wiki/scripts/check-wiki.py --strict
 # Blocking since the maintainer pages moved to Internals. Reads the README and
 # every wiki page outside designs/ and internals/; the term list is
 # scripts/insider-words.json.

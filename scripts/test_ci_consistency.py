@@ -77,9 +77,6 @@ class TestBatteryMatchesLinuxWorkflow(unittest.TestCase):
         battery = CHECK_ALL.read_text(encoding="utf-8")
         for script, flag in (
             ("check-wiki.py", "--strict"),
-            # crickets keeps designs/ and internals/ off its published wiki;
-            # both places check that no user-facing sidebar links into them.
-            ("check-wiki.py", "--unpublished designs,internals"),
             ("check-no-pii.sh", "--all"),
             # CONS-3 (2026-07-10): check-slop flipped from --report to
             # --strict — this lock stops a silent revert to report-only.
