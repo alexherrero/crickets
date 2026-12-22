@@ -7,9 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v9.5.1] — 2026-12-21 — Patch: crickets is ready for people who have never seen it
+
+Someone who has never heard of crickets can now tell from the README which plugins they want and which need AgentM, install them, and run a first useful command in ten minutes. The wiki is rewritten in plain English for a release install, and the maintainer's pages are off it. Every plugin takes a patch, for clearer words in its README and docs; no plugin command works differently. Finishes the work v9.5.0 began.
+
+### Added
+
+- **A ten-minute first run** (task 108 step 5, #331). First Ten Minutes goes from the install to a real finding: a small repo with a planted bug, `/build-it --check`, the fix, and a second review. It replaces the first-code-review tutorial.
+- **A plugin can say which of its commands need something else** (task 108 step 5, #331). A `needs:` entry in `group.yaml` takes `only: [/commands]`, so the plugin table reads "Partly: `/plan`, `/work` and `/setup` need AgentM" instead of a plain no. The linter rejects a malformed one.
+
+### Changed
+
+- **The README is a short front door** (task 108 step 5, #331). It covers what crickets adds, a table of the plugins with a "Works alone?" column, the install and a command to try. The wiki Home carries the same body. `generate.py` writes the table from each plugin's own description, and `generate.py check` fails on a hand edit. The latest-release note is gone from both pages; the release badge covers it.
+- **How crickets fits together, and what AgentM adds** (every plugin that names AgentM; task 108 step 6, #333). One architecture page covers the build, the two hosts and how plugins add to each other. What AgentM Adds lists each plugin with AgentM and without it, generated from the plugins' `needs:`, which now say what happens without AgentM.
+- **Guides, why pages and reference read true for a release install** (`conventions`, `design`, `development-lifecycle`, `developer-safety`, `maintenance`, `privacy`, `tokens`, `wiki`; task 108 step 7, #335, #336, #337). The how-tos start from an installed release instead of a clone. The why pages take the plugins' own names, and each plugin's README links to its page. Compatibility, Troubleshooting, Hooks and Antigravity Limitations are rewritten.
+- **Maintainer pages moved to Internals, and the insider-words check blocks** (task 108 step 8, #338). 21 more pages leave the published wiki for `wiki/internals/`. `check-insider-words.py --strict` now fails `check-all.sh` and CI on internal vocabulary in the README or a published page.
+
 ### Fixed
 
+- **`/wiki-init`'s help names its real default sections** (`wiki` 1.2.4; #335), and lists `--visibility` and `--no-ci`, which it already accepted.
+- **Two hook docs said a hook doesn't work on Antigravity when it does** (`developer-safety` 0.10.3 and 0.10.4; #336, #337): `kill-switch` stops a tool call there, and `coauthor-guard`'s install check runs there when a session starts.
 - **The release check finds the Completed-Features page again** (`conventions` 1.0.6). agentm moved its timeline page from `wiki/reference/` to `wiki/internals/`, and `coalescence_checks.py` looked only in the old folder, so its narrative-row check skipped on every crickets release instead of checking that the release has a row. It now looks in `wiki/internals/` first and `wiki/reference/` second, both in the project and in agentm. An installed agentm release carries no wiki, so the skip line and `ship-release` now say to point `AGENTM_SCRIPTS_DIR` at an agentm clone.
+
+### Internal
+
+- **A social preview picture for the repository** (task 108 step 9, #339), rendered from `assets/social-preview.html` by `scripts/regenerate-banner.sh`.
 
 ## [v9.5.0] — 2026-12-19 — Minor: Gemini answers again, a one-command uninstall, and plugins that explain themselves
 
