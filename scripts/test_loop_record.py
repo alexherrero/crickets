@@ -874,6 +874,25 @@ class CrossReviewFieldTests(unittest.TestCase):
         with self.assertRaises(lr.RecordError):
             lr.set_cross_review(rec, "direction", "gemini", "x")
 
+    def test_the_reviewing_model_is_kept_per_pass_rolled_up_and_reported(self):
+        with tempfile.TemporaryDirectory() as t:
+            rec = os.path.join(t, "loop-x.json")
+            lr.main(["init", "--record", rec, "--profile", "build", "--size", "large"])
+            for name, model in (("direction", "Gemini Neon (High)"), ("correctness", "Gemini Helium (High)")):
+                code = lr.main(["cross-review", "--record", rec, "--pass", name, "--ran", "cross-model",
+                                "--reviewed-by", model])
+                self.assertEqual(code, 0)
+            saved = lr.load(rec)
+            self.assertEqual({p["name"]: p["cross_review"]["model"] for p in saved["passes"] if p.get("cross_review")},
+                             {"direction": "Gemini Neon (High)", "correctness": "Gemini Helium (High)"})
+            self.assertEqual(saved["cross_review"]["model"], "Gemini Neon (High), Gemini Helium (High)")
+            self.assertIn("- cross-model (Gemini Neon (High), Gemini Helium (High))", lr.render_report(saved))
+
+    def test_a_review_that_never_ran_has_no_model(self):
+        rec = lr.new_record("build", "medium")
+        with self.assertRaises(lr.RecordError):
+            lr.set_cross_review(rec, "direction", "none", "no reviewer", "Gemini Neon (High)")
+
     def test_only_a_cross_review_pass_takes_one(self):
         rec = lr.new_record("build", "medium")
         with self.assertRaises(lr.RecordError):

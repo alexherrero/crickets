@@ -107,6 +107,42 @@ class TestCrossReviewValidateContract(unittest.TestCase):
         sample = "DEFECT: src/foo.py\nSpec says: x\nActual: y"
         self.assertFalse(_validate(sample))
 
+    def test_markdown_around_a_form_is_not_a_violation(self):
+        # Each of these cost a second full call until 2026-12-22 (agentm task 235, G7).
+        for sample in (
+            "**DEFECT:** src/a.py:3\nActual: x", "- DEFECT: src/a.py:3", "1. DEFECT: src/a.py:3",
+            "## DEFECT: src/a.py:3", "**DEFECT: `src/a.py:3`**", "> - **DEFECT:** `src/__init__.py:3`",
+            "## Review\n\nDEFECT: src/a.py:3", "**NO ISSUES FOUND**\nReviewed: a.py", "### NO ISSUES FOUND",
+            "DEFECT: src/a.py:3\r\nActual: x\r", "```\nDEFECT: src/a.py:3\n```",
+        ):
+            with self.subTest(sample=sample):
+                self.assertTrue(_validate(sample))
+
+    def test_decoration_does_not_hide_a_missing_line_number(self):
+        for sample in ("**DEFECT:** src/a.py", "- DEFECT: src/a.py", "## DEFECT: src/a.py", "DEFECT: the parser",
+                       "**DEFECT:** `src/a.py`\nSpec says: 3:4"):
+            with self.subTest(sample=sample):
+                self.assertFalse(_validate(sample))
+
+    def test_a_heading_is_not_a_tests_path_comment(self):
+        for sample in ("# Review\n\n```python\ndef test_it():\n    assert False\n```",
+                       "# src/review.md\n```python\nassert False\n```",
+                       "```python\n# a test for the parser\nassert False\n```",
+                       "```python\n# e.g. this one\nassert False\n```",
+                       "```python\nassert False\n# tests/test_a.py\n```"):
+            with self.subTest(sample=sample):
+                self.assertFalse(_validate(sample))
+
+    def test_the_path_comment_in_each_shape_reviewers_write(self):
+        for first in ("# tests/test_a.py", "// src/a.test.ts", "// app/[id]/page.test.tsx", "# File: tests/test_a.py",
+                      "-- db/check.sql", "/* a.test.css */", "#!/usr/bin/env bash\n# scripts/test_a.sh", "\n# test_a.py"):
+            with self.subTest(first=first):
+                self.assertTrue(_validate(f"```\n{first}\nbody\n```"))
+
+    def test_a_form_buried_past_the_first_lines_does_not_count(self):
+        self.assertFalse(_validate("prose\n" * 30 + "NO ISSUES FOUND"))
+        self.assertTrue(_validate("prose\n" * 29 + "NO ISSUES FOUND"))
+
 
 if __name__ == "__main__":
     unittest.main()

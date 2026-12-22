@@ -142,7 +142,7 @@ _TINY_TIER = ('tier_defaults() { FAMILIES="Gemini Neon"; EFFORT="Medium"; '
 
 def _run_main_with(material: str, prelude: str, *, path_prefix: Path) -> subprocess.CompletedProcess:
     """Source the script, run `prelude` (assignments standing in for values a
-    test can't wait out, like the 180s print timeout), then call main(). A
+    test can't wait out, like the 300s print timeout), then call main(). A
     stand-in tier table (_TINY_TIER) is the prelude for those."""
     env = {k: v for k, v in os.environ.items() if k != "ANTIGRAVITY_AGENT"}
     env["PATH"] = f"{path_prefix}{os.pathsep}{env.get('PATH', '')}"
@@ -206,6 +206,98 @@ class MalformedReplyRetryTests(unittest.TestCase):
             self.assertEqual(counter.read_text(encoding="utf-8").strip(), "2")
 
 
+class PromptTests(unittest.TestCase):
+    """What the reviewer is asked, read from the prompt a fake agy was given."""
+
+    def _prompts(self, answers, *, args=(), env_extra=None):
+        """One review; the fake gives `answers` in turn. Returns the result and each call's prompt."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = Path(tmp.name)
+        for i, a in enumerate(answers, 1):
+            (d / f"answer{i}").write_text(a, encoding="utf-8")
+        at = d.as_posix()
+        _write_fake_agy(d, (
+            f'n=$(( $(ls "{at}" | grep -c "^prompt") + 1 ))\n'
+            f'printf "%s" "$2" > "{at}/prompt$n"\n'
+            f'cat "{at}/answer$n"\n'))
+        result = _run_cross_review("=== ARTIFACT ===\nsome diff\n", path_prefix=d, args=args, env_extra=env_extra)
+        prompts = [p.read_text(encoding="utf-8") for p in sorted(d.glob("prompt*"))]
+        return result, prompts
+
+    def test_the_retry_shows_the_rejected_answer_and_the_reason(self):
+        bad = "DEFECT: src/foo.py\nActual: it drops the last batch\n"
+        result, prompts = self._prompts([bad, "DEFECT: src/foo.py:9\nActual: it drops the last batch\n"])
+        self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+        self.assertEqual(result.stdout, "DEFECT: src/foo.py:9\nActual: it drops the last batch\n")
+        self.assertEqual(len(prompts), 2)
+        self.assertNotIn("rejected answer", prompts[0])
+        self.assertIn("it drops the last batch", prompts[1])
+        self.assertIn("was rejected because its DEFECT line does not give the place as path/file:line", prompts[1])
+        # The second call is a new process: there is no response of its own to refer to.
+        self.assertNotIn("previous response", prompts[1])
+        self.assertIn("some diff", prompts[1])
+
+    def test_a_decorated_answer_costs_no_second_call_and_is_passed_on_unchanged(self):
+        answer = "**DEFECT:** `src/foo.py:9`\nActual: x\n"
+        result, prompts = self._prompts([answer, "NO ISSUES FOUND\n"])
+        self.assertEqual((result.returncode, len(prompts)), (0, 1), result.stderr)
+        self.assertEqual(result.stdout, answer)
+
+    def test_each_pass_is_asked_for_what_it_is(self):
+        said = {
+            "direction": "checking an approach before anything is built",
+            "correctness": "adversarial code reviewer",
+            "likeness": "against the reference it has to match",
+            "craft": "technical quality of made work",
+        }
+        for name, opening in said.items():
+            for args in (("--pass", name), (f"--pass={name}",)):
+                with self.subTest(args=args):
+                    result, (prompt,) = self._prompts(["NO ISSUES FOUND\n"], args=args)
+                    self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+                    self.assertIn(opening, prompt)
+                    for other in said:
+                        if other != name:
+                            self.assertNotIn(said[other], prompt)
+        _, (plain,) = self._prompts(["NO ISSUES FOUND\n"])
+        self.assertIn(said["correctness"], plain)
+
+    def test_every_pass_names_the_sections_the_material_has(self):
+        for name in ("direction", "correctness", "likeness", "craft"):
+            with self.subTest(name=name):
+                _, (prompt,) = self._prompts(["NO ISSUES FOUND\n"], args=("--pass", name))
+                instructions = prompt.split("=== REVIEW MATERIAL ===")[0]
+                for section in ("- ARTIFACT:", "- CONTRACT:", "- RULES:"):
+                    self.assertIn(section, instructions)
+                self.assertNotIn("PLAN", instructions)
+                for form in ("FORM 1", "DEFECT: <path/file>:<line>", "NO ISSUES FOUND"):
+                    self.assertIn(form, instructions)
+
+    def test_an_unknown_pass_exits_2_without_calling_agy(self):
+        for args, needle in ((("--pass", "vibes"), "unknown pass 'vibes'"), (("--pass",), "--pass needs a name")):
+            with self.subTest(args=args):
+                result, prompts = self._prompts(["NO ISSUES FOUND\n"], args=args)
+                self.assertEqual((result.returncode, result.stdout, prompts), (2, "", []))
+                self.assertIn(needle, result.stderr)
+
+    def test_the_prompt_gives_the_size_ceiling_and_what_a_part_is(self):
+        _, (prompt,) = self._prompts(["NO ISSUES FOUND\n"], env_extra={"CROSS_REVIEW_MAX_BYTES": "4321"})
+        second = prompt.splitlines()[1]
+        self.assertIn("at most 4321 bytes of material", second)
+        self.assertIn('"part N of M"', second)
+        # With the ceiling off there is no number to give.
+        _, (prompt,) = self._prompts(["NO ISSUES FOUND\n"], env_extra={"CROSS_REVIEW_MAX_BYTES": "0"})
+        self.assertNotIn("bytes of material", prompt)
+
+    def test_stderr_names_the_model_that_gave_the_review(self):
+        result, _ = self._prompts(["NO ISSUES FOUND\n"], args=("--tier", "high"))
+        self.assertRegex(result.stderr, r"(?m)^cross-review: reviewed by Gemini Neon \(High\) in \d+s$")
+        self.assertEqual(result.stdout, "NO ISSUES FOUND\n")
+        result, _ = self._prompts(["prose\n", "more prose\n"])
+        self.assertNotIn("reviewed by", result.stderr)
+
+
 class MissingBinaryTests(unittest.TestCase):
     def test_missing_binary_falls_back_with_visible_degradation_marker(self):
         result = _run_cross_review("=== DIFF ===\nsome diff\n")
@@ -225,7 +317,7 @@ class NoOutputTests(unittest.TestCase):
             result = _run_cross_review("=== DIFF ===\nsome diff\n", path_prefix=bin_dir)
             line = _degraded_line(self, result, 1)
             self.assertIn("agy returned no output (exit 0 after ", line)
-            self.assertIn("before its 180s print timeout", line)
+            self.assertIn("before its 300s print timeout", line)
 
     def test_print_timeout_agy_reports_is_named_in_the_marker(self):
         # The 2026-09-13 shape: empty stdout, exit 0, and agy's own timeout
@@ -236,12 +328,12 @@ class NoOutputTests(unittest.TestCase):
             result = _run_cross_review("=== DIFF ===\nsome diff\n", path_prefix=bin_dir)
             line = _degraded_line(self, result, 1)
             self.assertIn("agy returned no output (exit 0 after ", line)
-            self.assertIn("its 180s print timeout fired", line)
+            self.assertIn("its 300s print timeout fired", line)
             self.assertIn(_AGY_TIMEOUT_LINE, result.stderr)
 
     def test_silent_call_as_long_as_the_timeout_says_it_may_have_fired(self):
         # No timeout line from agy, but the call lasted the whole print
-        # timeout. A one-second tier stands in for the real 180s.
+        # timeout. A one-second tier stands in for the real 300s.
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp)
             _write_fake_agy(bin_dir, "sleep 2\nexit 0")
@@ -258,7 +350,7 @@ class NoOutputTests(unittest.TestCase):
             result = _run_cross_review("=== DIFF ===\nsome diff\n", path_prefix=bin_dir)
             line = _degraded_line(self, result, 1)
             self.assertIn("agy returned no output (exit 3 after ", line)
-            self.assertIn("before its 180s print timeout", line)
+            self.assertIn("before its 300s print timeout", line)
             self.assertIn("agy: not signed in", result.stderr)
 
     def test_retry_that_returns_nothing_prints_the_marker(self):
@@ -292,7 +384,7 @@ class CutOffOrFailedReplyTests(unittest.TestCase):
             result = _run_cross_review("=== DIFF ===\nsome diff\n", path_prefix=bin_dir)
             line = _degraded_line(self, result, 1)
             self.assertIn("agy returned partial output (exit 0 after ", line)
-            self.assertIn("its 180s print timeout fired", line)
+            self.assertIn("its 300s print timeout fired", line)
             self.assertIn("DEFECT: src/foo.py:12", result.stderr)
 
     def test_timed_out_chatter_above_a_finished_answer_passes_through(self):
@@ -711,13 +803,13 @@ class TierTests(unittest.TestCase):
     def test_no_tier_means_default(self):
         result, asked = self._run()
         self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
-        self.assertEqual(asked, ["Gemini Neon (Medium)|180s"])
+        self.assertEqual(asked, ["Gemini Neon (Medium)|300s"])
 
     def test_each_tier_resolves_to_its_model_and_timeout(self):
         for tier, expected in (
-            ("default", "Gemini Neon (Medium)|180s"),
-            ("high", "Gemini Neon (High)|300s"),
-            ("wording", "Gemini Helium (High)|180s"),
+            ("default", "Gemini Neon (Medium)|300s"),
+            ("high", "Gemini Neon (High)|480s"),
+            ("wording", "Gemini Helium (High)|300s"),
         ):
             with self.subTest(tier=tier, via="flag"):
                 result, asked = self._run(args=("--tier", tier))
@@ -735,13 +827,13 @@ class TierTests(unittest.TestCase):
         result, asked = self._run(args=("--tier", "wording"),
                                   env_extra={"CROSS_REVIEW_TIER": "high"})
         self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
-        self.assertEqual(asked, ["Gemini Helium (High)|180s"])
+        self.assertEqual(asked, ["Gemini Helium (High)|300s"])
 
     def test_model_override_wins_in_every_tier_and_keeps_the_tiers_timeout(self):
         result, asked = self._run(args=("--tier", "high"),
                                   env_extra={"CROSS_REVIEW_MODEL": "Gemini Carbon (High)"})
         self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
-        self.assertEqual(asked, ["Gemini Carbon (High)|300s"])
+        self.assertEqual(asked, ["Gemini Carbon (High)|480s"])
 
     def test_timeout_override_wins_over_the_tiers_timeout(self):
         result, asked = self._run(args=("--tier", "high"),
@@ -755,12 +847,12 @@ class TierTests(unittest.TestCase):
             with self.subTest(value=bad):
                 result, asked = self._run(env_extra={"CROSS_REVIEW_TIMEOUT_SECS": bad})
                 self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
-                self.assertEqual(asked, ["Gemini Neon (Medium)|180s"])
+                self.assertEqual(asked, ["Gemini Neon (Medium)|300s"])
                 self.assertIn(f"ignoring CROSS_REVIEW_TIMEOUT_SECS='{bad}'", result.stderr)
 
     def test_the_tier_table_ceilings(self):
-        # Ceilings moved 50/80/50 KB to 80/130/80 KB on 2026-12-11 (plan 225, D3): the
-        # re-measurement is in cross-review.sh's header.
+        # 160 KB for every tier since 2026-12-22 (agentm task 235): the largest size
+        # measured to work. The measurement is in cross-review.sh's header.
         # Read the table itself: pushing 60 KB through a fake agy's argv would
         # fail on Windows, and the over-ceiling side is covered by the marker
         # tests, which never reach agy.
@@ -770,9 +862,9 @@ class TierTests(unittest.TestCase):
         out = subprocess.run([_BASH, "-c", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(out.stdout.splitlines(), [
-            "default|Gemini Neon|Medium|180|80000",
-            "high|Gemini Neon|High|300|130000",
-            "wording|Gemini Helium,Gemini Hydrogen|High|180|80000",
+            "default|Gemini Neon|Medium|300|160000",
+            "high|Gemini Neon|High|480|160000",
+            "wording|Gemini Helium,Gemini Hydrogen|High|300|160000",
         ])
 
     def test_tiers_prints_the_table_for_agentms_model_watch(self):
@@ -790,15 +882,15 @@ class TierTests(unittest.TestCase):
         ])
 
     def test_the_default_ceiling_still_degrades_before_agy(self):
-        result, asked = self._run(material="x" * 90_000)
+        result, asked = self._run(material="x" * 160_001)
         line = _degraded_line(self, result, 1)
-        self.assertIn("over the 80000-byte ceiling for agy's 180s print timeout", line)
+        self.assertIn("review material is 160001 bytes, over the 160000-byte ceiling for one review", line)
         self.assertEqual(asked, [])
 
-    def test_the_degraded_marker_names_the_tiers_timeout(self):
-        result, asked = self._run(args=("--tier", "high"), material="x" * 140_000)
+    def test_the_high_tiers_ceiling_degrades_before_agy_too(self):
+        result, asked = self._run(args=("--tier", "high"), material="x" * 170_000)
         line = _degraded_line(self, result, 1)
-        self.assertIn("over the 130000-byte ceiling for agy's 300s print timeout", line)
+        self.assertIn("review material is 170000 bytes, over the 160000-byte ceiling for one review", line)
         self.assertEqual(asked, [])
 
     def test_an_unknown_tier_exits_2_without_calling_agy(self):
@@ -849,7 +941,7 @@ class MaterialCeilingTests(unittest.TestCase):
             self.assertEqual(
                 _degraded_line(self, result, 1),
                 "CROSS-REVIEW-DEGRADED: review material is 216549 bytes, over the "
-                "80000-byte ceiling for agy's 180s print timeout, using same-model reviewer",
+                "160000-byte ceiling for one review, using same-model reviewer",
             )
             self.assertFalse(called.exists(), "agy must not be called over the ceiling")
 
@@ -881,6 +973,39 @@ class MaterialCeilingTests(unittest.TestCase):
                                     path_prefix=bin_dir)
             self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
             self.assertEqual(result.stdout, "NO ISSUES FOUND\n")
+
+    def test_a_prompt_agy_would_cut_is_never_sent_even_with_the_ceiling_off(self):
+        # agy 1.6.1 cuts a prompt at about 191,600 bytes and tells only the model, so
+        # a review of the first half came back looking like a review of the whole.
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp)
+            called = Path(tmp) / "agy_called"
+            _write_fake_agy(bin_dir, f'touch "{called}"\necho "NO ISSUES FOUND"')
+            result = _run_cross_review("x" * 200_000, path_prefix=bin_dir,
+                                       env_extra={"CROSS_REVIEW_MAX_BYTES": "0"})
+            line = _degraded_line(self, result, 1)
+            self.assertRegex(line, r"the whole prompt is 20\d{4} bytes, over the 1[39][01]000 that reach agy's model uncut")
+            self.assertFalse(called.exists(), "agy must not be called with a prompt it would cut")
+
+    def test_the_prompt_limit_counts_the_instructions_and_leaves_room_for_a_full_ceiling(self):
+        # The limit is on the whole prompt: material just under it is still over
+        # once the instructions are added. And on macOS and Windows a full
+        # ceiling of material, plus a quoted 4000-character answer, fits.
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp)
+            _write_fake_agy(bin_dir, 'echo "NO ISSUES FOUND"')
+            tiny = _TINY_TIER % (300, 0) + "\nAGY_PROMPT_MAX_BYTES=%d"
+            result = _run_main_with("x" * 900, tiny % 1000, path_prefix=bin_dir)
+            self.assertIn("over the 1000 that reach", _degraded_line(self, result, 1))
+            result = _run_main_with("x" * 900, tiny % 20_000, path_prefix=bin_dir)
+            self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+        script = (f'OSTYPE=darwin; source "{_SCRIPT.as_posix()}"\n'
+                  'for p in direction correctness likeness craft; do\n'
+                  '  set_framing "$p"; material=""\n'
+                  '  echo $(( $(agy_prompt "$framing" | wc -c) + MAX_MATERIAL_BYTES + 16000 + 1000 < AGY_PROMPT_MAX_BYTES ))\n'
+                  'done\n')
+        out = subprocess.run([_BASH, "-c", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(out.stdout.split(), ["1"] * 4, out.stderr)
 
     def test_override_that_is_not_a_byte_count_is_ignored_out_loud(self):
         with tempfile.TemporaryDirectory() as tmp:
