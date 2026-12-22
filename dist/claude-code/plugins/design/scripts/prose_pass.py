@@ -846,6 +846,9 @@ def choose_model(agy_cmd: list[str]) -> str:
     the reason when the list will not read or holds no preferred family, and
     AgySignedOut when agy has no session."""
     env = {**os.environ, "AGENTM_AGY_RECALL": "off", "CRICKETS_HOOKS": "off"}
+    first = f"{MODEL_FAMILIES[0]} ({MODEL_EFFORT})"
+    wanted = " or ".join(f"{f} ({MODEL_EFFORT})" for f in MODEL_FAMILIES)
+    unread = f"so {wanted} could not be looked up ({MODEL_ENV} names a model)"
     try:
         r = subprocess.run([*agy_cmd, "models"], stdin=subprocess.DEVNULL, capture_output=True,
                            text=True, encoding="utf-8", errors="replace",
@@ -853,20 +856,19 @@ def choose_model(agy_cmd: list[str]) -> str:
     except subprocess.TimeoutExpired as exc:
         said = exc.stderr or ""  # bytes on some platforms, even in text mode
         _check_signed_out(1, "", said if isinstance(said, str) else said.decode("utf-8", "replace"))
-        raise NoModel(f"agy models did not answer in {MODELS_TIMEOUT_SECS}s") from None
+        raise NoModel(f"agy models did not answer in {MODELS_TIMEOUT_SECS}s, {unread}") from None
     served = served_models(r.stdout)
     if r.returncode != 0 or not served:
         _check_signed_out(1, "", r.stderr)
-        raise NoModel(f"agy models failed (exit {r.returncode}){_agy_said(r.stderr)}"
-                      if r.returncode else "agy models listed no models")
+        why = f"failed (exit {r.returncode})" if r.returncode else "listed no models"
+        raise NoModel(f"agy models {why}, {unread}{_agy_said(r.stderr) if r.returncode else ''}")
     model = pick_model(served)
-    wanted = [f"{f} ({MODEL_EFFORT})" for f in MODEL_FAMILIES]
     if model is None:
-        raise NoModel(f"agy serves no {' or '.join(wanted)} ({MODEL_ENV} names another); it serves "
+        raise NoModel(f"agy serves no {wanted} ({MODEL_ENV} names another); it serves "
                       + (", ".join(m for m in served if not m.startswith("Claude ")) or "no Gemini model"))
     if pick_model(served, MODEL_FAMILIES[:1]) is None:
         # A second choice is worth knowing about, so it is said.
-        print(f"prose-pass: agy serves no {wanted[0]}; using {model}", file=sys.stderr)
+        print(f"prose-pass: agy serves no {first}; using {model}", file=sys.stderr)
     return model
 
 
