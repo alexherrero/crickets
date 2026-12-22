@@ -51,6 +51,31 @@ A repo set up before `wiki.json` existed has older copies of the scripts in
 `.github/scripts/`. Running `wiki-init` after adding the file updates them, and so does
 `--resync-gate`.
 
+## Words a newcomer wouldn't know
+
+The same `wiki/wiki.json` can hold the project's own vocabulary:
+
+```json
+{
+  "insider_words": {
+    "arcs": ["Phase R"],
+    "work_item_ids": ["LC-\\d+"],
+    "internal_names": ["Project Kestrel"]
+  },
+  "terms": ["vault", "MCP"]
+}
+```
+
+`check-insider-words.py` reads the README and every page written for users. It lists each
+insider word (these are regular expressions; plan numbers, task numbers and amendment logs
+are built in), and `--strict` makes one a failure. It also warns, without failing, about a
+sentence of more than 40 words, and about a page that uses one of `terms` without
+explaining it the first time.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-insider-words.py" --strict
+```
+
 ## How to run it
 
 1. **Always preview first** — show the gap-fill plan, write nothing:

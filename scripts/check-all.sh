@@ -110,9 +110,9 @@ run "release version bump" python3 scripts/check-release-version-bump.py
 # reads the same file), so no user-facing sidebar may link into them.
 run "check-wiki"     python3 src/wiki/scripts/check-wiki.py --strict
 # Blocking since the maintainer pages moved to Internals. Reads the README and
-# every wiki page outside designs/ and internals/; the term list is
-# scripts/insider-words.json.
-gate_count "check-insider-words" python3 scripts/check-insider-words.py --strict --summary
+# every wiki page outside the folders wiki/wiki.json keeps for maintainers,
+# where the word lists are too. Its reading warnings are counted, never blocking.
+gate_count "check-insider-words" python3 src/wiki/scripts/check-insider-words.py --strict --summary
 run "check-slop"     python3 scripts/check-slop.py --strict wiki
 run "voice-floor-parity" python3 scripts/check-voice-floor-parity.py --report
 run "opinion-snapshot-parity" python3 scripts/check-opinion-snapshot-parity.py --report

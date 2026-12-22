@@ -237,8 +237,8 @@ class TestCheck(unittest.TestCase):
     def test_no_insider_words_in_the_catalog_or_any_readme(self):
         # check-insider-words.py reads wiki pages and the README; the generated
         # plugin READMEs ship in dist/, so run its own matcher over them here.
-        ciw = _load_path("check_insider_words", _HERE / "check-insider-words.py")
-        rules = ciw.load_rules(_HERE / "insider-words.json")
+        ciw = _load_path("check_insider_words", _ROOT / "src" / "wiki" / "scripts" / "check-insider-words.py")
+        rules = ciw.load_rules(_ROOT / "wiki")
         pages = [self._catalog()] + sorted(self.dist.glob("*/plugins/*/README.md"))
         self.assertEqual(len(pages), 1 + 2 * len(self._ALL))
         hits = {str(p): ciw.scan_page(p, rules) for p in pages}
