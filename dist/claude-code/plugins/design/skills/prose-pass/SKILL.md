@@ -3,7 +3,7 @@ name: prose-pass
 description: Two-step cross-model prose pass for design docs and other authored prose — Gemini simplifies via the headless prose_pass.py script, then Claude verifies every fact-guard held and applies. The prose sibling of code-review's cross-review.sh.
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.4.0
+version: 0.4.1
 ---
 
 You are applying the `prose-pass` skill: a two-step cross-model readability pass over a finished document. **Gemini simplifies, Claude verifies.** A simplification pass run by the model that wrote the prose is an echo chamber — it cannot see the sentences only the author can parse. A different model's read finds them; your job is to keep its edit honest.
@@ -37,12 +37,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prose_pass.py" path/to/doc.md \
 
 The script assembles a four-block prompt — task header, your fact-guard list, the operator's voice pack (the voice kernel plus the genre overlay, inlined verbatim from the vault), the document — and sends it to `agy` in one shot. The kernel is the `## Voice` section of `<vault>/standards/user-preferences.md`, and the script inlines that whole file; on a vault from before the memory-root trims it finds the older `voice-kernel.md` in the memory space instead. For a genre other than design docs, point `--overlay` at the matching file in the vault's voice library (`<vault>/standards/voice/` on the current vault layout — the vault-root sibling of the memory root — with `Projects/_global/wiki-style/` and older project-space rungs probed as fallbacks). The vault resolves at runtime; never pass a remembered absolute path.
 
-The script asks `agy` for Gemini Hydrogen (High), the `wording` tier of `cross-review.sh`. To use another model, set `PROSE_PASS_MODEL` or pass `--model`, with the name exactly as `agy models` prints it; `--model` wins over the variable.
+The script reads `agy models` and asks for Helium at High, or Hydrogen at High when Helium is not served: the `wording` tier of `cross-review.sh`. When neither is served it prints `PROSE-PASS-DEGRADED` with the models `agy` does serve. To name a model yourself, set `PROSE_PASS_MODEL` or pass `--model`, exactly as `agy models` prints it; it is used as given, and `--model` wins over the variable.
 
 | Exit | Meaning | What you do |
 |---|---|---|
 | 0 | revised document produced; structure verified | proceed to Step 2 |
-| 1 | `agy` missing or failing (a model it no longer serves lands here, and stderr quotes `agy`'s reason), or voice pack unreachable | fall back to a Claude-only pass (below) |
+| 1 | `agy` missing or failing, no preferred model served (the marker lists what is), or voice pack unreachable | fall back to a Claude-only pass (below) |
 | 2 | usage error, or structural contract violated twice | read stderr; fix the invocation or fall back |
 | 3 | `agy` is signed out | **stop and ask the operator to sign in**; do not fall back (on Antigravity, first see below) |
 

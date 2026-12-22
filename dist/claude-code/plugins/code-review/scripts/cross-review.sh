@@ -85,25 +85,27 @@
 
 set -uo pipefail
 
-# Model tiers. A tier is one model, one print timeout and one material
-# ceiling; --tier <name> or CROSS_REVIEW_TIER picks it (the flag wins).
-#   default -- Gemini Neon (Medium): the reviewer for ordinary passes.
-#   high    -- Gemini Neon (High), 300s: direction checks and correctness on
-#              large tasks, where a slower, deeper read is worth the wait.
-#   wording -- Gemini Hydrogen (High): wording and voice only.
-# The names are agy's display strings, exactly as `agy models` prints them --
-# `--model` takes them verbatim. Confirmed served on agy 1.6.1 (2026-12-19),
-# which dropped the "4" from "Gemini 4 Neon (Medium)" and the rest.
-# agy rejects a name it no longer serves with "is not recognized as a known
-# model" on stderr, exit 1 and its "Available models:" list, in about 3s. A
-# pin renamed only by its version number (a token of digits and dots: "4",
-# "5.5") is asked for once more under the one listed name it matches
-# (served_as); any other rename degrades every review (as "Gemini 3.1 Pro
-# (High)" did from 2026-10-16), and the marker says agy does not serve the
-# model. When `agy models` changes, CROSS_REVIEW_MODEL names another model
-# without editing this file (a model named there is never swapped), and
+# Model tiers. A tier is an ordered list of model families, one effort, one
+# print timeout and one material ceiling; --tier <name> or CROSS_REVIEW_TIER
+# picks it (the flag wins).
+#   default -- Neon at Medium: the reviewer for ordinary passes.
+#   high    -- Neon at High, 300s: direction checks and correctness on large
+#              tasks, where a slower, deeper read is worth the wait.
+#   wording -- Helium at High, then Hydrogen: wording and voice only.
+#
+# The model's name is read from `agy models` just before the review
+# (resolve_model): the first family on the list that agy serves at the tier's
+# effort, newest version first. No full name is written here, because agy
+# renames and retires models: a fixed "Gemini 3.1 Pro (High)" degraded every
+# review from 2026-10-16, and agy 1.6.1 dropped the "4" from "Gemini 4 Neon
+# (Medium)" on 2026-12-19. When agy serves no family on the tier's list, the
+# review degrades and the marker says what agy does serve.
+#
+# CROSS_REVIEW_MODEL names a model instead (the display name `agy models`
+# prints); it is passed to agy as given and the list is not read.
 # CROSS_REVIEW_TIMEOUT_SECS / CROSS_REVIEW_MAX_BYTES override the tier's print
-# timeout and material ceiling the same way.
+# timeout and material ceiling. `cross-review.sh --tiers` prints the table;
+# agentm's daily model watch reads it, to say when a family here is gone.
 #
 # Review material over a tier's ceiling degrades before agy is called (exit
 # 1): past it a review measurably outruns the print timeout, and the call
@@ -122,30 +124,39 @@ set -uo pipefail
 # model is a point on the curve, not the curve; the ceiling for a tier moves only
 # on another measurement, and 21 of 38 earlier loop records noted a timeout or a
 # degradation, so the degradation rate over the next ten is the check.
+#
+# Gemini Helium (High) was timed on 2026-12-22 before it went first for
+# wording: one call, a real 76 KB prose diff, 71s, a valid DEFECT.
+#
 # CROSS_REVIEW_MAX_BYTES overrides the ceiling; 0 turns the check off.
 TIER="${CROSS_REVIEW_TIER:-default}"
+# How long `agy models` may take. It answers in about 3s; a signed-out agy
+# waits 60s for a sign-in before it says so, and that must be heard.
+MODELS_TIMEOUT_SECS=90
 
-# tier_defaults <tier> -- the tier table: sets MODEL, PRINT_TIMEOUT_SECS and
-# MAX_MATERIAL_BYTES. Returns 1 on an unknown tier. A test that cannot wait
-# out a real timeout or push a real ceiling's worth of bytes redefines this
-# one function after sourcing the script; the override logic below stays real.
+# tier_defaults <tier> -- the tier table: sets FAMILIES (comma-separated, in
+# order of preference), EFFORT, PRINT_TIMEOUT_SECS and MAX_MATERIAL_BYTES.
+# Returns 1 on an unknown tier. A test that cannot wait out a real timeout or
+# push a real ceiling's worth of bytes redefines this one function after
+# sourcing the script; the override logic below stays real.
+# test_prose_pass.py holds prose_pass.py's preference to the wording row.
 tier_defaults() {
   case "$1" in
-    default) MODEL="Gemini Neon (Medium)";   PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
-    high)    MODEL="Gemini Neon (High)";     PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=130000 ;;
-    wording) MODEL="Gemini Hydrogen (High)"; PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
+    default) FAMILIES="Gemini Neon"; EFFORT="Medium"; PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
+    high)    FAMILIES="Gemini Neon"; EFFORT="High";   PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=130000 ;;
+    wording) FAMILIES="Gemini Helium,Gemini Hydrogen"; EFFORT="High"; PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
     *) return 1 ;;
   esac
 }
 
 # tier_settings <tier> -- the tier's values, then the three overrides on top.
+# MODEL is the caller's named model, or empty for resolve_model to fill.
 # Returns 1 on an unknown tier. A malformed timeout or byte-count override is
 # ignored with a note on stderr, not an error: it is a typo in the
 # environment, not a reason to lose the review.
 tier_settings() {
   tier_defaults "$1" || return 1
-  MODEL_IS_PIN=1
-  [[ -n "${CROSS_REVIEW_MODEL:-}" ]] && { MODEL="$CROSS_REVIEW_MODEL"; MODEL_IS_PIN=""; }
+  MODEL="${CROSS_REVIEW_MODEL:-}"
   case "${CROSS_REVIEW_TIMEOUT_SECS:-}" in
     '') ;;
     *[!0-9]*) echo "cross-review: ignoring CROSS_REVIEW_TIMEOUT_SECS='${CROSS_REVIEW_TIMEOUT_SECS}', not a positive number of seconds" >&2 ;;
@@ -177,19 +188,32 @@ detect_host() {
   fi
 }
 
-# claude_models <tier> -- on Antigravity, the Claude models for a tier: MODEL
-# as agy names it (`agy models`), CLAUDE_MODEL as the claude CLI takes it. The
+# claude_models <tier> -- on Antigravity, the Claude models for a tier:
+# FAMILIES and EFFORT for agy, CLAUDE_MODEL as the claude CLI takes it. The
 # tier keeps its print timeout and material ceiling. CROSS_REVIEW_MODEL and
 # CROSS_REVIEW_CLAUDE_MODEL override them.
 claude_models() {
   case "$1" in
-    high) MODEL="Claude Opus 5.5 (High)";     CLAUDE_MODEL=opus ;;
-    *)    MODEL="Claude Sonnet 5.5 (Medium)"; CLAUDE_MODEL=sonnet ;;
+    high) FAMILIES="Claude Opus";   EFFORT="High";   CLAUDE_MODEL=opus ;;
+    *)    FAMILIES="Claude Sonnet"; EFFORT="Medium"; CLAUDE_MODEL=sonnet ;;
   esac
-  MODEL_IS_PIN=1
-  [[ -n "${CROSS_REVIEW_MODEL:-}" ]] && { MODEL="$CROSS_REVIEW_MODEL"; MODEL_IS_PIN=""; }
   [[ -n "${CROSS_REVIEW_CLAUDE_MODEL:-}" ]] && CLAUDE_MODEL="$CROSS_REVIEW_CLAUDE_MODEL"
   return 0
+}
+
+# print_tiers -- the tier table for another program: one
+# "<tier><TAB><families, comma-separated><TAB><effort>" line per tier, then
+# the same for the Claude reviewers an Antigravity session gets.
+print_tiers() {
+  local t
+  for t in default high wording; do
+    tier_defaults "$t"
+    printf '%s\t%s\t%s\n' "$t" "$FAMILIES" "$EFFORT"
+  done
+  for t in default high wording; do
+    claude_models "$t"
+    printf 'antigravity %s\t%s\t%s\n' "$t" "$FAMILIES" "$EFFORT"
+  done
 }
 
 detect_host
@@ -349,29 +373,78 @@ needs_login() {
   exit 3
 }
 
-# model_key <name> -- a model name without its version tokens (words made only
-# of digits and dots), spaces squeezed: "Gemini 4 Neon (High)" and
-# "Gemini Neon (High)" both give "Gemini Neon (High)".
-model_key() {
-  printf '%s\n' "$1" | awk '{ out = ""; for (i = 1; i <= NF; i++) if ($i !~ /^[0-9][0-9.]*$/) out = out (out == "" ? "" : " ") $i; print out }'
+# pick_model <families> <effort> -- reads `agy models` rows ("<id><TAB><name>")
+# on stdin and prints the name to ask for: the first family with a model at
+# <effort>, its newest version. A version is a word of digits and dots, so
+# "Gemini 4 Neon (High)" and "Gemini Neon (High)" are both Neon; a name with no
+# version is the newest (agy drops the number from its current models). Prints
+# nothing when no family matches. agentm's lesson_compile.py reads the list the
+# same way.
+pick_model() {
+  awk -F '\t' -v families="$1" -v effort="$2" '
+    function newer(a, b,    x, y, n, m, i) {
+      if (a == "" || b == "") return (a == "" && b != "")
+      n = split(a, x, "."); m = split(b, y, ".")
+      for (i = 1; i <= n || i <= m; i++)
+        if (x[i] + 0 != y[i] + 0) return (x[i] + 0 > y[i] + 0)
+      return 0
+    }
+    BEGIN { count = split(families, family, ",") }
+    NF >= 2 {
+      sub(/\r$/, "", $2)
+      words = split($2, word, " "); key = version = ""
+      for (i = 1; i <= words; i++)
+        if (word[i] ~ /^[0-9][0-9.]*$/) version = word[i]
+        else key = key (key == "" ? "" : " ") word[i]
+      for (f = 1; f <= count; f++)
+        if (key == family[f] " (" effort ")" && (!(f in name) || newer(version, best[f]))) {
+          name[f] = $2; best[f] = version
+        }
+    }
+    END { for (f = 1; f <= count; f++) if (f in name) { print name[f]; exit } }'
 }
 
-# served_as <model> <listing> -- prints the one model in agy's "Available
-# models:" listing that is <model> under another version number, and returns
-# 0; returns 1 when no listed model, or more than one, matches.
-served_as() {
-  local want line found="" n=0
-  want=$(model_key "$1")
-  while IFS= read -r line; do
-    line="${line#"${line%%[![:space:]]*}"}"
-    line="${line%"${line##*[![:space:]]}"}"
-    [[ -z "$line" || "$line" == "Available models:" || "$line" == "$1" ]] && continue
-    if [[ "$(model_key "$line")" == "$want" ]]; then
-      found="$line"; n=$((n + 1))
+# resolve_model -- fills MODEL from `agy models` when the caller named none.
+# Returns only with a model agy says it serves. A list that will not read, or
+# holds no family the tier wants, degrades with exit 1: there is no fixed name
+# to fall back on, because a name agy does not serve fails every call.
+resolve_model() {
+  [[ -n "$MODEL" ]] && return 0
+  local list_file="${agy_stderr}.models" list rc said wanted served other=""
+  cmd_timeout_flag="${agy_stderr}.timedout"
+  run_with_timeout "$MODELS_TIMEOUT_SECS" /dev/null "$list_file" \
+    env CRICKETS_HOOKS=off AGENTM_AGY_RECALL=off agy models 2>"$agy_stderr"
+  rc=$?
+  list=$(grep "$(printf '\t')" "$list_file")
+  rm -f "$list_file" "$cmd_timeout_flag"
+  # agy draws its progress on stderr, over and over on one line.
+  said=$(tr '\r' '\n' < "$agy_stderr" | grep -v 'Fetching available models' | tail -n 5)
+  if [[ -n "$cmd_timed_out" || -z "$list" ]] || (( rc != 0 )); then
+    if grep -qiE "$AGY_SIGNED_OUT" "$agy_stderr"; then
+      needs_login "agy is" "$AGY_SIGN_IN" \
+        "cross-review: \`agy models\` is not signed in (exit $rc)" ${said:+"$said"}
     fi
-  done <<< "$2"
-  (( n == 1 )) || return 1
-  printf '%s\n' "$found"
+    local why="failed (exit $rc)"
+    (( rc == 0 )) && why="listed no models"
+    [[ -n "$cmd_timed_out" ]] && why="did not answer in ${MODELS_TIMEOUT_SECS}s"
+    degrade 1 "agy models ${why}, so no reviewer could be chosen (CROSS_REVIEW_MODEL names one)" \
+      "cross-review: \`agy models\` ${why}" ${said:+"$said"}
+  fi
+  MODEL=$(printf '%s\n' "$list" | pick_model "$FAMILIES" "$EFFORT")
+  if [[ -z "$MODEL" ]]; then
+    local or=" (${EFFORT}) or "
+    wanted="${FAMILIES//,/$or} (${EFFORT})"
+    # Name the models of the reviewer's own kind: Claude's for an Antigravity
+    # session, the rest for a Claude Code one.
+    [[ "$FAMILIES" == Claude* ]] || other=-v
+    served=$(printf '%s\n' "$list" | cut -f 2 | tr -d '\r' | grep $other '^Claude ' | paste -sd , - | sed 's/,/, /g')
+    degrade 1 "agy serves no ${wanted} (CROSS_REVIEW_MODEL names another); it serves ${served:-none of that kind}" \
+      "cross-review: no model in \`agy models\` fits the tier; agy not called"
+  fi
+  # A second choice is worth knowing about, so it is said.
+  if [[ "$FAMILIES" == *,* && -z "$(printf '%s\n' "$list" | pick_model "${FAMILIES%%,*}" "$EFFORT")" ]]; then
+    echo "cross-review: agy serves no ${FAMILIES%%,*} (${EFFORT}); using ${MODEL}" >&2
+  fi
 }
 
 # degrade <exit-code> <reason> [<stderr line>...] -- the one way this script
@@ -425,16 +498,6 @@ ask_agy() {
   fi
   if [[ -n "$rejected" ]] && { [[ -z "$output" ]] || (( rc != 0 )); }; then
     listing=$(sed -n '/^Available models:/,$p' "$agy_stderr")
-    # A pinned name agy now serves under another version number: ask once
-    # more under that name. A model the caller named is never swapped.
-    local renamed
-    if [[ -n "${MODEL_IS_PIN:-}" ]] && renamed=$(served_as "$MODEL" "$listing"); then
-      echo "cross-review: agy no longer serves '${MODEL}'; asking for '${renamed}', the same model under its new version name" >&2
-      MODEL="$renamed"
-      MODEL_IS_PIN=""
-      ask_agy "$1" "$label"
-      return
-    fi
     degrade 1 "agy does not serve model '${MODEL}' (see agy models; CROSS_REVIEW_MODEL names another)" \
       "cross-review: agy rejected --model '${MODEL}'${label} (exit $rc after ${elapsed}s)" \
       "$rejected" ${listing:+"$listing"}
@@ -459,13 +522,15 @@ ask_agy() {
 
 # run_with_timeout <secs> <input-file> <output-file> <cmd...> -- runs cmd with
 # stdin from input-file and stdout to output-file, stopped (with its children)
-# after <secs>, by KILL if TERM does not end it; sets claude_timed_out=1 when
-# <secs> ran out. The answer goes to a file,
-# not a pipe: a child left running would hold a pipe, and the caller's wait,
+# after <secs>, by KILL if TERM does not end it. The caller sets
+# cmd_timeout_flag, a path; afterwards cmd_timed_out is 1 when <secs> ran out,
+# else empty. The answer goes to a file, not a pipe: a child left running would hold a pipe, and the caller's wait,
 # open past the timeout.
 run_with_timeout() {
   local secs="$1" input="$2" out="$3" pid watcher rc
   shift 3
+  cmd_timed_out=""
+  rm -f "$cmd_timeout_flag"
   "$@" < "$input" > "$out" &
   pid=$!
   # Past <secs> the answer is late, whatever the process does next: the flag
@@ -473,7 +538,7 @@ run_with_timeout() {
   # A sleep cut short means the command ended first and the watcher is being
   # stopped: no flag.
   ( sleep "$secs" || exit 0
-    : > "$claude_timeout_flag"
+    : > "$cmd_timeout_flag"
     command -v pkill >/dev/null 2>&1 && pkill -TERM -P "$pid" 2>/dev/null
     kill -TERM "$pid" 2>/dev/null
     sleep 2 || exit 0
@@ -485,7 +550,7 @@ run_with_timeout() {
   command -v pkill >/dev/null 2>&1 && pkill -P "$watcher" 2>/dev/null
   kill "$watcher" 2>/dev/null
   wait "$watcher" 2>/dev/null
-  [[ -e "$claude_timeout_flag" ]] && claude_timed_out=1
+  [[ -e "$cmd_timeout_flag" ]] && cmd_timed_out=1
   return "$rc"
 }
 
@@ -495,8 +560,7 @@ run_with_timeout() {
 # time; every other ending degrades with exit 1.
 ask_claude() {
   local label="$2" started=$SECONDS rc elapsed said prompt_file
-  claude_timed_out=""
-  rm -f "$claude_timeout_flag"
+  cmd_timeout_flag="${claude_stderr}.timedout"
   prompt_file="${claude_stderr}.prompt"
   printf '%s\n\n%s\n\n=== REVIEW MATERIAL ===\n%s' "$(limits_line)" "$1" "$material" > "$prompt_file"
   run_with_timeout "$PRINT_TIMEOUT_SECS" "$prompt_file" "${claude_stderr}.out" \
@@ -506,7 +570,7 @@ ask_claude() {
   rm -f "$prompt_file" "${claude_stderr}.out"
   elapsed=$((SECONDS - started))
   said=$(tail -n 5 "$claude_stderr")
-  if [[ -n "$claude_timed_out" ]]; then
+  if [[ -n "$cmd_timed_out" ]]; then
     degrade 1 "the claude CLI ran out of its ${PRINT_TIMEOUT_SECS}s timeout${label} after ${agy_reason}" \
       "cross-review: claude -p --model ${CLAUDE_MODEL}${label} was stopped after ${elapsed}s" ${said:+"$said"}
   fi
@@ -543,10 +607,11 @@ review_with() {
     "cross-review: contract violated after retry. Raw output follows on stderr." "$output"
 }
 
-# review_agy -- the agy review, its CLI check included.
+# review_agy -- the agy review, its CLI check and model choice included.
 review_agy() {
   command -v agy >/dev/null 2>&1 \
     || degrade 1 "agy CLI unavailable" "cross-review: agy CLI not found — caller should fall back"
+  resolve_model
   review_with ask_agy agy
 }
 
@@ -561,7 +626,8 @@ main() {
         [[ $# -ge 2 ]] || { echo "cross-review: --tier needs a name (default, high or wording)" >&2; exit 2; }
         TIER="$2"; shift 2 ;;
       --tier=*) TIER="${1#--tier=}"; shift ;;
-      *) echo "cross-review: unknown argument '$1' (usage: cross-review.sh [--tier default|high|wording] < material)" >&2; exit 2 ;;
+      --tiers) print_tiers; exit 0 ;;
+      *) echo "cross-review: unknown argument '$1' (usage: cross-review.sh [--tier default|high|wording] < material, or cross-review.sh --tiers)" >&2; exit 2 ;;
     esac
   done
   tier_settings "$TIER" \
@@ -586,7 +652,7 @@ main() {
   agy_stderr=$(mktemp "${TMPDIR:-/tmp}/cross-review.XXXXXX") \
     || degrade 1 "no temp file for agy's stderr" "cross-review: mktemp failed"
   agy_workdir=""
-  trap 'rm -f "$agy_stderr"; [[ -n "$agy_workdir" ]] && rm -rf "$agy_workdir"' EXIT
+  trap 'rm -f "$agy_stderr" "${agy_stderr}.models" "${agy_stderr}.timedout"; [[ -n "$agy_workdir" ]] && rm -rf "$agy_workdir"' EXIT
 
   if [[ "$HOST" != antigravity ]]; then
     review_agy
@@ -616,8 +682,7 @@ main() {
          "cross-review: claude CLI not found — caller should fall back"
   claude_stderr=$(mktemp "${TMPDIR:-/tmp}/cross-review-claude.XXXXXX") \
     || degrade 1 "no temp file for the claude CLI's stderr" "cross-review: mktemp failed"
-  claude_timeout_flag="${claude_stderr}.timedout"
-  trap 'rm -f "$agy_stderr" "$claude_stderr" "$claude_timeout_flag" "${claude_stderr}.prompt" "${claude_stderr}.out"' EXIT
+  trap 'rm -f "$agy_stderr" "$claude_stderr" "${claude_stderr}.timedout" "${claude_stderr}.prompt" "${claude_stderr}.out"' EXIT
   review_with ask_claude "claude CLI"
 }
 

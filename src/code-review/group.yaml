@@ -168,7 +168,8 @@ description: "Its reviewers assume your change has a bug and go looking for it. 
 # 2.5.3 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
 # 2.5.4 = cross-review.sh asks agy 1.6.1 for its models by their new names (Gemini Neon (Medium), Gemini Neon (High), Gemini Hydrogen (High)); a pin agy renames only by its version number is asked for once more under the listed name, and a model named in CROSS_REVIEW_MODEL is never swapped.
 # 2.5.5 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
-version: 2.5.5
+# 2.6.0 = cross-review.sh reads `agy models` before a review and asks for the first family its tier prefers, newest version first: Neon for default and high, Helium then Hydrogen for wording, Claude Sonnet or Opus on Antigravity. With none served it degrades and lists what agy does serve. The version-rename bridge is gone; CROSS_REVIEW_MODEL is still used as given. `--tiers` prints the table (task 113).
+version: 2.6.0
 category: Coding
 requires: []
 standalone: true

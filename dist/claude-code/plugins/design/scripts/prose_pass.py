@@ -76,7 +76,8 @@ Options:
                              .agentm-config.json vault_path + memory_root;
                              $MEMORY_VAULT_PATH is the deprecated alias)
   --model <name>             agy display-string model, as `agy models` prints it
-                             (default: $PROSE_PASS_MODEL, else Gemini Hydrogen (High))
+                             (default: $PROSE_PASS_MODEL, else the first of
+                             Helium and Hydrogen that agy serves at High)
   --timeout <dur>            agy --print-timeout value: a Go duration (90s, 5m,
                              1h30m) or bare seconds (300 -> 300s); anything
                              else is a usage error (default: 480s)
@@ -84,9 +85,9 @@ Options:
 
 Exit codes (cross-review.sh parity):
   0 — revised document produced; structural contract holds
-  1 — agy missing, agy failing (a model it no longer serves lands here, its
-      reason on stderr), or the voice pack unresolvable — caller should fall
-      back to a Claude-only prose pass
+  1 — agy missing, agy failing, no preferred model on `agy models` (the marker
+      says what it does serve), or the voice pack unresolvable — caller should
+      fall back to a Claude-only prose pass
   2 — usage error, or agy ran but violated the structural contract twice —
       caller decides
   3 — agy is signed out. Stdout is one "PROSE-PASS-NEEDS-LOGIN: ..." line
@@ -126,22 +127,22 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Gemini Hydrogen (High): cross-review.sh's `wording` tier, the model the
-# build-it / create-it loop picked for wording and voice (plan 103). As agy's
-# exact display string — `--model` takes it verbatim; agy 1.6.1 serves it
-# under this name, having dropped the "4" (2026-12-19). agy rejects a name it
-# no longer serves in about 3s, exit 1, nothing on stdout and "is not
-# recognized as a known model" on stderr, then its "Available models:" list.
-# The default, renamed only by its version number, is asked for once more
-# under the one listed name it matches (served_as); any other rename degrades
-# every pass, as "Gemini 3.1 Pro (High)" did from 2026-10-16.
-# test_prose_pass.py pins this to the `wording` row of cross-review.sh's tier
-# table so the two cannot drift.
-# $PROSE_PASS_MODEL names another model without editing this file; --model
-# beats both, and a model named either way is never swapped. Same shape as
-# cross-review.sh's CROSS_REVIEW_MODEL.
-MODEL_DEFAULT = "Gemini Hydrogen (High)"
+# The model families this pass asks for, in order of preference, and the effort.
+# The full name is read from `agy models` before the first call (choose_model),
+# never written here: agy renames and retires models, and a name it no longer
+# serves fails every pass, as "Gemini 3.1 Pro (High)" did from 2026-10-16.
+# This is cross-review.sh's `wording` tier; test_prose_pass.py holds the two
+# together. Helium went first on 2026-12-22, after one timed run on a real prose
+# diff (76 KB in 71s).
+# $PROSE_PASS_MODEL names a model instead, --model beats both, and a model named
+# either way is used as given, with no list read. Same shape as cross-review.sh's
+# CROSS_REVIEW_MODEL.
+MODEL_FAMILIES = ("Gemini Helium", "Gemini Hydrogen")
+MODEL_EFFORT = "High"
 MODEL_ENV = "PROSE_PASS_MODEL"
+# How long `agy models` may take. It answers in about 3s; a signed-out agy waits
+# 60s for a sign-in before it says so, and that must be heard.
+MODELS_TIMEOUT_SECS = 90
 TIMEOUT_DEFAULT = "480s"
 
 # agy parses --print-timeout with Go's time.ParseDuration: an optional sign,
@@ -809,39 +810,73 @@ def _call_agy(agy_cmd: list[str], prompt: str, model: str, timeout: str) -> tupl
     return r.returncode, r.stdout, r.stderr
 
 
-REJECTED_MODEL = re.compile(r"invalid model selection|not recognized as a known model", re.IGNORECASE)
 _VERSION_TOKEN = re.compile(r"^[0-9][0-9.]*$")
 
 
-def model_key(name: str) -> str:
-    """A model name without its version tokens (words made only of digits and
-    dots): "Gemini 4 Hydrogen (High)" and "Gemini Hydrogen (High)" match."""
-    return " ".join(w for w in name.split() if not _VERSION_TOKEN.match(w))
+def served_models(listing: str) -> list[str]:
+    """The display names in `agy models` output, whose rows are
+    "<id><TAB><name>"; its "Fetching" line has no tab."""
+    return [ln.split("\t", 1)[1].strip() for ln in listing.splitlines() if "\t" in ln]
 
 
-def served_as(model: str, stderr: str) -> str | None:
-    """The one model in agy's "Available models:" list that is `model` under
-    another version number; None when agy did not reject the model, printed no
-    list, or lists no match or more than one."""
-    if not REJECTED_MODEL.search(stderr or ""):
-        return None
-    lines = stderr.splitlines()
+def pick_model(served: list[str], families=MODEL_FAMILIES, effort: str = MODEL_EFFORT) -> str | None:
+    """The name to ask for: the first family with a model at `effort`, its
+    newest version; None when no family has one. A version is a word of digits
+    and dots, so "Gemini 4 Hydrogen (High)" and "Gemini Hydrogen (High)" are
+    both Hydrogen; a name with no version is the newest (agy drops the number
+    from its current models). cross-review.sh's pick_model reads the same way."""
+    def version(name: str) -> tuple:
+        found = [w for w in name.split() if _VERSION_TOKEN.match(w)]
+        return tuple(int(n or 0) for n in found[-1].split(".")) if found else (float("inf"),)
+
+    for family in families:
+        fits = [m for m in served if " ".join(
+            w for w in m.split() if not _VERSION_TOKEN.match(w)) == f"{family} ({effort})"]
+        if fits:
+            return max(fits, key=version)
+    return None
+
+
+class NoModel(Exception):
+    """No preferred model could be chosen from `agy models`."""
+
+
+def choose_model(agy_cmd: list[str]) -> str:
+    """The model for this pass, from what agy serves now. Raises NoModel with
+    the reason when the list will not read or holds no preferred family, and
+    AgySignedOut when agy has no session."""
+    env = {**os.environ, "AGENTM_AGY_RECALL": "off", "CRICKETS_HOOKS": "off"}
     try:
-        start = next(i for i, ln in enumerate(lines) if ln.strip() == "Available models:")
-    except StopIteration:
-        return None
-    want = model_key(model)
-    found = [ln.strip() for ln in lines[start + 1:]
-             if ln.strip() and ln.strip() != model and model_key(ln.strip()) == want]
-    return found[0] if len(found) == 1 else None
+        r = subprocess.run([*agy_cmd, "models"], stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace",
+                           timeout=MODELS_TIMEOUT_SECS, env=env)
+    except subprocess.TimeoutExpired as exc:
+        said = exc.stderr or ""  # bytes on some platforms, even in text mode
+        _check_signed_out(1, "", said if isinstance(said, str) else said.decode("utf-8", "replace"))
+        raise NoModel(f"agy models did not answer in {MODELS_TIMEOUT_SECS}s") from None
+    served = served_models(r.stdout)
+    if r.returncode != 0 or not served:
+        _check_signed_out(1, "", r.stderr)
+        raise NoModel(f"agy models failed (exit {r.returncode}){_agy_said(r.stderr)}"
+                      if r.returncode else "agy models listed no models")
+    model = pick_model(served)
+    wanted = [f"{f} ({MODEL_EFFORT})" for f in MODEL_FAMILIES]
+    if model is None:
+        raise NoModel(f"agy serves no {' or '.join(wanted)} ({MODEL_ENV} names another); it serves "
+                      + (", ".join(m for m in served if not m.startswith("Claude ")) or "no Gemini model"))
+    if pick_model(served, MODEL_FAMILIES[:1]) is None:
+        # A second choice is worth knowing about, so it is said.
+        print(f"prose-pass: agy serves no {wanted[0]}; using {model}", file=sys.stderr)
+    return model
 
 
 def _agy_said(stderr: str) -> str:
     """agy's own reason for a failed call, for the diagnostic line: the
     first non-empty stderr line ("error: invalid model selection ..." on a
-    retired model; the model list it prints after that is noise here)."""
+    retired model; the model list it prints after that is noise here). The
+    progress line `agy models` draws is not a reason."""
     for ln in stderr.splitlines():
-        if ln.strip():
+        if ln.strip() and "Fetching available models" not in ln:
             return f" — agy said: {ln.strip()[:300]}"
     return ""
 
@@ -940,20 +975,17 @@ def main(argv=None) -> int:
     ap.add_argument("--overlay", default=OVERLAY_DEFAULT)
     ap.add_argument("--voice-kernel")
     ap.add_argument("--vault-path")
-    # An empty $PROSE_PASS_MODEL keeps the default, as an unset one does. The
-    # default is filled in after parsing, so the pass knows whether the model
-    # was named (and must be used as given) or is the default.
+    # An empty $PROSE_PASS_MODEL counts as unset. With no model named, the pass
+    # chooses one from `agy models` just before its first call.
     ap.add_argument("--model", default=None,
-                    help="agy model name (default: $PROSE_PASS_MODEL, else MODEL_DEFAULT)")
+                    help="agy model name (default: $PROSE_PASS_MODEL, else chosen from `agy models`)")
     # A bad value exits 2 here (argparse's usage error), before any agy call,
     # so a typo never prints PROSE-PASS-DEGRADED or sends the caller to the
     # Claude-only fallback.
     ap.add_argument("--timeout", type=_timeout_arg, default=TIMEOUT_DEFAULT)
     ap.add_argument("-o", "--output")
     args = ap.parse_args(argv)
-    named = args.model or os.environ.get(MODEL_ENV, "").strip()
-    args.model_named = bool(named)
-    args.model = named or MODEL_DEFAULT
+    args.model = args.model or os.environ.get(MODEL_ENV, "").strip()
 
     doc_path = Path(args.doc)
     if not doc_path.is_file():
@@ -1000,7 +1032,11 @@ def main(argv=None) -> int:
                   + "\n\n" + overlay_path.read_text(encoding="utf-8").strip())
 
     try:
+        args.model = args.model or choose_model(agy_cmd)
         return _run_agy_pass(agy_cmd, args, guards, voice_pack)
+    except NoModel as exc:
+        _degraded(str(exc), "no model chosen; agy was not asked for a revision")
+        return 1
     except AgySignedOut as exc:
         return _needs_login(exc)
 
@@ -1012,15 +1048,6 @@ def _run_agy_pass(agy_cmd: list[str], args, guards: list[str], voice_pack: str) 
 
     rc, out, err = _call_agy(agy_cmd, prompt, args.model, args.timeout)
     _check_signed_out(rc, out, err)
-    renamed = served_as(args.model, err) if not args.model_named and rc != 0 else None
-    if renamed:
-        # The default under a new version name: ask once more; every later
-        # call in this pass (the retry, the sectioned fallback) uses it too.
-        print(f"prose-pass: agy no longer serves {args.model!r}; asking for {renamed!r}, "
-              "the same model under its new version name", file=sys.stderr)
-        args.model = renamed
-        rc, out, err = _call_agy(agy_cmd, prompt, args.model, args.timeout)
-        _check_signed_out(rc, out, err)
     if rc != 0 or not out.strip():
         _degraded("agy call failed", f"agy exited {rc} with "
                   f"{'empty' if not out.strip() else 'nonzero'} result "
