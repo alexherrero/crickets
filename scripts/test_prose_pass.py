@@ -929,10 +929,11 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(asked, [])
 
     def test_a_list_that_will_not_read_degrades_before_the_pass(self):
+        unread = "so Gemini Helium (High) or Gemini Hydrogen (High) could not be looked up (PROSE_PASS_MODEL names a model)"
         for body, reason in (("sys.stderr.write('Fetching available models...\\nnetwork is down\\n'); sys.exit(4)",
-                              "agy models failed (exit 4) — agy said: network is down"),
-                             ("sys.exit(0)", "agy models listed no models"),
-                             ("print('Fetching available models...'); sys.exit(0)", "agy models listed no models")):
+                              f"agy models failed (exit 4), {unread} — agy said: network is down"),
+                             ("sys.exit(0)", f"agy models listed no models, {unread}"),
+                             ("print('Fetching available models...'); sys.exit(0)", f"agy models listed no models, {unread}")):
             with self.subTest(body=body), tempfile.TemporaryDirectory() as t:
                 tmp = Path(t)
                 _make_vault(tmp)
@@ -946,8 +947,11 @@ class ModelTests(unittest.TestCase):
                              (b"Waiting for authentication (timeout 60s)...\n", prose_pass.AgySignedOut)):
             hang = prose_pass.subprocess.TimeoutExpired(["agy", "models"], 90, stderr=said)
             with self.subTest(said=said), mock.patch.object(prose_pass.subprocess, "run", side_effect=hang):
-                with self.assertRaises(raises):
+                with self.assertRaises(raises) as caught:
                     prose_pass.choose_model(["agy"])
+                if raises is prose_pass.NoModel:
+                    self.assertIn("did not answer in 90s, so Gemini Helium (High) or Gemini Hydrogen (High) "
+                                  "could not be looked up", str(caught.exception))
 
     def test_env_names_another_model(self):
         r, asked = self._run(env_extra={"PROSE_PASS_MODEL": "Gemini Carbon (High)"})

@@ -410,7 +410,8 @@ pick_model() {
 # to fall back on, because a name agy does not serve fails every call.
 resolve_model() {
   [[ -n "$MODEL" ]] && return 0
-  local list_file="${agy_stderr}.models" list rc said wanted served other=""
+  local list_file="${agy_stderr}.models" list rc said served other="" or=" (${EFFORT}) or "
+  local wanted="${FAMILIES//,/$or} (${EFFORT})"
   cmd_timeout_flag="${agy_stderr}.timedout"
   run_with_timeout "$MODELS_TIMEOUT_SECS" /dev/null "$list_file" \
     env CRICKETS_HOOKS=off AGENTM_AGY_RECALL=off agy models 2>"$agy_stderr"
@@ -427,13 +428,11 @@ resolve_model() {
     local why="failed (exit $rc)"
     (( rc == 0 )) && why="listed no models"
     [[ -n "$cmd_timed_out" ]] && why="did not answer in ${MODELS_TIMEOUT_SECS}s"
-    degrade 1 "agy models ${why}, so no reviewer could be chosen (CROSS_REVIEW_MODEL names one)" \
+    degrade 1 "agy models ${why}, so ${wanted} could not be looked up (CROSS_REVIEW_MODEL names a model)" \
       "cross-review: \`agy models\` ${why}" ${said:+"$said"}
   fi
   MODEL=$(printf '%s\n' "$list" | pick_model "$FAMILIES" "$EFFORT")
   if [[ -z "$MODEL" ]]; then
-    local or=" (${EFFORT}) or "
-    wanted="${FAMILIES//,/$or} (${EFFORT})"
     # Name the models of the reviewer's own kind: Claude's for an Antigravity
     # session, the rest for a Claude Code one.
     [[ "$FAMILIES" == Claude* ]] || other=-v

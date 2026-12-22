@@ -640,7 +640,8 @@ class ModelTests(unittest.TestCase):
                              ("echo 'Fetching available models...'; exit 0", "agy models listed no models")):
             with self.subTest(body=body):
                 result, calls = self._run_list(body)
-                self.assertIn(reason, _degraded_line(self, result, 1))
+                self.assertIn(f"{reason}, so Gemini Neon (Medium) could not be looked up",
+                              _degraded_line(self, result, 1))
                 self.assertEqual(calls, ["models"])
         self.assertIn("network is down", self._run_list("echo 'network is down' >&2; exit 4")[0].stderr)
 
@@ -648,7 +649,8 @@ class ModelTests(unittest.TestCase):
         started = time.monotonic()
         result, calls = self._run_list("exec sleep 12", prelude="MODELS_TIMEOUT_SECS=1")
         self.assertLess(time.monotonic() - started, 10)
-        self.assertIn("agy models did not answer in 1s", _degraded_line(self, result, 1))
+        self.assertIn("agy models did not answer in 1s, so Gemini Neon (Medium) could not be looked up",
+                      _degraded_line(self, result, 1))
         self.assertEqual(calls, ["models"])
 
     def test_the_list_is_read_once_and_only_when_no_model_is_named(self):
