@@ -19,7 +19,7 @@ Covers:
       part of an answer; a failed call; empty stdin; material over the size
       ceiling. A broken, absent or slow agy CLI can never silently downgrade
       a "cross-model" review into a same-model one without a trace.
-  (d) the model agy is asked for: by default one agy 1.4.0 serves,
+  (d) the model agy is asked for: by default one `agy models` lists,
       CROSS_REVIEW_MODEL names another, and a name agy no longer serves
       degrades with a marker that names the model, with agy's error line
       and its model list on stderr.
@@ -70,15 +70,39 @@ def _find_bash() -> str:
 _BASH = _find_bash()
 
 
-def _write_fake_agy(bin_dir: Path, body: str) -> Path:
+# What `agy models` served on 2026-12-19 (agy 1.6.1), as display names, in its
+# order. The list a fake agy serves; a name outside it is rejected the way agy
+# does.
+_AGY_SERVED_MODELS = (
+    "Gemini Neon (High)", "Gemini Neon (XHigh)", "Gemini Neon (Medium)", "Gemini Neon (Low)",
+    "Gemini Carbon (Medium)", "Gemini Carbon (High)", "Gemini Carbon (Low)", "Gemini Helium (High)",
+    "Gemini Helium (XHigh)", "Gemini Helium (Medium)", "Gemini Helium (Low)", "Gemini Hydrogen (High)",
+    "Gemini Hydrogen (XHigh)", "Gemini Hydrogen (Medium)", "Gemini Hydrogen (Low)", "Orchestrator (Neon)",
+    "Orchestrator (Carbon)", "Claude Opus 5.5 (Low)", "Claude Opus 5.5 (Medium)", "Claude Opus 5.5 (High)",
+    "Claude Sonnet 5.5 (Low)", "Claude Sonnet 5.5 (Medium)", "Claude Sonnet 5.5 (High)",
+)
+
+
+def _agy_models_branch(models=_AGY_SERVED_MODELS) -> str:
+    """Bash for a fake agy that answers `agy models` the way the real one does:
+    its progress line on stderr, then an "<id><TAB><name>" row per model."""
+    rows = "".join(f"id-{i}\\t{name}\\n" for i, name in enumerate(models))
+    return ('if [ "${1:-}" = models ]; then\n'
+            '  echo "Fetching available models..." >&2\n'
+            f"  printf '{rows}'\n  exit 0\nfi\n")
+
+
+def _write_fake_agy(bin_dir: Path, body: str, models=_AGY_SERVED_MODELS) -> Path:
     """Write an executable fake `agy` script into `bin_dir` that runs `body`
     on stdout. Ignores its own argv (`-p`/`--model`/`--print-timeout` etc.)
     same as a real CLI would just use them; the fake never needs to care
     what they are. Doesn't touch stdin -- the real cross-review.sh closes
     agy's stdin (`< /dev/null`) rather than piping the review material, so
-    there is nothing to consume here (unlike the old `gemini` fake)."""
+    there is nothing to consume here (unlike the old `gemini` fake).
+    `agy models` lists `models` before `body` runs; None leaves it to `body`."""
     path = bin_dir / "agy"
-    path.write_text(f"#!/usr/bin/env bash\n{body}\n", encoding="utf-8")
+    head = "" if models is None else _agy_models_branch(models)
+    path.write_text(f"#!/usr/bin/env bash\n{head}{body}\n", encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
     return path
 
@@ -112,7 +136,7 @@ _AGY_TIMEOUT_LINE = ("[agy] print timeout after 1s with turn in progress; "
 
 # Stand-in for the tier table (cross-review.sh's tier_defaults): a timeout and
 # a ceiling a test can reach. The overrides in tier_settings stay real.
-_TINY_TIER = ('tier_defaults() { MODEL="Gemini Neon (Medium)"; '
+_TINY_TIER = ('tier_defaults() { FAMILIES="Gemini Neon"; EFFORT="Medium"; '
               'PRINT_TIMEOUT_SECS=%d; MAX_MATERIAL_BYTES=%d; }')
 
 
@@ -295,19 +319,6 @@ class CutOffOrFailedReplyTests(unittest.TestCase):
             self.assertIn("NO ISSUES FOUND", result.stderr)
 
 
-# What `agy models` served on 2026-12-19 (agy 1.6.1), as display strings,
-# in its order. The list a fake agy serves; a name outside it is rejected the
-# way agy does.
-_AGY_SERVED_MODELS = (
-    "Gemini Neon (High)", "Gemini Neon (XHigh)", "Gemini Neon (Medium)", "Gemini Neon (Low)",
-    "Gemini Carbon (Medium)", "Gemini Carbon (High)", "Gemini Carbon (Low)", "Gemini Helium (High)",
-    "Gemini Helium (XHigh)", "Gemini Helium (Medium)", "Gemini Helium (Low)", "Gemini Hydrogen (High)",
-    "Gemini Hydrogen (XHigh)", "Gemini Hydrogen (Medium)", "Gemini Hydrogen (Low)", "Orchestrator (Neon)",
-    "Orchestrator (Carbon)", "Claude Opus 5.5 (Low)", "Claude Opus 5.5 (Medium)", "Claude Opus 5.5 (High)",
-    "Claude Sonnet 5.5 (Low)", "Claude Sonnet 5.5 (Medium)", "Claude Sonnet 5.5 (High)",
-)
-
-
 def _write_model_checking_agy(bin_dir: Path, log: Path, models=_AGY_SERVED_MODELS) -> None:
     """A fake agy that serves only `models` (default _AGY_SERVED_MODELS). It
     logs each --model it is given, answers a served one, and rejects any other
@@ -332,36 +343,41 @@ def _write_model_checking_agy(bin_dir: Path, log: Path, models=_AGY_SERVED_MODEL
         f'    printf \'Available models:\\n{listing}\' >&2\n'
         '    exit 1 ;;\n'
         'esac\n'
-    ))
+    ), models)
 
 
-class ServedAsTests(unittest.TestCase):
-    """served_as and model_key, sourced from the script: which listed model is
-    the same one under another version number."""
+class PickModelTests(unittest.TestCase):
+    """pick_model, sourced from the script: which listed model a preference
+    asks for."""
 
-    _LISTING = "Available models:\n" + "".join(f"  {m}\n" for m in _AGY_SERVED_MODELS)
+    def _pick(self, families: str, effort: str, models) -> str:
+        listing = "Fetching available models...\n" + "".join(f"some-id\t{m}\n" for m in models)
+        r = subprocess.run([_BASH, "-c", f'source "{_SCRIPT.as_posix()}"\npick_model "$1" "$2"\n',
+                            "x", families, effort],
+                           input=listing, capture_output=True, text=True, timeout=15)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
 
-    def _served_as(self, model: str, listing: str) -> "tuple[int, str]":
-        script = f'source "{_SCRIPT.as_posix()}"\nserved_as "$1" "$2"\n'
-        r = subprocess.run([_BASH, "-c", script, "x", model, listing],
-                           capture_output=True, text=True, timeout=15)
-        return r.returncode, r.stdout.strip()
+    def test_the_first_family_wins_wherever_it_sits_in_the_list(self):
+        models = ("Gemini Hydrogen (High)", "Gemini Helium (High)")
+        self.assertEqual(self._pick("Gemini Helium,Gemini Hydrogen", "High", models), "Gemini Helium (High)")
+        self.assertEqual(self._pick("Gemini Hydrogen,Gemini Helium", "High", models), "Gemini Hydrogen (High)")
 
-    def test_drops_a_version_word(self):
-        self.assertEqual(self._served_as("Gemini 4 Neon (High)", self._LISTING),
-                         (0, "Gemini Neon (High)"))
+    def test_the_next_family_when_the_first_is_not_served_at_the_effort(self):
+        models = ("Gemini Helium (Medium)", "Gemini Helium (XHigh)", "Gemini Hydrogen (High)")
+        self.assertEqual(self._pick("Gemini Helium,Gemini Hydrogen", "High", models), "Gemini Hydrogen (High)")
 
-    def test_a_dotted_version_moves_on(self):
-        listing = self._LISTING.replace("Claude Opus 5.5 (High)", "Claude Opus 6 (High)")
-        self.assertEqual(self._served_as("Claude Opus 5.5 (High)", listing),
-                         (0, "Claude Opus 6 (High)"))
+    def test_the_newest_version_wins_and_no_version_is_newest(self):
+        versions = ("Gemini 5.9 Neon (High)", "Gemini 5.10 Neon (High)", "Gemini 4 Neon (High)")
+        self.assertEqual(self._pick("Gemini Neon", "High", versions), "Gemini 5.10 Neon (High)")
+        self.assertEqual(self._pick("Gemini Neon", "High", (*versions, "Gemini Neon (High)")),
+                         "Gemini Neon (High)")
+        self.assertEqual(self._pick("Claude Opus", "High", ("Claude Opus 5.5 (High)", "Claude Opus 5.6 (High)")),
+                         "Claude Opus 5.6 (High)")
 
-    def test_the_effort_must_match(self):
-        listing = "Available models:\n  Gemini Neon (Low)\n"
-        self.assertEqual(self._served_as("Gemini 4 Neon (High)", listing)[0], 1)
-
-    def test_no_listing_no_match(self):
-        self.assertEqual(self._served_as("Gemini 4 Neon (High)", ""), (1, ""))
+    def test_a_family_that_only_shares_a_word_is_not_a_match(self):
+        self.assertEqual(self._pick("Gemini Neon", "High", ("Orchestrator (Neon)", "Gemini Neon Lite (High)",
+                                                            "Gemini Carbon (High)")), "")
 
 
 class AgentmRecallTests(unittest.TestCase):
@@ -552,20 +568,16 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(asked, ["Gemini 3.1 Pro (High)"])
 
     # agy renames models by version number now and then (agy 1.6.1 dropped the
-    # "4" from "Gemini 4 Neon (Medium)"). A pin renamed that way is asked for
-    # once more under its new name; a model the caller named never is.
+    # "4" from "Gemini 4 Neon (Medium)"). The tier's model is asked for under the
+    # name the list gives it; a model the caller named is used as given.
     _RENAMED = tuple(m.replace("Gemini Neon (Medium)", "Gemini 5 Neon (Medium)")
                      for m in _AGY_SERVED_MODELS)
 
-    def test_a_pin_renamed_by_version_is_asked_for_under_its_new_name(self):
+    def test_a_model_renamed_by_version_is_asked_for_by_its_listed_name(self):
         result, asked = self._run(models=self._RENAMED)
         self.assertEqual(result.returncode, 0, f"stdout={result.stdout!r} stderr={result.stderr!r}")
         self.assertIn("NO ISSUES FOUND", result.stdout)
-        self.assertNotIn("CROSS-REVIEW-DEGRADED", result.stdout)
-        self.assertEqual(asked, ["Gemini Neon (Medium)", "Gemini 5 Neon (Medium)"])
-        self.assertIn("cross-review: agy no longer serves 'Gemini Neon (Medium)'; asking for "
-                      "'Gemini 5 Neon (Medium)', the same model under its new version name",
-                      result.stderr.splitlines())
+        self.assertEqual(asked, ["Gemini 5 Neon (Medium)"])
 
     def test_a_named_model_is_never_swapped(self):
         result, asked = self._run({"CROSS_REVIEW_MODEL": "Gemini Neon (Medium)"},
@@ -573,17 +585,80 @@ class ModelTests(unittest.TestCase):
         self.assertIn("agy does not serve model 'Gemini Neon (Medium)'", _degraded_line(self, result, 1))
         self.assertEqual(asked, ["Gemini Neon (Medium)"])
 
-    def test_a_pin_renamed_by_family_still_degrades(self):
-        gone = tuple(m for m in _AGY_SERVED_MODELS if not m.startswith("Gemini Neon"))
-        result, asked = self._run(models=gone)
-        self.assertIn("agy does not serve model 'Gemini Neon (Medium)'", _degraded_line(self, result, 1))
-        self.assertEqual(asked, ["Gemini Neon (Medium)"])
+    def test_the_newest_of_two_versions_is_asked_for(self):
+        result, asked = self._run(models=self._RENAMED + ("Gemini 6 Neon (Medium)",))
+        self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+        self.assertEqual(asked, ["Gemini 6 Neon (Medium)"])
 
-    def test_two_candidates_degrade_rather_than_guess(self):
-        both = self._RENAMED + ("Gemini 6 Neon (Medium)",)
-        result, asked = self._run(models=both)
-        self.assertIn("agy does not serve model 'Gemini Neon (Medium)'", _degraded_line(self, result, 1))
-        self.assertEqual(asked, ["Gemini Neon (Medium)"])
+    def test_no_family_served_degrades_naming_what_is(self):
+        # A tier never falls back to a fixed name or to another family's model.
+        gone = tuple(m for m in _AGY_SERVED_MODELS if "Gemini Neon" not in m)
+        result, asked = self._run(models=gone)
+        line = _degraded_line(self, result, 1)
+        self.assertIn("agy serves no Gemini Neon (Medium) (CROSS_REVIEW_MODEL names another); it serves ", line)
+        for name in gone:
+            (self.assertNotIn if name.startswith("Claude") else self.assertIn)(name, line)
+        self.assertEqual(asked, [])
+
+    def test_wording_takes_helium_then_hydrogen_then_degrades(self):
+        without = lambda *families: tuple(  # noqa: E731
+            m for m in _AGY_SERVED_MODELS if not any(f in m for f in families))
+        for models, expected in ((_AGY_SERVED_MODELS, "Gemini Helium (High)"),
+                                 (without("Hydrogen"), "Gemini Helium (High)"),
+                                 (without("Helium"), "Gemini Hydrogen (High)")):
+            with self.subTest(expected=expected, served=len(models)):
+                result, asked = self._run({"CROSS_REVIEW_TIER": "wording"}, models=models)
+                self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+                self.assertEqual(asked, [expected])
+                said = "cross-review: agy serves no Gemini Helium (High); using Gemini Hydrogen (High)"
+                (self.assertIn if "Hydrogen" in expected else self.assertNotIn)(said, result.stderr)
+        result, asked = self._run({"CROSS_REVIEW_TIER": "wording"}, models=without("Hydrogen", "Helium"))
+        self.assertIn("agy serves no Gemini Helium (High) or Gemini Hydrogen (High) ",
+                      _degraded_line(self, result, 1))
+        self.assertEqual(asked, [])
+
+    def _run_list(self, models_body: str, env_extra: "dict | None" = None, prelude: str = ""):
+        """A fake agy whose `agy models` runs `models_body` and whose review
+        call answers. Returns (result, the calls it got, in order)."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        bin_dir = Path(tmp.name)
+        log = bin_dir / "calls.log"
+        _write_fake_agy(bin_dir, (
+            f'echo "$1" >> "{log}"\n'
+            f'if [ "$1" = models ]; then\n{models_body}\nfi\n'
+            'echo "NO ISSUES FOUND"\n'), models=None)
+        if prelude:
+            result = _run_main_with("=== DIFF ===\nsome diff\n", prelude, path_prefix=bin_dir)
+        else:
+            result = _run_cross_review("=== DIFF ===\nsome diff\n", path_prefix=bin_dir, env_extra=env_extra)
+        return result, log.read_text(encoding="utf-8").splitlines()
+
+    def test_a_list_that_will_not_read_degrades_before_the_review_call(self):
+        for body, reason in (("echo 'network is down' >&2; exit 4", "agy models failed (exit 4)"),
+                             ("exit 0", "agy models listed no models"),
+                             ("echo 'Fetching available models...'; exit 0", "agy models listed no models")):
+            with self.subTest(body=body):
+                result, calls = self._run_list(body)
+                self.assertIn(reason, _degraded_line(self, result, 1))
+                self.assertEqual(calls, ["models"])
+        self.assertIn("network is down", self._run_list("echo 'network is down' >&2; exit 4")[0].stderr)
+
+    def test_a_list_that_hangs_is_stopped(self):
+        started = time.monotonic()
+        result, calls = self._run_list("exec sleep 12", prelude="MODELS_TIMEOUT_SECS=1")
+        self.assertLess(time.monotonic() - started, 10)
+        self.assertIn("agy models did not answer in 1s", _degraded_line(self, result, 1))
+        self.assertEqual(calls, ["models"])
+
+    def test_the_list_is_read_once_and_only_when_no_model_is_named(self):
+        rows = "printf 'a\\tGemini Neon (Medium)\\n'; exit 0"
+        result, calls = self._run_list(rows)
+        self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+        self.assertEqual(calls, ["models", "-p"])
+        result, calls = self._run_list(rows, {"CROSS_REVIEW_MODEL": "Gemini Carbon (High)"})
+        self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+        self.assertEqual(calls, ["-p"])
 
     def test_other_failures_keep_their_reasons(self):
         # Only agy's model rejection names the model; a sign-in failure that
@@ -640,7 +715,7 @@ class TierTests(unittest.TestCase):
         for tier, expected in (
             ("default", "Gemini Neon (Medium)|180s"),
             ("high", "Gemini Neon (High)|300s"),
-            ("wording", "Gemini Hydrogen (High)|180s"),
+            ("wording", "Gemini Helium (High)|180s"),
         ):
             with self.subTest(tier=tier, via="flag"):
                 result, asked = self._run(args=("--tier", tier))
@@ -658,7 +733,7 @@ class TierTests(unittest.TestCase):
         result, asked = self._run(args=("--tier", "wording"),
                                   env_extra={"CROSS_REVIEW_TIER": "high"})
         self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
-        self.assertEqual(asked, ["Gemini Hydrogen (High)|180s"])
+        self.assertEqual(asked, ["Gemini Helium (High)|180s"])
 
     def test_model_override_wins_in_every_tier_and_keeps_the_tiers_timeout(self):
         result, asked = self._run(args=("--tier", "high"),
@@ -689,13 +764,27 @@ class TierTests(unittest.TestCase):
         # tests, which never reach agy.
         script = (f'source "{_SCRIPT.as_posix()}"\n'
                   'for t in default high wording; do tier_defaults "$t"; '
-                  'echo "$t|$MODEL|$PRINT_TIMEOUT_SECS|$MAX_MATERIAL_BYTES"; done\n')
+                  'echo "$t|$FAMILIES|$EFFORT|$PRINT_TIMEOUT_SECS|$MAX_MATERIAL_BYTES"; done\n')
         out = subprocess.run([_BASH, "-c", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(out.stdout.splitlines(), [
-            "default|Gemini Neon (Medium)|180|80000",
-            "high|Gemini Neon (High)|300|130000",
-            "wording|Gemini Hydrogen (High)|180|80000",
+            "default|Gemini Neon|Medium|180|80000",
+            "high|Gemini Neon|High|300|130000",
+            "wording|Gemini Helium,Gemini Hydrogen|High|180|80000",
+        ])
+
+    def test_tiers_prints_the_table_for_agentms_model_watch(self):
+        # agentm parses these lines (model_release_watch.py): a changed shape
+        # needs a change there too. No agy, no material, no model call.
+        r = _run_cross_review("", args=("--tiers",))
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertEqual(r.stdout.splitlines(), [
+            "default\tGemini Neon\tMedium",
+            "high\tGemini Neon\tHigh",
+            "wording\tGemini Helium,Gemini Hydrogen\tHigh",
+            "antigravity default\tClaude Sonnet\tMedium",
+            "antigravity high\tClaude Opus\tHigh",
+            "antigravity wording\tClaude Sonnet\tMedium",
         ])
 
     def test_the_default_ceiling_still_degrades_before_agy(self):
@@ -826,7 +915,7 @@ class AntigravityHostTests(unittest.TestCase):
         self.log = self.dir / "calls.log"
 
     def agy(self, body: str) -> None:
-        _write_fake(self.bin, "agy", f'printf "agy %s\\n" "$*" >> "{self.log}"\n{body}')
+        _write_fake(self.bin, "agy", f'printf "agy %s\\n" "$*" >> "{self.log}"\n{_agy_models_branch()}{body}')
 
     def claude(self, body: str) -> None:
         _write_fake(self.bin, "claude",
@@ -940,6 +1029,14 @@ class AntigravityHostTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("claude -p", self.calls())
 
+    def test_no_claude_model_through_agy_goes_to_the_claude_cli(self):
+        _write_fake(self.bin, "agy", _agy_models_branch(("Gemini Neon (Medium)", "Claude Haiku 5.5 (Low)")))
+        self.claude(_REVIEW)
+        r = self.run_review()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("agy serves no Claude Sonnet (Medium) (CROSS_REVIEW_MODEL names another); "
+                      "it serves Claude Haiku 5.5 (Low)", r.stderr)
+
     def test_model_overrides_reach_both_clis(self):
         self.agy("exit 1")
         self.claude(_REVIEW)
@@ -987,7 +1084,7 @@ class SignedOutTests(unittest.TestCase):
         self.log = self.dir / "calls.log"
 
     def agy(self, body: str) -> None:
-        _write_fake(self.bin, "agy", f'printf "agy %s\\n" "$*" >> "{self.log}"\n{body}')
+        _write_fake(self.bin, "agy", f'printf "agy %s\\n" "$*" >> "{self.log}"\n{_agy_models_branch()}{body}')
 
     def claude(self, body: str, *, logged_in: bool = True) -> None:
         status = "true" if logged_in else "false"
@@ -1015,7 +1112,16 @@ class SignedOutTests(unittest.TestCase):
         self.assertIn("run `agy` in a terminal", line)
         self.assertIn("authentication failed or timed out", r.stderr)
         self.assertNotIn("BypassSandbox", r.stderr)
-        self.assertEqual(len([c for c in self.calls() if c.startswith("agy ")]), 1)
+        self.assertEqual(len([c for c in self.calls() if c.startswith("agy -p")]), 1)
+
+    def test_agy_signed_out_when_the_list_is_read_stops_too(self):
+        _write_fake(self.bin, "agy", f'printf "agy %s\\n" "$*" >> "{self.log}"\n{_AGY_SIGNED_OUT}')
+        for antigravity in (False, True):
+            with self.subTest(antigravity=antigravity):
+                self.log.unlink(missing_ok=True)
+                r = self.run_review(antigravity=antigravity)
+                self.assertIn("agy is signed out", _login_line(self, r))
+                self.assertEqual(self.calls(), ["agy models"])
 
     def test_antigravity_signed_out_agy_emits_sandbox_hint_on_stderr_only(self):
         self.agy(_AGY_SIGNED_OUT)
