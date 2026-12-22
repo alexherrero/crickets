@@ -146,7 +146,7 @@ jobs:
         # deterministic; no need to run per OS). Added 2026-05-29 to close
         # the pre-existing check-wiki gap that let 23 structural errors
         # accumulate in the crickets wiki unnoticed before this gate landed.
-        run: python3 src/wiki/scripts/check-wiki.py --strict --unpublished designs,internals
+        run: python3 src/wiki/scripts/check-wiki.py --strict
       - name: Insider words on user-facing pages (check-insider-words, --strict)
         # Ported from agentm. Fails on any arc name, plan or task number,
         # amendment log or internal name on the README or the published

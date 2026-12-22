@@ -3,7 +3,7 @@ name: wiki-init
 description: Scaffold a repo's wiki to the wiki-maintenance intent-group structure (folders, per-folder sidebars, section landings). Idempotent + preview-first; never clobbers existing pages.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.1.1
+version: 0.2.0
 argument-hint: [optional — "--preview", "--sections a,b,c", "--name <project>", "--visibility public|private|internal", "--no-ci"]
 ---
 
@@ -17,13 +17,39 @@ install hook, so you run the bundled scaffolder yourself.
 
 Scaffolds `wiki/` with the section folders (default `how-to · reference · architecture ·
 designs · explanation · operational`, where `architecture` needs a `wiki/architecture.yml`
-and `operational` a non-public repo; override with `--sections`), each with a **section-index landing**
+and `operational` a non-public repo; a `wiki/wiki.json` or `--sections` changes the set), each with a **section-index landing**
 (`<!-- mode: index -->`) + a per-folder `_Sidebar.md`, plus the curated `Home.md`
 and the root `_Sidebar.md`. The scaffold is **gate-passing by construction** — a
 fresh wiki/ has zero hard `check-wiki` issues.
 
 It is **idempotent + preview-first**: it fills only what's missing and **never
 overwrites an operator-authored page**; a second run is a no-op.
+
+## Folders and who reads them
+
+A repo that wants other folders, or wants some kept off its published wiki, says so in
+`wiki/wiki.json`:
+
+```json
+{
+  "folders": {
+    "how-to": "user",
+    "contributing": {"audience": "contributor", "mode": "how-to"},
+    "internals": "unpublished"
+  }
+}
+```
+
+List **every** top-level folder the wiki has; `check-wiki` refuses a page in one that is
+missing from the list. The audience is `user`, `contributor` (published, listed under "For
+contributors") or `unpublished` (kept in the repo, never on the published wiki, listed only
+by its own sidebar). `mode` is the default page type for the folder. With no `wiki.json`,
+nothing changes: the default sections, all published. Write the file before running
+the scaffolder; `check-wiki`, `wiki-init` and the publish workflow all read it.
+
+A repo set up before `wiki.json` existed has older copies of the scripts in
+`.github/scripts/`. Running `wiki-init` after adding the file updates them, and so does
+`--resync-gate`.
 
 ## How to run it
 

@@ -30,6 +30,7 @@ from pathlib import Path
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vendor_gate as _vendor  # noqa: E402  (sibling in the plugin's scripts/)
+import wiki_config  # noqa: E402
 
 # Default section set — the ordered six-section taxonomy (wiki-section-taxonomy
 # design). Four always-present (how-to · reference · designs · explanation)
@@ -54,6 +55,7 @@ SECTION_META: dict[str, tuple[str, str, str]] = {
     "designs": ("Designs", "Designs", "Design docs for in-flight and shipped work."),
     "explanation": ("Explanation", "Explanation", "Background, rationale, and decisions."),
     "operational": ("Operational", "Operational", "Runbooks, SLAs, monitoring, and rollback (non-public wikis)."),
+    "internals": ("Internals", "Internals", "How the project works inside, for the people who maintain it."),
 }
 
 
@@ -217,6 +219,18 @@ def architecture_items(components: list[Component]) -> list[ScaffoldItem]:
     return items
 
 
+def unplaced_components(components: list[Component], existing: set[str]) -> list[Component]:
+    """The components whose overview page is not already somewhere else in the
+    wiki. A page that was moved (to internals/, say) stays where it is: scaffolding
+    it again would put a second page of the same name on the wiki."""
+    elsewhere: dict[str, set[str]] = {}
+    for rel in existing:
+        elsewhere.setdefault(Path(rel).name, set()).add(Path(rel).as_posix())
+    return [c for c in components
+            if not elsewhere.get(f"{c.overview}.md", set())
+            - {f"architecture/{c.slug}/{c.overview}.md"}]
+
+
 def planned_items(sections: list[str],
                   components: list[Component] | None = None) -> list[ScaffoldItem]:
     """The full set of files a scaffold of `sections` would own (before gap-fill):
@@ -308,8 +322,11 @@ def render_arch_folder_sidebar(component: Component) -> str:
 
 
 def render_root_sidebar(sections: list[str], project: str,
-                        components: list[Component] | None = None) -> str:
-    """The root _Sidebar.md: Home + one bullet per active section. When
+                        components: list[Component] | None = None,
+                        audiences: dict[str, str] | None = None) -> str:
+    """The root _Sidebar.md: Home + one bullet per active section. Sections for
+    contributors come last, under their own heading, and an unpublished one is
+    left out (its pages are listed by its own sidebar). When
     `architecture` is among the sections AND components are declared, the
     Architecture bullet expands into an indented sub-block — one sub-bullet per
     component, in manifest order, each linking to its overview page. This third
@@ -319,8 +336,11 @@ def render_root_sidebar(sections: list[str], project: str,
     GitHub-flavored-Markdown nested-list convention."""
     components = components or []
     lines = [f"### {project} Wiki", "", "- [Home](Home)"]
-    for s in sections:
+    user, contributor = by_audience(sections, audiences)
+    for s in user + contributor:
         base, title, _ = section_meta(s)
+        if contributor and s == contributor[0]:
+            lines += ["", "### For contributors", ""]
         lines.append(f"- [{title}]({base})")
         if s == "architecture" and components:
             for c in components:
@@ -328,24 +348,38 @@ def render_root_sidebar(sections: list[str], project: str,
     return "\n".join(lines) + "\n"
 
 
-def render_home(sections: list[str], project: str) -> str:
-    links = "  ".join(f"**[{section_meta(s)[1]}]({section_meta(s)[0]})**" for s in sections)
+def by_audience(sections: list[str],
+                audiences: dict[str, str] | None) -> tuple[list[str], list[str]]:
+    """The published sections, as (for users, for contributors). A section with no
+    stated audience is for users; an unpublished one is in neither list."""
+    of = {s: (audiences or {}).get(s, "user") for s in sections}
+    return ([s for s in sections if of[s] == "user"],
+            [s for s in sections if of[s] == "contributor"])
+
+
+def render_home(sections: list[str], project: str,
+                audiences: dict[str, str] | None = None) -> str:
+    def links(group: list[str]) -> str:
+        return "  ".join(f"**[{section_meta(s)[1]}]({section_meta(s)[0]})**" for s in group)
+    user, contributor = by_audience(sections, audiences)
     return (
         f"# {project} Wiki\n\n"
-        f"Welcome. Jump in: {links}.\n\n"
-        f"_This wiki uses the intent-group structure "
-        f"({' · '.join(sections)}); each folder has its own `_Sidebar.md`._\n"
+        + (f"Welcome. Jump in: {links(user)}.\n\n" if user else "Welcome.\n\n")
+        + (f"For contributors: {links(contributor)}.\n\n" if contributor else "")
+        + f"_This wiki uses the intent-group structure "
+        f"({' · '.join(user + contributor)}); each folder has its own `_Sidebar.md`._\n"
     )
 
 
 def render_item(item: ScaffoldItem, sections: list[str], project: str,
-                components: list[Component] | None = None) -> str:
+                components: list[Component] | None = None,
+                audiences: dict[str, str] | None = None) -> str:
     """The file content for one scaffold item. `components` (manifest order) is
     needed only for the arch_* kinds — looked up by the item's component slug."""
     if item.kind == "home":
-        return render_home(sections, project)
+        return render_home(sections, project, audiences)
     if item.kind == "root_sidebar":
-        return render_root_sidebar(sections, project, components)
+        return render_root_sidebar(sections, project, components, audiences)
     if item.kind == "landing":
         return render_landing(item.section)
     if item.kind == "folder_sidebar":
@@ -359,7 +393,8 @@ def render_item(item: ScaffoldItem, sections: list[str], project: str,
 
 
 def apply_scaffold(root: Path, plan: list[ScaffoldItem], sections: list[str],
-                   project: str, components: list[Component] | None = None) -> list[Path]:
+                   project: str, components: list[Component] | None = None,
+                   audiences: dict[str, str] | None = None) -> list[Path]:
     """Write every planned (gap-fill) item; return the paths written. Only plan
     items are written, and the plan excludes existing paths, so this never
     clobbers operator content. `components` carries the Architecture manifest for
@@ -368,7 +403,7 @@ def apply_scaffold(root: Path, plan: list[ScaffoldItem], sections: list[str],
     for it in plan:
         dest = root / it.relpath
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(render_item(it, sections, project, components), encoding="utf-8")
+        dest.write_text(render_item(it, sections, project, components, audiences), encoding="utf-8")
         written.append(dest)
     return written
 
@@ -380,28 +415,39 @@ def apply_scaffold(root: Path, plan: list[ScaffoldItem], sections: list[str],
 # wiki_publish_transform.py the publish step invokes (GH Actions has no
 # ${CLAUDE_PLUGIN_ROOT}). The workflow is gap-fill (the user owns it after install
 # — never overwrite); the gate + transform are (re)vendored when missing or on
-# --resync-gate.
+# --resync-gate. Each brings wiki_config.py, which both import.
 
 TEMPLATE_WORKFLOWS = ["wiki-sync.yml"]
 
 
+def _vendor_needed(target_root: Path, rel: Path, resync: bool, declares: bool) -> bool:
+    """Whether to copy a script into .github/scripts/: it is missing, a re-sync was
+    asked for, the config reader it imports is missing, or the wiki has a wiki.json
+    and the copy is too old to read one (it would publish a folder the config keeps
+    off the wiki)."""
+    dest = target_root / rel
+    if resync or not dest.exists():
+        return True
+    if "wiki_config" in dest.read_text(encoding="utf-8", errors="replace"):
+        return not (target_root / _vendor.CONFIG_VENDOR_REL).exists()
+    return declares
+
+
 def plan_ci(target_root: Path, plugin_root: Path = PLUGIN_ROOT,
-            resync_gate: bool = False) -> dict:
+            resync_gate: bool = False, declares: bool = False) -> dict:
     """What CI provisioning WOULD do (no writes): which workflows are missing
     (would be dropped) vs present (skipped), and whether the gate / transform
     would be vendored. For --preview."""
     wf_dir = target_root / ".github" / "workflows"
     missing = [name for name in TEMPLATE_WORKFLOWS if not (wf_dir / name).exists()]
     skipped = [name for name in TEMPLATE_WORKFLOWS if (wf_dir / name).exists()]
-    gate_dest = target_root / _vendor.VENDOR_REL
-    gate = resync_gate or not gate_dest.exists()
-    transform_dest = target_root / _vendor.TRANSFORM_VENDOR_REL
-    transform = resync_gate or not transform_dest.exists()
+    gate = _vendor_needed(target_root, _vendor.VENDOR_REL, resync_gate, declares)
+    transform = _vendor_needed(target_root, _vendor.TRANSFORM_VENDOR_REL, resync_gate, declares)
     return {"workflows": missing, "skipped": skipped, "gate": gate, "transform": transform}
 
 
 def provision_ci(target_root: Path, plugin_root: Path = PLUGIN_ROOT,
-                 resync_gate: bool = False) -> dict:
+                 resync_gate: bool = False, declares: bool = False) -> dict:
     """Drop the lint-then-publish wiki workflow template into
     <target>/.github/workflows/ (gap-fill — never overwrites a user-owned workflow)
     and vendor the check-wiki gate + wiki_publish_transform.py into
@@ -417,12 +463,9 @@ def provision_ci(target_root: Path, plugin_root: Path = PLUGIN_ROOT,
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(workflows_src / name, dest)
         written.append(dest)
-    gate_dest = target_root / _vendor.VENDOR_REL
-    gate = _vendor.vendor_gate(target_root, plugin_root) \
-        if (resync_gate or not gate_dest.exists()) else None
-    transform_dest = target_root / _vendor.TRANSFORM_VENDOR_REL
-    transform = _vendor.vendor_transform(target_root, plugin_root) \
-        if (resync_gate or not transform_dest.exists()) else None
+    plan = plan_ci(target_root, plugin_root, resync_gate, declares)
+    gate = _vendor.vendor_gate(target_root, plugin_root) if plan["gate"] else None
+    transform = _vendor.vendor_transform(target_root, plugin_root) if plan["transform"] else None
     return {"workflows": written, "skipped": skipped, "gate": gate, "transform": transform}
 
 
@@ -490,7 +533,8 @@ def main(argv=None) -> int:
     ap.add_argument("--root", type=Path, default=Path("wiki"),
                     help="wiki root to scaffold (default: ./wiki)")
     ap.add_argument("--sections", default=None,
-                    help=f"comma/space-separated section folders (default: {','.join(DEFAULT_SECTIONS)})")
+                    help="comma/space-separated section folders (default: the folders "
+                         f"wiki.json declares, else {','.join(DEFAULT_SECTIONS)})")
     ap.add_argument("--name", default=None,
                     help="project name for Home/_Sidebar titles (default: the repo dir name)")
     ap.add_argument("--preview", action="store_true",
@@ -500,7 +544,7 @@ def main(argv=None) -> int:
     ap.add_argument("--no-ci", action="store_true",
                     help="scaffold the wiki only; skip CI provisioning (workflows + gate)")
     ap.add_argument("--resync-gate", action="store_true",
-                    help="re-vendor the check-wiki gate + wiki_publish_transform.py into "
+                    help="re-vendor check-wiki.py, wiki_publish_transform.py and wiki_config.py into "
                          ".github/scripts/ and exit (post-upgrade)")
     ap.add_argument("--visibility", default=None,
                     choices=["public", "private", "internal", "unknown"],
@@ -516,7 +560,19 @@ def main(argv=None) -> int:
         print(f"wiki-init: re-vendored transform -> {transform_dest}")
         return 0
 
-    sections = parse_sections(args.sections)
+    # The folders wiki.json declares are the wiki's whole set, each with its reader.
+    try:
+        declared = wiki_config.folders(args.root)
+    except wiki_config.ConfigError as e:
+        print(f"wiki-init: ✗ {e}", file=sys.stderr)
+        return 1
+    audiences = {f.name: f.audience for f in declared or ()}
+    sections = list(audiences) if declared and not args.sections else parse_sections(args.sections)
+    unknown = [s for s in sections if declared and s not in audiences]
+    if unknown:
+        print(f"wiki-init: ✗ {args.root / wiki_config.CONFIG_NAME} does not declare "
+              f"{', '.join(unknown)}; add it there first.", file=sys.stderr)
+        return 1
     # Read the per-project Architecture manifest (wiki/architecture.yml). Absent /
     # empty → [] (Architecture suppressed); malformed → fail closed, write nothing.
     try:
@@ -532,13 +588,17 @@ def main(argv=None) -> int:
     # Suppress undeclared conditional sections: architecture gates on a declared
     # manifest (conditional gate #1); operational gates on non-public visibility
     # (conditional gate #2 — public/unknown suppress, private/internal render).
-    sections = active_sections(sections, has_architecture=bool(components),
-                               non_public=renders_operational(visibility))
+    # A folder wiki.json declares was asked for by name, so neither gate applies.
+    if not declared:
+        sections = active_sections(sections, has_architecture=bool(components),
+                                   non_public=renders_operational(visibility))
     project = args.name or default_project_name(args.root)
-    existing = {str(p.relative_to(args.root)) for p in args.root.rglob("*") if p.is_file()} \
+    existing = {p.relative_to(args.root).as_posix() for p in args.root.rglob("*") if p.is_file()} \
         if args.root.is_dir() else set()
+    components = unplaced_components(components, existing)
     plan = compute_scaffold_plan(existing, sections, components)
-    ci = plan_ci(target_root) if not args.no_ci else \
+    declares = (args.root / wiki_config.CONFIG_NAME).is_file()
+    ci = plan_ci(target_root, declares=declares) if not args.no_ci else \
         {"workflows": [], "skipped": [], "gate": False, "transform": False}
 
     # Cost warning fires only when this run would ADD a billing surface — i.e.
@@ -562,6 +622,8 @@ def main(argv=None) -> int:
             print("  + .github/scripts/check-wiki.py  (vendored gate)")
         if ci["transform"]:
             print("  + .github/scripts/wiki_publish_transform.py  (vendored transform)")
+        if ci["gate"] or ci["transform"]:
+            print("  + .github/scripts/wiki_config.py  (vendored, read by both)")
         for name in ci["skipped"]:
             print(f"  = .github/workflows/{name}  (exists — kept)")
 
@@ -579,10 +641,10 @@ def main(argv=None) -> int:
             return 0
 
     if plan:
-        for p in apply_scaffold(args.root, plan, sections, project, components):
+        for p in apply_scaffold(args.root, plan, sections, project, components, audiences):
             print(f"  wrote {p}")
     if not args.no_ci:
-        result = provision_ci(target_root)
+        result = provision_ci(target_root, declares=declares)
         for p in result["workflows"]:
             print(f"  wrote {p}")
         if result["gate"]:

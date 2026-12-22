@@ -15,8 +15,8 @@ name: "[W] Update Wiki"
 #                checkout: raw YAML frontmatter displaying above the H1, and
 #                tree-relative asset links (images, PDFs) 404ing once pages
 #                are served at flat wiki URLs. The same transform drops the
-#                unpublished maintainer folders (wiki/designs/ and
-#                wiki/internals/) and points published links into them at
+#                folders wiki/wiki.json marks unpublished (designs/ and
+#                internals/) and points published links into them at
 #                the repo source. Then smoke-checks the
 #                just-published Home page and one rewritten asset URL before
 #                declaring success.
@@ -34,11 +34,13 @@ on:
       - 'wiki/**'
       - 'src/wiki/scripts/check-wiki.py'
       - 'src/wiki/scripts/wiki_publish_transform.py'
+      - 'src/wiki/scripts/wiki_config.py'
   pull_request:
     paths:
       - 'wiki/**'
       - 'src/wiki/scripts/check-wiki.py'
       - 'src/wiki/scripts/wiki_publish_transform.py'
+      - 'src/wiki/scripts/wiki_config.py'
   workflow_dispatch:
 
 permissions:
@@ -52,7 +54,7 @@ jobs:
 
       - name: Lint wiki/ structure
         # crickets' single-source gate (same one check-all.sh runs); stdlib-only.
-        run: python3 src/wiki/scripts/check-wiki.py --strict --root wiki --unpublished designs,internals
+        run: python3 src/wiki/scripts/check-wiki.py --strict --root wiki
 
   update-wiki:
     needs: lint-wiki
@@ -97,12 +99,12 @@ jobs:
           rsync -a --delete --exclude='.git' wiki/ wiki-repo/
 
           # Publish-time transform (F10/F11 + Internals): drop the
-          # unpublished designs/ and internals/ folders, point published
+          # folders wiki/wiki.json marks unpublished, point published
           # links into them at the repo source, strip YAML frontmatter (GitHub
           # Wiki doesn't render it) and rewrite relative, non-.md asset links
           # (images, PDFs) to raw-asset URLs (GitHub Wiki serves pages at flat
           # URLs, so a tree-relative link 404s).
-          python3 src/wiki/scripts/wiki_publish_transform.py wiki-repo --repo "$REPO" --unpublished designs,internals
+          python3 src/wiki/scripts/wiki_publish_transform.py wiki-repo --repo "$REPO"
 
           cd wiki-repo
           git add -A

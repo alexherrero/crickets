@@ -59,4 +59,4 @@ Pages for the people who change crickets, rather than the people who use it. The
 
 ## How it stays private
 
-The publish step drops `wiki/designs/` and `wiki/internals/` before it writes the GitHub wiki, and it points any published link to one of these pages at the file in the repository instead. `check-wiki --unpublished designs,internals` refuses a user-facing sidebar that links into either folder, so a page here can't drift back into a reader's navigation by accident.
+[`wiki/wiki.json`](https://github.com/alexherrero/crickets/blob/main/wiki/wiki.json) lists the wiki's folders and marks `designs` and `internals` as `unpublished`. The publish step drops those two before it writes the GitHub wiki, and it points any published link to one of these pages at the file in the repository instead. `check-wiki` reads the same file and refuses a user-facing sidebar that links into either folder, so a page here can't drift back into a reader's navigation by accident.

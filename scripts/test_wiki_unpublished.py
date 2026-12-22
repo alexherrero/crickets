@@ -4,22 +4,22 @@ the repo, never reach the published wiki, and stay out of the user sidebar.
 
 Two scripts carry the rule, both in the wiki plugin:
 
-  - check-wiki.py accepts an internals/ folder (rule a) and, given
-    `--unpublished designs,internals`, refuses a user-facing sidebar that
-    links into those folders (rule j).
-  - wiki_publish_transform.py, given the same list, drops those folders
-    from the publish tree and points published links into them at the
-    file's source in the repo.
+  - check-wiki.py accepts an internals/ folder (rule a) and refuses a
+    user-facing sidebar that links into an unpublished folder (rule j).
+  - wiki_publish_transform.py drops those folders from the publish tree and
+    points published links into them at the file's source in the repo.
 
-Both default to an empty list, because wiki-init scaffolds designs/ as a
-published section for every other repo; crickets opts in. Ported from
-agentm's step-1 tests for the same change, adapted to the opt-in list.
+Both read the list from wiki/wiki.json (wiki_config.py) and take
+`--unpublished` as an override. With neither, nothing is unpublished, because
+wiki-init scaffolds designs/ as a published section.
 """
 from __future__ import annotations
 
 import contextlib
 import importlib.util
 import io
+import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -116,6 +116,47 @@ class CheckWikiInternalsArea(unittest.TestCase):
             self.assertEqual(rc_off, 0)
 
 
+    def _config(self, root: Path, folders: dict) -> None:
+        (root / "wiki.json").write_text(json.dumps({"folders": folders}))
+
+    def test_the_config_reaches_rule_j_and_the_flag_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._wiki(tmp, "[Why](Why)\n[A design](a-design)\n")
+            self.assertEqual(self._hard(root, None), [])
+            self._config(root, {"explanation": "user", "designs": "unpublished",
+                                "internals": "unpublished"})
+            self.assertEqual([i.rule for i in self._hard(root, None)], ["j"])
+            self.assertEqual(self._hard(root, ()), [])
+
+    def test_a_declared_folder_passes_and_its_mode_is_the_page_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._wiki(tmp, "[Why](Why)\n[Setup](Setup)\n")
+            (root / "contributing").mkdir()
+            (root / "contributing" / "Setup.md").write_text("# Setup\n\nProse.\n")
+            rest = {"explanation": "user", "designs": "user", "internals": "unpublished"}
+            self.assertEqual([i.rule for i in self._hard(root, None)], ["a"])
+            self._config(root, {**rest, "contributing": "contributor"})
+            self.assertEqual(self._hard(root, None), [])
+            self._config(root, {**rest, "contributing": {"audience": "contributor",
+                                                         "mode": "how-to"}})
+            self.assertIn("b", [i.rule for i in self._hard(root, None)])
+
+    def test_a_usual_folder_the_config_leaves_out_fails_rule_a(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._wiki(tmp, "[Why](Why)\n")
+            self._config(root, {"explanation": "user", "designs": "user"})
+            self.assertEqual([i.rule for i in self._hard(root, None)], ["a"])
+
+    def test_an_unusable_config_stops_the_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._wiki(tmp, "[Why](Why)\n")
+            self._config(root, {"designs": "secret"})
+            r = subprocess.run([sys.executable, cw.__file__, "--root", str(root)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("audience 'secret'", r.stderr)
+
+
 class PublishTransformUnpublishedFolders(unittest.TestCase):
     """With the list, designs/ and internals/ never reach the published
     wiki, and a published link into them points at the repo source."""
@@ -191,6 +232,42 @@ class PublishTransformUnpublishedFolders(unittest.TestCase):
         (self.root / "internals" / "_Sidebar.md").write_text("[Internals](Internals)\n")
         self._run("--unpublished", "designs,internals")
         self.assertIn("[the sidebar](_Sidebar.md)", (self.root / "Home.md").read_text())
+
+    def _config(self, text: str) -> None:
+        (self.root / "wiki.json").write_text(text)
+
+    def test_the_config_gives_the_same_wiki_as_the_flag_and_is_not_published(self):
+        self._config(json.dumps({"folders": {
+            "reference": "user", "designs": "unpublished", "internals": "unpublished"}}))
+        self._run()
+        self.assertEqual(self._published(), ["Home.md", "_Sidebar.md",
+                                             "reference/Install.md",
+                                             "reference/Known-Issues.md"])
+        self.assertIn(f"]({self.BLOB}designs/crickets-build.md#generator)",
+                      (self.root / "Home.md").read_text())
+        before = {p: p.read_text() for p in self.root.rglob("*.md")}
+        self._run()
+        self.assertEqual({p: p.read_text() for p in self.root.rglob("*.md")}, before)
+
+    def test_the_flag_wins_over_the_config(self):
+        self._config('{"folders": {"designs": "unpublished", "internals": "user"}}')
+        self._run("--unpublished", "internals")
+        self.assertTrue((self.root / "designs").is_dir())
+        self.assertFalse((self.root / "internals").exists())
+
+    def test_an_unusable_config_or_folder_name_changes_nothing(self):
+        def tree():
+            return {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        for conf, extra in (("{not json", []), ('{"folders": {"..": "unpublished"}}', []),
+                            ('{"folders": {"designs": "hidden"}}', []),
+                            ('{"folders": {"designs": "user"}}', ["--unpublished", "../x"])):
+            with self.subTest(conf=conf, extra=extra):
+                self._config(conf)
+                before = tree()
+                with contextlib.redirect_stderr(io.StringIO()):
+                    rc = wpt.main([str(self.root), "--repo", "a/b", *extra])
+                self.assertEqual(rc, 2)
+                self.assertEqual(tree(), before)
 
     def test_without_the_list_everything_is_published(self):
         # The plugin default, for repos whose designs are a published section.

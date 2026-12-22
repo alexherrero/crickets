@@ -23,20 +23,20 @@ Fixes two confirmed GitHub Wiki rendering gaps:
         (format confirmed live with curl against both agentm's and
         crickets' published wikis before this script was wired into CI).
 
-  Unpublished folders (opt-in, `--unpublished designs,internals`) — a
-        repo can keep a maintainer area in the repo but off the wiki.
-        Every listed top-level folder is removed from the publish tree,
-        and a published page's link to one of its pages (or assets) is
-        rewritten to the file's source on GitHub
+  Unpublished folders — a repo can keep a maintainer area in the repo but
+        off the wiki, by giving a folder the audience `unpublished` in
+        wiki/wiki.json (see wiki_config.py). Every such folder is removed
+        from the publish tree, and a published page's link to one of its
+        pages (or assets) is rewritten to the file's source on GitHub
         (github.com/<owner>/<repo>/blob/<branch>/wiki/<path>), so it keeps
         working instead of turning into a dead wiki link. The removal
         happens here rather than as an rsync --exclude: rsync's --delete
         leaves excluded paths alone on the receiving side, so an exclude
-        would strand every page already published there. The list is
-        empty by default, because wiki-init scaffolds designs/ as a
-        published section; agentm's own copy of this script hard-codes
-        ("designs", "internals"), and crickets' wiki-sync.yml passes the
-        same two.
+        would strand every page already published there. wiki.json is read
+        from the publish tree itself and then removed from it, so the wiki
+        carries no config file. A wiki.json that cannot be used stops the
+        run before anything is changed. With no wiki.json, every folder is
+        published. `--unpublished designs,internals` overrides the file.
 
 All transforms are idempotent — safe to run more than once on the same
 tree (already-stripped frontmatter, already-absolute URLs and already-
@@ -44,10 +44,9 @@ removed folders are left alone). Wiki-internal links between published
 pages ([text](Other-Page.md)) and [[wikilink]]-style references are never
 touched — those resolve fine via GitHub's own page-name routing.
 
-Vendored into a target repo's .github/scripts/ by vendor_gate.py alongside
-check-wiki.py (GitHub Actions runners have no ${CLAUDE_PLUGIN_ROOT}); this
-repo's own .github/workflows/wiki-sync.yml references the bundled copy
-here directly, same as it does for check-wiki.py.
+agentm and crickets keep byte-identical copies of this script. wiki-init
+copies it into a target repo's .github/scripts/ beside check-wiki.py and
+wiki_config.py (GitHub Actions runners have no ${CLAUDE_PLUGIN_ROOT}).
 
 Usage:
   python3 wiki_publish_transform.py <wiki-repo-dir> --repo <owner>/<repo> \
@@ -60,6 +59,9 @@ import re
 import shutil
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import wiki_config  # noqa: E402  (beside this script, wherever it was copied)
 
 # GitHub Wiki's per-folder special files: each folder may have its own, and
 # a link to one never means a page inside an unpublished folder.
@@ -74,11 +76,10 @@ FRONTMATTER_RE = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 # GitHub Wiki's OTHER page-link convention (same flat-namespace routing as
 # the `.md`-suffixed form, just without the suffix) and is pervasive
 # throughout this wiki; it must never be treated as an asset path. Confirmed
-# live 2026-07-16 in agentm's sibling copy of this script: an unqualified
-# "any non-.md relative href is an asset" rule rewrote a bare page link into
-# a broken raw.githubusercontent.com URL, since it has no extension to
-# exempt it — caught by wiki-sync's own post-publish smoke check. Same bug
-# shape here (independent copy, not parity-checked against agentm's).
+# live 2026-07-16 in agentm: an unqualified "any non-.md relative href is an
+# asset" rule rewrote a bare page link into a broken raw.githubusercontent.com
+# URL, since it has no extension to exempt it — caught by wiki-sync's own
+# post-publish smoke check.
 ASSET_EXTENSIONS = {".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf"}
 
 # A fenced code block delimiter line (``` or ~~~) — toggles fence state.
@@ -260,13 +261,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--repo", required=True, help="owner/repo, e.g. alexherrero/crickets")
     ap.add_argument("--branch", default="main",
                     help="branch the source links point at (default: main)")
-    ap.add_argument("--unpublished", default="", metavar="DIRS",
+    ap.add_argument("--unpublished", default=None, metavar="DIRS",
                     help="comma-separated top-level wiki folders to drop from the "
                          "publish tree, with links into them pointed at the repo "
-                         "source (e.g. designs,internals). Default: none.")
+                         "source (e.g. designs,internals). Default: the folders "
+                         "wiki.json marks unpublished.")
     args = ap.parse_args(argv)
-    dirs = tuple(d.strip().strip("/") for d in args.unpublished.split(",")
-                 if d.strip().strip("/"))
 
     if "/" not in args.repo:
         print(f"wiki_publish_transform: --repo must be owner/repo, got {args.repo!r}",
@@ -279,8 +279,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wiki_publish_transform: not a directory: {wiki_root}", file=sys.stderr)
         return 2
 
+    try:
+        dirs = wiki_config.unpublished(wiki_root, args.unpublished)
+    except wiki_config.ConfigError as exc:
+        print(f"wiki_publish_transform: {exc}", file=sys.stderr)
+        return 2
+
     unpublished = collect_unpublished(wiki_root, dirs)
     removed = drop_unpublished(wiki_root, dirs)
+    # The config has done its work, and it names the folders just dropped.
+    (wiki_root / wiki_config.CONFIG_NAME).unlink(missing_ok=True)
 
     changed = 0
     total = 0

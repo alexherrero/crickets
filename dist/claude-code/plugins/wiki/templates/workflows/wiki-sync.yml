@@ -17,8 +17,9 @@ name: "[W] Update Wiki"
 #                and before commit, to fix two GitHub-Wiki-only rendering gaps
 #                that don't show up in a git checkout: raw YAML frontmatter
 #                displaying above the H1, and tree-relative asset links (images,
-#                PDFs) 404ing once pages are served at flat wiki URLs. Then
-#                smoke-checks the just-published Home page and one rewritten
+#                PDFs) 404ing once pages are served at flat wiki URLs. It also
+#                drops every folder wiki/wiki.json marks `unpublished` and
+#                points links into it at the repo. Then smoke-checks the just-published Home page and one rewritten
 #                asset URL before declaring success.
 #
 # (Agent-invoked check-wiki — during /work, wiki-author — uses the bundled
@@ -41,11 +42,13 @@ on:
       - 'wiki/**'
       - '.github/scripts/check-wiki.py'
       - '.github/scripts/wiki_publish_transform.py'
+      - '.github/scripts/wiki_config.py'
   pull_request:
     paths:
       - 'wiki/**'
       - '.github/scripts/check-wiki.py'
       - '.github/scripts/wiki_publish_transform.py'
+      - '.github/scripts/wiki_config.py'
   workflow_dispatch:
 
 permissions:
