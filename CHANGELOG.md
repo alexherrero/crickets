@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`wiki-author` works in a repo with no AgentM** (`wiki` 1.2.6; task 109 step 1). A new script, `wiki_context.py`, finds the vault's voice lessons, the project's design records and the registered repos. When AgentM or its vault is missing it says "no vault" and the page is written from the repo alone. Before, the skill ran an empty path, and with AgentM installed it called a command that always failed (alexherrero/agentm#814).
+
 ## [v9.5.1] — 2026-12-21 — Patch: crickets is ready for people who have never seen it
 
 Someone who has never heard of crickets can now tell from the README which plugins they want and which need AgentM, install them, and run a first useful command in ten minutes. The wiki is rewritten in plain English for a release install, and the maintainer's pages are off it. Every plugin takes a patch, for clearer words in its README and docs; no plugin command works differently. Finishes the work v9.5.0 began.

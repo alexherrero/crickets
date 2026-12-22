@@ -156,7 +156,7 @@ class TestClaudeEmitter(unittest.TestCase):
         # 1.2.3 = needs: says what each command does without AgentM (task 108 step 6).
         # 1.2.4 = /wiki-init names its real default sections and --visibility (task 108 step 7).
         # 1.2.5 = docs: points at the renamed Wiki page (task 108 step 7).
-        self.assertEqual(self._plugin_json("wiki")["version"], "1.2.5")
+        self.assertEqual(self._plugin_json("wiki")["version"], "1.2.6")
         # 0.3.0 = check-no-pii.sh + templates/hooks/pre-push moved into src/pii/
         # so they actually ship inside the plugin payload (R2.4 task 7).
         # 0.3.1 = check-no-pii.sh scan collapsed to one grep per file (fixes a

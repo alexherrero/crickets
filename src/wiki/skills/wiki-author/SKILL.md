@@ -3,7 +3,7 @@ name: wiki-author
 description: "Update or create a page in a repo's six-section wiki (how-to · reference · architecture · designs · explanation · operational). Triggers when the operator says 'update the wiki', 'document this in the wiki', 'add this to the wiki', 'create a wiki page for X', or 'update <repo>'s wiki'. Resolves the target repo (cwd, or a registered slug), picks the page and its mode, and dispatches the documenter sub-agent, which drafts from the bundled templates, runs the prose pass, previews the diff and writes only on approval. check-wiki --strict is the gate. Does not invent content: the agent gathers it from the conversation."
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.3.0
 ---
 
 # wiki-author — the wiki skill
@@ -19,12 +19,12 @@ Imperative wiki-write phrases only:
 | "update the wiki" | cwd repo; the documenter picks the page the conversation's change touches |
 | "document this in the wiki" / "add this to the wiki" | cwd repo; mode from the content (a new command → reference, a procedure → how-to, a why → explanation) |
 | "create a wiki page for X" | cwd repo; ask for the mode if X doesn't settle it |
-| "update {slug}'s wiki" | the registered repo: `python3 "$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_home.py" find scripts/repo_registry.py)" list`, then its `root_path`/`wiki` |
+| "update {slug}'s wiki" | the registered repo: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki_context.py" repos` prints `<slug>`, `<root>` and `<wiki>`, one repo a line |
 | "what's new in {slug}'s wiki" | read-only: point to `/recent-wiki-changes --repo {slug}` |
 
 Not on descriptive mentions ("the wiki page says…", "the wiki/ tree", Wikipedia). If the ask is vague ("put this somewhere"), ask.
 
-**Target.** Default is `<cwd-root>/wiki/`. A named slug resolves through the repo registry. Outside a registered repo with no slug, refuse: "Register first (`repo_registry.py register <slug> --root <path>`, found with `agentm_home.py find scripts/repo_registry.py`) or name the target." With no vault or an empty registry, work in the cwd only.
+**Target.** Default is `<cwd-root>/wiki/`. A named slug resolves through the repo registry. Outside a registered repo with no slug, refuse: "Register first (`repo_registry.py register <slug> --root <path>`, found with `agentm_home.py find scripts/repo_registry.py`) or name the target." When `wiki_context.py repos` exits 1 (no AgentM, or no repos registered), work in the current repo only; that is not an error.
 
 ## The six sections
 
@@ -47,7 +47,7 @@ One page, one mode. Each folder is a mode; a page that mixes them fails `check-w
 ## Dispatch
 
 1. **Conventions.** Load the target repo's `.diataxis-conventions.md` if present; it overrides the defaults.
-2. **Context.** `python3 "$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_home.py" find scripts/harness_memory.py)" documenter-context --slug <slug> --format text` returns the operator's conventions, the project's decisions and its locked design calls. On rc 1 (no vault) say "[wiki-author] vault unreachable; proceeding without vault context" and carry on; on rc 2 (unregistered) use the operator-global conventions it still returns.
+2. **Context.** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki_context.py" context --cwd <target repo>` names the notes to read first, one `<kind>` and `<path>` a line: the operator's `voice` lessons, the project's own `project-voice` lessons, and its `design` records. Read the ones this page needs. On exit 1 (no AgentM, or no vault) say "[wiki-author] no vault; using this repo's conventions only" and carry on; on exit 2 (the vault has no home for this project) use the voice lessons it still names.
 3. **Draft.** The documenter drafts from the template for the page's mode, then runs the design plugin's **`prose-pass` skill**: Gemini simplifies with the base style floor (`style/base-style-guide.md`) and the vault's `docs-prose-style` overlay inlined verbatim; Claude lists the facts first, then checks the result against them and the code, and scans for `style/voice-rules.json`'s banned vocabulary. If Gemini is unavailable the pass falls back to Claude alone, and says so.
 4. **Preview.** Show the unified diff with the context bundle beside it. One approval per write, even when one conversation touches several pages.
 5. **Write.** On approval the documenter writes within its `wiki/**` scope ([documenter spec](../../agents/documenter.md)).

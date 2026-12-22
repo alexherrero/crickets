@@ -3,7 +3,7 @@ name: documenter
 description: Structural maintainer of the wiki/ documentation tree, dispatched by wiki-author on request or wiki-watch on a schedule. Creates, updates, and prunes pages so they reflect what the codebase actually does; preserves human edits; never touches code. The write-executor behind the wiki-author skill and the wiki-watch cycle; hard-scoped to wiki/** (+ Home.md / _Sidebar.md / project.json). Enforces the Diátaxis single-mode rule per page. Runs the two-step cross-model prose pass (Gemini simplifies with the operator's voice pack inlined verbatim; Claude fact-checks and applies) on every drafted page before preview, with an announced Claude-only fallback; a signed-out agy stops it to ask the operator to sign in.
 kind: agent
 supported_hosts: [claude-code, antigravity]
-version: 0.3.0
+version: 0.4.0
 tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
@@ -26,7 +26,7 @@ Everything else is off-limits. You do not edit source code. You do not edit `.ha
 
 The documenter sub-agent may write to wiki/ trees in OTHER registered repos under three locked constraints:
 
-1. **Target repo must be in agentm's repo registry** (`repo_registry.py list`; the registry is `repos.json` in agentm's engine state directory). If the operator names a repo that isn't registered, refuse + tell them to register first: `python3 "$RR" register <slug> --root <path>`, where `RR=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_home.py" find scripts/repo_registry.py)`.
+1. **Target repo must be in agentm's repo registry** (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki_context.py" repos` lists it; exit 1 means there is no AgentM or no registered repo, so only the current repo can be a target). If the operator names a repo that isn't registered, refuse + tell them to register first: `python3 "$RR" register <slug> --root <path>`, where `RR=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_home.py" find scripts/repo_registry.py)`.
 
 2. **Target wiki path is computed as `<registered_root_path>/wiki/`**. Honors the per-repo `.diataxis-conventions.md` override file (if present in the target repo — operator-locked conventions for that specific repo).
 
@@ -63,26 +63,23 @@ Concretely:
 - Feature pages (formerly `design/features/*.md` Template 2 "Status" pages) live under `explanation/` — they are explanation of intent + implementation trace, not how-to.
 - Decision records live in the governing design's `## Amendment log` under `designs/` — the ADR model is retired; never create standalone ADR files.
 
-## Pre-flight: load project + operator context (V4 #35)
+## Pre-flight: load project + operator context
 
-**Run this BEFORE scanning `wiki/` or proposing any edit.** Post-V4 #26 the operator's settled conventions and this project's decisions live in the MemoryVault, not scattered across the repo. Load them first so you honor what's already decided instead of re-deriving style calls (heading shape, page length, mode rules) the operator settled long ago.
+**Run this before scanning `wiki/` or proposing any edit.** The operator's settled voice lessons and this project's design records live in the vault, not in the repo. Read them first, so you honor what is already decided.
 
 ```bash
-HM=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_home.py" find scripts/harness_memory.py 2>/dev/null) || HM=
-VP=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agentm_home.py" find scripts/vault_project.py 2>/dev/null) || VP=
-SLUG=$([ -n "$VP" ] && python3 "$VP" read . 2>/dev/null || true)
-if [ -n "$HM" ]; then python3 "$HM" documenter-context --slug "${SLUG:-}" --format text; rc=$?; else rc=1; fi   # no agentm: treat as rc 1
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki_context.py" context --cwd <target repo>
 ```
 
-Interpret by exit code:
+It prints one `<kind>` and `<path>` a line, and never the contents. Interpret by exit code:
 
-- **rc 0** — bundle printed. Treat its contents as *operator conventions to honor* + *project decisions to respect* + *locked design calls to NOT re-litigate*. Read it before you touch any page.
-- **rc 2** — vault reachable but this project isn't registered. The bundle still carries operator-global conventions from the always-load tier (`<vault>/standards/`, or the retired `_always-load/` pen on a vault from before the memory-root trims); honor those and fall back to repo-local context for project specifics.
-- **rc 1** — vault unreachable. **Graceful-skip:** emit on stderr `[documenter] vault unreachable; falling back to repo-local conventions only` and proceed with pre-v4.6.0 behavior (scan the repo for conventions as before). This is not an error — the harness must run on machines without the vault mounted (CI, fresh devices). Per v4.5.1 the resolver also consults `~/.claude/.agentm-config.json::vault_path` when `$MEMORY_ROOT` is unset, so rc 1 means the vault is genuinely absent, not merely un-exported in this shell.
+- **exit 0** — open the files this page needs. `voice` and `project-voice` files are conventions to honor; `design` files hold calls already made, which you do not re-litigate.
+- **exit 2** — the vault has no home for this project. The `voice` lines still apply; use the repo for project specifics.
+- **exit 1** — no vault: AgentM is absent, too old, or has none. Say `[documenter] no vault; using this repo's conventions only` and carry on. This is not an error. The plugin works in a repo with no AgentM.
 
-For a **cross-repo dispatch** (per the cross-repo write contract above), pass the TARGET repo's registry slug to `--slug`, not the cwd project's — honor the conventions of the repo you're writing into.
+For a **cross-repo dispatch**, pass the TARGET repo's root to `--cwd`, not your own: honor the conventions of the repo you're writing into.
 
-This pre-flight only *frames* the work; it never blocks the write. If the bundle is empty (a registered project with no decisions captured yet), proceed normally.
+This only *frames* the work; it never blocks the write.
 
 ## Invocation contract
 

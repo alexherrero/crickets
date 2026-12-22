@@ -255,7 +255,11 @@ standalone: true
 # 1.2.2 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
 # 1.2.3 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
 # 1.2.4 = /wiki-init's text names its real default sections and --visibility (task 108 step 7).
-version: 1.2.5
+# 1.2.6 = scripts/wiki_context.py finds the vault's voice lessons, the project's
+# designs and the registered repos for wiki-author and the documenter. No AgentM
+# means "no vault", never a failed command, and the dead documenter-context call
+# is gone (task 109 step 1, agentm#814).
+version: 1.2.6
 capabilities: [wiki-maintenance, wiki]
 renamed_from: [wiki-maintenance]
 enhances:
