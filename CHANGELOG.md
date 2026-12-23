@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v10.1.0] — 2026-12-22 — Minor: the rules match the rulings, and wiki pages can be moved in one go
+
+A session now stops where you ruled it should stop, and carries on everywhere else. `/work` has one rule for a failing test and tells you everything it left undone, and `ship-release` cuts a release without asking you to confirm steps that can be undone. A wiki can keep its Home in step with the README, and its pages can be moved and renamed in one approved change.
+
 ### Added
 
 - **The wiki Home can be built from the README.** Name your repo under `home_from_readme` in `wiki/wiki.json`, and `home-from-readme.py` fails when Home and the README drift. `--fix` rebuilds Home and shows what changed. (`wiki` 1.5.0)
