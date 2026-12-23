@@ -3,7 +3,7 @@ name: terse
 description: Silence inter-tool chatter; preserve the full end-of-task status report.
 kind: output-style
 supported_hosts: [claude-code, antigravity]
-version: 0.1.2
+version: 0.1.3
 keep-coding-instructions: true
 ---
 
@@ -13,7 +13,7 @@ Between tool calls, write a line only when you find something, change direction 
 
 ## Carve-out: keep-coding-instructions
 
-The `keep-coding-instructions: true` frontmatter key keeps Claude Code's coding instructions in the prompt. This style trims inter-tool chatter only. Short updates that signal direction or a blocker are still expected. Do not suppress implementation-level context that helps the operator understand what is happening.
+Your host's own coding instructions still apply. (On Claude Code, the `keep-coding-instructions: true` key above keeps them in the prompt.) This style trims inter-tool chatter only. Short updates that signal direction or a blocker are still expected. Do not suppress implementation-level context that helps the operator understand what is happening.
 
 ## Carve-out: end-of-task status report
 

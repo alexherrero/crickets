@@ -881,7 +881,8 @@ standalone: true
 # /plan, /setup and /release lose their caps and stale steps. The session-start
 # model hint is gone; the advisor line stays. On Antigravity the commands say to
 # keep the session's model, and the evaluator claims no limit the host skips.
-version: 2.10.0
+# 2.10.1 = the edit-over-write and terse rules say what applies on Antigravity (agentm task 235).
+version: 2.10.1
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
