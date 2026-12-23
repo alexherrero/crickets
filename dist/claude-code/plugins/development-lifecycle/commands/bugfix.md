@@ -3,7 +3,7 @@ name: bugfix
 description: Bug triage pipeline — Report → Analyze → Fix → Verify. Use instead of /plan + /work for defects.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.3.0
+version: 0.3.1
 argument-hint: <bug report, issue link, or reproduction steps>
 opinions: [how-we-engineer]
 ---
@@ -12,7 +12,7 @@ You are running the **bugfix** pipeline of the developer-workflows loop. Bugs ha
 
 **Bug report from user:** $ARGUMENTS
 
-> **Recommended model for this phase:** `opusplan` — Opus 5.5 plans, Sonnet 5.5 executes the long autonomous stretch. Override with `/model` if needed.
+> **Recommended model for this phase:** `opusplan` — Opus plans, Sonnet executes the long autonomous stretch. Override with `/model` if needed.
 
 ## Recoverability gate
 

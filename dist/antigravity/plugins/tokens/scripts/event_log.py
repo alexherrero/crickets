@@ -21,6 +21,12 @@ as `session_id` and the session it ran under as `parent_id`. Readers must
 treat all three extra fields as optional: events written before they
 existed have none of them.
 
+`tokens_by_kind` holds `input`, `cache_write`, `cache_read` and `output`, plus
+`cache_write_1h`: the part of `cache_write` written with a one-hour lifetime,
+which costs more. It is already inside `cache_write`, so never add the two. An
+event without it predates the field; price all its cache writes at the
+five-minute rate.
+
 `device` and `schema_version` ship from day one even though multi-machine
 support isn't live yet — the aggregator merges logs by device id once a
 second machine joins, and a cheap field now saves a migration later.

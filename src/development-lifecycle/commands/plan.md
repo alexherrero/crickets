@@ -3,7 +3,7 @@ name: plan
 description: Turn a brief into .harness/PLAN.md with per-step verification criteria. No code written.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.2.1
 argument-hint: <brief>  |  --name <slug> <brief> (active named)  |  --stage <slug> <brief> (inactive)  |  --activate <slug> (promote staged→active)
 ---
 
@@ -11,7 +11,7 @@ You are running the **plan** phase of the developer-workflows loop. Turn a brief
 
 **Brief from the user:** $ARGUMENTS
 
-> **Recommended model for this phase:** Opus 5.5 (`claude-opus-5-5`) — planning is where a wrong call costs most, and the plan is what every later session works from. Override with `/model` if needed.
+> **Recommended model for this phase:** Opus — planning is where a wrong call costs most, and the plan is what every later session works from. Override with `/model` if needed.
 
 > **Standalone + storage-agnostic.** State is plain `.harness/<file>` unless a hosting memory layer redirects it. A plan exists so a later `/work` session has a shared contract (not a verbal understanding that evaporates with context), scope is fixed before you're deep in code, and verification is pre-negotiated — the single biggest lever on review quality.
 

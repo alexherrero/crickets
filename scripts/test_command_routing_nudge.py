@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""Tests for the phase-command routing nudge (PLAN-efficiency-dispatch task 1, rescoped).
+"""Tests for the recommended-model line in the phase commands.
 
-Task 0 found command (`kind: command`) frontmatter has no observable effect
-on the turn's model — the prose nudge (`> **Recommended model for this
-phase:**`) is the mechanism actually in use. This test computes each
-command's expected model from `classify_work_type` + `routing_table.py`
-(never a hand-typed literal in this file) and asserts the nudge text names
-it — the anti-drift guard the rescoped task targets at the mechanism Task 0
-proved live, not the one proved dead.
+Command frontmatter cannot change the model of a turn, so each command says in
+prose which model to use (`> **Recommended model...:**`). These tests take the
+expected model from `classify_work_type` + `routing_table.py` and check that
+the line names its family. The line carries no version, so a model release does
+not touch the command files.
 
 stdlib only — no pytest.
 """
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -26,6 +25,7 @@ _DESIGN_COMMANDS = _ROOT / "src" / "design" / "commands"
 _TA_SCRIPTS = _ROOT / "src" / "tokens" / "scripts"
 
 _ROUTING_NUDGE_MARKER = "Recommended model for this phase:"
+_VERSIONED_MODEL = re.compile(r"(opus|sonnet)-5-[0-9]|(Opus|Sonnet) 5\.[0-9]")
 
 
 def _load(name: str):
@@ -60,27 +60,40 @@ class TestCommandRoutingNudgeMatchesTable(unittest.TestCase):
                 f"{command}: expected a table row, got {result.tier_source}",
             )
 
-    def test_nudge_names_the_resolved_model(self):
+    def _families(self, command: str) -> tuple:
+        """The families the command's own table row resolves to, as the line spells them."""
+        model_id = cwt.classify_work_type(role_name=command).model_id
+        return tuple(m.split("-")[1].capitalize() for m in cwt.routing_table.concrete_model_ids(model_id))
+
+    def test_nudge_names_the_resolved_family_and_no_other(self):
         for command in _PHASE_COMMANDS:
-            expected_model = cwt.classify_work_type(role_name=command).model_id
-            text = self._nudge_text(command)
-            self.assertIn(_ROUTING_NUDGE_MARKER, text, f"{command}.md: missing routing nudge line")
-            self.assertIn(
-                expected_model, text,
-                f"{command}.md: nudge does not name the table-resolved model {expected_model!r}",
-            )
+            with self.subTest(command=command):
+                lines = [ln for ln in self._nudge_text(command).splitlines() if _ROUTING_NUDGE_MARKER in ln]
+                self.assertEqual(len(lines), 1, f"{command}.md: expected one recommended-model line")
+                named = {f for f in ("Opus", "Sonnet", "Haiku", "Fable") if f in lines[0]}
+                self.assertEqual(named, set(self._families(command)))
 
     def test_work_and_bugfix_resolve_to_opusplan(self):
         for command in ("work", "bugfix"):
             self.assertEqual(cwt.classify_work_type(role_name=command).model_id, "opusplan")
+            self.assertIn("`opusplan`", self._nudge_text(command))
 
     # Contract changed on purpose (audit D6, task 112): the planning phases resolve to Opus.
-    def test_planning_commands_resolve_to_opus_5(self):
+    def test_planning_commands_resolve_to_opus(self):
         for command in ("plan", "design", "spec"):
-            self.assertEqual(cwt.classify_work_type(role_name=command).model_id, "claude-opus-5-5")
+            self.assertEqual(self._families(command), ("Opus",))
 
-    def test_review_still_resolves_to_sonnet_5(self):
-        self.assertEqual(cwt.classify_work_type(role_name="review").model_id, "claude-sonnet-5-5")
+    def test_review_still_resolves_to_sonnet(self):
+        self.assertEqual(self._families("review"), ("Sonnet",))
+
+    def test_no_command_file_names_a_model_version(self):
+        # Antigravity ships the commands as skills, so its skills are searched too.
+        files = [f for pattern in ("src/*/commands/*.md", "dist/*/plugins/*/commands/*.md",
+                                   "dist/*/plugins/*/skills/**/*") for f in _ROOT.glob(pattern) if f.is_file()]
+        self.assertGreater(len(files), 20)
+        hits = [str(f.relative_to(_ROOT)) for f in files
+                if _VERSIONED_MODEL.search(f.read_text(encoding="utf-8", errors="ignore"))]
+        self.assertEqual(hits, [])
 
 
 if __name__ == "__main__":

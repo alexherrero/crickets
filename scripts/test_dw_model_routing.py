@@ -6,10 +6,11 @@ Locks the load-bearing facts:
   * The `worker` role agent def carries the correct `model:` frontmatter field
     (T1 executor; opusplan plan→execute split). Crickets plan 105 retired the
     other two role agents.
-  * All five execution/planning commands contain a one-line routing nudge
+  * All seven commands contain a one-line routing nudge
     stating the recommended model (not just any mention of a model name):
     - work, bugfix     → opusplan nudge (named explicitly, not a flat Opus pin)
-    - plan, review, design → Sonnet 5 nudge
+    - plan, design, spec → Opus nudge, by family name with no version
+    - build-it, create-it → Sonnet nudge, the same way
 
 `generate.py check` separately proves `dist/` mirrors the source.
 
@@ -36,7 +37,7 @@ _DESIGN_COMMANDS = _ROOT / "src" / "design" / "commands"
 sys.path.insert(0, str(_HERE))
 from src_model import read_frontmatter  # noqa: E402
 
-_ROUTING_NUDGE_MARKER = "Recommended model for this phase:"
+_ROUTING_NUDGE_MARKER = "**Recommended model"
 
 # Plan 105 step 7: agent frontmatter pins the alias, not a dated id.
 _AGENT_ROUTING = {
@@ -48,9 +49,12 @@ _COMMAND_ROUTING = {
     "work": "opusplan",
     "bugfix": "opusplan",
     # Planning phases route to Opus (audit D6, task 112; was sonnet).
-    "plan": "claude-opus-5-5",
-    "design": "claude-opus-5-5",
-    "spec": "claude-opus-5-5",
+    "plan": "Opus",
+    "design": "Opus",
+    "spec": "Opus",
+    # The making in both loops is Sonnet's.
+    "build-it": "Sonnet",
+    "create-it": "Sonnet",
 }
 
 
@@ -85,15 +89,15 @@ class TestCommandRoutingNudge(unittest.TestCase):
         return (base / f"{name}.md").read_text(encoding="utf-8")
 
     def _assert_nudge(self, name: str, expected_model: str) -> None:
-        text = self._text(name)
+        lines = [ln for ln in self._text(name).splitlines() if _ROUTING_NUDGE_MARKER in ln]
+        self.assertEqual(len(lines), 1, f"{name}.md: expected one line with '{_ROUTING_NUDGE_MARKER}'")
         self.assertIn(
-            _ROUTING_NUDGE_MARKER, text,
-            f"{name}.md: missing routing nudge line '{_ROUTING_NUDGE_MARKER}'",
+            expected_model, lines[0],
+            f"{name}.md: the recommended-model line does not name {expected_model!r}",
         )
-        self.assertIn(
-            expected_model, text,
-            f"{name}.md: routing nudge present but does not name expected model {expected_model!r}",
-        )
+        if expected_model != "opusplan":
+            other = {"Opus": "Sonnet", "Sonnet": "Opus"}[expected_model]
+            self.assertNotIn(other, lines[0], f"{name}.md: the line names {other} too")
 
     def test_work_nudge_is_opus(self):
         self._assert_nudge("work", "opusplan")
@@ -103,13 +107,13 @@ class TestCommandRoutingNudge(unittest.TestCase):
 
     # Contract changed on purpose (audit D6, task 112): planning phases recommend Opus.
     def test_plan_nudge_is_opus(self):
-        self._assert_nudge("plan", "claude-opus-5-5")
+        self._assert_nudge("plan", "Opus")
 
     def test_design_nudge_is_opus(self):
-        self._assert_nudge("design", "claude-opus-5-5")
+        self._assert_nudge("design", "Opus")
 
     def test_spec_nudge_is_opus(self):
-        self._assert_nudge("spec", "claude-opus-5-5")
+        self._assert_nudge("spec", "Opus")
 
     def test_all_command_nudges_match_policy(self):
         for name, expected in _COMMAND_ROUTING.items():

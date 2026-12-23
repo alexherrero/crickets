@@ -14,13 +14,20 @@ announcement naming it is instantly recognizable as the Mythos failure shape
 (silent inheritance of the most expensive model at fan-out scale), not a name
 the operator has to look up mid-incident.
 
-To update: bump `VERSION` and edit `TABLE` here only.
+To update for a release: bump `VERSION`, change the family's id below, and add
+its row to `pricing.py`. Nothing else names a current model id.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-VERSION = "2026-07-04"
+VERSION = "2026-12-22"
+
+# The current model of each family. `classify_work_type.py` reads these too.
+OPUS = "claude-opus-5-6"
+SONNET = "claude-sonnet-5-6"
+HAIKU = "claude-haiku-5-5"
+FABLE = "claude-fable-5-2"
 
 
 @dataclass(frozen=True)
@@ -34,7 +41,7 @@ class RoutingRow:
 # executes. It resolves to two concrete `pricing.py` rows, never one; the
 # parity guard below checks the *resolved* ids, never the alias string itself.
 ALIASES: dict[str, tuple[str, ...]] = {
-    "opusplan": ("claude-opus-5-5", "claude-sonnet-5-5"),
+    "opusplan": (OPUS, SONNET),
 }
 
 
@@ -45,32 +52,32 @@ def concrete_model_ids(model_id: str) -> tuple[str, ...]:
 
 TABLE: dict[str, RoutingRow] = {
     "research-adversarial-audit": RoutingRow(
-        tier="T4-Deep", model_id="claude-opus-5-5", effort="max",
+        tier="T4-Deep", model_id=OPUS, effort="max",
     ),
     "roadmap-architecture-priority": RoutingRow(
-        tier="T3-Architect", model_id="claude-opus-5-5", effort="max",
+        tier="T3-Architect", model_id=OPUS, effort="max",
     ),
     "author-roadmap-shaped": RoutingRow(
-        tier="T2-Author", model_id="claude-opus-5-5", effort="high",
+        tier="T2-Author", model_id=OPUS, effort="high",
     ),
     "author-transcription-shaped": RoutingRow(
-        tier="T2-Author", model_id="claude-sonnet-5-5", effort="high",
+        tier="T2-Author", model_id=SONNET, effort="high",
     ),
     "worker-build": RoutingRow(
         tier="T1-Execute", model_id="opusplan", effort="medium",
     ),
     "wiki-mechanical-plus": RoutingRow(
-        tier="T1-Execute", model_id="claude-sonnet-5-5", effort="medium",
+        tier="T1-Execute", model_id=SONNET, effort="medium",
     ),
     "mechanical-log-scraping": RoutingRow(
-        tier="T0-Mechanical", model_id="claude-sonnet-5-5", effort="low",
+        tier="T0-Mechanical", model_id=SONNET, effort="low",
     ),
 }
 
 # Recognized-but-unrouted ids: valid model ids that no work-type resolves to.
 # `claude-fable-5-2` lives here, not in TABLE, so it stays a name the classifier
 # can recognize (never invent) without ever being a routing target.
-RECOGNIZED_UNROUTED: frozenset[str] = frozenset({"claude-fable-5-2"})
+RECOGNIZED_UNROUTED: frozenset[str] = frozenset({FABLE})
 
 
 def routed_model_ids() -> frozenset[str]:

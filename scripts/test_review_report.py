@@ -100,9 +100,9 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("sub-agent spend: not asked for", text)
 
 
-def msg(mid, ts, out=1_000_000):
+def msg(mid, ts, out=1_000_000, model="claude-sonnet-5"):
     return json.dumps({"type": "assistant", "timestamp": ts, "message": {
-        "id": mid, "model": "claude-sonnet-5", "usage": {
+        "id": mid, "model": model, "usage": {
             "input_tokens": 0, "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 0, "output_tokens": out}}})
 
@@ -132,6 +132,28 @@ class SpendTests(unittest.TestCase):
         rr.attribute_spend(s, messages)
         self.assertEqual(s["per-step"]["spend"]["reviewer_subagents_usd"], 10.0)
         self.assertEqual(s["per-step"]["spend"]["other_subagents_usd"], 5.0)
+
+    def _spend_with(self, *lines):
+        ps = _load("period_spend", _TOKENS / "period_spend.py")
+        rr._TOKENS_DIR = _TOKENS
+        (self.root / "-p" / "s1" / "subagents" / "agent-u.jsonl").write_text("\n".join(lines) + "\n")
+        messages, _ = ps.collect(self.root)
+        s = rr.summarize([reviewed(step_record())])
+        rr.attribute_spend(s, messages)
+        return s
+
+    def test_messages_with_no_price_are_counted_by_model_and_printed(self):
+        s = self._spend_with(msg("u1", "2026-12-13T10:31:00Z", model="claude-opus-99"),
+                             msg("u2", "2026-12-13T10:32:00Z", model="claude-opus-99"),
+                             msg("u3", "2026-12-13T14:00:00Z", model="claude-opus-99"))  # outside the window
+        self.assertEqual(s["per-step"]["spend"]["unpriced_messages"], {"claude-opus-99": 2})
+        self.assertIn("not priced, so missing from that spend: 2 message(s) (claude-opus-99 2)", rr.render(s, ""))
+
+    def test_synthetic_and_empty_messages_are_not_counted_as_unpriced(self):
+        s = self._spend_with(msg("u1", "2026-12-13T10:31:00Z", model="<synthetic>"),
+                             msg("u2", "2026-12-13T10:32:00Z", out=0, model="claude-opus-99"))
+        self.assertEqual(s["per-step"]["spend"]["unpriced_messages"], {})
+        self.assertNotIn("not priced", rr.render(s, ""))
 
     def test_overlapping_windows_are_not_counted_twice(self):
         ps = _load("period_spend", _TOKENS / "period_spend.py")

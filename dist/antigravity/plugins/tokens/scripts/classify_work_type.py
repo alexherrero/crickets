@@ -56,9 +56,9 @@ ROLE_TO_WORK_TYPE: dict[str, str] = {
     "cross-model-reviewer": "research-adversarial-audit",
     "documenter": "wiki-mechanical-plus",
     "verification-clerk": "mechanical-log-scraping",
-    # crickets' own verification-clerk-style grader (developer-workflows:evaluator
-    # agent-def) — same shape (read-only, rubric-graded), same work-type.
-    "evaluator": "mechanical-log-scraping",
+    # The done-check grader. Its agent-def pins `sonnet` and no effort, so it
+    # runs at Sonnet's default, medium; this row says the same.
+    "evaluator": "wiki-mechanical-plus",
     # Phase-command names (PLAN-efficiency-dispatch task 1) — the same
     # classifier that resolves an ad-hoc dispatch role also resolves a
     # phase command's routing nudge, one function, not a parallel table.
@@ -72,10 +72,10 @@ ROLE_TO_WORK_TYPE: dict[str, str] = {
     "bugfix": "worker-build",
 }
 
-# The fixed, hardcoded safe default — never derived from the table, so a
-# future table edit can never accidentally change what "unclassified" means.
+# The fixed safe default: always the current Sonnet, never read from a TABLE
+# row, so editing a row can never change what "unclassified" means.
 UNCLASSIFIED_DEFAULT_TIER = "T1-Execute"
-UNCLASSIFIED_DEFAULT_MODEL_ID = "claude-sonnet-5-5"
+UNCLASSIFIED_DEFAULT_MODEL_ID = routing_table.SONNET
 UNCLASSIFIED_DEFAULT_EFFORT = "medium"
 
 
@@ -86,10 +86,10 @@ UNCLASSIFIED_DEFAULT_EFFORT = "medium"
 # table stays the single place a model id is *spelled*, this is the single
 # place that spelling is *translated* for one specific dispatch mechanism.
 MODEL_ID_TO_AGENT_ALIAS: dict[str, str] = {
-    "claude-opus-5-5": "opus",
-    "claude-sonnet-5-5": "sonnet",
-    "claude-haiku-5-5": "haiku",
-    "claude-fable-5-2": "fable",
+    routing_table.OPUS: "opus",
+    routing_table.SONNET: "sonnet",
+    routing_table.HAIKU: "haiku",
+    routing_table.FABLE: "fable",
 }
 
 

@@ -3,7 +3,7 @@ name: create-it
 description: "Make art, sound, a UI look or prose against a reference and prove it matches: spec with a reference folder and likeness list, size, direction check, make, measured asset checks, likeness then craft then voice passes, a done-report with paired images and a playtest checklist. Use for any asset or writing task graded against something that already exists."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.2
+version: 0.2.3
 argument-hint: <what to make>  |  --spec <file>  |  --size small|medium|large  |  --prose
 ---
 
@@ -11,7 +11,7 @@ You are running **create-it**: the whole loop for art, sound, UI look and prose,
 
 **Task from the user:** $ARGUMENTS
 
-> **Recommended model:** Sonnet 5.5 (`claude-sonnet-5-5`) for the making. The reviewers below pick their own models.
+> **Recommended model:** Sonnet for the making. The reviewers below pick their own models.
 
 Judgment is yours: whether it looks, sounds or reads like the reference, what a finding means, what to redo. Everything a script can settle is one of these helpers:
 

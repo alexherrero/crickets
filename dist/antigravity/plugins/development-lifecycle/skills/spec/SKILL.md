@@ -9,7 +9,7 @@ You are running **spec**: write the one file a task is graded against. Everythin
 
 **Brief from the user:** <what the user typed after /spec>
 
-> **Recommended model for this phase:** Opus 5.5 (`claude-opus-5-5`) — the spec is the anchor every later review is graded against, and `/plan` runs it in the planning session. Override with `/model` if needed.
+> **Recommended model for this phase:** Opus — the spec is the anchor every later review is graded against, and `/plan` runs it in the planning session. Override with `/model` if needed.
 
 The shape, placement and checks are `spec_doc.py`'s, not yours: `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/spec_doc.py"` (`place`, `check`, `render`). Your part is the judgment: what the goal is, which rules apply, what to ask.
 

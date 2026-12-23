@@ -202,7 +202,11 @@ standalone: true
 # labels; handoff_pack.py's comments stop naming private projects (task 108 step 2).
 # 0.12.3 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
 # 0.12.4 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
-version: 0.12.5
+# 0.13.0 = Opus 5.6 and Sonnet 5.6 have prices, hour-long cache writes cost twice the input
+# price and are logged as `cache_write_1h`, a part of `cache_write`; routing_table.py names each
+# family's current id once, at 5.6, and lists the done-check grader at medium; /handoff says
+# start_session can't raise the model or effort (task 114, agentm task 237).
+version: 0.13.0
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]
 # What the plugin gives you and what it needs; the README and the wiki's

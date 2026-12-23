@@ -54,7 +54,9 @@ event_log = _load_sibling("event_log")
 @dataclass(frozen=True)
 class ModelCostSummary:
     model: str
-    tokens_by_kind: dict  # {"input", "cache_write", "cache_read", "output"} -> int
+    # {"input", "cache_write", "cache_write_1h", "cache_read", "output"} -> int;
+    # cache_write_1h is a part of cache_write, not an addition to it
+    tokens_by_kind: dict
     cost_usd: float
     # cost per UTC day, each message booked to its own timestamp's day
     by_day: dict = field(default_factory=dict)
@@ -75,11 +77,12 @@ def summarize_by_model(messages: list) -> list[ModelCostSummary]:
     by_model: dict[str, dict] = {}
     for m in messages:
         entry = by_model.setdefault(m.model, {
-            "input": 0, "cache_write": 0, "cache_read": 0, "output": 0, "cost_usd": 0.0,
+            "input": 0, "cache_write": 0, "cache_write_1h": 0, "cache_read": 0, "output": 0, "cost_usd": 0.0,
             "by_day": {},
         })
         entry["input"] += m.input_tokens
         entry["cache_write"] += m.cache_write_tokens
+        entry["cache_write_1h"] += m.cache_write_1h_tokens
         entry["cache_read"] += m.cache_read_tokens
         entry["output"] += m.output_tokens
         entry["cost_usd"] += m.cost_usd
@@ -91,6 +94,7 @@ def summarize_by_model(messages: list) -> list[ModelCostSummary]:
             model=model,
             tokens_by_kind={
                 "input": v["input"], "cache_write": v["cache_write"],
+                "cache_write_1h": v["cache_write_1h"],
                 "cache_read": v["cache_read"], "output": v["output"],
             },
             cost_usd=v["cost_usd"],

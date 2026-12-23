@@ -6,14 +6,14 @@ All expected costs are hand-computed from the synthesized fixture
 test_token_audit.py, so the status-line meter and the batch analyzer agree.
 
 Fixture totals (hand-computed):
-  msg1: Opus 4.8  input=1000 write=2000 read=0   out=100  floor=No  $0.020000
+  msg1: Opus 4.8  input=1000 write=2000 read=0   out=100  floor=No  $0.027500
   msg2: Opus 4.8  input=500  write=0    read=3000 out=200  floor=No  $0.009000
-  msg3: Sonnet 4.6 input=800  write=1000 read=2000 out=150  floor=No  $0.009000
+  msg3: Sonnet 4.6 input=800  write=1000 read=2000 out=150  floor=No  $0.011250
   msg4: Haiku 4.5  input=400  write=0    read=0    out=50   floor=Yes $0.000650
 
-  total_cost: $0.038650
+  total_cost: $0.048400
   floor_cost: $0.000650  (msg4 only: cr=0 and cw=0)
-  floor_pct:  1.68...%   (0.000650/0.038650*100)
+  floor_pct:  1.34...%   (0.000650/0.048400*100)
 """
 from __future__ import annotations
 
@@ -143,7 +143,7 @@ class TestIncrementalTranscriptReader(unittest.TestCase):
         data = self._make_data(str(_FIXTURE_TRANSCRIPT), session_id=sid)
         stats = slm._get_session_stats(data)
         self.assertIsNotNone(stats)
-        self.assertAlmostEqual(stats["total_cost"], 0.038650, places=6)
+        self.assertAlmostEqual(stats["total_cost"], 0.048400, places=6)
         _cache.unlink(missing_ok=True)
 
     def test_floor_cost_matches_analyzer(self):
@@ -360,8 +360,8 @@ class TestRenderWithTranscript(unittest.TestCase):
 
     def test_cost_matches_analyzer_total(self):
         result = slm.render(self._data())
-        # $0.038650 rounds to $0.04 at 2 decimal places
-        self.assertIn("$0.04", result)
+        # $0.048400 rounds to $0.05 at 2 decimal places
+        self.assertIn("$0.05", result)
 
     def test_all_three_badges(self):
         result = slm.render(self._data())
@@ -374,13 +374,13 @@ class TestRenderWithTranscript(unittest.TestCase):
         self.assertIn("  ·  ", result)
 
     def test_floor_pct_correct(self):
-        # floor = 0.000650 / 0.038650 * 100 ≈ 1.68% → rounds to "2%"
+        # floor = 0.000650 / 0.048400 * 100 ≈ 1.34% → rounds to "1%"
         result = slm.render(self._data())
         import re
         m = re.search(r"⌊(\d+)%⌋", result)
         self.assertIsNotNone(m, f"floor badge not found in: {result!r}")
         floor_pct = int(m.group(1))
-        self.assertAlmostEqual(floor_pct, 2, delta=1)
+        self.assertEqual(floor_pct, 1)
 
 
 class TestPricingDiscovery(unittest.TestCase):
@@ -450,7 +450,7 @@ class TestGoldenRender(unittest.TestCase):
         # the three transcript-analysis badges render; Badge 4 is absent.
         data = _make_payload(transcript_path=str(_FIXTURE_TRANSCRIPT), session_id=self.sid)
         result = slm.render(data)
-        self.assertEqual(result, "▌42%  ·  ⌊2%⌋  ·  $0.04")
+        self.assertEqual(result, "▌42%  ·  ⌊1%⌋  ·  $0.05")
 
 
 class TestBudgetReadoutPure(unittest.TestCase):

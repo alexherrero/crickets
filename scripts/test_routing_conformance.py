@@ -29,18 +29,20 @@ def _load(name: str):
 
 
 rc = _load("routing_conformance")
+_table = _load("routing_table")
+OPUS, SONNET = _table.OPUS, _table.SONNET
 
 
 class TestConformanceReport(unittest.TestCase):
     RECORDS = [
-        # matches: explorer -> mechanical-log-scraping -> claude-sonnet-5-5
-        rc.DispatchRecord(role="explorer", agent_count=1, model_id="claude-sonnet-5-5", tier_source="ROLE-MATCH"),
-        # mismatches: documenter's expected is claude-sonnet-5-5 (wiki-mechanical-plus), announced opus
-        rc.DispatchRecord(role="documenter", agent_count=1, model_id="claude-opus-5-5", tier_source="FRONTMATTER"),
+        # matches: explorer -> mechanical-log-scraping -> Sonnet
+        rc.DispatchRecord(role="explorer", agent_count=1, model_id=SONNET, tier_source="ROLE-MATCH"),
+        # mismatches: documenter's expected is Sonnet (wiki-mechanical-plus), announced opus
+        rc.DispatchRecord(role="documenter", agent_count=1, model_id=OPUS, tier_source="FRONTMATTER"),
         # violation: no announcement at all
         rc.DispatchRecord(role="verification-clerk", agent_count=3, model_id=None, tier_source=None),
-        # another match: adversarial-reviewer -> research-adversarial-audit -> claude-opus-5-5
-        rc.DispatchRecord(role="adversarial-reviewer", agent_count=2, model_id="claude-opus-5-5", tier_source="ROLE-MATCH"),
+        # another match: adversarial-reviewer -> research-adversarial-audit -> Opus
+        rc.DispatchRecord(role="adversarial-reviewer", agent_count=2, model_id=OPUS, tier_source="ROLE-MATCH"),
         # another violation: unmatched role, no announcement
         rc.DispatchRecord(role="totally-unknown-role", agent_count=1, model_id=None, tier_source=None),
     ]
@@ -73,7 +75,7 @@ class TestConformanceReport(unittest.TestCase):
     def test_details_carry_expected_model_id(self):
         report = rc.conformance_report(self.RECORDS)
         by_role = {d["role"]: d for d in report["details"]}
-        self.assertEqual(by_role["documenter"]["expected_model_id"], "claude-sonnet-5-5")
+        self.assertEqual(by_role["documenter"]["expected_model_id"], SONNET)
         self.assertEqual(by_role["documenter"]["status"], "MISMATCH")
 
     def test_empty_records_report_all_zero(self):
@@ -93,9 +95,9 @@ class TestInheritedLabelHandling(unittest.TestCase):
     MATCH/MISMATCH/VIOLATION either way."""
 
     RECORDS = [
-        rc.DispatchRecord(role="explorer", agent_count=1, model_id="claude-sonnet-5-5", tier_source="ROLE-MATCH"),
-        rc.DispatchRecord(role="documenter", agent_count=1, model_id="claude-opus-5-5", tier_source="INHERITED"),
-        rc.DispatchRecord(role="tech-lead", agent_count=1, model_id="claude-sonnet-5-5", tier_source="INHERITED"),
+        rc.DispatchRecord(role="explorer", agent_count=1, model_id=SONNET, tier_source="ROLE-MATCH"),
+        rc.DispatchRecord(role="documenter", agent_count=1, model_id=OPUS, tier_source="INHERITED"),
+        rc.DispatchRecord(role="tech-lead", agent_count=1, model_id=SONNET, tier_source="INHERITED"),
         rc.DispatchRecord(role="verification-clerk", agent_count=3, model_id=None, tier_source=None),
     ]
 
@@ -123,7 +125,7 @@ class TestInheritedLabelHandling(unittest.TestCase):
 
     def test_re_audit_trigger_present_even_with_no_inherited_records(self):
         report = rc.conformance_report([
-            rc.DispatchRecord(role="explorer", agent_count=1, model_id="claude-sonnet-5-5", tier_source="ROLE-MATCH"),
+            rc.DispatchRecord(role="explorer", agent_count=1, model_id=SONNET, tier_source="ROLE-MATCH"),
         ])
         self.assertIn("2.1.198", report["re_audit_trigger"])
 

@@ -3,7 +3,7 @@ name: build-it
 description: "Build a piece of code against its anchor and prove it is done: anchor, size, direction check, make, the repo's own checks, one correctness review pass that also covers simplicity, a done-report. `--check <PR, range or diff>` runs the passes and report on a change someone already made. Use for any code task, or let /work call it."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.1
+version: 0.2.2
 argument-hint: <task, or a plan step>  |  --spec <file>  |  --size small|medium|large  |  --check <PR number | A..B | diff file>
 ---
 
@@ -11,7 +11,7 @@ You are running **build-it**: the whole loop for code, in one place. `/work` cal
 
 **Task from the user:** $ARGUMENTS
 
-> **Recommended model:** Sonnet 5.5 (`claude-sonnet-5-5`) for the making. The reviewers below pick their own models; you never choose them by hand.
+> **Recommended model:** Sonnet for the making. The reviewers below pick their own models; you never choose them by hand.
 
 Judgment is yours: what the task needs, how big it is, what a finding means, what to fix. Everything a script can settle is one of these helpers, and you call them rather than redo them:
 

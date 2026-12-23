@@ -3,7 +3,7 @@ name: session-cost-capture
 description: "Stop-hook capture of a closing session's token cost. Runs analyzer.py over the session transcript and appends one `session-cost` telemetry event per model observed ({model, tokens_by_kind, cost_usd, tags}) to the device-local event log. Capture-half only — graceful no-op when the event log is unwritable; never blocks session close."
 kind: hook
 supported_hosts: [claude-code]
-version: 0.3.0
+version: 0.3.1
 ---
 
 # session-cost-capture — the capture half of the session-cost Stop hook
@@ -20,7 +20,7 @@ Absorbed from the never-staged `PLAN-session-cost-capture` micro-plan (2026-07-0
   1. Runs `analyzer.analyze_session()` over the transcript, groups per-message records by `model`.
   2. Resolves attribution tags (`{plan, task, arc, grade}`) from the worktree-local `.harness/active-plan` marker.
   3. Reads the session's sub-agent transcripts (`<project>/<session_id>/subagents/**/agent-*.jsonl`) and appends one event per agent and model with `session_id` = the agent, `parent_id` = the session, and `agent_type` from the agent's `.meta.json`. An agent whose transcript has not grown since its last snapshot is skipped.
-  4. Appends one `session-cost` event per model to `~/.agentm/telemetry/events-YYYYMM.jsonl` (`$AGENTM_TELEMETRY_DIR`-overridable), carrying `{model, tokens_by_kind, cost_usd, tags}` and `by_day`, the snapshot's cost split by the day of each message's own timestamp (UTC).
+  4. Appends one `session-cost` event per model to `~/.agentm/telemetry/events-YYYYMM.jsonl` (`$AGENTM_TELEMETRY_DIR`-overridable), carrying `{model, tokens_by_kind, cost_usd, tags}` (`cache_write_1h` is the part of `cache_write` kept for an hour, which costs more) and `by_day`, the snapshot's cost split by the day of each message's own timestamp (UTC).
 - **Exit 0** always — a capture failure (malformed/missing transcript, an unwritable telemetry path) is caught and logged to stderr, never raised.
 
 ## What it does NOT do
