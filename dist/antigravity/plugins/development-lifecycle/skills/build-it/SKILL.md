@@ -9,7 +9,7 @@ You are running **build-it**: the whole loop for code, in one place. `/work` cal
 
 **Task from the user:** <what the user typed after /build-it>
 
-> **Recommended model:** Sonnet for the making. The reviewers below pick their own models; you never choose them by hand.
+> **Model:** keep the session's model. The reviewers below pick their own models; you never choose them by hand.
 
 Judgment is yours: what the task needs, how big it is, what a finding means, what to fix. Everything a script can settle is one of these helpers, and you call them rather than redo them:
 
@@ -90,13 +90,13 @@ If `cross-review.sh` prints a `CROSS-REVIEW-NEEDS-LOGIN:` line (exit 3), `agy` o
 
 If `cross-review.sh` prints a `CROSS-REVIEW-DEGRADED:` line, or the `code-review` scripts are absent, say so in one line, record it with `loop_record.py cross-review ... --ran self-review --reason "<the line's reason>"` (the same call for the direction check), then run that pass with a fresh read-only reviewer, given the same material: the `adversarial-reviewer` agent when installed, otherwise a plain read-only agent told to find defects and to report every defect it can support, each as a failing test or a `DEFECT file:line`, or `NO ISSUES FOUND`. The same rounds apply.
 
-The `security` pass is a dispatch of the `security-auditor` agent (model sonnet) over the diff and the spec's Rules; record its findings the same way. If that agent is not installed, record `not-checked` for it.
+The `security` pass is a dispatch of the `security-auditor` agent over the diff and the spec's Rules; record its findings the same way. If that agent is not installed, record `not-checked` for it.
 
 If `loop_record.py status` flags doubt theater (two or more rounds brought findings and none was real), say so in the report rather than running more rounds.
 
 ### 7. Done-report
 
-`loop_record.py report --record <record>` prints the report: requirements met or not with evidence, every finding with what was done about it, and a Not checked list. Then the done-check: dispatch the `evaluator` agent (it runs on model sonnet) with the changed files under `ARTIFACT:`, the spec under `ANCHOR:` and the record or the printed report under `RECORD:`. It grades PASS or NEEDS_WORK. **Record every verdict**, once it is back: `loop_record.py open-round --record <record> --pass done-check`, left empty for a PASS; for NEEDS_WORK, `add` each failed item as a real finding. Then fix what it names, `dispose` it, and ask again; the same rounds apply. A step whose done-check has no passing verdict cannot be marked done (`loop_record.py ready`).
+`loop_record.py report --record <record>` prints the report: requirements met or not with evidence, every finding with what was done about it, and a Not checked list. Then the done-check: dispatch the `evaluator` agent with the changed files under `ARTIFACT:`, the spec under `ANCHOR:` and the record or the printed report under `RECORD:`. It grades PASS or NEEDS_WORK. **Record every verdict**, once it is back: `loop_record.py open-round --record <record> --pass done-check`, left empty for a PASS; for NEEDS_WORK, `add` each failed item as a real finding. Then fix what it names, `dispose` it, and ask again; the same rounds apply. A step whose done-check has no passing verdict cannot be marked done (`loop_record.py ready`).
 
 Print the report again, now with the done-check in it, and show it to the operator with the verdict. State plainly what was not checked. Never write "done" over a NOT MET requirement or an OPEN finding.
 

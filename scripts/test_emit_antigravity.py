@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -488,6 +489,33 @@ class TestAntigravityEmitter(unittest.TestCase):
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
         self.assertEqual(m.check_dist(self.agdist / "plugins"), [])
+
+    def test_no_command_or_agent_gives_claude_model_advice(self):
+        # Antigravity serves Gemini: a Claude model name or /model advice in what
+        # it reads is advice nobody there can follow.
+        bad = re.compile(r"\b(?:sonnet|opusplan|opus|haiku|fable)\b|`/model`|Recommended model", re.I)
+        seen = 0
+        for plugin in sorted((self.agdist / "plugins").iterdir()):
+            commands = {p.stem for p in (_ROOT / "src" / plugin.name / "commands").glob("*.md")}
+            files = [*plugin.glob("agents/*.md"),
+                     *(f for c in commands for f in (plugin / "skills" / c).rglob("*.md"))]
+            for f in files:
+                seen += 1
+                with self.subTest(file=str(f.relative_to(self.agdist))):
+                    self.assertEqual(bad.findall(f.read_text(encoding="utf-8")), [])
+        self.assertGreater(seen, 10)
+        lifecycle = self.agdist / "plugins" / "development-lifecycle"
+        self.assertIn("> **Model:** keep the session's model.\n",
+                      (lifecycle / "skills" / "plan" / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("> **Model:** keep the session's model. The reviewers below pick their own models",
+                      (lifecycle / "skills" / "build-it" / "SKILL.md").read_text(encoding="utf-8"))
+
+    def test_the_evaluator_claims_no_limit_the_host_does_not_enforce(self):
+        text = (self.agdist / "plugins" / "development-lifecycle" / "agents" / "evaluator.md").read_text(encoding="utf-8")
+        self.assertIn("the host does not enforce the allowlist", " ".join(text.split()))
+        for claim in ("the host will refuse", "enforced by the tool allowlist", "enforcement mechanism",
+                      "cannot run code", "is not in the allowlist", "pinned to", "in the frontmatter above"):
+            self.assertNotIn(claim, text)
 
     def test_relative_links_follow_a_body_that_moves_deeper(self):
         deepen = emit_antigravity._deepen_links

@@ -206,7 +206,8 @@ standalone: true
 # price and are logged as `cache_write_1h`, a part of `cache_write`; routing_table.py names each
 # family's current id once, at 5.6, and lists the done-check grader at medium; /handoff says
 # start_session can't raise the model or effort (task 114, agentm task 237).
-version: 0.13.0
+# 0.13.1 = /token-audit names the session id variable the host sets (task 116).
+version: 0.13.1
 capabilities: [status-line-meter, token-audit, tokens]
 renamed_from: [status-line-meter, token-audit]
 # What the plugin gives you and what it needs; the README and the wiki's

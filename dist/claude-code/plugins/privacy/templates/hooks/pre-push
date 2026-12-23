@@ -87,7 +87,7 @@ if [[ $exit_code -ne 0 ]]; then
     echo "pre-push: BLOCKED — PII findings in the push range." >&2
     echo "  Invoke the pii-scrubber skill for interactive remediation," >&2
     echo "  or fix manually and amend your commits." >&2
-    echo "  See crickets CONTRIBUTING.md § PII guardrails for the override protocol." >&2
+    echo "  For overrides, see the pii-scrubber skill, § 6 Override protocol (crickets' privacy plugin)." >&2
 fi
 
 exit $exit_code

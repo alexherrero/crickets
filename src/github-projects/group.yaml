@@ -191,7 +191,8 @@ standalone: false
 # conventional-clone rungs are gone (agentm task 211).
 # 0.6.6 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
 # 0.6.7 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
-version: 0.6.7
+# 0.6.8 = report-board-drift names /planner-maintain, which ships, as the fixer (task 116).
+version: 0.6.8
 capabilities: [board-sync]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

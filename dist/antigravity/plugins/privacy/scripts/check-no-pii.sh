@@ -18,8 +18,7 @@
 # A phone number counts only when it stands alone, not as a run of digits inside
 # a hash, a decimal or a longer number (see stands_alone below).
 #
-# See CONTRIBUTING.md § PII guardrails for the full pattern list and override
-# protocol.
+# The patterns are below; for overrides, see the pii-scrubber skill, § 6 Override protocol.
 
 set -uo pipefail
 
@@ -40,7 +39,7 @@ Exit:
   2  argument error
 
 Patterns caught: emails, personal paths, API key shapes, US phone numbers.
-See CONTRIBUTING.md § PII guardrails for the override protocol.
+For overrides, see the pii-scrubber skill, § 6 Override protocol.
 EOF
 }
 
@@ -292,7 +291,7 @@ done < <(get_files)
 if [[ $findings -gt 0 ]]; then
     echo "" >&2
     echo "check-no-pii: $findings finding(s) in $MODE mode" >&2
-    echo "  See CONTRIBUTING.md § PII guardrails for the override protocol." >&2
+    echo "  For overrides, see the pii-scrubber skill, § 6 Override protocol." >&2
     exit 1
 fi
 

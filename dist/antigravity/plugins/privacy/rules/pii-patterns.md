@@ -3,13 +3,13 @@ name: pii-patterns
 description: Never write real emails, personal paths, API keys, or phone numbers into committed content — use RFC 2606 domains, $HOME, env-var references, and reserved phone ranges as stand-ins.
 kind: rule
 supported_hosts: [claude-code, antigravity]
-version: 0.1.0
+version: 0.1.1
 trigger: model_decision
 ---
 
 ## Rule: pii-patterns
 
-When writing or editing **any content that will be committed** — code, docs, config, templates, examples — never embed real personal information. Use the designated safe stand-ins below. This rule fires proactively while composing; `pii-scrubber` catches anything that slips through at scan time.
+When writing or editing **any content that will be committed** — code, docs, config, templates, examples — never embed real personal information. Use the designated safe stand-ins below. Apply it while you write; `pii-scrubber` catches what slips through when it scans.
 
 ### Email addresses
 

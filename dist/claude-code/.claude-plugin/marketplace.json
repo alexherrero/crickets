@@ -31,10 +31,10 @@
       "dependencies": [
         "development-lifecycle"
       ],
-      "description": "This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions you take on by installing it. Under them, the agent never skips a failing test, bumps versions when shipping, and runs full checks before committing.",
+      "description": "This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions: never skip a failing test, bump versions when shipping, and run full checks before committing. Antigravity loads a rule when it applies. On Claude Code they are pages to read, and the release skill links to two of them.",
       "name": "conventions",
       "source": "./plugins/conventions",
-      "version": "1.0.8"
+      "version": "1.1.0"
     },
     {
       "capabilities": [
@@ -48,7 +48,7 @@
       "description": "Write and keep a living design note for each part of a project. Each note covers its purpose, current design, open questions and change log. A prose pass lets a second model simplify a draft while Claude checks that every fact survives.",
       "name": "design",
       "source": "./plugins/design",
-      "version": "2.2.1"
+      "version": "2.2.2"
     },
     {
       "capabilities": [
@@ -63,7 +63,7 @@
       ],
       "name": "developer-safety",
       "source": "./plugins/developer-safety",
-      "version": "0.10.5"
+      "version": "0.10.6"
     },
     {
       "capabilities": [
@@ -80,7 +80,7 @@
       "description": "Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /build-it and /create-it run the same loop on a single task.",
       "name": "development-lifecycle",
       "source": "./plugins/development-lifecycle",
-      "version": "2.9.0"
+      "version": "2.10.0"
     },
     {
       "capabilities": [
@@ -111,7 +111,7 @@
       "description": "Show a project's plans on a GitHub project board. Roadmap, plans and progress copy one way onto the board, so your files stay the source and the board reflects them. A drift check tells you when the two disagree.",
       "name": "github-projects",
       "source": "./plugins/github-projects",
-      "version": "0.6.7"
+      "version": "0.6.8"
     },
     {
       "capabilities": [
@@ -125,7 +125,7 @@
       "description": "Repair dependency-update pull requests. When a Dependabot pull request breaks CI, the dependabot-fixer skill reads the failing logs and the library's changelog. It makes a small fix, pushes it, and lists what is left for you. Merging stays with you.",
       "name": "maintenance",
       "source": "./plugins/maintenance",
-      "version": "0.4.2"
+      "version": "0.5.0"
     },
     {
       "capabilities": [
@@ -134,7 +134,7 @@
       "description": "Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can read and edit yourself. A session-start check looks for conflict copies left by sync services like Google Drive. A read-only health check verifies the vault setup.",
       "name": "obsidian-vault",
       "source": "./plugins/obsidian-vault",
-      "version": "0.4.9"
+      "version": "0.4.10"
     },
     {
       "capabilities": [
@@ -144,7 +144,7 @@
       "description": "Catch personal information before it leaves your machine. The pii-scrubber skill scans your diff or working tree for emails, home-folder paths, API keys and phone numbers. It shows each match by file and line and suggests a fix. A pre-push hook you copy into your repo blocks pushes that still have matches.",
       "name": "privacy",
       "source": "./plugins/privacy",
-      "version": "1.0.7"
+      "version": "1.0.8"
     },
     {
       "capabilities": [
@@ -167,7 +167,7 @@
       "description": "See what a Claude Code session costs. /token-audit breaks a session down by message, five-hour window and cache usage. A status-line meter shows the running cost as you work. /handoff saves an expensive session's results so the next steps can start in fresh, cheaper sessions.",
       "name": "tokens",
       "source": "./plugins/tokens",
-      "version": "0.13.0"
+      "version": "0.13.1"
     },
     {
       "capabilities": [

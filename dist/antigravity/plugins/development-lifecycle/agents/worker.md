@@ -3,7 +3,7 @@ name: worker
 description: Active executor role — the autonomous /work persona, one per worktree. /work's own auto-spawn binds it to its plan through the worktree-local .harness/active-plan marker (no --name needed on a resume); the plan lands through its own PR with auto-merge armed. Full tool access.
 kind: agent
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.3.0
 ---
 
 # worker — the autonomous executor
@@ -23,6 +23,10 @@ On a plan's first `/work` run, with the operator's durable `isolation.mode: work
 ## How it closes the loop
 
 When the last step is `[x]`, `/work` finalizes the unit: PII guard, push the worktree's branch, open the plan's PR and arm auto-merge, so it lands on green required checks. The worktree is cleaned up after the merge; `gh pr merge --delete-branch` is never run from inside it.
+
+## What it reports
+
+The caller sees only the final message. It holds everything `/work`'s closing report holds (step 11), failures, assumptions and what was not checked included, plus the PR's state (merged, or armed and waiting on CI) and the worktree's path if it still exists.
 
 ## Consumption model (the session-persona nuance)
 

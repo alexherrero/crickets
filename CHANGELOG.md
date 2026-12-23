@@ -11,10 +11,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The wiki Home can be built from the README.** Name your repo under `home_from_readme` in `wiki/wiki.json`, and `home-from-readme.py` fails when Home and the README drift. `--fix` rebuilds Home and shows what changed. (`wiki` 1.5.0)
 - **Wiki pages can be moved and renamed in one go.** Give `wiki-restructure.py` a list of moves. It shows one preview of every link, sidebar and front page that would change, and makes the change only when you give back the preview's approval code. `wiki-author` runs it when you ask to move pages. (`wiki` 1.6.0)
+- **A test holds the gate table to the battery** (`conventions` 1.1.0; task 116). The table of checks was missing ten of the checks `check-all.sh` runs. It lists all of them now, and a check added without a row fails the suite.
+
+### Changed
+
+- **`/work` has one rule for a failing test** (`development-lifecycle` 2.10.0; task 116). It used to give three different answers. Now it fixes the code first, updates a test only when the approved change makes that test wrong, and says so. It never weakens, skips or deletes a test to pass. `dependabot-fixer` (`maintenance` 0.5.0) follows the same rule, where before it could not touch a test at all.
+- **`/work` reports everything it left undone** (`development-lifecycle` 2.10.0; task 116). The closing report was capped at five bullets. It now names every failure, assumption and unchecked thing, at whatever length that takes, and the `worker` agent does the same. `/plan` and `/setup` lose their caps too.
+- **`ship-release` shows the release and carries on** (`conventions` 1.1.0; task 116). It stops to ask only when you gave a smaller size than the commits call for, when versions disagree, or when a step can't be undone. It tags the merged commit after the release pull request lands, and in this repo it then moves `rc` and `stable` with `promote.py`.
+- **On Antigravity, commands say to keep the session's model** (`development-lifecycle` 2.10.0, `design` 2.2.2; task 116). They used to recommend Claude models, which Antigravity can't switch to. Claude Code keeps its advice.
 
 ### Removed
 
 - **Two helper scripts nothing used** (`code-review` 3.0.1; task 115). `project_homes.py` and `agentm_home.py` served the `evidence-tracker` hook that v10.0.0 removed. Other plugins that need them keep their own copies.
+- **The session-start model hint** (`development-lifecycle` 2.10.0; task 116). It compared your model with a hint that `/plan` stopped writing in November. The line that says an advisor model is available stays.
+
+### Fixed
+
+- **Stale instructions across nine plugins** (task 116). Skills and commands pointed at steps, paths, variables and a persona that don't exist, `/dependabot-fixer` was misspelled in places, and the Antigravity `evaluator` claimed limits its host doesn't enforce. `privacy` 1.0.8, `obsidian-vault` 0.4.10, `tokens` 0.13.1, `github-projects` 0.6.8 and `developer-safety` 0.10.6 carry only these corrections.
 
 ## [v10.0.0] — 2026-12-22 — Major: reviews stop only when something needs you, and the evidence-tracker hook retires
 

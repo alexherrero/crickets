@@ -43,7 +43,7 @@ approved: 2026-06-23
 
 ### `dependabot-fixer` — repair a broken dependency update *(delivered)*
 
-- *Entry:* a `dependabot/*` branch with red CI (or `/dependabot-fix [pr]`); preconditions: `gh` authed, clean tree, `verify.sh` executable.
+- *Entry:* a `dependabot/*` branch with red CI (or `/dependabot-fixer [pr]`); preconditions: `gh` authed, clean tree, `verify.sh` executable.
 - *Exit:* the PR's CI green or an honest abort — commits pushed to the Dependabot branch, a PR comment with the summary + a **residual-risks** section; never merged (a human merges).
 - *Automated:* gather the failing CI + upstream CHANGELOG → **call the [diagnostics](crickets-diagnostics.md) engine** to classify the failure + confidence → consult `.harness/known-migrations.md` recipes first → a bounded loop (≤3 iterations: Edit → `verify.sh` → re-diagnose) → comment + abort honestly on low confidence.
 - *Composes:* [diagnostics](crickets-diagnostics.md) — the **recast**: it calls the diagnose engine for the failure category instead of parsing CI logs inline; the repair loop stays here.
@@ -108,7 +108,7 @@ approved: 2026-06-23
 
 ### The repair guarantees
 
-maintenance is the one side that **edits the repo**, so every primitive acts under the guarantees `dependabot-fixer` already enforces: **bounded** (a capped fix loop) · **never merge** (a human merges) · **never disable a check or modify a test to pass** · **never pin to an older version** · **residual-risk-honest** (never claims "fully verified" — it reports what it tried and what's still risky). Analysis is diagnostics' job; the *act* of fixing is maintenance's, always gated.
+maintenance is the one side that **edits the repo**, so every primitive acts under the guarantees `dependabot-fixer` already enforces: **bounded** (a capped fix loop) · **never merge** (a human merges) · **never disable a check or weaken a test to pass** (a test that encodes the dependency's old behaviour may be updated, and the fix says so) · **never pin to an older version** · **residual-risk-honest** (never claims "fully verified" — it reports what it tried and what's still risky). Analysis is diagnostics' job; the *act* of fixing is maintenance's, always gated.
 
 ### The boundary
 
@@ -158,6 +158,8 @@ The rename is **in place**: the plugin directory `github-ci` → `maintenance`, 
 - **Up:** [crickets HLD](crickets-hld.md) · [composition](crickets-composition.md) · [agentm Personas](https://github.com/alexherrero/agentm/wiki/agentm-personas) (Maintainer — the persona this is the executing arm of)
 
 ## Amendment log
+
+**2026-12-22 — dependabot-fixer may update a test the dependency made wrong (task 116; maintenance 0.5.0).** The skill forbade any test change, which left it stuck whenever an upgrade changed behaviour a test had pinned. It now follows the same rule as `/work`: update such a test, say so, and never weaken one to pass. The command is `/dependabot-fixer` everywhere; one spelling was wrong. Why not keep the ban: it contradicted the rule the rest of the plugins follow. *Re-audit trigger:* a fix lands with a loosened assertion.
 
 **2026-12-13 — the adapt-skills watchlist left the composition lists (agentm #840).** agentm retired skill discovery and its watchlist on 2026-12-12. This page listed the watchlist among what `content-refresh` composes, though no maintenance code ever read it. The two composition lists drop it. Adapted-skill upstreams stay on the content-refresh checklist: a skill adapted from an upstream still drifts when that upstream changes, whatever found it. *Re-audit trigger:* `content-refresh` gains a reader for a skill-candidate list.
 

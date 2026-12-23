@@ -11,8 +11,8 @@ hidden marker keyed to the exact drift content (list-and-match against the
 Version issue's existing comments — same discipline as the per-commit comment
 path), so a re-run against unchanged drift is a no-op, not a duplicate post.
 
-Correction stays operator-confirmed until the Planner (TPM) persona ships
-(AG Wave D) — this cycle never creates, updates, or deletes a board item.
+This cycle never creates, updates, or deletes a board item: /planner-maintain
+corrects update drift and flags orphans for the operator.
 
 stdlib only.
 """

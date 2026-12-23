@@ -3,7 +3,7 @@ name: setup
 description: First-time project scaffold — write the repo's .harness/ tools, populate init.sh / AGENTS.md with real commands, and seed a plan only where agentm gives a path back. Run once per project.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.2.1
 ---
 
 You are running the **setup** phase of the developer-workflows loop. First-time initialization in a project: produce the repo's `.harness/` tools populated with **real, project-specific values — not templates**, and seed a plan where agentm says one goes. Run once per project (or after a major restructure).
@@ -56,6 +56,9 @@ Whatever the answer, write the repo's `.harness/init.sh` and `.harness/verify.sh
 
 ### 1. <Step title>
 - **What:** <1-2 sentences describing the concrete change>
+- **Anchor:** <path to the spec this step is graded against>
+- **Profile:** build | create | both
+- **Size:** small | medium | large
 - **Verification:** <executable check — a test to add, a command to run, a flow to exercise>
 - **Status:** [ ]
 
@@ -124,11 +127,7 @@ Confirm or fill in what the inventory didn't settle — **batched, default to no
 
 Replace the placeholders with what this project actually runs. It should run top-to-bottom and leave the repo in a state where `/work` can proceed. Keep heavy/destructive commands commented with a note.
 
-### 5. Features
-
-Nothing to seed: the plan's tracker records what is done.
-
-### 6. Make `AGENTS.md` right for this project
+### 5. Make `AGENTS.md` right for this project
 
 If it exists and mentions the workflow, good. If it exists but doesn't, merge a pointer section. Add a `## This project` block:
 
@@ -148,19 +147,19 @@ If it exists and mentions the workflow, good. If it exists but doesn't, merge a 
 
 This is the block later phases read to know how to operate.
 
-### 7. Verify the harness boots
+### 6. Verify the harness boots
 
 Run `bash .harness/init.sh`. Confirm it exits 0. If not, fix it now — every later phase depends on it.
 
-### 8. Wiki (opt-in)
+### 7. Wiki (opt-in)
 
 `/setup` writes no wiki pages. A project that wants a wiki runs `/wiki-init` to scaffold it and `wiki-author` to fill it.
 
-### 9. Offer GitHub Project creation (optional)
+### 8. Offer GitHub Project creation (optional)
 
 If the repo has a `github.com` origin and `gh` is authed, **ask** whether to create a user-scoped Project for deferred-work tracking (`gh project create --owner @me --title "<repo> backlog"`), link it (`gh project link <N> --owner <owner> --repo <owner>/<repo>`), and write `.harness/project.json` (`{"github": {"owner", "number", "url", "repo"}}`). Default is **skip**. Never run `gh` without confirmation. Graceful-skip if `gh` is missing/unauthed or there's no GitHub origin.
 
-### 10. Log and stop
+### 9. Log and stop
 
 On exit 0, append to the seeded `progress.md` (with no seeded plan there is no log to append to; the summary is the record):
 
@@ -168,4 +167,4 @@ On exit 0, append to the seeded `progress.md` (with no seeded plan there is no l
 <YYYY-MM-DD HH:MM> /setup — initialized harness for this project (stack: <X>, gates: <list>)
 ```
 
-Then return a ≤5-bullet summary (what was seeded — the plan with its path, or why none was; stack; gates configured; `init.sh` boots clean; next `/plan <first brief>`), plus one standing, non-blocking doctrine reminder — not a hook, not a gate, just a line in the output: *"A worktree you're done with should be closed out (kept intentionally, or removed) rather than left dangling — the periodic shepherd reclaims what's provably safe to reclaim on its own schedule, but it isn't a substitute for you closing out work you know is finished."*
+Then return a short summary (what was seeded — the plan with its path, or why none was; stack; gates configured; `init.sh` boots clean; next `/plan <first brief>`), plus one standing, non-blocking doctrine reminder — not a hook, not a gate, just a line in the output: *"A worktree you're done with should be closed out (kept intentionally, or removed) rather than left dangling — the periodic shepherd reclaims what's provably safe to reclaim on its own schedule, but it isn't a substitute for you closing out work you know is finished."*

@@ -36,7 +36,7 @@ Three enforcement layers protect against personal information leaking into publi
 2. **`pii-scrubber` skill** (`src/privacy/skills/pii-scrubber/`) — agent-facing interactive layer. Scans the current diff before commit, presents findings, offers redactions. Loops until clean (or user explicitly logs an override).
 3. **CI gate** — defense in depth. Same script + gitleaks run on every push to GitHub.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) § PII guardrails for full guidance and the override protocol.
+See the [pii-scrubber skill](src/privacy/skills/pii-scrubber/SKILL.md) § 6 for the override protocol.
 
 ### Worktree upkeep (crickets-only)
 
@@ -71,4 +71,4 @@ Required fields: `name`, `description`, `kind`, `supported_hosts`, `version`. Bu
 ## Cross-references
 
 - [`agentm`](https://github.com/alexherrero/agentm) — sibling repo; durable state substrate and memory engine. The phase specs live here, in `src/development-lifecycle/`.
-- This repo's [Diátaxis-shaped wiki](wiki/Home.md) — start at `wiki/Home.md` for navigation; key entry points include [Purpose and scope](wiki/explanation/Purpose-And-Scope.md), and [Manifest Schema](wiki/reference/Manifest-Schema.md).
+- This repo's [Diátaxis-shaped wiki](wiki/Home.md) — start at `wiki/Home.md` for navigation; key entry points include [Purpose and scope](wiki/explanation/Purpose-And-Scope.md), and [Manifest Schema](wiki/internals/Manifest-Schema.md).

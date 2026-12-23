@@ -48,12 +48,12 @@ Its reviewers assume your change has a bug and go looking for it. Each one answe
 
 `conventions` · [More about Conventions](Conventions)
 
-This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions you take on by installing it. Under them, the agent never skips a failing test, bumps versions when shipping, and runs full checks before committing.
+This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions: never skip a failing test, bump versions when shipping, and run full checks before committing. Antigravity loads a rule when it applies. On Claude Code they are pages to read, and the release skill links to two of them.
 
 **What it adds:**
 
 - The ship-release skill runs a pre-release checklist, then handles the version, changelog, tag and GitHub release. It also handles linked releases across two repos.
-- The agent follows these rules in every session. Each is an opinion: no skipped tests, a version bump for every shipped change, full checks before a commit, and commit subjects a stranger can read.
+- Rules, each an opinion: no skipped tests, a version bump for every shipped change, full checks before a commit, and commit subjects a stranger can read. On Antigravity the agent can load a rule when it applies. On Claude Code they are pages to read, and nothing loads them by itself.
 
 **Needs:**
 
@@ -166,7 +166,7 @@ Repair dependency-update pull requests. When a Dependabot pull request breaks CI
 
 **What it adds:**
 
-- dependabot-fixer: say "fix the dependabot PR" (or run `/dependabot-fix`) on a Dependabot pull request whose CI failed.
+- dependabot-fixer: say "fix the dependabot PR" (or run `/dependabot-fixer`) on a Dependabot pull request whose CI failed.
 
 **Needs:**
 

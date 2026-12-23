@@ -1,9 +1,9 @@
 ---
 name: report-board-drift
-description: Run one report-only board-drift cycle — detect vault==board drift and post a single summary comment on the Version issue (or log it if no Version issue resolves). The thin slash entry for driving the cycle on a loop (/loop or cron). Never corrects drift; correction stays operator-confirmed until the Planner (TPM) persona ships.
+description: Run one report-only board-drift cycle — detect vault==board drift and post a single summary comment on the Version issue (or log it if no Version issue resolves). The thin slash entry for driving the cycle on a loop (/loop or cron). Never corrects drift; /planner-maintain corrects update drift and flags orphans for the operator.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.1.0
+version: 0.1.1
 ---
 
 Run **one** board-drift report cycle for the current repo's project board.
@@ -28,7 +28,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/report_drift.py" --config .harness/projec
 
 ## What it does — and does not do
 
-Report-only. It **never creates, updates, or deletes a board item** — no `item-edit`, no `issue-edit`, no `item-add`; the only write it ever performs is the one summary comment, and only when drift is found and not already reported. Correction stays operator-confirmed until the Planner (TPM) persona's depth-maintainer/drift-corrector ships (AG Wave D) — this cycle is that persona's future eyes, not its hands.
+Report-only. It **never creates, updates, or deletes a board item** — no `item-edit`, no `issue-edit`, no `item-add`; the only write it ever performs is the one summary comment, and only when drift is found and not already reported. `/planner-maintain` corrects update drift and flags orphans for the operator.
 
 ## Graceful-skip
 

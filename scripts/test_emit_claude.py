@@ -191,8 +191,8 @@ class TestClaudeEmitter(unittest.TestCase):
         # 1.0.4 = pii-scrubber names the scanner's own allowlist (agentm task 224).
         # 1.0.5 = no maintainer's handle in the allowlist; the skill is scanned (task 108 step 2).
         # 1.0.6 = a plain-English description; README and catalog entry generated (task 108 step 3).
-        # 1.0.7 = docs: points at the renamed Privacy page (task 108 step 7).
-        self.assertEqual(self._plugin_json("privacy")["version"], "1.0.7")
+        # 1.0.8 = docs: points at the renamed Privacy page (task 108 step 7).
+        self.assertEqual(self._plugin_json("privacy")["version"], "1.0.8")
 
     def test_dependencies_from_requires(self):
         # post-seed-retirement: maintenance (ex-github-ci) depends on

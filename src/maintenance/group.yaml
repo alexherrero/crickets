@@ -45,10 +45,13 @@ standalone: false
 # 0.3.1 = Antigravity: rewrite CLAUDE_PLUGIN_ROOT path refs with a plugin-dir fallback.
 # 0.4.0 = dependabot-fixer: a cold start with a high-confidence top hypothesis gets one attempt (task 111).
 # 0.4.1 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
-version: 0.4.2
+# 0.5.0 = dependabot-fixer may update a test that encodes the old behaviour of the
+# dependency, and says so; it never weakens one to pass (task 116). The command is
+# /dependabot-fixer everywhere.
+version: 0.5.0
 capabilities: [github-ci, ci-repair, maintenance]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:
-  - "dependabot-fixer: say \"fix the dependabot PR\" (or run `/dependabot-fix`) on a Dependabot pull request whose CI failed."
+  - "dependabot-fixer: say \"fix the dependabot PR\" (or run `/dependabot-fixer`) on a Dependabot pull request whose CI failed."
 docs: Maintenance

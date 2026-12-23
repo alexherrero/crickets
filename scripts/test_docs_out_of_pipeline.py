@@ -69,7 +69,7 @@ class TestNoPhasePostsToTheBoard(unittest.TestCase):
         self.assertNotIn("step 10", planner)
 
     def test_setup_keeps_its_one_time_board_offer(self):
-        self.assertIn("### 9. Offer GitHub Project creation (optional)", _read("setup.md"))
+        self.assertIn("### 8. Offer GitHub Project creation (optional)", _read("setup.md"))
 
 
 class TestNoPersonasOrRoutedDispatch(unittest.TestCase):

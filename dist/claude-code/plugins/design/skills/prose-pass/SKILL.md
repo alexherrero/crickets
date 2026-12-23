@@ -3,16 +3,16 @@ name: prose-pass
 description: Two-step cross-model prose pass for design docs and other authored prose — Gemini simplifies via the headless prose_pass.py script, then Claude verifies every fact-guard held and applies. The prose sibling of code-review's cross-review.sh.
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.4.1
+version: 0.4.2
 ---
 
 You are applying the `prose-pass` skill: a two-step cross-model readability pass over a finished document. **Gemini simplifies, Claude verifies.** A simplification pass run by the model that wrote the prose is an echo chamber — it cannot see the sentences only the author can parse. A different model's read finds them; your job is to keep its edit honest.
 
-This is the prose sibling of code-review's `cross-review.sh`, and the headless sibling of the `/design` command's interactive external-review handoff (see **Relationship to /design external review** below).
+This is the prose sibling of code-review's `cross-review.sh`.
 
 ## When to run it
 
-Run the pass on a document whose *content* is settled — a design doc at or near `Status: final`, a wiki page after a truth audit, any authored prose about to publish. The pass improves readability; it must never be the step that decides what the document says. Do not run it mid-authoring.
+Run the pass on a document whose *content* is settled — a design note whose content is settled, a wiki page after a truth audit, any authored prose about to publish. The pass improves readability; it must never be the step that decides what the document says. Do not run it mid-authoring.
 
 ## Step 1 — Gemini simplifies (the script)
 
@@ -63,19 +63,15 @@ Diff the revised document against the original, then work this checklist. Every 
 1. **Fact-guards held — and not leaked as new content.** Re-read each guard line against the revised text. A guard that now reads "roughly equivalent" has drifted — restore the original sentence. Separately, check that no guard line got stapled into the document as its own new sentence: a real pass produced ~10 such insertions in one run, including the same guard verbatim in three places and a meta-sentence explaining what a re-audit trigger is. The FACT-GUARD list is verification context, not draftable prose — the script's own mechanical check catches a guard stapled in whole or cut into short sentences, and retries. A short guard fact reworded in the document's own vocabulary can still slip through, so read for it.
 2. **Spot-check technical claims against the code they describe.** Follow the revised text's claims into the implementation. The proving run caught Gemini asserting staging writes go through `save_entry` when the design's whole point is that they bypass it — plus a security overclaim. Plausible is not true.
 3. **Operator-authored lines restored verbatim.** Hand-written sections must never be reworded, however awkward the simplifier found them. If you cannot tell whether a line is operator-authored, treat it as if it is.
-4. **Banned-vocabulary scan.** Check the revision against the voice kernel's strip-on-sight list and the overlay's banned vocabulary.
-5. **Table cells stayed terse; structures actually identical.** The script checked this mechanically — re-confirm on the diff before you overwrite anything.
+4. **Banned-vocabulary scan.** Check the revision against the voice kernel's word choice and the overlay's banned vocabulary.
+5. **Table cells stayed terse.** The script checks a table's shape, not its words: make sure no short cell grew into a sentence.
 
-Apply your corrections to the revised file. Then — and only then — deploy it over the original, and record the pass in the document's Document History: **one row per day, consolidated** (a second pass the same day amends that day's row rather than adding another).
+Apply your corrections to the revised file. Then — and only then — deploy it over the original, and record the pass in the document's own history section (the Amendment log in a design note, Document History where a document has one): **one entry per day, consolidated** (a second pass the same day amends that day's entry rather than adding another). A document with no history section gets none.
 
 ## Fallback: the Claude-only pass
 
-When the script exits 1 (never 3: a signed-out `agy` is a stop, above), run the same discipline yourself: read the voice kernel (the `## Voice` section of `standards/user-preferences.md`) and the genre overlay (under `standards/voice/`) from the vault, hold the fact-guard list in front of you, and make one simplification edit pass — improve existing sentences, never regenerate, structure untouched. You lose the cross-model read, not the standard. Say so in the Document History row ("Claude-only; agy unavailable").
-
-## Relationship to /design external review
-
-The `/design` command's *interactive* external-review handoff (transfer-context file → Antigravity/Gemini reshape → resume diff-review) is deferred to follow-on #5b — see the **External review is deferred (#5b)** section in `commands/design.md`. This skill is the *headless* sibling: one script call, one verify pass, no session handoff. It does not replace #5b and #5b does not replace it; when the interactive flow ships, the two share the fact-guard and voice-pack discipline defined here.
+When the script exits 1 (never 3: a signed-out `agy` is a stop, above), run the same discipline yourself: read the voice kernel (the `## Voice` section of `standards/user-preferences.md`) and the genre overlay (under `standards/voice/`) from the vault, hold the fact-guard list in front of you, and make one simplification edit pass — improve existing sentences, never regenerate, structure untouched. You lose the cross-model read, not the standard. Say so in that entry ("Claude-only; agy unavailable").
 
 ## No PII
 
-This is a public repo pattern: the vault path is resolved at runtime (`--vault-path` → `$MEMORY_ROOT`, with `$MEMORY_VAULT_PATH` read as its deprecated alias → `.agentm-config.json`), never committed, never echoed into the revised document or the Document History row.
+This is a public repo pattern: the vault path is resolved at runtime (`--vault-path` → `$MEMORY_ROOT`, with `$MEMORY_VAULT_PATH` read as its deprecated alias → `.agentm-config.json`), never committed, never echoed into the revised document or its history.

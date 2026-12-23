@@ -875,7 +875,13 @@ standalone: true
 # 2.8.1 = the recommended-model lines say Opus and Sonnet with no version, so a release doesn't
 # touch them; review_report.py counts the messages it could not price (task 114).
 # 2.9.0 = loop_record.py: round 3 stops only on an open finding; with everything fixed it carries on when a later pass reads the fix, else runs one more round. --wrong-direction holds a pass until the operator's quoted words. Every done-check verdict is a round, and `ready` refuses a step without a passing one. /work step 9.5 (evidence-tracker reset) is gone (task 115).
-version: 2.9.0
+# 2.10.0 = the rules match the operator's rulings (task 116). /work has one rule for a
+# failing test, says how to use git in a worktree, and closes with every failure,
+# assumption and unchecked thing (no bullet cap; the worker reports the same).
+# /plan, /setup and /release lose their caps and stale steps. The session-start
+# model hint is gone; the advisor line stays. On Antigravity the commands say to
+# keep the session's model, and the evaluator claims no limit the host skips.
+version: 2.10.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

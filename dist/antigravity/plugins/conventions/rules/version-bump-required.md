@@ -3,7 +3,7 @@ name: version-bump-required
 description: Any PR that adds, changes, or removes user-visible primitives requires a group.yaml version bump — the dist-sync gate enforces this, but catch it before the gate.
 kind: rule
 supported_hosts: [claude-code, antigravity]
-version: 0.1.0
+version: 0.1.1
 trigger: model_decision
 ---
 
@@ -41,6 +41,5 @@ Before approving or merging, verify:
 
 1. The diff includes a `group.yaml` version change for every affected group.
 2. The version change is a valid semver increment (not a downgrade, not a skip).
-3. If this is a worker branch in a named multi-worker plan, confirm with the plan's integration notes that the integrator is expected to own the bump — and that this is documented in the plan.
 
-If all three are satisfied, the bump is compliant. If any is missing, request the bump before merging.
+If both are satisfied, the bump is compliant. If either is missing, request the bump before merging.

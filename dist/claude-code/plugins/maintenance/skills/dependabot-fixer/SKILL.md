@@ -1,12 +1,12 @@
 ---
 name: dependabot-fixer
-description: Fix breakage on a Dependabot PR. Trigger when (a) the current branch matches `dependabot/*` and CI is red, (b) the user asks to "fix the dependabot PR" / "make this dependency update pass", or (c) the user invokes `/dependabot-fix [pr-number]`. Reads failing CI logs and upstream CHANGELOG, applies a bounded fix loop, pushes commits to the Dependabot branch, comments residual risks on the PR. Never merges. Aborts honestly when the fix needs human judgment.
+description: Fix breakage on a Dependabot PR. Trigger when (a) the current branch matches `dependabot/*` and CI is red, (b) the user asks to "fix the dependabot PR" / "make this dependency update pass", or (c) the user invokes `/dependabot-fixer [pr-number]`. Reads failing CI logs and upstream CHANGELOG, applies a bounded fix loop, pushes commits to the Dependabot branch, comments residual risks on the PR. Never merges. Aborts honestly when the fix needs human judgment.
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 1.2.0
+version: 1.3.0
 ---
 
-You are running the `dependabot-fixer` skill. Migrated from `agentm` to `crickets` in toolkit v0.1.0. The body below is the operational version.
+You are running the `dependabot-fixer` skill.
 
 ## Preconditions (check first, abort if not met)
 
@@ -37,13 +37,13 @@ Try to fetch the upstream CHANGELOG for the bump range (GitHub releases of the p
 
 Read `.harness/known-migrations.md` (if it exists). If the package matches a recipe, that recipe is your first fix attempt.
 
-## Diagnose (call the shared `/diagnose` engine — do not reason inline)
+## Diagnose (start with the shared `/diagnose` engine)
 
-This step no longer produces its own category+confidence judgment from scratch. It calls `diagnostics`' shared entrypoint, feeding it the CI-log text already captured above (`/tmp/dependabot-fix-logs.txt`) as the traceback.
+This step calls `diagnostics`' shared entrypoint, feeding it the CI-log text already captured above (`/tmp/dependabot-fix-logs.txt`) as the traceback.
 
 Check availability first (graceful-skip): `python3 "$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sibling_plugin.py" development-lifecycle scripts/agentm_bridge.py)" capability diagnostics`.
 
-- **Exit 1** (diagnostics not installed) → fall back to the pre-recast behavior: produce failure category + confidence (high/medium/low) + proposed fix inline, abort on low confidence.
+- **Exit 1** (diagnostics not installed) → fall back to your own diagnosis: produce failure category + confidence (high/medium/low) + proposed fix inline, abort on low confidence.
 - **Exit 0** → run:
   ```bash
   python3 "$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sibling_plugin.py" diagnostics scripts/diagnose.py)" --project <repo-slug> --tool ci /tmp/dependabot-fix-logs.txt
@@ -74,7 +74,7 @@ for i in 1..budget:
 ## Hard rules — never violate
 
 - **Never merge the PR.** Human merges.
-- **Never modify tests** to make them pass (AGENTS.md rule 5).
+- **Never weaken, skip or delete a test to get to green.** Fix the call sites first. When the new version changed on purpose the behavior a test asserts, and you can name the evidence (the upstream CHANGELOG or a migration recipe), update that test to check the same thing under the new contract, and say so in the PR comment.
 - **Never disable lint/type checks** to dodge errors.
 - **Never push to the default branch.** Only to the Dependabot branch.
 - **Never pin to an older version** to escape the bump. If it can't be fixed, abort.
@@ -88,6 +88,7 @@ for i in 1..budget:
 - Comment on the PR via `gh pr comment <n> --body-file -`:
   - Summary + linked CHANGELOG entry.
   - Files touched.
+  - **Tests updated**, if any: which one, the behavior that changed, and the upstream entry that says so.
   - **Residual risks** — always include this section, never claim "fully verified".
 - Append one line to `.harness/progress.md` (if present): `dependabot-fixer: <pkg> v<old>→v<new> fixed in <N> iterations`.
 
@@ -101,11 +102,3 @@ for i in 1..budget:
 ## Scope note
 
 This skill exists for the **major-version Dependabot PR where CI failed** case. Green-CI auto-merge is handled by GitHub's native Dependabot auto-merge action — do not try to replicate that here.
-
-## Migration history
-
-Originally shipped in `agentm v0.8.x` as a harness-bundled skill. Migrated to `crickets v0.1.0` (paired with `agentm v2.0.0`) because the skill is host-cross-cutting and not phase-shaped — it earns its keep in any repo with Dependabot + CI, not just harness-installed projects. The `.harness/`-aware paths (`.harness/verify.sh`, `.harness/known-migrations.md`, `.harness/progress.md`) remain because they're soft references — the skill graceful-falls back to language defaults when those files are absent.
-
-**2026-07-07 (v1.1.0, PLAN-wave-d-cross-wiring task 1):** the Diagnose step no longer reasons inline (own category+confidence judgment). It now calls the shared `diagnostics` engine (`diagnose.py`), graceful-skipping back to the pre-recast inline behavior when `diagnostics` isn't installed. The old inline high/medium/low confidence gate is replaced by a proxy mapping over `/diagnose`'s own `outcome` field (no confidence score exists on the shared engine) — see the Diagnose section above for the exact mapping.
-
-**2026-12-13 (unhobbling audit D11):** a cold start (no similar prior incident) no longer aborts outright. With a high-confidence top hypothesis, backed by evidence you can name, it gets exactly one fix attempt; low confidence still aborts. Never merges.
