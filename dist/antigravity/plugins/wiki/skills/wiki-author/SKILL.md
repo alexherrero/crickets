@@ -3,7 +3,7 @@ name: wiki-author
 description: "Update or create a page in a repo's six-section wiki (how-to · reference · architecture · designs · explanation · operational). Triggers when the operator says 'update the wiki', 'document this in the wiki', 'add this to the wiki', 'create a wiki page for X', or 'update <repo>'s wiki'. Resolves the target repo (cwd, or a registered slug), picks the page and its mode, and dispatches the documenter sub-agent, which drafts from the bundled templates, runs the prose pass, previews the diff and writes only on approval. check-wiki --strict is the gate. Does not invent content: the agent gathers it from the conversation."
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.4.0
+version: 0.5.0
 ---
 
 # wiki-author — the wiki skill
@@ -51,7 +51,7 @@ One page, one mode. Each folder is a mode; a page that mixes them fails `check-w
 3. **Draft.** The documenter drafts from the template for the page's mode, then runs the design plugin's **`prose-pass` skill**: Gemini simplifies with the base style floor (`style/base-style-guide.md`) and the vault's `docs-prose-style` overlay inlined verbatim; Claude lists the facts first, then checks the result against them and the code, and scans for `style/voice-rules.json`'s banned vocabulary. If Gemini is unavailable the pass falls back to Claude alone, and says so.
 4. **Preview.** Show the unified diff with the context bundle beside it. One approval per write, even when one conversation touches several pages.
 5. **Write.** On approval the documenter writes within its `wiki/**` scope ([documenter spec](../../agents/documenter.md)).
-6. **Gate.** `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/wiki}/scripts/check-wiki.py" --strict` stays green. It enforces single mode per page, length ceilings, naming, links, and the component-overview section model (built from `templates/sections/` by `scripts/composer.py` and `scripts/section_schema.py`). Then run `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/wiki}/scripts/check-insider-words.py" --strict --repo-root <repo>`: fix any insider word it lists on the page you wrote, and simplify where it warns about a long sentence or an unexplained term.
+6. **Gate.** `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/wiki}/scripts/check-wiki.py" --strict` stays green. It enforces single mode per page, length ceilings, naming, links, and the component-overview section model (built from `templates/sections/` by `scripts/composer.py` and `scripts/section_schema.py`). Then run `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/wiki}/scripts/check-insider-words.py" --strict --repo-root <repo>`: fix any insider word it lists on the page you wrote, and simplify where it warns about a long sentence or an unexplained term. If `wiki/wiki.json` has `home_from_readme`, never edit `Home.md` by hand: change the README, then run `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/wiki}/scripts/home-from-readme.py" --fix --repo-root <repo>`.
 
 ## The voice files
 

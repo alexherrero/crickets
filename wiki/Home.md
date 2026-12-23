@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/alexherrero/crickets/main/assets/crickets/banner-1600.png" alt="Crickets // Noisy. A loud little toolkit for agentic systems.">
+  <img src="https://raw.githubusercontent.com/alexherrero/crickets/HEAD/assets/crickets/banner-1600.png" alt="Crickets // Noisy. A loud little toolkit for agentic systems.">
 </p>
 
 <p align="center"><em>A loud little toolkit for your coding agents.</em></p>
@@ -7,8 +7,8 @@
 <p align="center">
   <a href="https://github.com/alexherrero/crickets/actions/workflows/ci-all.yml"><img src="https://img.shields.io/github/actions/workflow/status/alexherrero/crickets/ci-all.yml?branch=main&style=for-the-badge&label=CI&labelColor=0a0a0a&logo=github&logoColor=f4efe6" alt="CI"></a>
   <a href="https://github.com/alexherrero/crickets/releases/latest"><img src="https://img.shields.io/github/v/release/alexherrero/crickets?label=LATEST&labelColor=0a0a0a&logo=github&logoColor=f4efe6&style=for-the-badge" alt="Latest release"></a>
-  <a href="https://github.com/alexherrero/crickets/blob/main/LICENSE"><img src="https://img.shields.io/badge/CODE-Apache--2.0-f4efe6?labelColor=0a0a0a&style=for-the-badge" alt="Code license: Apache-2.0"></a>
-  <a href="https://github.com/alexherrero/crickets/blob/main/LICENSE-CONTENT"><img src="https://img.shields.io/badge/DOCS-CC--BY--4.0-f4efe6?labelColor=0a0a0a&style=for-the-badge" alt="Docs license: CC-BY-4.0"></a>
+  <a href="https://github.com/alexherrero/crickets/blob/HEAD/LICENSE"><img src="https://img.shields.io/badge/CODE-Apache--2.0-f4efe6?labelColor=0a0a0a&style=for-the-badge" alt="Code license: Apache-2.0"></a>
+  <a href="https://github.com/alexherrero/crickets/blob/HEAD/LICENSE-CONTENT"><img src="https://img.shields.io/badge/DOCS-CC--BY--4.0-f4efe6?labelColor=0a0a0a&style=for-the-badge" alt="Docs license: CC-BY-4.0"></a>
 </p>
 
 Crickets is thirteen plugins for Claude Code and Antigravity. Each one gives your agent one more kind of work it can do well: review a change, work through a plan, guard a session, catch personal data before a push, keep a wiki true to its code. One command installs them all, or you can pick the ones you want. Every plugin installs on both from the same source. A few parts run on Claude Code only, and the [plugin catalog](Plugins) says which.

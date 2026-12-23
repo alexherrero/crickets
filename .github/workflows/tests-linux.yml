@@ -144,6 +144,8 @@ jobs:
         # name on the README or the published wiki pages; the folders
         # wiki/wiki.json keeps for maintainers are not read.
         run: python3 src/wiki/scripts/check-insider-words.py --strict
+      - name: The wiki Home matches the README (home-from-readme)
+        run: python3 src/wiki/scripts/home-from-readme.py
       - name: Anti-slop voice gate (check-slop, --strict)
         # PLAN-r3-voice-mechanism task 2; flipped to blocking (CONS-3,
         # 2026-07-10, consolidation-review/CONSOLIDATION-VERDICT.md ruling 2) —
