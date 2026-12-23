@@ -184,7 +184,7 @@ class CaptureSessionCostRealWriteTests(unittest.TestCase):
         self.assertEqual(record["event"], "session-cost")
         self.assertEqual(record["schema_version"], event_log.SCHEMA_VERSION)
         self.assertEqual(record["session_id"], "s-fire")
-        for tk in ("input", "cache_write", "cache_read", "output"):
+        for tk in ("input", "cache_write", "cache_write_1h", "cache_read", "output"):
             self.assertIn(tk, record["tokens_by_kind"])
         for tag in ("plan", "task", "arc", "grade"):
             self.assertIn(tag, record["tags"])
@@ -199,6 +199,32 @@ def _assistant_line(model: str, ts: str, *, msg_id: str = "", out: int = 50) -> 
     if msg_id:
         message["id"] = msg_id
     return json.dumps({"type": "assistant", "timestamp": ts, "message": message})
+
+
+class HourLongCacheWriteTests(unittest.TestCase):
+    """The event keeps the hour-long part of its cache writes, so a reader can
+    price them again; `cache_write` still holds the whole total."""
+
+    def test_the_event_carries_the_hour_long_part_inside_the_total(self):
+        def write(total, hour):
+            return json.dumps({"type": "assistant", "timestamp": "2026-12-22T10:00:00Z", "message": {
+                "model": "claude-opus-5-6", "usage": {
+                    "input_tokens": 0, "cache_creation_input_tokens": total,
+                    "cache_read_input_tokens": 0, "output_tokens": 0,
+                    "cache_creation": {"ephemeral_5m_input_tokens": total - hour,
+                                       "ephemeral_1h_input_tokens": hour}}}})
+        with tempfile.TemporaryDirectory() as d:
+            transcript = Path(d) / "s1.jsonl"
+            transcript.write_text(write(1_000_000, 1_000_000) + "\n" + write(1_000_000, 0) + "\n", encoding="utf-8")
+            telemetry = Path(d) / "telemetry"
+            writer.capture_session_cost(transcript, session_id="s1", root=d, telemetry_root=telemetry)
+            events = [json.loads(line) for f in telemetry.glob("events-*.jsonl")
+                      for line in f.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["tokens_by_kind"]["cache_write"], 2_000_000)
+        self.assertEqual(events[0]["tokens_by_kind"]["cache_write_1h"], 1_000_000)
+        self.assertAlmostEqual(events[0]["cost_usd"], 13.00, places=6)
+        self.assertAlmostEqual(events[0]["by_day"]["2026-12-22"], 13.00, places=6)
 
 
 class SubagentCaptureTests(unittest.TestCase):

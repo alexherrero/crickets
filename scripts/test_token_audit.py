@@ -6,15 +6,15 @@ All expected values are hand-computed from the synthesized fixture
 is used anywhere in this file.
 
 Fixture messages (hand-computed totals):
-  msg1: Opus 4.8  T=00:02 phase=plan  input=1000 write=2000 read=0    out=100  $0.020000
+  msg1: Opus 4.8  T=00:02 phase=plan  input=1000 write=2000 read=0    out=100  $0.027500
   msg2: Opus 4.8  T=00:12 phase=plan  input=500  write=0    read=3000  out=200  $0.009000
-  msg3: Sonnet 4.6 T=00:22 phase=work  input=800  write=1000 read=2000  out=150  $0.009000
+  msg3: Sonnet 4.6 T=00:22 phase=work  input=800  write=1000 read=2000  out=150  $0.011250
   msg4: Haiku 4.5  T=06:32 phase=work  input=400  write=0    read=0     out=50   $0.000650
 
-  total cost:      $0.038650
+  total cost:      $0.048400
   cache split:     fresh=2700 write=3000 read=5000  pct=46.7289...%
   floor cost:      $0.000650  (msg4 only: read=0 and write=0)
-  window 1 (00:02): msgs 1-3  $0.038000
+  window 1 (00:02): msgs 1-3  $0.047750
   window 2 (06:32): msg4      $0.000650
 """
 from __future__ import annotations
@@ -83,6 +83,39 @@ class TestCostUsd(unittest.TestCase):
         u = self._usage(it=1_000_000, cw=1_000_000, cr=1_000_000, ot=1_000_000)
         self.assertAlmostEqual(pricing.cost_usd_or_none(u, "claude-fable-5-1"), 72.75, places=6)
         self.assertAlmostEqual(pricing.cost_usd(self._usage(cr=1_000_000), "claude-fable-5"), 1.00, places=6)
+
+    def test_5_6_models_cost_what_their_5_5_versions_do(self):
+        # Every 5.6 session was booked at $0 until these rows existed (agentm task 237, O1).
+        u = self._usage(it=1_000_000, cw=1_000_000, cr=1_000_000, ot=1_000_000)
+        self.assertAlmostEqual(pricing.cost_usd_or_none(u, "claude-opus-5-6"), 29.20, places=6)
+        self.assertAlmostEqual(pricing.cost_usd_or_none(u, "claude-sonnet-5-6"), 14.60, places=6)
+        for family in ("opus", "sonnet"):
+            self.assertEqual(pricing.lookup_pricing(f"claude-{family}-5-6"),
+                             pricing.lookup_pricing(f"claude-{family}-5-5"))
+
+    def test_hour_long_cache_writes_cost_twice_the_input_price(self):
+        u = {**self._usage(cw=1_000_000), "cache_creation": {
+            "ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 1_000_000}}
+        self.assertAlmostEqual(pricing.cost_usd_or_none(u, "claude-opus-5-6"), 8.00, places=6)
+        self.assertAlmostEqual(pricing.cost_usd_or_none(u, "claude-opus-4-8"), 10.00, places=6)
+
+    def test_a_mixed_cache_write_prices_each_part_at_its_own_rate(self):
+        u = {**self._usage(cw=1_000_000), "cache_creation": {
+            "ephemeral_5m_input_tokens": 750_000, "ephemeral_1h_input_tokens": 250_000}}
+        self.assertAlmostEqual(pricing.cost_usd_or_none(u, "claude-opus-5-6"), 3.75 + 2.00, places=6)
+
+    def test_a_cache_write_with_no_hour_long_count_keeps_the_five_minute_rate(self):
+        plain = self._usage(cw=1_000_000)
+        for split in ({}, {"cache_creation": None}, {"cache_creation": {}},
+                      {"cache_creation": {"ephemeral_1h_input_tokens": None}},
+                      {"cache_creation": {"ephemeral_5m_input_tokens": 1_000_000}}):
+            with self.subTest(split=split):
+                self.assertAlmostEqual(
+                    pricing.cost_usd_or_none({**plain, **split}, "claude-opus-5-6"), 5.00, places=6)
+
+    def test_the_hour_long_part_never_exceeds_the_cache_write_total(self):
+        u = {**self._usage(cw=100), "cache_creation": {"ephemeral_1h_input_tokens": 500}}
+        self.assertEqual(pricing.cache_write_1h_tokens(u), 100)
 
     def test_opus_output_only(self):
         c = pricing.cost_usd(self._usage(ot=1_000_000), "claude-opus-4-8")
@@ -157,7 +190,7 @@ class TestAnalyzer(unittest.TestCase):
         self.assertEqual(len(self.report.messages), 4)
 
     def test_total_cost(self):
-        self.assertAlmostEqual(self.report.total_cost_usd, 0.038650, places=6)
+        self.assertAlmostEqual(self.report.total_cost_usd, 0.048400, places=6)
 
     def test_floor_cost(self):
         # Only msg4 has cache_read=0 and cache_write=0
@@ -173,7 +206,7 @@ class TestAnalyzer(unittest.TestCase):
 
     def test_window_1_cost(self):
         # msgs 1-3 all within 5h of 00:02 → window 1
-        self.assertAlmostEqual(self.report.windows[0].total_cost_usd, 0.038000, places=6)
+        self.assertAlmostEqual(self.report.windows[0].total_cost_usd, 0.047750, places=6)
 
     def test_window_1_count(self):
         self.assertEqual(self.report.windows[0].message_count, 3)
@@ -195,13 +228,13 @@ class TestAnalyzer(unittest.TestCase):
         ])
 
     def test_msg1_cost(self):
-        self.assertAlmostEqual(self.report.messages[0].cost_usd, 0.020000, places=6)
+        self.assertAlmostEqual(self.report.messages[0].cost_usd, 0.027500, places=6)
 
     def test_msg2_cost(self):
         self.assertAlmostEqual(self.report.messages[1].cost_usd, 0.009000, places=6)
 
     def test_msg3_cost(self):
-        self.assertAlmostEqual(self.report.messages[2].cost_usd, 0.009000, places=6)
+        self.assertAlmostEqual(self.report.messages[2].cost_usd, 0.011250, places=6)
 
     def test_msg4_cost(self):
         self.assertAlmostEqual(self.report.messages[3].cost_usd, 0.000650, places=6)
@@ -268,18 +301,18 @@ class TestPhaseAttribution(unittest.TestCase):
         self.assertEqual(len(work_msgs), 2)
 
     def test_plan_phase_cost(self):
-        # msgs 1 + 2 = $0.020000 + $0.009000 = $0.029000
+        # msgs 1 + 2 = $0.027500 + $0.009000 = $0.036500
         plan_cost = sum(m.cost_usd for m in self.report.messages if m.phase == "plan")
-        self.assertAlmostEqual(plan_cost, 0.029000, places=6)
+        self.assertAlmostEqual(plan_cost, 0.036500, places=6)
 
     def test_work_phase_cost(self):
-        # msgs 3 + 4 = $0.009000 + $0.000650 = $0.009650
+        # msgs 3 + 4 = $0.011250 + $0.000650 = $0.011900
         work_cost = sum(m.cost_usd for m in self.report.messages if m.phase == "work")
-        self.assertAlmostEqual(work_cost, 0.009650, places=6)
+        self.assertAlmostEqual(work_cost, 0.011900, places=6)
 
     def test_phase_total_matches_session_total(self):
         by_phase = sum(m.cost_usd for m in self.report.messages)
-        self.assertAlmostEqual(by_phase, 0.038650, places=6)
+        self.assertAlmostEqual(by_phase, 0.048400, places=6)
 
     def test_no_unknown_phase(self):
         # Every message in this fixture is preceded by a phase command

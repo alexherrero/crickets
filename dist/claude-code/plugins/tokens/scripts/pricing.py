@@ -5,7 +5,9 @@ ONE source of truth — Part C (status-line meter) imports this module rather th
 maintaining a second table. To update pricing: edit PRICING here only.
 
 Verified 2026-07-03 from the Anthropic pricing page (platform.claude.com/docs/en/about-claude/pricing).
-cache_write_per_mtok = 5-minute TTL rate (1.25× input).
+cache_write_per_mtok = 5-minute TTL rate (1.25× input). A 1-hour cache write costs
+2× input on every model (same page, read 2026-12-22), so it is computed from
+input_per_mtok rather than stored; see cache_write_1h_tokens().
 The Claude 5.x rows (opus-5-5, sonnet-5-5, haiku-5-5, fable-5-2) were added
 2026-11-22 from the Claude API reference's current-models table (cached
 2026-11-03); cache reads are its stated rates, cache writes 1.25× input.
@@ -20,8 +22,8 @@ claude-sonnet-5 is $2/$10 input/output, cache writes $2.50 and cache reads
 $0.20: the same reference (cached 2026-11-03) states these as its current
 rates, so the earlier note that a $3/$15 rate would follow on 2026-09-01 is
 retired.
-# TODO: distinguish 1h TTL (2× input) once Part C needs it; the
-# cache_creation.ephemeral_1h_input_tokens sub-field already tracks it in JSONL.
+claude-opus-5-6 and claude-sonnet-5-6 were added 2026-12-22 from the pricing
+page: the same prices as their 5.5 versions.
 """
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ import re
 from dataclasses import dataclass
 
 _DATE_SUFFIX_RE = re.compile(r"-\d{8}$")
+_CACHE_WRITE_1H_MULTIPLIER = 2.0
 
 
 @dataclass(frozen=True)
@@ -94,6 +97,18 @@ PRICING: dict[str, ModelPricing] = {
         cache_write_per_mtok=2.50,
         cache_read_per_mtok=0.10,
     ),
+    "claude-opus-5-6": ModelPricing(
+        input_per_mtok=4.00,
+        output_per_mtok=20.00,
+        cache_write_per_mtok=5.00,
+        cache_read_per_mtok=0.20,
+    ),
+    "claude-sonnet-5-6": ModelPricing(
+        input_per_mtok=2.00,
+        output_per_mtok=10.00,
+        cache_write_per_mtok=2.50,
+        cache_read_per_mtok=0.10,
+    ),
     "claude-haiku-5-5": ModelPricing(
         input_per_mtok=0.10,
         output_per_mtok=0.50,
@@ -121,6 +136,19 @@ def lookup_pricing(model: str) -> ModelPricing | None:
     return None
 
 
+def cache_write_1h_tokens(usage: dict) -> int:
+    """The part of `cache_creation_input_tokens` written with a 1-hour lifetime.
+
+    0 when the usage doesn't say (older transcripts and events), so those stay
+    at the 5-minute rate. Never more than the cache-write total.
+    """
+    split = usage.get("cache_creation")
+    if not isinstance(split, dict):
+        return 0
+    total = int(usage.get("cache_creation_input_tokens", 0) or 0)
+    return max(0, min(int(split.get("ephemeral_1h_input_tokens", 0) or 0), total))
+
+
 def cost_usd_or_none(usage: dict, model: str) -> float | None:
     """Return total cost in USD for one message's usage dict, or None when
     `model` has no pricing row (explicitly unpriced rather than $0)."""
@@ -129,11 +157,13 @@ def cost_usd_or_none(usage: dict, model: str) -> float | None:
         return None
     it = int(usage.get("input_tokens", 0))
     cw = int(usage.get("cache_creation_input_tokens", 0))
+    cw_1h = cache_write_1h_tokens(usage)
     cr = int(usage.get("cache_read_input_tokens", 0))
     ot = int(usage.get("output_tokens", 0))
     return (
         it * p.input_per_mtok / 1_000_000
-        + cw * p.cache_write_per_mtok / 1_000_000
+        + (cw - cw_1h) * p.cache_write_per_mtok / 1_000_000
+        + cw_1h * p.input_per_mtok * _CACHE_WRITE_1H_MULTIPLIER / 1_000_000
         + cr * p.cache_read_per_mtok / 1_000_000
         + ot * p.output_per_mtok / 1_000_000
     )

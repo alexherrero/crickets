@@ -30,7 +30,7 @@ from typing import Iterator
 # from the installed dist/ plugin dir (both land the scripts/ folder alongside).
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
-from pricing import PRICING, cost_usd, cost_usd_or_none  # noqa: E402
+from pricing import PRICING, cache_write_1h_tokens, cost_usd, cost_usd_or_none  # noqa: E402
 
 _WINDOW = timedelta(hours=5)
 # /review is retired but stays so transcripts from before its retirement still attribute.
@@ -59,6 +59,7 @@ class MessageRecord:
     is_floor: bool   # True when cache_read==0 and cache_write==0 (always-load surface)
     phase: str = "unknown"
     unpriced: bool = False
+    cache_write_1h_tokens: int = 0   # the part of cache_write_tokens kept for an hour
 
 
 @dataclass
@@ -186,6 +187,7 @@ def iter_messages(path: Path | str, *, track_phases: bool = False) -> Iterator[M
             is_floor=(cr == 0 and cw == 0),
             phase=phase,
             unpriced=is_unpriced,
+            cache_write_1h_tokens=cache_write_1h_tokens(usage),
         )
 
 

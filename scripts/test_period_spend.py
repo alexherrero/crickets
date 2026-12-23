@@ -120,6 +120,13 @@ class PeriodSpendTests(unittest.TestCase):
         s, _ = self.run_period()
         self.assertEqual(s["unpriced"], {})
 
+    def test_hour_long_cache_writes_are_priced_from_the_transcript(self):
+        rec = json.loads(line("m1", "2026-12-01T10:00:00Z", out=0))
+        rec["message"]["usage"].update({"cache_creation_input_tokens": 1_000_000,
+                                        "cache_creation": {"ephemeral_1h_input_tokens": 1_000_000}})
+        self.write("-p/s1.jsonl", json.dumps(rec))
+        self.assertAlmostEqual(self.run_period()[0]["total"], 4.00, places=6)
+
     def test_malformed_lines_and_non_assistant_lines_are_skipped(self):
         self.write("-proj/s1.jsonl", "not json", json.dumps({"type": "user"}), line("m1", "2026-12-01T10:00:00Z"))
         s, _ = self.run_period()
