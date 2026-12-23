@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v10.2.0] — 2026-12-22 — Minor: pages for newcomers, and everyday reviews on Helium
+
+The wiki plugin can now write for someone who is new. A getting-started page may say why before how, and the prose pass can add a few words to explain a term. Everyday reviews run on Gemini Helium, which found more of the known defects than Neon did. This also finishes the work that lets the wiki plugin restructure a wiki, most of which shipped in v9.6.0 and v10.1.0.
+
 ### Added
 
 - **A page for newcomers can say why before how.** Mark it `<!-- mode: getting-started -->`. It is checked like a how-to, but a `## Why`, `## Background`, `## Context` or `## Rationale` section may come before its first step. `wiki-author` has a template for it. (`wiki` 1.7.0)
