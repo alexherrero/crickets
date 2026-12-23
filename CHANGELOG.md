@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`/coordinate` runs a whole plan from one session** (`development-lifecycle` 2.11.0; task 117). You approve the plan once. It gives each step its own session, checks each result, archives that session and starts the next. It comes back only with real decisions and one closing report. It still stops for a change to the spec, anything that can't be undone, a sign-in, real money, or a looser security setting. It needs the Claude desktop app; anywhere else it points you to `/work`.
+
+### Changed
+
+- **A session with a coordinator sends its questions there** (`development-lifecycle` 2.11.0; task 117). `/work` and the `worker` agent never open a question dialog in a coordinated run. They end the turn with a `Needs a decision` section, turn on Auto-fix for their pull request, and finish with a report. `/work` on its own works as before.
+
 ### Fixed
 
 - **Two always-on rules now make sense on Antigravity** (`development-lifecycle` 2.10.1; agentm task 235). The edit-over-write rule names Antigravity's own edit and write tools, and the terse rule no longer describes a Claude Code setting as if it applied there.

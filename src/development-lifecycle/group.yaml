@@ -882,13 +882,18 @@ standalone: true
 # model hint is gone; the advisor line stays. On Antigravity the commands say to
 # keep the session's model, and the evaluator claims no limit the host skips.
 # 2.10.1 = the edit-over-write and terse rules say what applies on Antigravity (agentm task 235).
-version: 2.10.1
+# 2.11.0 = /coordinate runs a whole approved plan from one session: a child session per
+# step, each result checked and recorded before the child is archived (task 117).
+# Claude Code only: it needs the desktop app's session tools. /work and the worker
+# agent gain the rules for a session a coordinator started; /work alone is unchanged.
+version: 2.11.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:
   - "/spec and /plan: write down what done looks like, then build a plan with a check for every step."
   - "/work: works through the plan one step at a time, stops when a step is risky or unclear, and opens a pull request."
+  - "/coordinate: runs a whole approved plan from one session of the Claude desktop app, with a session for each step. It asks only for real decisions and ends with one report."
   - "/build-it and /create-it: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec."
   - "/release, /bugfix, /setup and /open: ship a finished plan, fix a reported bug, set up a repo, and find a project by name."
   - "Three agents: explorer searches the code, evaluator grades a step against its checks, and worker runs a plan in its own copy of the repo."
@@ -896,7 +901,7 @@ adds:
   - "A rule tells the agent to edit files in place to save tokens. Like the output style, this is an opinion."
 needs:
   - what: agentm
-    for: "/plan, /work, /setup, /release and /bugfix keep plans through AgentM and stop without it. /build-it and /create-it work on their own."
+    for: "/plan, /work, /coordinate, /setup, /release and /bugfix keep plans through AgentM and stop without it. /build-it and /create-it work on their own."
     optional: false
-    only: [/plan, /work, /setup, /release, /bugfix]
+    only: [/plan, /work, /coordinate, /setup, /release, /bugfix]
 docs: Development-Lifecycle

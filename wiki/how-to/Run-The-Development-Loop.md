@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **Goal:** Take a change from a rough brief to a shipped feature with `/plan`, `/work` and `/release`, one checked step at a time, across as many sessions as it takes.
-> **Prereqs:** the Development Lifecycle plugin and [AgentM](https://github.com/alexherrero/agentm), which keeps your plans and their progress between sessions ([Install crickets](Install-Crickets-Plugins)). Without AgentM, `/plan`, `/work`, `/setup`, `/release` and `/bugfix` stop and say so; `/build-it` and `/create-it` still work.
+> **Prereqs:** the Development Lifecycle plugin and [AgentM](https://github.com/alexherrero/agentm), which keeps your plans and their progress between sessions ([Install crickets](Install-Crickets-Plugins)). Without AgentM, `/plan`, `/work`, `/coordinate`, `/setup`, `/release` and `/bugfix` stop and say so; `/build-it` and `/create-it` still work.
 
 Each phase does one job and then stops. The plan and its progress are saved as files, so you can pick a change back up in a later session. Run the phases in order. For a bug, use the shorter `/bugfix` instead.
 

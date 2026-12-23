@@ -28,6 +28,7 @@ Steps for getting one thing done with crickets. To look up a command or setting,
 |---|---|
 | [Author a design](Author-A-Design) | Write or update the design note for one part of a project. |
 | [Run a named plan](Run-A-Named-Plan) | Work one plan when several are active. |
+| [Run a whole plan from one session](Run-A-Whole-Plan) | Approve a plan once and get one closing report. |
 | [Install the vault backend](Install-The-Vault-Backend) | Keep AgentM's memory in an Obsidian vault. |
 | [Open a project by name](Open-A-Project-By-Name) | Find a project and get a short status. |
 | [Run a cross-model prose pass](Run-A-Prose-Pass) | Have a second model tighten a finished document. |

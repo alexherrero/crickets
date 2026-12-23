@@ -5,7 +5,7 @@
 > **Goal:** Run the coordinator loop yourself: take a brief through research, planning, isolated execution, integration, and project review using the phase commands and the `worker` role.
 > **Prereqs:** the `development-lifecycle` plugin at 2.0.0 or later ([Install crickets plugins](Install-Crickets-Plugins)), a clean `main` working tree, and a brief for what you want built. Read [Coordinator roles](Coordinator-Roles) first to see what `worker` wraps.
 
-You are the **coordinator**. This guide walks the loop in order and links to each step's recipe. You run the other steps directly and use the `worker` role for execution.
+You are the **coordinator**. To have a session coordinate for you, use `/coordinate` ([Run a whole plan from one session](Run-A-Whole-Plan)). This guide walks the loop in order and links to each step's recipe. You run the other steps directly and use the `worker` role for execution.
 
 ## Steps
 

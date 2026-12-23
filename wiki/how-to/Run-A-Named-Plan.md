@@ -39,5 +39,6 @@ If `.harness/project.json` sets `isolation.mode` to `worktree-per-plan`, `/work`
 ## Related
 
 - [Development Lifecycle](Development-Lifecycle): the commands and their settings.
+- [Run a whole plan from one session](Run-A-Whole-Plan): give each step its own session, with one session in charge.
 - [Open a project by name](Open-A-Project-By-Name): find a project and see its plans.
 - [Why phase-gating](Why-Phase-Gating): why each session does one job.
