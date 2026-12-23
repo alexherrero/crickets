@@ -491,8 +491,8 @@ class TestAntigravityEmitter(unittest.TestCase):
         self.assertEqual(m.check_dist(self.agdist / "plugins"), [])
 
     def test_no_command_or_agent_gives_claude_model_advice(self):
-        # Antigravity serves Gemini: a Claude model name or /model advice in what
-        # it reads is advice nobody there can follow.
+        # A Claude model name or /model advice here would move a Gemini session
+        # onto Claude; on Antigravity a session keeps its own model.
         bad = re.compile(r"\b(?:sonnet|opusplan|opus|haiku|fable)\b|`/model`|Recommended model", re.I)
         seen = 0
         for plugin in sorted((self.agdist / "plugins").iterdir()):

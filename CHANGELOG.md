@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`/work` has one rule for a failing test** (`development-lifecycle` 2.10.0; task 116). It used to give three different answers. Now it fixes the code first, updates a test only when the approved change makes that test wrong, and says so. It never weakens, skips or deletes a test to pass. `dependabot-fixer` (`maintenance` 0.5.0) follows the same rule, where before it could not touch a test at all.
 - **`/work` reports everything it left undone** (`development-lifecycle` 2.10.0; task 116). The closing report was capped at five bullets. It now names every failure, assumption and unchecked thing, at whatever length that takes, and the `worker` agent does the same. `/plan` and `/setup` lose their caps too.
 - **`ship-release` shows the release and carries on** (`conventions` 1.1.0; task 116). It stops to ask only when you gave a smaller size than the commits call for, when versions disagree, or when a step can't be undone. It tags the merged commit after the release pull request lands, and in this repo it then moves `rc` and `stable` with `promote.py`.
-- **On Antigravity, commands say to keep the session's model** (`development-lifecycle` 2.10.0, `design` 2.2.2; task 116). They used to recommend Claude models, which Antigravity can't switch to. Claude Code keeps its advice.
+- **On Antigravity, commands say to keep the session's model** (`development-lifecycle` 2.10.0, `design` 2.2.2; task 116). They used to recommend Claude models, which could move a Gemini session onto Claude. Claude Code keeps its advice.
 
 ### Removed
 

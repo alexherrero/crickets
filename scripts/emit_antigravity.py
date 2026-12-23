@@ -174,9 +174,9 @@ _AGY_READ_ONLY_NOTE = (
 )
 
 
-# Claude model advice means nothing on Antigravity, which serves Gemini and picks
-# the model per session (237, D-H6): the recommendation becomes "keep the session's
-# model" and a dispatch no longer names a Claude tier.
+# On Antigravity, Claude model advice would move a Gemini session onto Claude, and a
+# session keeps its own model there (agentm 235, D-H6): the recommendation becomes
+# "keep the session's model" and a dispatch no longer names a Claude tier.
 _MODEL_ADVICE_RE = re.compile(r"^> \*\*Recommended model[^\n]*?(?: (The reviewers below [^\n]*))?$", re.M)
 _MODEL_DISPATCH_RES = (
     (re.compile(r" \((?:it runs on )?model `?(?:sonnet|opus|haiku)`?\)"), ""),
