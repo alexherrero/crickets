@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v9.6.0] — 2026-12-22 — Minor: prices for the new Claude models, and reviews that follow the models being served
+
+Opus 5.6 and Sonnet 5.6 have prices, and work routes to them. Hour-long cache writes now cost what Anthropic charges for them, so **main-session totals step up by about 7% to 19% from this release on**. Reviews and prose passes choose their Gemini model from what is being served, and read changes twice as large in one call. A wiki can say which folders it has and who reads them, and the wiki skill works without AgentM.
+
 ### Added
 
 - **A wiki can say which folders it has and who reads them.** `wiki/wiki.json` names each folder and marks it `user`, `contributor` or `unpublished`. `check-wiki`, `/wiki-init` and the publish workflow all read it. An unpublished folder stays in the repo and off the published wiki. A repo with no `wiki.json` sees no change. (`wiki` 1.3.0)
