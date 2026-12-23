@@ -63,7 +63,8 @@
 # to the commands it runs) and CLAUDECODE is not; else Claude Code, where
 # nothing changes: Gemini through agy, then the marker.
 #
-# The contract (what stdout must match): exactly one of
+# The contract (what stdout must match): one block of form 1 or 2 for each
+# defect, or form 3 alone when there is none
 #   1. A failing test inside a fenced code block that starts with its path
 #   2. A line starting with `DEFECT: path:line`
 #   3. A block starting with `NO ISSUES FOUND`
@@ -203,13 +204,14 @@ detect_host() {
 }
 
 # claude_models <tier> -- on Antigravity, the Claude models for a tier:
-# FAMILIES and EFFORT for agy, CLAUDE_MODEL as the claude CLI takes it. The
+# FAMILIES and EFFORT for agy, CLAUDE_MODEL and CLAUDE_EFFORT as the claude CLI
+# takes them (without an effort it runs at its own default, medium). The
 # tier keeps its print timeout and material ceiling. CROSS_REVIEW_MODEL and
 # CROSS_REVIEW_CLAUDE_MODEL override them.
 claude_models() {
   case "$1" in
-    high) FAMILIES="Claude Opus";   EFFORT="High";   CLAUDE_MODEL=opus ;;
-    *)    FAMILIES="Claude Sonnet"; EFFORT="Medium"; CLAUDE_MODEL=sonnet ;;
+    high) FAMILIES="Claude Opus";   EFFORT="High";   CLAUDE_MODEL=opus;   CLAUDE_EFFORT=high ;;
+    *)    FAMILIES="Claude Sonnet"; EFFORT="Medium"; CLAUDE_MODEL=sonnet; CLAUDE_EFFORT=medium ;;
   esac
   [[ -n "${CROSS_REVIEW_CLAUDE_MODEL:-}" ]] && CLAUDE_MODEL="$CROSS_REVIEW_CLAUDE_MODEL"
   return 0
@@ -242,7 +244,7 @@ The review material has three sections:
 - CONTRACT: what it was meant to do.
 - RULES: the rules it has to follow, each with its source.
 
-You MUST produce exactly ONE of these three forms as your entire response. No prose preamble, no prose afterword.
+Report every defect you can support, not only the worst one: one FORM 1 or FORM 2 block for each, the most serious first, with a blank line between blocks. Leave out a defect you cannot tie to a line and a case that fails. When there is none, answer with FORM 3 alone. The blocks are your entire response: no prose preamble, no prose afterword.
 
 FORM 1 — failing test (preferred when the ARTIFACT is code):
 Start with a triple-backtick fenced code block whose first line is a comment (// or #) giving the test file's path. Put executable test code that fails against the current implementation inside the fence.
@@ -253,7 +255,7 @@ Spec says: <quote or paraphrase from CONTRACT or RULES>
 Actual: <what the ARTIFACT does or says>
 Minimal reproducer: <input> → <actual> ≠ <expected>
 
-FORM 3 — explicit no-issues finding (use ONLY if you genuinely found nothing after checking everything on the list below):
+FORM 3 — explicit no-issues finding, never beside another form (use ONLY if you genuinely found nothing after checking everything on the list below):
 NO ISSUES FOUND
 Reviewed: <file list>
 Categories checked: <the list below, each by name>
@@ -680,7 +682,8 @@ ask_claude() {
   prompt_file="${claude_stderr}.prompt"
   printf '%s\n\n%s\n\n=== REVIEW MATERIAL ===\n%s' "$(limits_line)" "$1" "$material" > "$prompt_file"
   run_with_timeout "$PRINT_TIMEOUT_SECS" "$prompt_file" "${claude_stderr}.out" \
-    claude -p --safe-mode --tools "" --no-session-persistence --model "$CLAUDE_MODEL" 2>"$claude_stderr"
+    claude -p --safe-mode --tools "" --no-session-persistence \
+      --model "$CLAUDE_MODEL" --effort "$CLAUDE_EFFORT" 2>"$claude_stderr"
   rc=$?
   output=$(cat "${claude_stderr}.out" 2>/dev/null)
   rm -f "$prompt_file" "${claude_stderr}.out"
@@ -712,7 +715,7 @@ review_with() {
   "$ask" "$framing" ""
   if ! validate "$output"; then
     echo "cross-review: asking again: the answer was rejected because ${reject_reason}" >&2
-    retry="An earlier answer to this same request was rejected because ${reject_reason}. It is quoted between the lines below. If its finding holds, give that finding again in exactly ONE of the three forms; if it does not, review afresh. No prose preamble. No prose outside the form."
+    retry="An earlier answer to this same request was rejected because ${reject_reason}. It is quoted between the lines below. Give each of its findings that holds again, one block each in one of the forms; if none does, review afresh. No prose preamble. No prose outside the forms."
     retry+=$'\n\n--- rejected answer ---\n'"${output:0:4000}"$'\n--- end of rejected answer ---'
     "$ask" "${framing}"$'\n\n'"${retry}" " on retry"
     validate "$output" \

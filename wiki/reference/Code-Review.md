@@ -79,7 +79,7 @@ On Antigravity the reviewer is Claude, chosen the same way: Opus at High for the
 | `likeness` | Which likeness lines does the made work miss, going by its text and measurements? |
 | `craft` | What is badly made? |
 
-The answer is a failing test, a `DEFECT path:line`, or `NO ISSUES FOUND`. Bold text, a list marker or a heading around one is fine. A `DEFECT` with no line number is not: the script asks once more, showing the reviewer its first answer and what was missing. After a review, stderr names the model: `cross-review: reviewed by Gemini Neon (Medium) in 74s`.
+The answer lists every defect the reviewer can support, each as a failing test or a `DEFECT path:line`. When there are none, it is `NO ISSUES FOUND`. Bold text, a list marker or a heading around one is fine. A `DEFECT` with no line number is not: the script asks once more, showing the reviewer its first answer and what was missing. After a review, stderr names the model: `cross-review: reviewed by Gemini Neon (Medium) in 74s`.
 
 An unknown tier or pass, or any other unknown argument, exits 2 before `agy` is called and prints no `CROSS-REVIEW-DEGRADED` line.
 

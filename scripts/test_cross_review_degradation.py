@@ -1081,7 +1081,8 @@ class AntigravityHostTests(unittest.TestCase):
         self.assertNotIn("CROSS-REVIEW-DEGRADED", r.stdout)
         self.assertIn("trying the claude CLI", r.stderr)
         call = [l for l in self.calls().splitlines() if l.startswith("claude ")][0]
-        for flag in ("-p", "--safe-mode", "--tools  ", "--no-session-persistence", "--model sonnet"):
+        for flag in ("-p", "--safe-mode", "--tools  ", "--no-session-persistence", "--model sonnet",
+                     "--effort medium "):
             self.assertIn(flag, call + " ")
         self.assertIn("the material", (self.dir / "claude.stdin").read_text(encoding="utf-8"))
 
@@ -1098,6 +1099,8 @@ class AntigravityHostTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("--model Claude Opus 5.5 (High)", self.calls())
         self.assertIn("--model opus", self.calls())
+        # Without the flag the claude CLI reviews a high-risk change at its own default, medium.
+        self.assertIn("--effort high", self.calls())
 
     def test_both_failing_prints_the_marker_naming_both(self):
         self.agy("exit 1")
