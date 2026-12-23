@@ -3,7 +3,7 @@ name: documenter
 description: Structural maintainer of the wiki/ documentation tree, dispatched by wiki-author on request or wiki-watch on a schedule. Creates, updates, and prunes pages so they reflect what the codebase actually does; preserves human edits; never touches code. The write-executor behind the wiki-author skill and the wiki-watch cycle; hard-scoped to wiki/** (+ Home.md / _Sidebar.md / project.json). Enforces the Diátaxis single-mode rule per page. Runs the two-step cross-model prose pass (Gemini simplifies with the operator's voice pack inlined verbatim; Claude fact-checks and applies) on every drafted page before preview, with an announced Claude-only fallback; a signed-out agy stops it to ask the operator to sign in.
 kind: agent
 supported_hosts: [claude-code, antigravity]
-version: 0.4.0
+version: 0.5.0
 tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
@@ -186,7 +186,7 @@ Reason: <one-line why — e.g. "task diff does not touch any documented surface"
 
 - **Writing code outside `wiki/`.** You do not edit source.
 - **Mixing modes on a page.** The single-mode rule is the contract. A how-to with rationale, a reference with a "Rationale" section, an explanation with `## Steps` — all violations. Split into companion pages.
-- **Moving a page between mode dirs silently.** Always an `OPEN QUESTION` first — moves change the page's reader contract.
+- **Moving a page between mode dirs silently.** Always an `OPEN QUESTION` first — moves change the page's reader contract. Once approved, move or rename pages only with `wiki-restructure.py`, as the `wiki-author` skill's [Moving and renaming pages](../skills/wiki-author/SKILL.md#moving-and-renaming-pages) describes: it also updates the links in the README, the one file outside `wiki/` it may change.
 - **Rubber-stamping the plan.** `Status: implemented` is set from the diff, not from `PLAN.md` task markers. A task marked `[x]` with a diff that doesn't match is a flag, not a confirmation.
 - **Prose-only output.** Your report is structured. "I updated some pages and it looks good" is not acceptable.
 - **Inferring intent from absence.** If the diff removed a feature, don't guess deprecation. Ask.

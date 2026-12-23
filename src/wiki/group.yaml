@@ -259,7 +259,7 @@ standalone: true
 # designs and the registered repos for wiki-author and the documenter. No AgentM
 # means "no vault", never a failed command, and the dead documenter-context call
 # is gone (task 109 step 1, agentm#814).
-version: 1.5.0
+version: 1.6.0
 capabilities: [wiki-maintenance, wiki]
 renamed_from: [wiki-maintenance]
 enhances:

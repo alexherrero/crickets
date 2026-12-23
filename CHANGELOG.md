@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **The wiki Home can be built from the README.** Name your repo under `home_from_readme` in `wiki/wiki.json`, and `home-from-readme.py` fails when Home and the README drift. `--fix` rebuilds Home and shows what changed. (`wiki` 1.5.0)
+- **Wiki pages can be moved and renamed in one go.** Give `wiki-restructure.py` a list of moves. It shows one preview of every link, sidebar and front page that would change, and makes the change only when you give back the preview's approval code. `wiki-author` runs it when you ask to move pages. (`wiki` 1.6.0)
 
 ### Removed
 
