@@ -102,6 +102,14 @@ class TranslateTests(unittest.TestCase):
 class DeadlineTests(unittest.TestCase):
     """agy's own limit runs from when it starts the adapter, not the script."""
 
+    def setUp(self):
+        # These run in the test process, long after the adapter was imported:
+        # start its clock now, and leave this process's signal handlers alone.
+        for p in (mock.patch.object(adapter, "STARTED", adapter.time.monotonic()),
+                  mock.patch.object(adapter.signal, "signal")):
+            p.start()
+            self.addCleanup(p.stop)
+
     def test_the_script_is_stopped_a_second_before_its_own_limit(self):
         # (limit, seconds gone when the script is started, and once it has started)
         for limit, before, after in ((5, 0, 0), (10, 0, 0), (30, 0, 0), (10, 3, 3), (5, 0, 2.5)):
