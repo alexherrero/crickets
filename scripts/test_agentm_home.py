@@ -27,7 +27,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 CANONICAL = ROOT / "src" / "development-lifecycle" / "scripts" / "agentm_home.py"
-COPIES = ("code-review", "conventions", "design", "development-lifecycle", "diagnostics",
+COPIES = ("conventions", "design", "development-lifecycle", "diagnostics",
           "github-projects", "obsidian-vault", "privacy", "research", "tokens", "wiki")
 
 def _bash_works() -> bool:

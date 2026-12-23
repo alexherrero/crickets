@@ -5,5 +5,5 @@
   },
   "description": "Its reviewers assume your change has a bug and go looking for it. Each one answers with a failing test, a defect at a file and line, or \"no issues found\". A second reviewer can run on a different model. A security reviewer checks where untrusted input enters your code.",
   "name": "code-review",
-  "version": "3.0.0"
+  "version": "3.0.1"
 }

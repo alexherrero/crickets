@@ -159,7 +159,7 @@ class TestProjectHomesMatchesTheLifecycleBridge(unittest.TestCase):
         lifecycle = _load("agentm_bridge_lifecycle",
                           _ROOT / "src" / "development-lifecycle" / "scripts")
         spec = importlib.util.spec_from_file_location(
-            "project_homes_drift", _ROOT / "src" / "code-review" / "scripts" / "project_homes.py")
+            "project_homes_drift", _ROOT / "src" / "development-lifecycle" / "scripts" / "project_homes.py")
         homes = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(homes)
         self.assertEqual(
