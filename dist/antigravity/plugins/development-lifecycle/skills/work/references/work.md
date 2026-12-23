@@ -10,6 +10,17 @@ You are running the **work** phase of the developer-workflows loop. Work through
 
 Invoking this phase **authorizes** finishing it. The stop-gate is **recoverability, not destructiveness or blast-radius**: recoverable actions (push, tag, release, PR merge, close-out) are **announced and proceed**; unrecoverable ones (force-push over published shared history, sole-ref delete of unmerged work, published-tag overwrite, immutable deploy or migration) **stop and confirm**; an unresolved decision stops and asks. When uncertain, treat as unrecoverable. Unchanged: worktree spawns need operator authority, the PII hook and `pii-scrubber` stay mandatory, the no-`Co-Authored-By` rule holds. Full doctrine: the `recoverability` skill.
 
+## When a coordinator started this session
+
+This section applies only when your brief says a coordinator runs this plan (`/coordinate`). Without one, skip it. With one, it wins over anything below:
+
+- **Work only the step in your brief,** then stop: no step 11 loop, no step 12 close-out.
+- **Never open a question dialog.** Wherever this command, `/build-it` or `/create-it` says to stop and ask, end your turn with a section headed `Needs a decision`: the question, the options, your recommendation, and what is blocked. Take your own recommendation on a routine choice and list it in the report, with your reason.
+- **Don't edit the plan, its tracker or its progress log.** The coordinator is their only writer: skip every write to them (steps 1.6, 2 and 7), and put what they would say in your report. The step's loop record is still yours to write, and `loop_record.py ready` must still pass.
+- **Stay in the worktree you were started in.** Skip step 1.5: its pointer could lead to another child's worktree. Review mode is `per-step`, because each step merges by itself.
+- **Land a step that changes a repo through its own pull request.** Push your branch, open the pull request and arm auto-merge yourself (`gh pr create`, then `gh pr merge --auto --squash`): `finalize_unit.py` opens none in a worktree with no `.harness/project.json`. Turn on Auto-fix for it where the host offers it, and stay with it until it has merged. If it falls behind, rebase; never merge the base branch back, and never pass `--delete-branch`. A step that changes no repo opens no pull request.
+- **End with a report:** what shipped, with links; what you checked; what you did not check; the choices you made, with your reasons; what is left.
+
 ## Non-negotiable constraints
 
 1. **Assume the full step list; the unit is the plan.** Work the steps autonomously, in sequence, with no per-step approval; step 2's pre-check is the only gate. Single-threaded always: never fan out parallel implementers. The autonomy boundary is the safety check, not the step count.

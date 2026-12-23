@@ -32,7 +32,7 @@ Every plugin works fully on Claude Code. On Antigravity:
 
 | Plugin | On Antigravity | What's missing |
 |---|---|---|
-| `development-lifecycle` | ⚠️ Partial | type `/development-lifecycle:plan`, because a bare `/plan` starts `agy`'s own planning mode |
+| `development-lifecycle` | ⚠️ Partial | type `/development-lifecycle:plan`, because a bare `/plan` starts `agy`'s own planning mode; `/coordinate` is Claude Code only and needs the desktop app |
 | `developer-safety` | ✅ Supported | — |
 | `code-review` | ⚠️ Partial | the reviewers use the session's tools and model |
 | `wiki` | ⚠️ Partial | `/recent-wiki-changes` is Claude Code only; `/wiki-watch` runs only when you start it ([scheduling limits](Antigravity-Limitations#1-scheduling)) |

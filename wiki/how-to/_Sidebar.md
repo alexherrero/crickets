@@ -11,6 +11,7 @@
 - [Declare a project's Architecture](Declare-Architecture)
 - [Author a design](Author-A-Design)
 - [Run a named plan](Run-A-Named-Plan)
+- [Run a whole plan from one session](Run-A-Whole-Plan)
 - [Install the vault backend](Install-The-Vault-Backend)
 - [Open a project by name](Open-A-Project-By-Name)
 - [Run a cross-model prose pass](Run-A-Prose-Pass)
