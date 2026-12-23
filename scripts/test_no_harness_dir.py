@@ -73,20 +73,6 @@ class Writers(unittest.TestCase):
         return subprocess.run([sys.executable, str(script), *args], input=stdin,
                               capture_output=True, text=True, env=env)
 
-    def test_the_evidence_tracker(self):
-        """code-review (step 3): a Read, a blocked flip in a task's plan.md, a reset."""
-        hook = HERE.parent / "src" / "code-review" / "hooks" / "evidence-tracker" / "evidence_tracker.py"
-        with nhf.ScratchProject() as sp:
-            root = ["--project-root", str(sp.repo)]
-            read = json.dumps({"tool_name": "Read", "tool_input": {"file_path": str(sp.plan)}})
-            flip = json.dumps({"tool_name": "Edit", "tool_input": {
-                "file_path": str(sp.plan), "old_string": "- **Status:** [ ]",
-                "new_string": "- **Status:** [x]"}})
-            self.assertEqual(self.run_py(sp, hook, ["--mode", "check", *root], read).returncode, 0)
-            self.assertEqual(self.run_py(sp, hook, ["--mode", "check", *root], flip).returncode, 2)
-            self.assertEqual(self.run_py(sp, hook, ["--mode", "reset", *root]).returncode, 0)
-            self.assertEqual(nhf.harness_dirs(sp.root), [])
-
     def test_the_lifecycle_desk_answer(self):
         """development-lifecycle (task 101 step 5): the desk features.json lives in."""
         script = HERE.parent / "src" / "development-lifecycle" / "scripts" / "project_homes.py"

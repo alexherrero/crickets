@@ -85,7 +85,7 @@ The rubric is built in this order; a caller-supplied `RUBRIC:` is graded after i
 |---|---|---|
 | 1 | One item per Done-when line | no requirement is recorded for the line, or a `met` one's evidence is not borne out by the artifact |
 | 2 | No open real finding | a `real` finding is still `OPEN` |
-| 3 | No escalated or unrun pass | a pass ended in `escalate`, or a pass the size called for `never ran` (the done-check is not listed: it grades the report) |
+| 3 | No escalated, unfinished or unrun pass | a pass ended in `escalate`, a review pass reads `continue` and so still owes a round, or a pass the size called for `never ran` (the done-check is not listed: it grades the report). A pass that reads `carry-on` passes when the pass it names as reading the fix has run |
 | 4 | Not checked hides nothing | a Done-when line is listed as unchecked while its requirement is `met` |
 | 5 | create-it only | a Likeness line has neither a pair nor a not-checked entry, or the playtest checklist is missing |
 

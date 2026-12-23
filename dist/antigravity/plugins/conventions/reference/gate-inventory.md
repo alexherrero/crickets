@@ -11,7 +11,6 @@ The `bash scripts/check-all.sh` battery this repo's own [`ci-battery`](../rules/
 | `no-dangling-name` | no plugin/capability name is referenced but never declared |
 | `conventions conformance` | a plugin marking `<!-- consults-conventions-domain: X -->` in a command/skill declares `conventions` in `requires:`/`enhances:` |
 | `unit tests` | the full `scripts/test_*.py` suite via `unittest discover` |
-| `evidence-tracker self-test` | the code-review evidence-tracker hook's own self-test |
 | `generate drift` | `dist/` matches what `scripts/generate.py build` would produce from `src/` |
 | `dist-references` | every emitted cross-file reference resolves inside its own plugin tree |
 | `version bump` | a plugin whose `src/<slug>/**` changed also bumped `group.yaml`'s `version:` |

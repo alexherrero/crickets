@@ -65,9 +65,8 @@ fine for traceability):
 - **Logic:** all matching lives in the co-located `commit_msg_gate.py` (a
   thin `.sh`/`.ps1` dispatch shim on each host calls it) — Python is the
   natural fit here because the vocabulary check needs to read
-  `rule_pack.py`'s JSON pack, not re-parse it a second time in bash/pwsh
-  (mirrors `evidence-tracker`'s own `.sh`/`.ps1` → `.py` split in
-  `src/code-review/hooks/evidence-tracker/`). The `.sh`/`.ps1` shim looks for
+  `rule_pack.py`'s JSON pack, not re-parse it a second time in bash/pwsh.
+  The `.sh`/`.ps1` shim looks for
   `commit_msg_gate.py` next to itself, so the two must be installed together
   (see "Installing" below) — a live end-to-end install test during CONS-8
   caught a first-draft version of this hook that shipped install

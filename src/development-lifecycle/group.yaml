@@ -874,7 +874,8 @@ standalone: true
 # 2.8.0 = /build-it (0.2.1) and /create-it (0.2.2) say which pass each cross-model review is (--pass) and record the model that answered (loop_record.py cross-review --reviewed-by); /create-it's likeness pass has a cross-model reader beside Claude's own look, as its records already did (agentm task 235).
 # 2.8.1 = the recommended-model lines say Opus and Sonnet with no version, so a release doesn't
 # touch them; review_report.py counts the messages it could not price (task 114).
-version: 2.8.1
+# 2.9.0 = loop_record.py: round 3 stops only on an open finding; with everything fixed it carries on when a later pass reads the fix, else runs one more round. --wrong-direction holds a pass until the operator's quoted words. Every done-check verdict is a round, and `ready` refuses a step without a passing one. /work step 9.5 (evidence-tracker reset) is gone (task 115).
+version: 2.9.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

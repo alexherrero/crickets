@@ -145,7 +145,8 @@ capabilities: [releasing-conventions, conventions]
 # well as wiki/reference/, in the project and in agentm, which moved its page there; the
 # narrative-row check had skipped on every crickets release since. Its skip line and
 # ship-release (0.3.2) say an installed agentm carries no wiki, so AGENTM_SCRIPTS_DIR names a clone.
-version: 1.0.7
+# 1.0.8 = gate-inventory drops the evidence-tracker self-test, retired with its hook (task 115).
+version: 1.0.8
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:

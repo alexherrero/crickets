@@ -37,13 +37,8 @@ Its reviewers assume your change has a bug and go looking for it. Each one answe
 - The adversarial-reviewer agent reviews any diff or pull request.
 - A cross-model reviewer sends the same review to a second model through the Antigravity `agy` CLI. It tells you when it falls back to one model.
 - The security-auditor agent checks model calls, stored data and shell commands for unvalidated input.
-- The evidence-tracker hook (Claude Code) requires proof before marking a plan step done. You take on this opinion by installing it.
 
 **Needs:** nothing else. It works on its own.
-
-**Works without, but uses when present:**
-
-- AgentM. The evidence tracker, a hook that stops a plan step being marked done before its files were read, asks AgentM where your plans are. Without it, it checks only plans kept in the repo.
 
 **Adds to other plugins when both are installed:**
 

@@ -3,7 +3,7 @@ name: work
 description: Work .harness/PLAN.md's steps autonomously, keeping its tracker current; safety-gate each step, stop to ask only when one fails the check or needs a clarification.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.1
+version: 0.3.0
 argument-hint: [optional — "--name <plan-name>" to target a named plan or task, and/or "step N" (or "task N") to pick a specific step]
 opinions: [done]
 ---
@@ -144,7 +144,7 @@ If the step touches unfamiliar code, dispatch the `explorer` sub-agent on model 
 
 Run in order, short-circuit on failure: **typecheck → lint → tests → build** (build only if the step affects build output). Commands come from `.harness/init.sh` / package scripts / Makefile. If a gate isn't configured, note it and skip — don't invent one.
 
-**Evidence-tracking + operator-control hooks (graceful-skip).** If a safety/review plugin (e.g. crickets `developer-safety` / `code-review`) is installed, its hooks engage automatically — a default-FAIL evidence contract before a `[ ]`→`[x]` flip, plus `kill-switch` / `commit-on-stop`. Absent those plugins, `/work` runs exactly as written here with no behavior change.
+**Operator-control hooks (graceful-skip).** If a safety plugin (e.g. crickets `developer-safety`) is installed, its `kill-switch` and `commit-on-stop` hooks engage automatically. Without it, `/work` runs exactly as written here with no behavior change.
 
 ### 6. Iterate on failures
 
@@ -167,7 +167,7 @@ Append to the **resolved `progress.md`** (the resolver's second field — the ta
 <YYYY-MM-DD HH:MM> /work — completed step N: "<title>" (<filesChanged> files, <testsAdded> tests)
 ```
 
-**The loop's record must be there before the step is `[x]`.** Every step with a loop, `small` included, leaves `loop-<slug>.json` beside the spec: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loop_record.py" path --slug <slug> --plan <plan> --must-exist` (add `--project-root <repo>` for a repo with no vault). Exit 1 means the record is missing or was kept in a scratch folder (`/tmp/build-it-*`, where it is lost): write or move it there, and do not mark the step done until the check passes. A step that ran a review also has the record's `cross_review` filled (`loop_record.py cross-review`), so the degradation rate is counted from the record, not from a transcript.
+**The record and its done-check must be there before the step is `[x]`.** Every step with a loop, `small` included, leaves `loop-<slug>.json` beside the spec: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loop_record.py" ready --slug <slug> --plan <plan>` (or `--project-root <repo>` for a repo with no vault) and do not mark the step done until it exits 0. Exit 1 says why: the record is missing or was kept in a scratch folder (`/tmp/build-it-*`, where it is lost), so write or move it there; or the done-check never ran or did not pass, so run it and record the verdict. A step that ran a review also has the record's `cross_review` filled (`loop_record.py cross-review`), so the degradation rate is counted from the record, not from a transcript.
 
 When the step ran a loop at `medium` or `large`, paste its done-report (`loop_record.py report`) under that line, so the next session sees what was checked and what was not.
 
@@ -177,15 +177,11 @@ Skip in `per-step`. When every step but the last is `[x]` and the last step's ga
 
 1. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loop_record.py" init --scope plan --record <record> --from-dir <the plan's folder>`, where `<record>` is what `loop_record.py path --plan-review --plan <plan>` prints (add `--project-root <repo>` for a repo with no vault). It reads the step records for the profile and for `--security`, and lists the pass or passes to run: correctness at the high tier (it also covers simplicity), likeness for create work, security when any step asked.
 2. Run them as `/build-it` step 6 runs a pass (rounds, `cross-review`, `add`, `dispose`, `stop`, `decide` only with the operator's quoted words, `CROSS-REVIEW-NEEDS-LOGIN` stops and asks), on material built the way `/build-it` step 6 builds it, from the plan's whole diff (the range from the branch's base to HEAD), the plan or its spec as the anchor and `/build-it`'s simplicity rule in the contract, at the high tier. A real finding is fixed in a new commit, then another round.
-3. The last step is `[x]` only when `loop_record.py path --plan-review --plan <plan> --must-exist` passes and every pass reads `done` or `decided`. Paste the plan record's report under the last step's progress line.
+3. The last step is `[x]` only when `loop_record.py path --plan-review --plan <plan> --must-exist` passes and every pass reads `done`, `carry-on` or `decided`. Paste the plan record's report under the last step's progress line.
 
 ### 9. Commit
 
 One step, one commit, referencing the step. Follow project trailer conventions (check recent `git log`). **Do not add a `Co-Authored-By:` trailer** — the user is the sole author of intent, the agent is the tool. Don't use `--no-verify`; let pre-commit hooks run.
-
-### 9.5. Reset evidence-tracker state (graceful-skip)
-
-If `code-review`'s evidence-tracker is installed (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sibling_plugin.py" code-review hooks/evidence-tracker/evidence_tracker.py` exits 0 and prints its path — check by path, no dedicated capability is declared for this), reset its per-session read state now that this task boundary is closed: `python3 "$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sibling_plugin.py" code-review hooks/evidence-tracker/evidence_tracker.py)" --mode reset`. This clears the read-before-flip state so the **next** step's evidence requirement is never silently satisfied by reads recorded for the step that just finished (cricketsPluginsA#3's reset gap). Silent no-op if the resolver exits 1 (code-review not installed) or `CLAUDE_PLUGIN_ROOT` is unset.
 
 ### 9.6. Fire post-work reflection (graceful-skip)
 

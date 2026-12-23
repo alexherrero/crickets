@@ -67,6 +67,11 @@ class ContractTests(unittest.TestCase):
         self.assertIn("**ARTIFACT** and **RUBRIC** are mandatory", self.text)
         self.assertIn("PASS or NEEDS_WORK", self.text)
 
+    def test_a_review_that_still_owes_a_round_fails(self):
+        # After round 3 with everything fixed and no later reader, `continue` is the extra round.
+        self.assertIn("no review pass reads `continue`", self.text)
+        self.assertIn("A pass that reads `carry-on` passes this item when", self.text)
+
     def test_the_rubric_covers_open_findings_escalation_and_not_checked(self):
         for needle in ("**Done when**", "`real` one still marked `OPEN`", "`escalate`", "never ran",
                        "**Not checked**", "Likeness-list"):

@@ -13,7 +13,6 @@ A **hook** is a script that runs at a fixed point in a session: when it starts, 
 | `coauthor-guard` | `developer-safety` | when a session starts | warns, in one line, if the machine-wide git hook below is broken or out of date; silent otherwise | both |
 | `harness-context-session-start` | `development-lifecycle` | when a session starts | points the agent at the project's plan and progress log, so it reads the plan first | both |
 | `conflict-merger-session-start` | `obsidian-vault` | when a session starts | lists sync-conflict copies in your vault, such as `note (conflicted copy).md` | both |
-| `evidence-tracker` | `code-review` | before a file read or edit | blocks marking a plan step done until evidence for it has been recorded | Claude Code |
 | `session-cost-capture` | `tokens` | at the end of each turn | records the session's token cost on this machine | Claude Code |
 
 On Antigravity, each hook runs through a small adapter that translates between the two hosts. [Compatibility](Compatibility) shows which hooks run on each host.

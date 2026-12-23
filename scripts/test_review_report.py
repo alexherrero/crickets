@@ -38,13 +38,13 @@ def step_record(window=("2026-12-13T10:00:00Z", "2026-12-13T11:00:00Z"), **kw):
 
 def reviewed(rec):
     """correctness: round 1 one real + one noise; round 2 clean; self-review fallback."""
+    lr.open_round(rec, "direction")
+    lr.set_cross_review(rec, "direction", "cross-model")
     lr.open_round(rec, "correctness")
     lr.add_finding(rec, "correctness", "real", "a.py:1", "bug")
     lr.add_finding(rec, "correctness", "noise", "a.py:2", "nit")
     lr.open_round(rec, "correctness")
     lr.set_cross_review(rec, "correctness", "self-review", "agy timed out")
-    lr.open_round(rec, "direction")
-    lr.set_cross_review(rec, "direction", "cross-model")
     return rec
 
 

@@ -186,15 +186,10 @@ class TestWorkSpec(_NamedPlanWriterContract, unittest.TestCase):
         self.assertIn("`FOLLOW-UP:` line", self.text)
         # Stub steps ("Nothing happens here") were cut on purpose (audit U13, task 112); the constraints hold the rule.
 
-    def test_evidence_tracker_reset_wired_at_task_boundary(self):
-        # cricketsPluginsA#3 (R2.2): the reset call the hook's own docstring
-        # long claimed happened "per the harness /work spec" never actually
-        # existed in this file — locks that the wiring is real, not just
-        # asserted from the other side.
-        self.assertIn(
-            'python3 "$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sibling_plugin.py" '
-            'code-review hooks/evidence-tracker/evidence_tracker.py)" --mode reset',
-            self.text)
+    def test_the_retired_evidence_gate_is_gone(self):
+        # Retired in task 115 (agentm task 237, D-O2): a step is held by its loop record's done-check.
+        self.assertNotIn("evidence", self.text.lower().replace("evidence of", ""))
+        self.assertIn('loop_record.py" ready --slug', self.text)
 
 
 class TestPlanSpec(_NamedPlanWriterContract, unittest.TestCase):

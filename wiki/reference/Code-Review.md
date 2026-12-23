@@ -7,19 +7,19 @@ Code Review gives your agent a skeptical second pair of eyes on any change. It d
 
 ### Diagram
 
-![How code-review plugs into development-lifecycle — its adversarial reviewers run /build-it's review passes (and /build-it --check), and the evidence-tracker hook guards /work's checkbox flips](diagrams/code-review-composition.svg)
+![How code-review plugs into development-lifecycle — its adversarial reviewers run /build-it's review passes (and /build-it --check)](diagrams/code-review-composition.svg)
 
 ### How it works
 
 It reviews a diff or a PR adversarially. A reviewer reads the change. It assumes the change contains a bug. When Gemini is available, a second reviewer does the same from a different model. The two reviewers do not share one model's blind spots. Each reviewer returns an actionable result. It returns a failing test, a `DEFECT: file:line`, or `NO ISSUES FOUND`. It never returns loose prose.
 
-When you install `development-lifecycle`, these reviewers run `/build-it`'s review passes: in each `/work` step's loop, and in `/build-it --check <PR number | A..B | diff file>` on a change someone already made. The correctness pass also flags missing and unproven tests: a behaviour change with no test that would catch its regression, a claim no test would fail on, a regression test never shown to fail on the pre-fix code, or an assertion too generic to name the behaviour. `security-auditor` is the extra pass when a change touches auth, secrets, shell execution or network input. The plugin ships no commands of its own. An `evidence-tracker` hook stops a task from being ticked off. The agent must read the spec and test files first.
+When you install `development-lifecycle`, these reviewers run `/build-it`'s review passes: in each `/work` step's loop, and in `/build-it --check <PR number | A..B | diff file>` on a change someone already made. The correctness pass also flags missing and unproven tests: a behaviour change with no test that would catch its regression, a claim no test would fail on, a regression test never shown to fail on the pre-fix code, or an assertion too generic to name the behaviour. `security-auditor` is the extra pass when a change touches auth, secrets, shell execution or network input. The plugin ships no commands of its own.
 
 ### Composition
 
 | Direction | Plugin | How |
 |---|---|---|
-| Enhances (soft) | [Development Lifecycle](Development-Lifecycle) | Its reviewers and `cross-review.sh` run `/build-it`'s review passes, and its hook guards `/work`'s checkbox flips — only when both are installed. |
+| Enhances (soft) | [Development Lifecycle](Development-Lifecycle) | Its reviewers and `cross-review.sh` run `/build-it`'s review passes — only when both are installed. |
 | Enhanced by (soft) | — | None. |
 | Requires (hard) | — | None. Code Review is fully standalone. |
 | Required by (hard) | — | None. |
@@ -45,7 +45,6 @@ Each primitive links to the source that implements it.
 | [`cross-review-unsandboxed`](https://github.com/alexherrero/crickets/blob/main/src/code-review/rules/cross-review-unsandboxed.md) | rule (Antigravity) | Directs Antigravity agents to write review material in the sandbox and run `cross-review.sh` standalone with `BypassSandbox: true`. |
 | [`security-auditor`](https://github.com/alexherrero/crickets/blob/main/src/code-review/agents/security-auditor.md) | sub-agent | Finds the unvalidated boundary crossing. `/build-it` runs it as the security pass when a change touches auth, secrets, shell execution or network input. |
 | [`cross-review.sh`](https://github.com/alexherrero/crickets/blob/main/src/code-review/scripts/cross-review.sh) | script | The cross-model review itself: material in, a failing test, a `DEFECT` or `NO ISSUES FOUND` out. Picks its model by tier (below). |
-| [`evidence-tracker`](https://github.com/alexherrero/crickets/blob/main/src/code-review/hooks/evidence-tracker/hook.md) | hook | Blocks a `[ ] → [x]` flip until specs and tests are read (Claude-only). |
 | [`review_material.py`](https://github.com/alexherrero/crickets/blob/main/src/code-review/scripts/review_material.py) | script | Builds the text a reviewer sees: `ARTIFACT`, `CONTRACT`, `RULES`. Pipe it into `cross-review.sh`. |
 
 ### Configuration
@@ -79,7 +78,7 @@ On Antigravity the reviewer is Claude, chosen the same way: Opus at High for the
 | `likeness` | Which likeness lines does the made work miss, going by its text and measurements? |
 | `craft` | What is badly made? |
 
-The answer is a failing test, a `DEFECT path:line`, or `NO ISSUES FOUND`. Bold text, a list marker or a heading around one is fine. A `DEFECT` with no line number is not: the script asks once more, showing the reviewer its first answer and what was missing. After a review, stderr names the model: `cross-review: reviewed by Gemini Neon (Medium) in 74s`.
+The answer lists every defect the reviewer can support, each as a failing test or a `DEFECT path:line`. When there are none, it is `NO ISSUES FOUND`. Bold text, a list marker or a heading around one is fine. A `DEFECT` with no line number is not: the script asks once more, showing the reviewer its first answer and what was missing. After a review, stderr names the model: `cross-review: reviewed by Gemini Neon (Medium) in 74s`.
 
 An unknown tier or pass, or any other unknown argument, exits 2 before `agy` is called and prints no `CROSS-REVIEW-DEGRADED` line.
 

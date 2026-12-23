@@ -1,9 +1,9 @@
 ---
 name: adversarial-reviewer-cross
-description: Cross-model adversarial reviewer. Shells out to `agy` (the Antigravity CLI, serving Gemini) via the bundled cross-review.sh for a second opinion from a different model. Same contract as adversarial-reviewer (failing test, DEFECT file:line, or NO ISSUES FOUND — no prose). Falls back to a self-review under the adversarial-reviewer contract (this agent reviews the material itself) whenever the script returns no cross-model review (agy missing, failing or out of time, or material over its size ceiling), visibly — relays the script's CROSS-REVIEW-DEGRADED marker rather than degrading silently. A signed-out agy or claude CLI is never a fallback; it stops and asks the operator to sign in.
+description: Cross-model adversarial reviewer. Shells out to `agy` (the Antigravity CLI, serving Gemini) via the bundled cross-review.sh for a second opinion from a different model. Same contract as adversarial-reviewer (a failing test or DEFECT file:line for each defect, or NO ISSUES FOUND — no prose). Falls back to a self-review under the adversarial-reviewer contract (this agent reviews the material itself) whenever the script returns no cross-model review (agy missing, failing or out of time, or material over its size ceiling), visibly — relays the script's CROSS-REVIEW-DEGRADED marker rather than degrading silently. A signed-out agy or claude CLI is never a fallback; it stops and asks the operator to sign in.
 kind: agent
 supported_hosts: [claude-code, antigravity]
-version: 0.6.0
+version: 0.6.1
 tools: Read, Glob, Grep, Bash
 ---
 
@@ -66,7 +66,7 @@ Degradation is never silent by design: whichever fallback path fires, the caller
 
 ## Self-review fallback
 
-When Step 4 says to fall back, you do the review: read the diff and the files it touches with `Read`, `Glob`, `Grep` and `Bash`, and work to the `adversarial-reviewer` contract (`agents/adversarial-reviewer.md`): the code likely contains bugs, find them. Return exactly one of a failing test, `DEFECT: path/file:line` with the spec vs. actual behaviour and a minimal reproducer, or `NO ISSUES FOUND` with the categories you checked. Prose-only critique is not output. Lead the answer with the `CROSS-REVIEW-DEGRADED: ...` line so the caller sees it was a same-model review.
+When Step 4 says to fall back, you do the review: read the diff and the files it touches with `Read`, `Glob`, `Grep` and `Bash`, and work to the `adversarial-reviewer` contract (`agents/adversarial-reviewer.md`): the code likely contains bugs, find them. Report every defect you can support, one block each: a failing test, or `DEFECT: path/file:line` with the spec vs. actual behaviour and a minimal reproducer. When there is none, return `NO ISSUES FOUND` with the categories you checked. Prose-only critique is not output. Lead the answer with the `CROSS-REVIEW-DEGRADED: ...` line so the caller sees it was a same-model review.
 
 ## Step 5 — log the outcome (best-effort)
 

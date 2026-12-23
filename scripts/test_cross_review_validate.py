@@ -2,9 +2,9 @@
 """Contract test for cross-review.sh's validate() function (R2.2 task 5).
 
 cross-review.sh dispatches an adversarial review to a different model
-(Gemini, via the `agy` CLI) and requires the response to be exactly one of
-three shapes: a failing test in a fenced code block, a `DEFECT: path:line`
-line, or `NO ISSUES FOUND`. Prose-only responses must be rejected —
+(Gemini, via the `agy` CLI) and requires the response to be made of three
+shapes: a failing test in a fenced code block or a `DEFECT: path:line` line,
+one for each defect, or `NO ISSUES FOUND`. Prose-only responses must be rejected —
 otherwise a sub-agent could satisfy the contract with hand-waving instead of
 a concrete finding. This test sources the script (its bottom source-guard
 keeps that from also running the agy call, so no `agy` binary or network
@@ -142,6 +142,34 @@ class TestCrossReviewValidateContract(unittest.TestCase):
     def test_a_form_buried_past_the_first_lines_does_not_count(self):
         self.assertFalse(_validate("prose\n" * 30 + "NO ISSUES FOUND"))
         self.assertTrue(_validate("prose\n" * 29 + "NO ISSUES FOUND"))
+
+    def test_an_answer_with_several_findings_is_accepted(self):
+        blocks = "\n\n".join("DEFECT: src/a.py:%d\nSpec says: x\nActual: y\nMinimal reproducer: 1 -> 2" % n
+                             for n in range(1, 12))
+        self.assertTrue(_validate(blocks))
+        self.assertTrue(_validate("```python\n# tests/test_a.py\nassert False\n```\n\n" + blocks))
+
+
+class TestEveryPassAsksForEveryDefect(unittest.TestCase):
+    """The reviewer was told to give "exactly ONE" form, and 74 of 86 cross-model rounds with
+    findings held one, so the next defect cost another round (agentm task 237, O13)."""
+
+    def _framing(self, name: str) -> str:
+        r = subprocess.run([_BASH, "-c", f'source "{_SCRIPT.as_posix()}"\nset_framing "$1" && printf "%s" "$framing"',
+                            "_", name], capture_output=True, text=True, encoding="utf-8", timeout=10)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_the_instructions_ask_for_all_of_them_one_block_each(self):
+        for name in ("correctness", "direction", "likeness", "craft"):
+            with self.subTest(name=name):
+                text = self._framing(name)
+                self.assertIn("Report every defect you can support", text)
+                self.assertIn("one FORM 1 or FORM 2 block for each", text)
+                self.assertNotIn("exactly ONE", text)
+
+    def test_the_retry_does_not_ask_for_one_either(self):
+        self.assertNotIn("exactly ONE", _SCRIPT.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

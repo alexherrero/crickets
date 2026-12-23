@@ -4,10 +4,9 @@ one (PLAN-tracker-commands task 5).
 
 /plan's template now writes `## Steps` where it wrote `## Tasks`. No production
 parser keys on that heading: they read `### N.` headings and the
-`- **Status:** [ ]` checkboxes. This test keeps it that way for the four that
-read plan steps — task_isolation.parse_task_flags, orient_render's checklist,
-session_start_nudge's next-step tier hint, and the evidence tracker's
-parse_plan. Each gets the same plan under both headings and must give the same,
+`- **Status:** [ ]` checkboxes. This test keeps it that way for the three that
+read plan steps — task_isolation.parse_task_flags, orient_render's checklist
+and session_start_nudge's next-step tier hint. Each gets the same plan under both headings and must give the same,
 non-empty answer.
 """
 from __future__ import annotations
@@ -22,8 +21,6 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
 _SCRIPTS = _ROOT / "src" / "development-lifecycle" / "scripts"
-_EVIDENCE_TRACKER = (_ROOT / "src" / "code-review" / "hooks" / "evidence-tracker"
-                     / "evidence_tracker.py")
 
 
 def _load(name: str, path: Path):
@@ -39,7 +36,6 @@ def _load(name: str, path: Path):
 task_isolation = _load("task_isolation", _SCRIPTS / "task_isolation.py")
 orient_render = _load("orient_render", _SCRIPTS / "orient_render.py")
 session_start_nudge = _load("session_start_nudge", _SCRIPTS / "session_start_nudge.py")
-evidence_tracker = _load("evidence_tracker", _EVIDENCE_TRACKER)
 
 _PLAN = """---
 parent_design_doc: wiki/designs/crickets-development-lifecycle.md
@@ -111,14 +107,6 @@ class TestStepsHeadingParity(unittest.TestCase):
             lambda h: session_start_nudge.next_unchecked_task_tier_hint_model(self.texts[h]))
         self.assertEqual(model, "claude-haiku-4-5")
 
-    def test_evidence_tracker_parse_plan(self):
-        def read(heading):
-            return [(t.id, t.title, t.body, t.checkbox, t.verification_text,
-                     t.evidence_annotation)
-                    for t in evidence_tracker.parse_plan(self.paths[heading])]
-        tasks = self.same_under_both(read)
-        self.assertEqual([(t[0], t[3]) for t in tasks], [(1, "[x]"), (2, "[ ]"), (3, "[ ]")])
-
 
 # The same plan with the loop tags /plan now writes on every step (plan 103, step 11).
 _TAGS = "- **Anchor:** spec.md\n- **Profile:** build\n- **Size:** medium\n"
@@ -160,18 +148,6 @@ class TestLoopTagsDoNotChangeWhatTheParsersRead(unittest.TestCase):
         read = lambda k: session_start_nudge.next_unchecked_task_tier_hint_model(self.texts[k])
         self.assertEqual(read("plain"), "claude-haiku-4-5")
         self.assertEqual(read("tagged"), read("plain"))
-
-    def test_evidence_tracker_parse_plan(self):
-        def read(k):
-            return [(t.id, t.title, t.checkbox, t.verification_text, t.evidence_annotation)
-                    for t in evidence_tracker.parse_plan(self.paths[k])]
-        self.assertEqual(len(read("plain")), 3)
-        self.assertEqual(read("tagged"), read("plain"))
-
-    def test_the_tags_stay_inside_their_step_body(self):
-        tasks = evidence_tracker.parse_plan(self.paths["tagged"])
-        for t in tasks:
-            self.assertIn("**Anchor:** spec.md", t.body)
 
 
 if __name__ == "__main__":
