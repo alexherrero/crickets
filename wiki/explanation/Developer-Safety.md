@@ -23,6 +23,8 @@ The plugin also carries two git hooks. They work for any tool that commits throu
 
 The stop switch and the snapshot work on both hosts. [Compatibility](Compatibility) has the details for each hook.
 
+The stop switch and the push check refuse a call when they run out of time to look at it, and say so. On a very busy machine that can stop a harmless call. Trying again is safe.
+
 ## When not to use it
 
 - You never leave an agent running on its own.

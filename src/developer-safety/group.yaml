@@ -167,7 +167,11 @@ capabilities: [recoverability]
 # 0.10.2 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
 # 0.10.5 = commit-msg-gate's notes no longer point at the retired evidence-tracker hook (task 115).
 # 0.10.6 = recoverability drops a wrong claim about settings.json prompt rules (task 116).
-version: 0.10.6
+# 0.10.7 = Antigravity: kill-switch and push-guard refuse the call, with a reason, when they run
+# out of time. The hook adapter had its own 25 seconds, longer than agy gives any of them, so agy
+# stopped it first and let the call through. Each hook now stops a second before its own limit
+# (agentm task 235).
+version: 0.10.7
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:

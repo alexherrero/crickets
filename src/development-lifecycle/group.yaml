@@ -886,7 +886,8 @@ standalone: true
 # step, each result checked and recorded before the child is archived (task 117).
 # Claude Code only: it needs the desktop app's session tools. /work and the worker
 # agent gain the rules for a session a coordinator started; /work alone is unchanged.
-version: 2.11.0
+# 2.11.1 = Antigravity: the hook adapter stops a hook a second before its own time limit (agentm task 235).
+version: 2.11.1
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

@@ -3,7 +3,7 @@ name: push-guard
 description: PreToolUse hook that asks before a Bash `git push` that deletes a ref, forces, mirrors or prunes. Covers the cases the settings permission rules cannot express (refspec starts with `:` or `+`, `--force-with-lease`, combined short flags, `git -C`, chains).
 kind: hook
 supported_hosts: [claude-code, antigravity]
-version: 0.1.0
+version: 0.1.1
 ---
 
 # push-guard — ask before a destructive push
@@ -38,12 +38,12 @@ Separators `&&`, `||`, `;`, `|`, `&` and newlines; `git -C <path>` and `git -c k
 
 - It is a text parse, not an interpreter: a push built at run time (`$cmd`, `git $verb`, an alias such as `git -c alias.p=push p`, `find -exec`) is not seen.
 - A command with no `push` in it exits at once, so a verb spelled `pu""sh` is not seen.
-- It asks; it never denies and never blocks. `kill-switch` is the hook that blocks.
+- It asks; it never denies, except on Antigravity when it runs out of time (see Hosts). `kill-switch` is the hook that blocks.
 
 ## Hosts
 
 - **Claude Code:** `permissionDecision: "ask"` prompts the operator. Per the permissions docs, a hook `ask` still prompts in auto mode; the docs do not say outright whether it prompts under `bypassPermissions`, so check it once after installing (see below). In a headless `-p` run an `ask` with nobody to answer is a denial and the reason goes back to Claude.
-- **Antigravity:** registered through the same fragment; the hook adapter passes `ask` through to the host.
+- **Antigravity:** registered through the same fragment; the hook adapter passes `ask` through to the host. If the hook hasn't answered a second before its 10-second limit, the adapter refuses the call and says why; Antigravity would otherwise let it through unchecked. This covers every shell command, since the hook never got to read it. Trying again is safe.
 
 ## Verify after installing
 

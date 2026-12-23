@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **On Antigravity, a slow guard now refuses the call instead of letting it through** (`developer-safety` 0.10.7, `development-lifecycle` 2.11.1, `obsidian-vault` 0.4.11; agentm task 235). `push-guard` and `kill-switch` have 10 and 5 seconds to answer. When they took longer, Antigravity ran the call anyway, so a push that needed your OK could go out without it. They now refuse a second before the limit and say why. On a very busy machine that can refuse a good call; trying again is safe. Other hooks still say nothing when they run out of time.
+
 ## [v10.3.0] — 2026-12-23 — Minor: run a whole plan from one session
 
 You can now approve a plan once and have one session run it. `/coordinate` gives each step its own session, checks what comes back, and returns to you only with real decisions and one closing report. It needs the Claude desktop app. Two always-on rules also make sense on Antigravity now.

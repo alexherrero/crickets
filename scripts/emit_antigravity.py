@@ -55,6 +55,9 @@ _EVENT_MAP = {
 }
 _ADAPTER_SRC = Path(__file__).resolve().parent / "agy_hook_adapter.py"
 _ADAPTER_REL = "hooks/_agy_hook_adapter.py"
+# Hooks whose job is to block: out of time, they refuse the call. agy itself
+# lets a call through when a PreToolUse hook times out.
+_REFUSE_ON_TIMEOUT = {"kill-switch", "push-guard"}
 
 # agy caps a skill body at 24 KB; stay under it with headroom.
 _SKILL_BODY_LIMIT_BYTES = 23_000
@@ -410,10 +413,12 @@ class AntigravityEmitter(HostEmitter):
                     if "command" not in h:
                         continue
                     command = _rewrite_relative(h["command"], prim.name)
-                    handler = {"type": "command",
-                               "command": f"python3 ./{_ADAPTER_REL} {event} {command}"}
+                    options = f"--refuse-on-timeout {prim.name} " if prim.name in _REFUSE_ON_TIMEOUT else ""
+                    handler = {"type": "command"}
                     if "timeout" in h:
                         handler["timeout"] = h["timeout"]
+                        options = f"--limit {h['timeout']} {options}"
+                    handler["command"] = f"python3 ./{_ADAPTER_REL} {event} {options}{command}"
                     handlers.append(handler)
                 if handlers:
                     handlers_by_matcher.append((entry.get("matcher"), handlers))

@@ -12,7 +12,7 @@ How crickets hooks are wired on each host, and how to write one that works on bo
 
 ## Antigravity
 
-- **Per-host effectiveness.** Both hosts honour a block and an inject, in different words. On Antigravity each hook is registered as `python3 ./hooks/_agy_hook_adapter.py <Event> <the original command>`. The adapter rebuilds Claude's stdin payload from `agy`'s, runs the script from the workspace root the way Claude Code does, and turns the result into `agy`'s JSON. See [Compatibility](Compatibility) for which hooks were watched running.
+- **Per-host effectiveness.** Both hosts honour a block and an inject, in different words. On Antigravity each hook is registered as `python3 ./hooks/_agy_hook_adapter.py <Event> --limit <seconds> <the original command>`. The adapter rebuilds Claude's stdin payload from `agy`'s, runs the script from the workspace root the way Claude Code does, and turns the result into `agy`'s JSON. See [Compatibility](Compatibility) for which hooks were watched running.
 - **The adapter's translation.**
 
   | Claude hook event | `agy` event | A hook that exits 2 | A hook that prints text or `additionalContext` |
@@ -25,7 +25,8 @@ How crickets hooks are wired on each host, and how to write one that works on bo
 
   `agy` rejects any answer but `{}` from a `PostToolUse` hook, so the adapter queues the text per conversation and a second handler (`_agy_hook_adapter.py PostToolUseFeedback`, which the emitter adds on `PreInvocation`) hands it over once. Each message keeps its last 8,000 characters.
 
-  With nothing to say, a `PreToolUse` hook prints nothing (`agy` reads `{}` there as a deny); every other event answers `{}`. If the adapter itself breaks, it answers the same "nothing to say" and exits 0, so a broken hook never stalls the agent. That also means a guard fails open, so the adapter's tests are what keep `kill-switch` honest.
+  With nothing to say, a `PreToolUse` hook prints nothing (`agy` reads `{}` there as a deny); every other event answers `{}`. If the adapter itself breaks, it answers the same "nothing to say" and exits 0, so a broken hook never stalls the agent. That also means a broken guard fails open, so the adapter's tests are what keep `kill-switch` honest.
+- **Running out of time.** `agy` stops a hook at the `timeout` in `hooks.json`, and lets the call through when that hook was a `PreToolUse` guard. The emitter passes the same number as `--limit`, and the adapter stops the script, with everything it started, one second earlier. `kill-switch` and `push-guard` are also registered with `--refuse-on-timeout <name>`, so the adapter answers with a deny and a reason. Any other hook has "nothing to say". To make a new guard refuse too, add its name to `_REFUSE_ON_TIMEOUT` in `scripts/emit_antigravity.py`.
 - **Matchers.** `agy` names tools differently (`run_command`, `view_file`). The adapter hands the script Claude's names (`Bash`, `Read`) and the emitter rewrites a hook's matcher to match.
 ## Writing a hook
 
