@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = (ROOT / "scripts" / "fixtures" / "plugin-code", ROOT / "src")
+# Its clocks change twice a year, so a test can cover both changes.
 TIME_ZONE = "America/Los_Angeles"
 
 
@@ -54,7 +55,8 @@ def check_source(src: Path, run) -> tuple[list[str], list[str]]:
         if hook is None:
             continue
         checked.append(group.slug)
-        tests = sorted(p for p in hook.root.rglob("*.test.ts*"))
+        tests = sorted(p for p in hook.root.iterdir()
+                       if p.name.endswith((".test.ts", ".test.tsx")) and p.is_file())
         if not tests:
             problems.append(f"{group.slug}: hook '{hook.name}' has code and no tests")
             continue
@@ -67,7 +69,7 @@ def check_source(src: Path, run) -> tuple[list[str], list[str]]:
                 problems.append(f"{group.slug}: claude plugin validate failed\n{out}")
                 continue
             for t in tests:
-                shutil.copy2(t, plugin / "hooks" / hook.name / t.relative_to(hook.root))
+                shutil.copy2(t, plugin / "hooks" / hook.name)
             code, out = run(["test", str(plugin)], scratch)
             if code:
                 problems.append(f"{group.slug}: claude plugin test failed\n{out}")
@@ -90,6 +92,8 @@ def main(argv=None) -> int:
         c, p = check_source(src, lambda a, scratch: run_claude(claude, a, scratch))
         checked += c
         problems += p
+    if not checked:
+        problems.append("found no plugin with code, not even the sample")
     for p in problems:
         print(f"check-plugin-code: {p}")
     if problems:

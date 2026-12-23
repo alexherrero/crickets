@@ -569,7 +569,9 @@ class TestClaudeEmitter(unittest.TestCase):
 
     def test_one_hook_with_both_a_script_and_code(self):
         hj, _ = self._hooks_json(("both", True, True))
-        self.assertEqual(sorted(hj), ["hooks", "modules"])
+        self.assertEqual(hj["modules"], ["./both/register.tsx"])
+        self.assertEqual(hj["hooks"]["Stop"][0]["hooks"][0]["command"],
+                         "bash ${CLAUDE_PLUGIN_ROOT}/hooks/both/both.sh")
 
     def test_two_hooks_with_code_are_refused(self):
         with self.assertRaisesRegex(ValueError, "one per plugin"):
