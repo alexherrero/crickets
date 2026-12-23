@@ -148,10 +148,10 @@ jobs:
         # accumulate in the crickets wiki unnoticed before this gate landed.
         run: python3 src/wiki/scripts/check-wiki.py --strict
       - name: Insider words on user-facing pages (check-insider-words, --strict)
-        # Ported from agentm. Fails on any arc name, plan or task number,
-        # amendment log or internal name on the README or the published
-        # wiki pages; designs/ and internals/ are not read.
-        run: python3 scripts/check-insider-words.py --strict
+        # Fails on any arc name, plan or task number, amendment log or internal
+        # name on the README or the published wiki pages; the folders
+        # wiki/wiki.json keeps for maintainers are not read.
+        run: python3 src/wiki/scripts/check-insider-words.py --strict
       - name: Anti-slop voice gate (check-slop, --strict)
         # PLAN-r3-voice-mechanism task 2; flipped to blocking (CONS-3,
         # 2026-07-10, consolidation-review/CONSOLIDATION-VERDICT.md ruling 2) —

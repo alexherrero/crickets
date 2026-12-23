@@ -5,5 +5,5 @@
   },
   "description": "Keep a project's wiki true to its code. The wiki-author skill updates pages when you ask. /wiki-watch looks for changes worth documenting on a schedule, and check-wiki.py checks every page's shape and links.",
   "name": "wiki",
-  "version": "1.3.0"
+  "version": "1.4.0"
 }

@@ -45,9 +45,9 @@ Known, intentional one-sided divergence (as of CONS-2 task 4, 2026-07-10):
     synthetic hook identity). This check only compares PATTERNS kind names --
     the actual detection contract -- never these repo-specific lists.
 
-Two of the wiki scripts ARE meant to be byte-identical, and this gate compares
-them so: wiki_config.py (how wiki/wiki.json is read) and
-wiki_publish_transform.py. Neither has anything of its own repo in it, and a
+Three of the wiki scripts ARE meant to be byte-identical, and this gate compares
+them so: wiki_config.py (how wiki/wiki.json is read), wiki_publish_transform.py
+and check-insider-words.py. None has anything of its own repo in it, and a
 difference between them could publish a folder one repo keeps off its wiki.
 
 Exit 0: every kind/rule matches (modulo the documented exemption above), or
@@ -80,7 +80,8 @@ _DEFAULT_CRICKETS_WIKI = _REPO_ROOT / "src" / "wiki" / "scripts" / "check-wiki.p
 ALLOWED_CRICKETS_ONLY_RULES = {"m", "n", "o"}
 
 # Kept byte-identical in both repos, beside each repo's check-wiki.py.
-IDENTICAL_WIKI_SCRIPTS = ("wiki_config.py", "wiki_publish_transform.py")
+IDENTICAL_WIKI_SCRIPTS = ("wiki_config.py", "wiki_publish_transform.py",
+                          "check-insider-words.py")
 
 _RULE_DEF_RE = re.compile(r"^\s*def rule_([a-z])_", re.MULTILINE)
 _PATTERN_KIND_RE = re.compile(r"^\s*'([a-zA-Z][a-zA-Z0-9-]*)\|", re.MULTILINE)

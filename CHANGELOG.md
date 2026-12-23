@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **A wiki can say which folders it has and who reads them.** `wiki/wiki.json` names each folder and marks it `user`, `contributor` or `unpublished`. `check-wiki`, `/wiki-init` and the publish workflow all read it. An unpublished folder stays in the repo and off the published wiki. A repo with no `wiki.json` sees no change. (`wiki` 1.3.0)
+- **The insider-words check ships in the `wiki` plugin.** `check-insider-words.py` lists project shorthand on the README and user-facing wiki pages, from a word list you keep in `wiki/wiki.json`. It also warns about sentences of more than 40 words, and about pages that use one of your listed terms without explaining it. (`wiki` 1.4.0)
 - **`/wiki-init` no longer recreates an architecture page you moved.** If a component's page already sits in another folder, it leaves it there.
 - **`cross-review.sh --tiers`** (`code-review` 2.6.0; task 113) prints which model families each tier prefers, one line per tier, for agentm's daily model check to read.
 
