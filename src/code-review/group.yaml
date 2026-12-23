@@ -170,8 +170,8 @@ description: "Its reviewers assume your change has a bug and go looking for it. 
 # 2.5.5 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
 # 2.6.0 = cross-review.sh reads `agy models` before a review and asks for the first family its tier prefers, newest version first: Neon for default and high, Helium then Hydrogen for wording, Claude Sonnet or Opus on Antigravity. With none served it degrades and lists what agy does serve. The version-rename bridge is gone; CROSS_REVIEW_MODEL is still used as given. `--tiers` prints the table (task 113).
 # 2.7.0 = a review takes 160 KB in every tier, with 300s (480s on high): measured 2026-12-22 on Neon and Helium. A prompt over 190,000 bytes (131,000 on Linux) is never sent, because agy cuts it without a word. --pass direction|correctness|likeness|craft frames the review for what it is; the prompt names ARTIFACT, CONTRACT and RULES; Markdown around an answer form is not a violation; the second call is shown the rejected answer and why; stderr names the reviewing model (agentm task 235).
-# 2.8.0 = the cross-model reviewer reports every defect it can support, not only the worst; the claude fallback asks for high effort on the high tier and medium otherwise; the evidence-tracker hook is retired, because /work now reads the done-check's verdict from the loop record (task 115).
-version: 2.8.0
+# 3.0.0 = the cross-model reviewer reports every defect it can support, not only the worst; the claude fallback asks for high effort on the high tier and medium otherwise; the evidence-tracker hook is retired, because /work now reads the done-check's verdict from the loop record (task 115).
+version: 3.0.0
 category: Coding
 requires: []
 standalone: true
