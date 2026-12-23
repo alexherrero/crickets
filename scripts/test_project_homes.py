@@ -29,8 +29,8 @@ sys.path.insert(0, str(HERE))
 import no_harness_fixture as nhf  # noqa: E402
 
 # Every plugin that ships a copy.
-COPIES = ("code-review", "design", "development-lifecycle", "github-projects", "wiki", "tokens")
-CANONICAL = ROOT / "src" / "code-review" / "scripts" / "project_homes.py"
+COPIES = ("design", "development-lifecycle", "github-projects", "wiki", "tokens")
+CANONICAL = ROOT / "src" / "development-lifecycle" / "scripts" / "project_homes.py"
 
 _spec = importlib.util.spec_from_file_location("project_homes_under_test", CANONICAL)
 ph = importlib.util.module_from_spec(_spec)
@@ -45,7 +45,7 @@ class TheCopies(unittest.TestCase):
                 path = ROOT / "src" / plugin / "scripts" / "project_homes.py"
                 self.assertTrue(path.is_file(), f"{plugin} ships no project_homes.py")
                 self.assertEqual(path.read_bytes(), want,
-                                 f"{plugin}'s project_homes.py drifted from code-review's")
+                                 f"{plugin}'s project_homes.py drifted from development-lifecycle's")
 
     def test_no_other_plugin_ships_one(self):
         found = sorted(p.parent.parent.name for p in (ROOT / "src").glob("*/scripts/project_homes.py"))

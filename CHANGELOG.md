@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Two helper scripts nothing used** (`code-review` 3.0.1; task 115). `project_homes.py` and `agentm_home.py` served the `evidence-tracker` hook that v10.0.0 removed. Other plugins that need them keep their own copies.
+
 ## [v10.0.0] — 2026-12-22 — Major: reviews stop only when something needs you, and the evidence-tracker hook retires
 
 Reviews stop for you only when something needs you: a finding left open, a wrong direction, or a fix that fails its last review. A step is marked done only when its done-check has passed, on both hosts. That check replaces the `evidence-tracker` hook, and removing a working hook is what makes this a major release. You don't need to change anything.
