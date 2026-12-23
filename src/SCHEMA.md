@@ -117,6 +117,17 @@ supported_hosts: [claude-code, antigravity]
 version: 0.1.0
 ```
 
+## Hooks with code
+
+A hook folder that holds a `register.tsx` puts code in the plugin that Claude Code runs itself: a panel, a slash command answered without a model, or a check on a prompt. The Claude emitter lists it under `modules` in the plugin's `hooks/hooks.json`, beside any ordinary hooks.
+
+- **Name:** exactly `register.tsx`. Other files in the folder ship with it.
+- **Host:** `supported_hosts: [claude-code]`. Antigravity doesn't run this code.
+- **Limit:** one per group, because Claude Code takes one per plugin.
+- **Tests:** `*.test.ts` or `*.test.tsx` in the same folder, at least one. They stay out of `dist/`. `python3 scripts/check-plugin-code.py` builds the plugin, validates it and runs them.
+
+`scripts/fixtures/plugin-code/sample/` is a small working example.
+
 ## Group-level assets — `scripts/` and `templates/`
 
 A group may carry a `src/<group>/scripts/` directory of **verbatim helper scripts** (e.g. `code-review/scripts/cross-review.sh`) and/or a `src/<group>/templates/` directory of verbatim template assets (e.g. `wiki-maintenance/templates/` — its section-template library and `wiki-sync.yml`). Unlike the primitive kinds above, neither is a **discovered primitive** — no frontmatter, no `kind`; the generator copies each directory **wholesale** into the emitted plugin at `dist/<host>/plugins/<group>/scripts/` or `.../templates/` (both hosts, host-agnostic). A primitive (e.g. an agent) references a bundled script via the host's plugin-root path (`${CLAUDE_PLUGIN_ROOT}/scripts/<name>` on Claude Code). Both copies exclude `__pycache__`, `*.pyc`, `.DS_Store`, and `.harness` (`scripts/src_model.py`'s `bundle_ignore()`). `generate.py check` drift-gates the copied assets like any other emitted file.

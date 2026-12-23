@@ -150,7 +150,8 @@ capabilities: [releasing-conventions, conventions]
 # smaller size, versions that disagree or a step that can't be undone (task 116). It tags the merged
 # commit after the release PR lands, and names promote.py as the step after a
 # crickets tag. The gate table names every check, held by a test.
-version: 1.1.0
+# 1.1.1 = the list of checks names the new `plugin code` one (task 118).
+version: 1.1.1
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:

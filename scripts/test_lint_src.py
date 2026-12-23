@@ -317,5 +317,46 @@ class TestLintSrc(unittest.TestCase):
         self.assertTrue(any("'capabilities' must be non-empty" in e for e in errs), errs)
 
 
+    def _hook(self, group, name, *, hosts="[claude-code]", files=()):
+        d = self.src / group / "hooks" / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "hook.md").write_text(
+            f"---\nname: {name}\ndescription: d\nkind: hook\nsupported_hosts: {hosts}\n---\n# {name}\n",
+            encoding="utf-8")
+        for f in files:
+            (d / f).write_text("export {}\n", encoding="utf-8")
+
+    def test_one_hook_with_code_per_group_passes(self):
+        for g in ("a", "b"):
+            self._group(g)
+            self._hook(g, "panel", files=["register.tsx"])
+            self._hook(g, "plain", hosts="[claude-code, antigravity]")
+        self.assertEqual(lint_src.lint_tree(self.src), [])
+
+    def test_hook_with_code_is_claude_code_only(self):
+        self._group("a")
+        self._hook("a", "panel", hosts="[claude-code, antigravity]", files=["register.tsx"])
+        errs = lint_src.lint_tree(self.src)
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("claude-code as its only host", errs[0])
+
+    def test_two_hooks_with_code_in_one_group_fail(self):
+        self._group("a")
+        self._hook("a", "one", files=["register.tsx"])
+        self._hook("a", "two", files=["register.tsx"])
+        errs = lint_src.lint_tree(self.src)
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("already has a hook with code ('one')", errs[0])
+
+    def test_hook_code_under_another_name_fails(self):
+        for name in ("register.ts", "register.js"):
+            with self.subTest(name):
+                self._group("a")
+                self._hook("a", name.replace(".", "-"), files=[name])
+                errs = [e for e in lint_src.lint_tree(self.src) if name in e]
+                self.assertEqual(len(errs), 1, errs)
+                self.assertIn("must be named register.tsx", errs[0])
+
+
 if __name__ == "__main__":
     unittest.main()

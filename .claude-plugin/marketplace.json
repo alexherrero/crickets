@@ -34,7 +34,7 @@
       "description": "This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions: never skip a failing test, bump versions when shipping, and run full checks before committing. Antigravity loads a rule when it applies. On Claude Code they are pages to read, and the release skill links to two of them.",
       "name": "conventions",
       "source": "./dist/claude-code/plugins/conventions",
-      "version": "1.1.0"
+      "version": "1.1.1"
     },
     {
       "capabilities": [

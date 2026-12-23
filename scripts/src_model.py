@@ -53,6 +53,12 @@ KIND_HOST_EXPRESSIBLE: dict[str, frozenset[str]] = {
     "snippet": frozenset({"antigravity"}),
 }
 
+# A hook folder holding this file carries code that Claude Code runs itself: a
+# panel, a slash command answered without a model, a check on a prompt. The
+# Claude emitter lists it under `modules` in the plugin's hooks.json. Exactly
+# this name counts; its tests (`*.test.ts`, `*.test.tsx`) stay in src/.
+HOOK_CODE = "register.tsx"
+
 KNOWN_KIND_DIRS = {"skills", "hooks", "agents", "commands", "snippets", "mcp", "output-styles", "rules", "scripts", "templates", "reference"}
 # `scripts/`, `templates/`, and `reference/` are NOT primitive kinds — they're
 # group-level asset dirs copied verbatim into the emitted plugin (e.g. code-review's
@@ -393,7 +399,10 @@ def bundle_ignore():
     # `.harness/` under a group's `scripts/`/`templates/` asset root — it's
     # in .gitignore, but a bare copytree doesn't consult .gitignore, so
     # without this it would leak into the emitted dist/ payload.
-    return shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", ".harness")
+    # `*.test.ts(x)`: a code hook's tests, run from src/ by
+    # check-plugin-code.py and of no use to an installed plugin.
+    return shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", ".harness",
+                                  "*.test.ts", "*.test.tsx")
 
 
 def copy_group_scripts(group: "Group", plugin_dir: Path) -> None:
