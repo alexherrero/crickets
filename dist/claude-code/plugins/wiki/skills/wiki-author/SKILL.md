@@ -3,7 +3,7 @@ name: wiki-author
 description: "Update or create a page in a repo's six-section wiki (how-to · reference · architecture · designs · explanation · operational). Triggers when the operator says 'update the wiki', 'document this in the wiki', 'add this to the wiki', 'create a wiki page for X', or 'update <repo>'s wiki'. Resolves the target repo (cwd, or a registered slug), picks the page and its mode, and dispatches the documenter sub-agent, which drafts from the bundled templates, runs the prose pass, previews the diff and writes only on approval. check-wiki --strict is the gate. Does not invent content: the agent gathers it from the conversation."
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.5.0
+version: 0.6.0
 ---
 
 # wiki-author — the wiki skill
@@ -20,6 +20,7 @@ Imperative wiki-write phrases only:
 | "document this in the wiki" / "add this to the wiki" | cwd repo; mode from the content (a new command → reference, a procedure → how-to, a why → explanation) |
 | "create a wiki page for X" | cwd repo; ask for the mode if X doesn't settle it |
 | "update {slug}'s wiki" | the registered repo: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki_context.py" repos` prints `<slug>`, `<root>` and `<wiki>`, one repo a line |
+| "move / rename these pages" / "restructure the wiki" | [Moving and renaming pages](#moving-and-renaming-pages), below |
 | "what's new in {slug}'s wiki" | read-only: point to `/recent-wiki-changes --repo {slug}` |
 
 Not on descriptive mentions ("the wiki page says…", "the wiki/ tree", Wikipedia). If the ask is vague ("put this somewhere"), ask.
@@ -53,6 +54,16 @@ One page, one mode. Each folder is a mode; a page that mixes them fails `check-w
 5. **Write.** On approval the documenter writes within its `wiki/**` scope ([documenter spec](../../agents/documenter.md)).
 6. **Gate.** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-wiki.py" --strict` stays green. It enforces single mode per page, length ceilings, naming, links, and the component-overview section model (built from `templates/sections/` by `scripts/composer.py` and `scripts/section_schema.py`). Then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-insider-words.py" --strict --repo-root <repo>`: fix any insider word it lists on the page you wrote, and simplify where it warns about a long sentence or an unexplained term. If `wiki/wiki.json` has `home_from_readme`, never edit `Home.md` by hand: change the README, then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/home-from-readme.py" --fix --repo-root <repo>`.
 
+## Moving and renaming pages
+
+Never move a page by hand: its links, sidebars and front pages go stale. `wiki-restructure.py` does the whole move at once, the README's links included, and rebuilds Home where `home_from_readme` is set.
+
+1. **Write the list** as JSON outside the repo, one `{"from": "how-to/A.md", "to": "internals/B.md"}` a page, with paths from `wiki/`. Add `"group": "Migrations"` to say which heading a page is listed under in its new folder. A folder the wiki doesn't have yet is declared in `wiki/wiki.json` first.
+2. **Preview.** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki-restructure.py" <list> --repo-root <repo>` writes nothing. It prints one diff, the links a person must judge, the other files that still name an old path, and an approval code. Exit 2 means the list can't be used; exit 1 means the result would break the wiki, and it says where. A page whose shape doesn't fit its new folder is rewritten first.
+3. **Show it.** Give the operator the diff and both lists, and ask once. A published page keeps a link to an unpublished one only where it says the page is for maintainers; propose which links to drop. Also point out any introduction whose list has moved away, and any new entry with no description.
+4. **Apply** with `--apply <code>`, only after a yes. If the code is refused, the wiki changed: preview again and ask again.
+5. **Finish.** Make the agreed edits to those links and introductions, name the other files to whoever owns them, then run the Gate above.
+
 ## The voice files
 
 `style/voice-rules.json` is the one banned-vocabulary rule pack. `scripts/rule_pack.py` loads it, with the vault's overlay, for `check-slop`, the `commit-msg-gate` hook and the prose pass's scan. `style/base-style-guide.md`'s `banned:` line must agree with it (`check-voice-floor-parity`). `scripts/style_resolver.py` and `scripts/vault_layout.py` find the operator's voice lessons in the vault on demand; they are never always-loaded.
@@ -60,7 +71,7 @@ One page, one mode. Each folder is a mode; a page that mixes them fails `check-w
 ## Not this skill's job
 
 - Writing content nobody gave it: the invoking agent brings the facts (the diff that landed, the call that was made).
-- Writing outside `wiki/**`: plans, progress logs, AGENTS.md and code are off limits; say which surface owns them.
+- Writing outside `wiki/**`: plans, progress logs, AGENTS.md and code are off limits; say which surface owns them. The one exception is the README's links when pages move.
 - Batching writes past the per-write approval.
 - Read-only questions: `/recent-wiki-changes`.
 
