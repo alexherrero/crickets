@@ -21,7 +21,9 @@ Sub-agent spend needs `--transcripts` (Claude Code's `~/.claude/projects`) and t
 plugin's `period_spend.py`. It sums the cost of reviewer sub-agents (`adversarial-reviewer*`,
 `security-auditor`, `evaluator`) whose messages fall between a record's `created` and `updated`
 stamps. The window is time, not session, so another session running reviewers at the same time
-is counted too: it is an upper bound, and it says so. Records written before the stamps existed
+is counted too: it is an upper bound, and it says so. A message whose model has no price adds
+nothing to the sum, so those messages are counted and printed by model: a total with some of them
+is too low. Records written before the stamps existed
 have no window and are listed as not attributable. Read-only; nothing is written.
 
 Exit 0; 2 on a usage error or an unreadable record. Standard library only.
@@ -42,6 +44,7 @@ _HERE = Path(__file__).resolve().parent
 REVIEW_AGENTS = ("adversarial-reviewer", "adversarial-reviewer-cross", "security-auditor", "evaluator")
 CLASSES = ("real", "tradeoff", "misread", "noise")
 MODES = ("per-step", "per-plan")
+_TOKEN_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 
 
 def _load_module(name: str, path: Path):
@@ -135,19 +138,25 @@ def attribute_spend(summary: Dict[str, Any], messages: Dict[str, Any]) -> None:
     for mode, m in summary.items():
         windows = _merge(m["windows"])
         reviewer = other = 0.0
+        unpriced = {}  # type: Dict[str, int]
         for e in messages.values():
             if e.get("kind") != "subagent":
                 continue
             t = _parse(e.get("ts", ""))
             if t is None or not any(a <= t <= b for a, b in windows):
                 continue
-            cost = cost_fn(e["usage"], e["model"]) or 0.0
+            cost = cost_fn(e["usage"], e["model"])
+            if cost is None:
+                # Claude Code's own notices (`<synthetic>`) and empty messages cost nothing.
+                if e["model"] != "<synthetic>" and any(e["usage"].get(k) for k in _TOKEN_KEYS):
+                    unpriced[e["model"]] = unpriced.get(e["model"], 0) + 1
+                cost = 0.0
             if any(e.get("agent", "").endswith(x) for x in REVIEW_AGENTS):
                 reviewer += cost
             else:
                 other += cost
         m["spend"] = {"reviewer_subagents_usd": round(reviewer, 2), "other_subagents_usd": round(other, 2),
-                      "windows": len(windows)}
+                      "windows": len(windows), "unpriced_messages": unpriced}
 
 
 def _load_cost():
@@ -208,6 +217,10 @@ def render(summary: Dict[str, Any], spend_note: str) -> str:
                          "sub-agents $%.2f over %d window(s); %d record(s) have no window"
                          % (s["reviewer_subagents_usd"], s["other_subagents_usd"], s["windows"],
                             m["records_without_window"]))
+            if s["unpriced_messages"]:
+                lines.append("- not priced, so missing from that spend: %d message(s) (%s)"
+                             % (sum(s["unpriced_messages"].values()),
+                                ", ".join("%s %d" % kv for kv in sorted(s["unpriced_messages"].items()))))
         else:
             lines.append("- sub-agent spend: %s" % spend_note)
         lines.append("")
