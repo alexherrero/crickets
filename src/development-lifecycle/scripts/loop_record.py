@@ -6,10 +6,10 @@ what each round found, and when a pass stops.
                           [--security] [--prose] [--no-voice]
     loop_record.py init       --record FILE  (same flags as `passes`, plus [--review per-step|per-plan])
     loop_record.py open-round --record FILE --pass NAME
-    loop_record.py add        --record FILE --pass NAME --class CLASS --line PATH:LINE --text TEXT
+    loop_record.py add        --record FILE --pass NAME --class CLASS --line PATH:LINE --text TEXT [--wrong-direction]
     loop_record.py stop       --record FILE --pass NAME
     loop_record.py status     --record FILE
-    loop_record.py dispose    --record FILE --pass NAME --round N --finding I --disposition TEXT
+    loop_record.py dispose    --record FILE --pass NAME --round N --finding I --disposition TEXT [--operator-quote TEXT]
     loop_record.py requirement --record FILE --text TEXT --status met|not-met --evidence TEXT
     loop_record.py not-checked --record FILE --text TEXT
     loop_record.py pair       --record FILE --reference PATH --made PATH      (create / both)
@@ -18,6 +18,7 @@ what each round found, and when a pass stops.
     loop_record.py add-security --record FILE      (the finished diff turned out to need it)
     loop_record.py cross-review --record FILE --pass NAME --ran cross-model|self-review|none [--reason TEXT] [--reviewed-by MODEL]
     loop_record.py path       (--slug SLUG | --plan-review) (--plan PLAN.md | --project-root REPO) [--must-exist]
+    loop_record.py ready      --slug SLUG (--plan PLAN.md | --project-root REPO)   (may the step be marked done?)
     loop_record.py init --scope plan --record FILE --from-dir FOLDER   (plan-level record, per-plan mode)
 
 The loop is: anchor, size, direction, make, free checks, focused passes, done-report.
@@ -59,14 +60,26 @@ A finding with no `path:line` is refused: a finding that cites nothing cannot be
 
 Stop rule, per pass (`stop`): after a round, the pass is
     done        the latest round has no `real` finding (including an empty round)
-    escalate    the latest round is round 3 and still has a `real` finding: the operator decides
+    carry-on    round 3 found something `real`, all of it is fixed, and a later review reads the
+                fix: correctness or likeness after the direction check, security after
+                correctness, craft after likeness. The done-check grades a list and the voice
+                pass rewrites, so neither counts
+    escalate    the operator decides, because one of these holds: a `real` finding is still open
+                at round 3; round 4 still found one; or a wrong direction has no answer yet, in
+                any round
     decided     the operator settled the pass (`decide`): go ahead past a direction finding,
                 or accept a fix that no further round reviewed. The decision is kept and shown
-    continue    otherwise (also before any round is opened)
-A fourth round is refused. `stop` exits 0 for done, decided and continue, 3 for escalate.
+    continue    otherwise (also before any round is opened). After round 3 that means everything
+                is fixed and no later review reads it, so one more round opens
+A fifth round is refused, and so is a round of a pass whose fixes a later review has already read.
+`stop` exits 3 for escalate, 0 for the rest.
+A finding counts as fixed when it has a disposition. One that was not fixed is left without, reads
+OPEN, and stops the loop. A fix is the agent's own word; the next review is what checks it.
+A direction finding recorded with `--wrong-direction` says the approach would not meet the anchor.
+Only the operator settles it: `dispose` needs their words for it (`--operator-quote`), as `decide` does.
 `decide` is refused when the latest round has no `real` finding: there is nothing to settle.
 `decide` is also refused without the operator's own message, quoted (`--operator-quote`): the agent
-may not close its own round. Without a decision, round 3 escalates to the operator as designed. The
+may not close its own round. Without a decision, an escalated pass stays escalated. The
 quote is kept and shown in the report; the script cannot prove the operator wrote it, only that the
 agent had to put one on the record.
 
@@ -91,8 +104,12 @@ Where the record goes: beside the spec, `loop-<slug>.json` in the task folder (o
 `<repo>/.harness/` with no plan). `path` prints it, the same folder `spec_doc.py place` gives the
 spec; the scratch folder under `$TMPDIR` is for review material only, and a record kept there is
 lost when the folder is cleared. `path --must-exist` exits 1 when the record is not there, which
-is how `/work` refuses to mark a loop step done without one. A small task has a record too:
-`init` runs before the small stop.
+is how `/work` holds a plan's one review. A small task has a record too: `init` runs before the
+small stop.
+
+`ready` is how `/work` refuses to mark a step done: it exits 1 when the step's record is missing, or
+when the record has a done-check that never ran or did not pass. A done-check that passed is an empty
+round.
 
 Cross-review outcome: a review pass is meant to be cross-model, and `cross-review.sh` says when
 it was not (`CROSS-REVIEW-DEGRADED`). `cross-review` records, per pass, `ran` = `cross-model`
@@ -103,7 +120,8 @@ passes' (none, then self-review, then cross-model), with the reasons of the pass
 A record with no review pass (small) reads `none`, "no review at this size". A record written
 before this field existed has none, and reads as "not recorded".
 
-Exit codes: 0 fine; 2 usage error, unreadable or invalid record, refused input; 3 escalate.
+Exit codes: 0 fine; 1 `ready` or `path --must-exist` says no; 2 usage error, unreadable or invalid
+record, refused input; 3 escalate.
 No agentm, no vault, no network. Standard library only.
 """
 from __future__ import annotations
@@ -122,6 +140,14 @@ PROFILES = ("build", "create", "both")
 SIZES = ("small", "medium", "large")
 CLASSES = ("real", "tradeoff", "misread", "noise")
 ROUND_CAP = 3
+# Whose fixes a later pass reads. The done-check and the voice pass look for no defects.
+# `simplicity` is only in records written before correctness took it over.
+READS_FIXES_OF = {
+    "direction": ("correctness", "likeness"),
+    "correctness": ("security", "simplicity"),
+    "security": ("simplicity",),
+    "likeness": ("craft",),
+}
 RECORD_VERSION = 1
 REQ_STATUSES = ("met", "not-met")
 # What a finding reads as in the report until someone records what was done with it.
@@ -320,15 +346,21 @@ def open_round(record: Dict[str, Any], name: str) -> int:
     p = _find(record, name)
     if p["rounds"] and stop_verdict(record, name) != "continue":
         raise RecordError("pass %r has stopped (%s); nothing to open" % (name, stop_verdict(record, name)))
-    if len(p["rounds"]) >= ROUND_CAP:
-        raise RecordError("pass %r is at the %d-round cap; the operator decides" % (name, ROUND_CAP))
+    reader = _next_reader(record, name)
+    if reader and reader["rounds"]:
+        raise RecordError("pass %r comes before %r, which has already run; the passes run in order"
+                          % (name, reader["name"]))
     p["rounds"].append({"n": len(p["rounds"]) + 1, "findings": []})
     return p["rounds"][-1]["n"]
 
 
 def add_finding(record: Dict[str, Any], name: str, cls: str, line: str, text: str,
-                disposition: Optional[str] = None) -> None:
+                disposition: Optional[str] = None, wrong_direction: bool = False) -> None:
     """Record a finding in the pass's latest round."""
+    if wrong_direction and (name != "direction" or cls != "real"):
+        raise RecordError("--wrong-direction marks a real finding of the direction pass")
+    if wrong_direction and (disposition or "").strip():
+        raise RecordError("a wrong direction is the operator's to settle: record it without a disposition")
     if cls not in CLASSES:
         raise RecordError("class must be one of %s, not %r" % (", ".join(CLASSES), cls))
     if not _LINE_RE.match((line or "").strip()):
@@ -344,6 +376,8 @@ def add_finding(record: Dict[str, Any], name: str, cls: str, line: str, text: st
     finding = {"class": cls, "line": line.strip(), "text": text.strip()}
     if disposition and disposition.strip():
         finding["disposition"] = disposition.strip()
+    if wrong_direction:
+        finding["wrong_direction"] = True
     p["rounds"][-1]["findings"].append(finding)
 
 
@@ -374,8 +408,10 @@ def add_security(record: Dict[str, Any]) -> bool:
     return True
 
 
-def dispose(record: Dict[str, Any], name: str, round_n: int, index: int, disposition: str) -> None:
-    """Record what was done with a finding. `index` counts from 1 within the round."""
+def dispose(record: Dict[str, Any], name: str, round_n: int, index: int, disposition: str,
+            operator_quote: Optional[str] = None) -> None:
+    """Record what was done with a finding. `index` counts from 1 within the round.
+    A wrong direction needs the operator's own message, as `decide` does."""
     if not (disposition or "").strip():
         raise RecordError("a disposition needs text")
     p = _find(record, name)
@@ -386,7 +422,10 @@ def dispose(record: Dict[str, Any], name: str, round_n: int, index: int, disposi
     if not 1 <= index <= len(findings):
         raise RecordError("round %d of %r has %d finding(s); %d is out of range"
                           % (round_n, name, len(findings), index))
-    findings[index - 1]["disposition"] = disposition.strip()
+    finding = findings[index - 1]
+    if finding.get("wrong_direction"):
+        finding["operator_quote"] = _operator_quote(operator_quote, "a wrong direction in pass %r" % name)
+    finding["disposition"] = disposition.strip()
 
 
 def add_requirement(record: Dict[str, Any], text: str, status: str, evidence: str) -> None:
@@ -433,19 +472,25 @@ def add_playtest(record: Dict[str, Any], text: str) -> None:
 MIN_QUOTE_CHARS = 4
 
 
+def _operator_quote(text: Optional[str], what: str) -> str:
+    """The operator's message without its quote marks. Refused when there is none."""
+    quote = (text or "").strip().strip("\"'`\u201c\u201d").strip()
+    if len(quote) < MIN_QUOTE_CHARS or len(re.findall(r"\w", quote)) < 2:
+        raise RecordError("%s needs the operator's own message, quoted (--operator-quote); it is not the "
+                          "agent's to settle. Without one, the pass escalates to the operator" % what)
+    return quote
+
+
 def decide(record: Dict[str, Any], name: str, decision: str, operator_quote: Optional[str] = None) -> None:
     """Record the operator's call on a pass whose latest round still has a `real` finding.
 
     The call must carry the operator's own message, quoted: `decide` is reserved for the
-    operator, and an agent that closes its own review rounds leaves round 3 nothing to escalate.
+    operator, and an agent that closes its own review rounds leaves nothing to escalate.
     """
     p = _find(record, name)
     if not (decision or "").strip():
         raise RecordError("a decision needs text: what the operator decided")
-    quote = (operator_quote or "").strip().strip("\"'`\u201c\u201d").strip()
-    if len(quote) < MIN_QUOTE_CHARS or len(re.findall(r"\w", quote)) < 2:
-        raise RecordError("pass %r: a decision needs the operator's own message, quoted (--operator-quote); "
-                          "decide is not the agent's to call. Without one, the pass escalates to the operator" % name)
+    quote = _operator_quote(operator_quote, "a decision on pass %r" % name)
     if p.get("decision"):
         raise RecordError("pass %r was already decided (%s); a decision is recorded once" % (name, p["decision"]))
     if not p["rounds"] or not any(f["class"] == "real" for f in p["rounds"][-1]["findings"]):
@@ -458,16 +503,45 @@ def decide(record: Dict[str, Any], name: str, decision: str, operator_quote: Opt
             f["disposition"] = "decided by the operator: %s" % p["decision"]
 
 
+def _next_reader(record: Dict[str, Any], name: str) -> Optional[Dict[str, Any]]:
+    """The first later pass that reads what this one had fixed, or None."""
+    names = [p["name"] for p in record["passes"]]
+    for p in record["passes"][names.index(name) + 1:]:
+        if p["name"] in READS_FIXES_OF.get(name, ()):
+            return p
+    return None
+
+
 def stop_verdict(record: Dict[str, Any], name: str) -> str:
     p = _find(record, name)
     if p.get("decision"):
         return "decided"
     if not p["rounds"]:
         return "continue"
+    real = [f for r in p["rounds"] for f in r["findings"] if f["class"] == "real"]
+    if any(f.get("wrong_direction") and not f.get("operator_quote") for f in real):
+        return "escalate"
     last = p["rounds"][-1]
     if not any(f["class"] == "real" for f in last["findings"]):
         return "done"
-    return "escalate" if last["n"] >= ROUND_CAP else "continue"
+    if last["n"] < ROUND_CAP:
+        return "continue"
+    if last["n"] > ROUND_CAP or any(not f.get("disposition") for f in real):
+        return "escalate"
+    return "carry-on" if _next_reader(record, name) else "continue"
+
+
+def not_ready(record: Dict[str, Any]) -> str:
+    """Why the step may not be marked done, or "" when it may. A record with no done-check
+    (a small step, or per-plan review) has nothing to hold it."""
+    for p in record["passes"]:
+        if p["kind"] == "done-check":
+            if not p["rounds"]:
+                return "the done-check has no verdict: run it and record a round, empty when it passed"
+            verdict = stop_verdict(record, p["name"])
+            if verdict not in ("done", "decided"):
+                return "the done-check has not passed (%s)" % verdict
+    return ""
 
 
 def doubt_theater(record: Dict[str, Any]) -> bool:
@@ -542,6 +616,9 @@ def render_report(record: Dict[str, Any]) -> str:
             verdict = "decided by the operator: %s" % p["decision"]
             if p.get("decision_quote"):
                 verdict += ' (operator said: "%s")' % p["decision_quote"]
+        elif verdict == "carry-on":
+            verdict = "carry-on: fixed in round %d, read next by %s" % (len(p["rounds"]),
+                                                                       _next_reader(record, p["name"])["name"])
         lines.append("### %s (%s) — %d round(s), %s" % (p["name"], tier, len(p["rounds"]), verdict))
         for r in p["rounds"]:
             if not r["findings"]:
@@ -654,6 +731,8 @@ def _build_parser() -> argparse.ArgumentParser:
             sp.add_argument("--line", required=True, help="path:LINE the finding cites")
             sp.add_argument("--text", required=True)
             sp.add_argument("--disposition", help="what was done with it, when already known")
+            sp.add_argument("--wrong-direction", action="store_true",
+                            help="direction pass only: the approach would not meet the anchor; the operator settles it")
     dc = sub.add_parser("decide", help="record the operator's call on a pass with a real finding standing")
     dc.add_argument("--record", required=True)
     dc.add_argument("--pass", dest="pass_name", required=True)
@@ -668,6 +747,7 @@ def _build_parser() -> argparse.ArgumentParser:
     ds.add_argument("--round", dest="round_n", required=True, type=int)
     ds.add_argument("--finding", dest="index", required=True, type=int, help="1-based, within the round")
     ds.add_argument("--disposition", required=True)
+    ds.add_argument("--operator-quote", help="the operator's own message, quoted; needed for a wrong direction")
     rq = sub.add_parser("requirement", help="record a Done-when line, met or not, with its evidence")
     rq.add_argument("--record", required=True)
     rq.add_argument("--text", required=True)
@@ -700,6 +780,10 @@ def _build_parser() -> argparse.ArgumentParser:
     pa2.add_argument("--plan", help="the task's plan.md")
     pa2.add_argument("--project-root", help="the repo root, when there is no plan")
     pa2.add_argument("--must-exist", action="store_true", help="exit 1 when no record is there")
+    rd = sub.add_parser("ready", help="may the step be marked done? exit 1 with no record, or no passed done-check")
+    rd.add_argument("--slug", required=True)
+    rd.add_argument("--plan", help="the task's plan.md")
+    rd.add_argument("--project-root", help="the repo root, when there is no plan")
     return p
 
 
@@ -749,6 +833,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                 print("loop_record: no record at %s" % target, file=sys.stderr)
                 return 1
             return 0
+        if args.cmd == "ready":
+            target = record_path(args.slug, args.plan, args.project_root)
+            why = not_ready(load(target)) if os.path.isfile(target) else "no record at %s" % target
+            print("not ready: %s" % why if why else "ready")
+            return 1 if why else 0
         rec = load(args.record)
         if args.cmd == "cross-review":
             set_cross_review(rec, args.pass_name, args.ran, args.reason, args.reviewed_by)
@@ -757,7 +846,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(open_round(rec, args.pass_name))
             save(args.record, rec)
         elif args.cmd == "add":
-            add_finding(rec, args.pass_name, args.cls, args.line, args.text, args.disposition)
+            add_finding(rec, args.pass_name, args.cls, args.line, args.text, args.disposition,
+                        args.wrong_direction)
             save(args.record, rec)
         elif args.cmd == "stop":
             verdict = stop_verdict(rec, args.pass_name)
@@ -772,7 +862,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             save(args.record, rec)
         else:
             if args.cmd == "dispose":
-                dispose(rec, args.pass_name, args.round_n, args.index, args.disposition)
+                dispose(rec, args.pass_name, args.round_n, args.index, args.disposition, args.operator_quote)
             elif args.cmd == "decide":
                 decide(rec, args.pass_name, args.decision, args.operator_quote)
             elif args.cmd == "requirement":

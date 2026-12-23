@@ -167,7 +167,7 @@ Append to the **resolved `progress.md`** (the resolver's second field — the ta
 <YYYY-MM-DD HH:MM> /work — completed step N: "<title>" (<filesChanged> files, <testsAdded> tests)
 ```
 
-**The loop's record must be there before the step is `[x]`.** Every step with a loop, `small` included, leaves `loop-<slug>.json` beside the spec: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loop_record.py" path --slug <slug> --plan <plan> --must-exist` (add `--project-root <repo>` for a repo with no vault). Exit 1 means the record is missing or was kept in a scratch folder (`/tmp/build-it-*`, where it is lost): write or move it there, and do not mark the step done until the check passes. A step that ran a review also has the record's `cross_review` filled (`loop_record.py cross-review`), so the degradation rate is counted from the record, not from a transcript.
+**The record and its done-check must be there before the step is `[x]`.** Every step with a loop, `small` included, leaves `loop-<slug>.json` beside the spec: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loop_record.py" ready --slug <slug> --plan <plan>` (or `--project-root <repo>` for a repo with no vault) and do not mark the step done until it exits 0. Exit 1 says why: the record is missing or was kept in a scratch folder (`/tmp/build-it-*`, where it is lost), so write or move it there; or the done-check never ran or did not pass, so run it and record the verdict. A step that ran a review also has the record's `cross_review` filled (`loop_record.py cross-review`), so the degradation rate is counted from the record, not from a transcript.
 
 When the step ran a loop at `medium` or `large`, paste its done-report (`loop_record.py report`) under that line, so the next session sees what was checked and what was not.
 
@@ -177,7 +177,7 @@ Skip in `per-step`. When every step but the last is `[x]` and the last step's ga
 
 1. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loop_record.py" init --scope plan --record <record> --from-dir <the plan's folder>`, where `<record>` is what `loop_record.py path --plan-review --plan <plan>` prints (add `--project-root <repo>` for a repo with no vault). It reads the step records for the profile and for `--security`, and lists the pass or passes to run: correctness at the high tier (it also covers simplicity), likeness for create work, security when any step asked.
 2. Run them as `/build-it` step 6 runs a pass (rounds, `cross-review`, `add`, `dispose`, `stop`, `decide` only with the operator's quoted words, `CROSS-REVIEW-NEEDS-LOGIN` stops and asks), on material built the way `/build-it` step 6 builds it, from the plan's whole diff (the range from the branch's base to HEAD), the plan or its spec as the anchor and `/build-it`'s simplicity rule in the contract, at the high tier. A real finding is fixed in a new commit, then another round.
-3. The last step is `[x]` only when `loop_record.py path --plan-review --plan <plan> --must-exist` passes and every pass reads `done` or `decided`. Paste the plan record's report under the last step's progress line.
+3. The last step is `[x]` only when `loop_record.py path --plan-review --plan <plan> --must-exist` passes and every pass reads `done`, `carry-on` or `decided`. Paste the plan record's report under the last step's progress line.
 
 ### 9. Commit
 

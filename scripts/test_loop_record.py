@@ -283,6 +283,109 @@ class StopRuleTests(unittest.TestCase):
         self.assertEqual(lr.stop_verdict(self.rec, "simplicity"), "done")
 
 
+class AfterRoundThreeTests(unittest.TestCase):
+    """Round 3 used to stop for the operator whenever it found something real, fixed or not:
+    29 of 98 passes stopped and 27 were waved through (agentm task 237, D-O1)."""
+
+    def _rounds(self, rec, name, count, fixed=True):
+        for _ in range(count):
+            lr.open_round(rec, name)
+            lr.add_finding(rec, name, "real", "f.py:1", "bug", disposition="fixed" if fixed else None)
+
+    def test_all_fixed_and_a_later_review_reads_it_carries_on(self):
+        cases = (("build", {"security": True}, "correctness", "security"),
+                 ("build", {}, "direction", "correctness"),
+                 ("create", {}, "direction", "likeness"),
+                 ("create", {}, "likeness", "craft"))
+        for profile, flags, name, reader in cases:
+            with self.subTest(profile=profile, name=name):
+                rec = lr.new_record(profile, "large", **flags)
+                self._rounds(rec, name, 3)
+                self.assertEqual(lr.stop_verdict(rec, name), "carry-on")
+                self.assertIn("3 round(s), carry-on: fixed in round 3, read next by %s" % reader,
+                              lr.render_report(rec))
+                self.assertIn("escalated: none", lr.render_report(rec))
+                with self.assertRaises(lr.RecordError):
+                    lr.open_round(rec, name)
+
+    def test_the_verdict_holds_after_the_later_review_ran(self):
+        rec = lr.new_record("build", "large", security=True)
+        self._rounds(rec, "correctness", 3)
+        lr.open_round(rec, "security")
+        self.assertEqual(lr.stop_verdict(rec, "correctness"), "carry-on")
+
+    def test_no_later_review_gets_one_more_round(self):
+        # The done-check grades a list and the voice pass rewrites: neither reads a fix for defects.
+        for profile, flags, name in (("build", {}, "correctness"), ("build", {"security": True}, "security"),
+                                     ("create", {"prose": True}, "craft"), ("both", {}, "correctness"),
+                                     ("build", {}, "done-check")):
+            with self.subTest(profile=profile, name=name):
+                rec = lr.new_record(profile, "large", **flags)
+                self._rounds(rec, name, 3)
+                self.assertEqual(lr.stop_verdict(rec, name), "continue")
+                self.assertEqual(lr.open_round(rec, name), 4)
+                self.assertEqual(lr.stop_verdict(rec, name), "done")
+
+    def test_the_extra_round_stops_when_it_finds_something_real_even_if_fixed(self):
+        rec = lr.new_record("build", "large")
+        self._rounds(rec, "correctness", 4)
+        self.assertEqual(lr.stop_verdict(rec, "correctness"), "escalate")
+        with self.assertRaises(lr.RecordError):  # no fifth round
+            lr.open_round(rec, "correctness")
+
+    def test_a_finding_left_open_stops_with_or_without_a_later_review(self):
+        for security in (True, False):
+            with self.subTest(security=security):
+                rec = lr.new_record("build", "large", security=security)
+                self._rounds(rec, "correctness", 1, fixed=False)
+                self._rounds(rec, "correctness", 2)
+                self.assertEqual(lr.stop_verdict(rec, "correctness"), "escalate")
+                lr.dispose(rec, "correctness", 1, 1, "fixed too")
+                self.assertEqual(lr.stop_verdict(rec, "correctness"), "carry-on" if security else "continue")
+
+    def test_an_earlier_pass_does_not_reopen_once_its_reader_ran(self):
+        rec = lr.new_record("build", "large", security=True)
+        self._rounds(rec, "correctness", 1)
+        lr.open_round(rec, "security")
+        with self.assertRaises(lr.RecordError) as cm:
+            lr.open_round(rec, "correctness")
+        self.assertIn("already run", str(cm.exception))
+
+
+class WrongDirectionTests(unittest.TestCase):
+    def setUp(self):
+        self.rec = lr.new_record("build", "medium")
+        lr.open_round(self.rec, "direction")
+
+    def _wrong(self):
+        lr.add_finding(self.rec, "direction", "real", "approach.md:1", "cannot reach line 2", wrong_direction=True)
+
+    def test_it_stops_in_any_round_until_the_operator_answers(self):
+        self._wrong()
+        self.assertEqual(lr.stop_verdict(self.rec, "direction"), "escalate")
+        with self.assertRaises(lr.RecordError):
+            lr.open_round(self.rec, "direction")
+        for quote in (None, "", "ok"):
+            with self.assertRaises(lr.RecordError):
+                lr.dispose(self.rec, "direction", 1, 1, "approach rewritten", quote)
+        self.assertEqual(lr.stop_verdict(self.rec, "direction"), "escalate")
+        lr.dispose(self.rec, "direction", 1, 1, "approach rewritten", "use the second way")
+        self.assertEqual(lr.stop_verdict(self.rec, "direction"), "continue")
+        self.assertEqual(lr.open_round(self.rec, "direction"), 2)
+
+    def test_the_operator_can_decide_to_go_ahead_anyway(self):
+        self._wrong()
+        lr.decide(self.rec, "direction", "go ahead anyway", OPERATOR)
+        self.assertEqual(lr.stop_verdict(self.rec, "direction"), "decided")
+
+    def test_the_mark_is_for_a_real_direction_finding_with_no_disposition(self):
+        lr.open_round(self.rec, "correctness")
+        for name, cls, disposition in (("correctness", "real", None), ("direction", "noise", None),
+                                       ("direction", "real", "fixed")):
+            with self.assertRaises(lr.RecordError):
+                lr.add_finding(self.rec, name, cls, "a.md:1", "x", disposition, wrong_direction=True)
+
+
 class DoubtTheaterTests(unittest.TestCase):
     def setUp(self):
         self.rec = legacy_large_record()
@@ -828,6 +931,46 @@ class RecordPlacementTests(unittest.TestCase):
         self.assertEqual(self.run_cli("init", "--record", target, "--profile", "build", "--size", "small")[0], 0)
         self.assertEqual(self.run_cli(*args)[0], 0)
 
+    def test_ready_needs_the_record_and_a_done_check_that_passed(self):
+        ready = ("ready", "--slug", "s", "--plan", str(self.plan))
+        _, rec, _ = self.run_cli("path", "--slug", "s", "--plan", str(self.plan))
+        code, out, _ = self.run_cli(*ready)
+        self.assertEqual(code, 1)
+        self.assertIn("no record at", out)
+        self.run_cli("init", "--record", rec, "--profile", "build", "--size", "medium")
+        self.run_cli("open-round", "--record", rec, "--pass", "correctness")  # every review ran, the check did not
+        code, out, _ = self.run_cli(*ready)
+        self.assertEqual(code, 1)
+        self.assertIn("no verdict", out)
+        self.run_cli("open-round", "--record", rec, "--pass", "done-check")
+        self.run_cli("add", "--record", rec, "--pass", "done-check", "--class", "real", "--line", "spec.md:3",
+                     "--text", "line 3 not recorded", "--disposition", "recorded")
+        code, out, _ = self.run_cli(*ready)
+        self.assertEqual(code, 1)  # NEEDS_WORK, fixed but not graded again
+        self.assertIn("has not passed", out)
+        self.run_cli("open-round", "--record", rec, "--pass", "done-check")
+        self.assertEqual(self.run_cli(*ready), (0, "ready", ""))
+
+    def test_a_record_with_no_done_check_is_ready(self):
+        for extra in (("--size", "small"), ("--size", "large", "--review", "per-plan")):
+            slug = "s%d" % len(extra)
+            _, rec, _ = self.run_cli("path", "--slug", slug, "--plan", str(self.plan))
+            self.assertEqual(self.run_cli("init", "--record", rec, "--profile", "build", *extra)[0], 0)
+            self.assertEqual(self.run_cli("ready", "--slug", slug, "--plan", str(self.plan))[0], 0, extra)
+
+    def test_the_cli_marks_and_settles_a_wrong_direction(self):
+        _, rec, _ = self.run_cli("path", "--slug", "s", "--plan", str(self.plan))
+        self.run_cli("init", "--record", rec, "--profile", "build", "--size", "medium")
+        self.run_cli("open-round", "--record", rec, "--pass", "direction")
+        self.assertEqual(self.run_cli("add", "--record", rec, "--pass", "direction", "--class", "real", "--line",
+                                      "a.md:1", "--text", "wrong files", "--wrong-direction")[0], 0)
+        self.assertEqual(self.run_cli("stop", "--record", rec, "--pass", "direction")[:2], (3, "escalate"))
+        fix = ("dispose", "--record", rec, "--pass", "direction", "--round", "1", "--finding", "1",
+               "--disposition", "rewritten")
+        self.assertEqual(self.run_cli(*fix)[0], 2)
+        self.assertEqual(self.run_cli(*fix, "--operator-quote", "yes, the other files")[0], 0)
+        self.assertEqual(self.run_cli("stop", "--record", rec, "--pass", "direction")[:2], (0, "continue"))
+
     def test_a_work_style_run_leaves_a_record_with_the_cross_review_field(self):
         """What /work's step does: place, init, review a pass, say how it ran, check the record is there."""
         _, rec, _ = self.run_cli("path", "--slug", "s", "--plan", str(self.plan))
@@ -940,7 +1083,8 @@ class CommandWiringTests(unittest.TestCase):
 
     def test_work_will_not_mark_a_loop_step_done_without_the_record(self):
         t = self.text("work.md")
-        self.assertIn("loop_record.py\" path --slug <slug> --plan <plan> --must-exist", t)
+        self.assertIn("loop_record.py\" ready --slug <slug> --plan <plan>", t)
+        self.assertIn("do not mark the step done until it exits 0", t)
         self.assertIn("small` included", t)
 
 
