@@ -346,8 +346,8 @@ def open_round(record: Dict[str, Any], name: str) -> int:
     p = _find(record, name)
     if p["rounds"] and stop_verdict(record, name) != "continue":
         raise RecordError("pass %r has stopped (%s); nothing to open" % (name, stop_verdict(record, name)))
-    reader = _next_reader(record, name)
-    if reader and reader["rounds"]:
+    reader = next((r for r in _readers(record, name) if r["rounds"]), None)
+    if reader:
         raise RecordError("pass %r comes before %r, which has already run; the passes run in order"
                           % (name, reader["name"]))
     p["rounds"].append({"n": len(p["rounds"]) + 1, "findings": []})
@@ -498,18 +498,16 @@ def decide(record: Dict[str, Any], name: str, decision: str, operator_quote: Opt
     p["decision"] = decision.strip()
     p["decision_quote"] = quote
     # The real findings left standing are what the operator settled: they read as decided, not OPEN.
-    for f in p["rounds"][-1]["findings"]:
+    # One left open in an earlier round stops the pass too, so the decision settles it as well.
+    for f in (f for r in p["rounds"] for f in r["findings"]):
         if f["class"] == "real" and not f.get("disposition"):
             f["disposition"] = "decided by the operator: %s" % p["decision"]
 
 
-def _next_reader(record: Dict[str, Any], name: str) -> Optional[Dict[str, Any]]:
-    """The first later pass that reads what this one had fixed, or None."""
+def _readers(record: Dict[str, Any], name: str) -> List[Dict[str, Any]]:
+    """The later passes that read what this one had fixed, in order."""
     names = [p["name"] for p in record["passes"]]
-    for p in record["passes"][names.index(name) + 1:]:
-        if p["name"] in READS_FIXES_OF.get(name, ()):
-            return p
-    return None
+    return [p for p in record["passes"][names.index(name) + 1:] if p["name"] in READS_FIXES_OF.get(name, ())]
 
 
 def stop_verdict(record: Dict[str, Any], name: str) -> str:
@@ -528,7 +526,7 @@ def stop_verdict(record: Dict[str, Any], name: str) -> str:
         return "continue"
     if last["n"] > ROUND_CAP or any(not f.get("disposition") for f in real):
         return "escalate"
-    return "carry-on" if _next_reader(record, name) else "continue"
+    return "carry-on" if _readers(record, name) else "continue"
 
 
 def not_ready(record: Dict[str, Any]) -> str:
@@ -618,15 +616,16 @@ def render_report(record: Dict[str, Any]) -> str:
                 verdict += ' (operator said: "%s")' % p["decision_quote"]
         elif verdict == "carry-on":
             verdict = "carry-on: fixed in round %d, read next by %s" % (len(p["rounds"]),
-                                                                       _next_reader(record, p["name"])["name"])
+                                                                       _readers(record, p["name"])[0]["name"])
         lines.append("### %s (%s) — %d round(s), %s" % (p["name"], tier, len(p["rounds"]), verdict))
         for r in p["rounds"]:
             if not r["findings"]:
                 lines.append("- round %d · no findings" % r["n"])
             for f in r["findings"]:
-                lines.append("- round %d · %s · `%s` — %s → %s"
+                said = ' (operator said: "%s")' % f["operator_quote"] if f.get("operator_quote") else ""
+                lines.append("- round %d · %s · `%s` — %s → %s%s"
                              % (r["n"], f["class"], f["line"], f["text"],
-                                f.get("disposition") or DEFAULT_DISPOSITION[f["class"]]))
+                                f.get("disposition") or DEFAULT_DISPOSITION[f["class"]], said))
         lines.append("")
 
     cr = record.get("cross_review")

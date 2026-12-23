@@ -343,6 +343,23 @@ class AfterRoundThreeTests(unittest.TestCase):
                 lr.dispose(rec, "correctness", 1, 1, "fixed too")
                 self.assertEqual(lr.stop_verdict(rec, "correctness"), "carry-on" if security else "continue")
 
+    def test_a_decision_settles_a_finding_left_open_in_an_earlier_round(self):
+        rec = lr.new_record("build", "large", security=True)
+        self._rounds(rec, "correctness", 1, fixed=False)
+        self._rounds(rec, "correctness", 2)
+        lr.decide(rec, "correctness", "go on without it", OPERATOR)
+        self.assertEqual(lr.stop_verdict(rec, "correctness"), "decided")
+        self.assertNotIn("→ OPEN", lr.render_report(rec))
+
+    def test_a_pass_with_two_readers_does_not_reopen_after_either(self):
+        for reader in ("correctness", "likeness"):
+            with self.subTest(reader=reader):
+                rec = lr.new_record("both", "large")
+                self._rounds(rec, "direction", 1)
+                lr.open_round(rec, reader)
+                with self.assertRaises(lr.RecordError):
+                    lr.open_round(rec, "direction")
+
     def test_an_earlier_pass_does_not_reopen_once_its_reader_ran(self):
         rec = lr.new_record("build", "large", security=True)
         self._rounds(rec, "correctness", 1)
@@ -370,6 +387,7 @@ class WrongDirectionTests(unittest.TestCase):
                 lr.dispose(self.rec, "direction", 1, 1, "approach rewritten", quote)
         self.assertEqual(lr.stop_verdict(self.rec, "direction"), "escalate")
         lr.dispose(self.rec, "direction", 1, 1, "approach rewritten", "use the second way")
+        self.assertIn('approach rewritten (operator said: "use the second way")', lr.render_report(self.rec))
         self.assertEqual(lr.stop_verdict(self.rec, "direction"), "continue")
         self.assertEqual(lr.open_round(self.rec, "direction"), 2)
 
