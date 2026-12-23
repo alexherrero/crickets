@@ -8,7 +8,7 @@
 > **Prereqs:** <What the reader needs to have before starting; e.g. "Node 20+; a GitHub account; this project cloned locally">
 
 <!--
-  Tutorial mode (per ADR 0004):
+  Tutorial mode:
     - LEARNING-oriented: reader follows along; the goal is skill acquisition.
     - Numbered ## Step N — heading shape (mandatory; check-wiki.py enforces).
     - Each step has a verifiable outcome (the reader can see they succeeded).
@@ -39,7 +39,7 @@
 
 ## What you learned
 
-<3-5 bullets summarizing the skills the reader picked up. This section is mandatory per ADR 0004 — tutorials must close the loop on what was taught.>
+<3-5 bullets summarizing the skills the reader picked up. This section is mandatory — tutorials must close the loop on what was taught.>
 
 - <Skill 1 — phrased as a capability the reader now has.>
 - <Skill 2.>

@@ -31,14 +31,12 @@ sections:
       the title wastes the line. A straight pipeline can stay plain; an asymmetry shouldn't.
     - lead with substance: how-it-works before any link-out
     - tables / bullets for the parallel parts (pipeline stages, primitive kinds, paths)
-    - state the end state as current — no version history (→ CHANGELOG / ADR)
+    - state the end state as current — no version history (→ CHANGELOG / the design's amendment log)
     - field-level detail is the Reference page's job; name it in See also, don't inline
     - a cross-cutting concern (a guardrail, a host gap) is its OWN section after how-it-fits
       — the optional `safety` section — never a how-it-fits bullet; included only when one exists
     - plain, present-tense prose (the `user-facing-prose` voice lesson)
 
-  FOLLOW-UP (not built yet): the composer (§6) reads this manifest, loads each section,
-  applies the resolved voice (base ⊕ overlay) + the target language, and concatenates.
-  Until then this manifest is the spec + the assembly order; author from the section
-  files directly.
+  Write the page from the section files, in this order. check-wiki reads the same list to
+  know which headings the page needs.
 -->

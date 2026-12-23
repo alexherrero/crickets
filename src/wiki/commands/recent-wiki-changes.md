@@ -3,7 +3,7 @@ name: recent-wiki-changes
 description: Show wiki pages modified recently across registered repos. Walks agentm's repo registry and emits a one-row-per-page table sorted by mtime. Default 7-day window; --repo + --days + --limit flags.
 kind: command
 supported_hosts: [claude-code]
-version: 0.1.0
+version: 0.1.1
 ---
 
 Show wiki pages modified recently across all registered repos.
@@ -37,14 +37,14 @@ Tab-aligned table:
 SLUG     MODE         PAGE                                     MODIFIED
 -------  -----------  ---------------------------------------  ----------------
 agentm   how-to       how-to/Use-Recent-Wiki-Changes.md        2026-05-28 09:14
-agentm   explanation  explanation/decisions/0004-diataxis.md   2026-05-27 21:26
+agentm   —            designs/agentm-memory.md                 2026-05-27 21:26
 myapp    reference    reference/CI-Conventions.md              2026-05-27 14:00
 ...
 
 (N row(s); last 7 day(s); --limit 50)
 ```
 
-`MODE` shows the Diátaxis mode dir (`tutorials` / `how-to` / `reference` / `explanation`) or `—` for top-level pages like `Home.md` / `_Sidebar.md`.
+`MODE` names the page's folder when it is `how-to`, `reference` or `explanation`. Pages in any other folder, and top-level ones like `Home.md`, show `—`.
 
 ## Graceful-skip
 
@@ -52,16 +52,6 @@ myapp    reference    reference/CI-Conventions.md              2026-05-27 14:00
 - **No repos registered** → prints an actionable hint with the `repo_registry register` command.
 - **No recent changes** → prints "No wiki changes in the last N day(s)" and exits 0.
 
-## Companion surfaces
+## Related
 
-- `wiki-author` skill (V4 #30 plan 2 task 3) — operator-facing dispatcher for wiki WRITES (this command is the READ surface).
-- `list-plans.{sh,ps1}` — same cross-repo pattern but for `PLAN.md` files (from V4 #26).
-- `documenter` sub-agent — the actual write-executor; this command does not invoke it.
-
-## Per ROADMAP-V4 #30 plan 2 of 3
-
-This command ships the **cross-repo views** bullet (e) of V4 #30. Companion to:
-- bullet (b) — wiki I/O conventions codified (ADR 0004 Amendment 2026-05-27)
-- bullet (d) — `wiki-author` skill dispatcher
-
-Future V4 #38 wiki bundle (first sub-item of the opinionated capability bundles meta-item) may extend this surface with opinionated views; for now, it's a pure data layer.
+- The `wiki-author` skill writes pages. This command only reads.

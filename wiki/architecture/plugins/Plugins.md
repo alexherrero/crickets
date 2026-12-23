@@ -249,7 +249,7 @@ Keep a project's wiki true to its code. The wiki-author skill updates pages when
 - /wiki-init sets up a wiki's folders, sidebars and section pages while preserving existing files.
 - /wiki-watch runs one pass to find changes worth documenting and open a pull request. Run it on a loop or a schedule.
 - /recent-wiki-changes lists wiki pages changed lately across your repos.
-- check-wiki.py checks each page's type, length, links and sidebar, while the documenter agent writes the pages.
+- check-wiki.py checks each page's type, shape, links and sidebar, while the documenter agent writes the pages.
 
 **Needs:** nothing else. It works on its own.
 

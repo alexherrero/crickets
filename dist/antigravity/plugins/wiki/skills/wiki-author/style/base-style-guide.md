@@ -55,16 +55,15 @@ house defaults. Keep it tight.
   The same content at three zoom levels is wrong — pick one, link the rest. When you
   do link, name the seam — what crosses between the two pages, the division of labor —
   not a re-description of the linked page.
-- **Machine-checkable terms.** The `convention-drift` check (`/diataxis check`)
-  scans pages for the terms on the `banned:` line below; overlay lessons extend
-  it with their own `banned:` line. Findings, not failures (unless `--strict`).
+- **Words to avoid.** The `banned:` line below comes from `voice-rules.json`, the
+  list the prose pass checks each page against. A hit is a finding to look at.
   banned: groundbreaking, deeply, vital, crucial, truly, delve, pioneering, transformative, visionary, this journey, it should be noted that, it is worth mentioning, arguably, essentially, first-class, seamless, robust, leverage, comprehensive, load-bearing, powerful, cutting-edge
 - **Avoid LLM-tell vocabulary.** Words like "first-class," "seamless," "robust," "leverage," "comprehensive" read as machine-generated. Use the plain word instead: "supported," "smooth," "reliable," "uses," "full." These are **findings, not failures** — a precise term-of-art use (a *first-class* primitive tier, a *robust* retry path) is legitimate; the check surfaces them for a human call. `harness` is the product's core noun (the `.harness/` state dir, the project harness) and is never banned.
 
 ## Structure
 
 - **High-level over exhaustive.** Cap at what a reader needs to understand the
-  system. Don't substitute for reference pages or ADRs.
+  system. Don't substitute for reference pages or design pages.
 - **Tables and bullets over prose** for parallel items (commands, flags, gates,
   options).
 - **Decompose and/or chains.** When a sentence chains items with "and" or "or",

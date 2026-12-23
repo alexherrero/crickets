@@ -1,15 +1,14 @@
 ---
 name: wiki-init
-description: Scaffold a repo's wiki to the wiki-maintenance intent-group structure (folders, per-folder sidebars, section landings). Idempotent + preview-first; never clobbers existing pages.
+description: Set up a repo's wiki, with its section folders, a front page and sidebar for each, and the workflow that checks and publishes it. Idempotent + preview-first; never clobbers existing pages.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.2.1
 argument-hint: [optional — "--preview", "--sections a,b,c", "--name <project>", "--visibility public|private|internal", "--no-ci"]
 ---
 
-You are provisioning the current repo's wiki to the **wiki-maintenance intent-group
-structure** (ADR 0018). This is an **agent action** — plugins have no target-repo
-install hook, so you run the bundled scaffolder yourself.
+You are setting up the current repo's wiki. Plugins can't install anything into a repo by
+themselves, so you run the bundled scaffolder.
 
 **Argument (if any):** $ARGUMENTS
 
@@ -23,7 +22,8 @@ and the root `_Sidebar.md`. The scaffold is **gate-passing by construction** —
 fresh wiki/ has zero hard `check-wiki` issues.
 
 It is **idempotent + preview-first**: it fills only what's missing and **never
-overwrites an operator-authored page**; a second run is a no-op.
+overwrites an operator-authored page**; a second run is a no-op. A component page that was
+moved to another folder stays there: the scaffolder doesn't make it again.
 
 ## Folders and who reads them
 
@@ -118,14 +118,15 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/home-from-readme.py" --fix
 ## Cost warning on non-public targets
 
 The scaffolder drops one GitHub Actions workflow (`wiki-sync.yml` — a `lint-wiki`
-job runs the gate on every push/PR, an `update-wiki` job publishes only
+job runs the gate on each push/PR that touches the wiki, an `update-wiki` job publishes only
 `needs: lint-wiki`, so a broken wiki never reaches the GitHub Wiki). Actions
 minutes are **free only on public repos** — on a private/internal target they're
 billed. The preview auto-detects visibility (via `gh`) and prints a billed-minutes
 warning when the target isn't public; the apply prompt then gates on it. **Surface
 that warning to the operator and get an explicit OK before applying** — don't
 auto-confirm a non-public run. Use `--no-ci` to scaffold the wiki only (no
-workflow, no billing surface).
+workflow, no billing surface). The repo then has no copy of the check, so run the plugin's
+own: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-wiki.py" --strict`.
 
 ## Non-negotiables
 

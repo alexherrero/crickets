@@ -40,11 +40,6 @@ Rules (hard = blocking under --strict; soft = always warn-only):
       completeness lives in the sidebar. A user-facing sidebar (any
       _Sidebar.md outside the folders wiki.json marks unpublished) links no
       page inside those folders; their own sidebars list them.  [hard]
-  (k) Word-count ceilings:
-        tutorial ≤ 1200 words
-        how-to   ≤ 600 words
-        explanation ≤ 2000 words
-        reference: unbounded here (rule p adds a prose-word ceiling)  [soft]
   (l) The repo-root README.md, governed as a wiki-adjacent page when
       include_readme is on (the default): every relative-path markdown
       link resolves to an existing file under the repo root. Opt out
@@ -68,7 +63,7 @@ Rules (hard = blocking under --strict; soft = always warn-only):
   (p) Shape axis — a reference page should be lookup-shaped, an explanation
       page should read as prose. Warns when an explanation is table-dominated
       (a fact-dump; fenced diagrams / code don't count) or a reference is mostly
-      prose / over a prose-word ceiling. The combined plugin-reference hybrid
+      prose. The combined plugin-reference hybrid
       (## Architecture + ## Reference) is exempt.                       [soft]
   (q) Top-note length — an explanation page's `> [!NOTE]` block is capped at
       60 words. The mandated shape is Status + date + 1-2 plain sentences, not
@@ -97,7 +92,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wiki_config  # noqa: E402  (beside this script, wherever it was copied)
 
-# cwd-relative default: this gate is bundled in the wiki-maintenance plugin and
+# cwd-relative default: this gate is bundled in the wiki plugin and
 # runs from an arbitrary repo's root, so its own file location says nothing about
 # the repo under check. --root overrides; repo_root (for rule l) is wiki_root.parent.
 DEFAULT_WIKI = Path("wiki")
@@ -107,7 +102,8 @@ STRUCTURAL_BASENAMES = {"Home", "_Sidebar", "_Footer", "README"}
 # Shape axis (rule p) — soft warns. A reference page should be lookup-shaped
 # (tables / quick-ref); an explanation page should read as prose. Thresholds are
 # calibrated against the live wikis so only a genuine misfile warns.
-REFERENCE_WORD_CAP = 900        # prose words on a reference page (word_count already excludes tables/fences)
+# No page has a length ceiling (agentm's ruling of 2026-08-18): the shape is judged,
+# not the length.
 EXPLANATION_TABLE_MAX = 0.50    # explanation with >50% table lines (of table+prose) → warn (fenced diagrams/code don't count against it)
 REFERENCE_LOOKUP_MIN = 0.12     # reference with <12% table/code lines → warn (reference-as-narrative)
 SHAPE_MIN_LINES = 12            # skip pages too small to judge a shape
@@ -600,7 +596,7 @@ def resolve_include_readme(repo_root: Path, cli_include: bool) -> bool:
 
 
 # ── component-overview section model (rules m/n/o) ─────────────────────────
-# This gate ships in the wiki-maintenance plugin beside the wiki-author
+# This gate ships in the wiki plugin beside the wiki-author
 # skill; the section library + schema travel with it, so resolve them relative
 # to THIS file (the layout holds in src/ and in the generated dist/ plugin — DC-5).
 _SKILL_DIR = Path(__file__).resolve().parent.parent / "skills" / "wiki-author"
@@ -748,7 +744,7 @@ def rule_o_unfilled_placeholder(p: Path, text: str, issues: list[Issue]) -> None
     live architecture pages use angle-brackets as legitimate path-notation
     (`dist/<host>/plugins/<group>/`). Detection reuses the section library's
     find_placeholders; code spans + fences are stripped first, mirroring how
-    parse_headings / rule_k skip fences. Hard — `--strict` fails on a stray slot
+    parse_headings skips fences. Hard — `--strict` fails on a stray slot
     (DC-4); the design's "soft; --strict promotes" maps to check-wiki's hard tier
     (whose real `soft` tier is advisory-forever)."""
     section_schema, _ = _import_section_schema()
@@ -799,12 +795,6 @@ def rule_p_shape(p: Path, mode: str | None, lines: list[str], text: str,
              f"reference page is {round(prose / total * 100)}% prose — a reference "
              "should be lookup-shaped (tables / quick-ref); move the narrative to "
              "an explanation page", soft=True)
-    prose_words = word_count(text)
-    if prose_words > REFERENCE_WORD_CAP:
-        emit(issues, p, 1, "p",
-             f"reference page has {prose_words} words of prose (soft ceiling "
-             f"{REFERENCE_WORD_CAP}) — a reference should be terse; move the "
-             "narrative to an explanation page or split", soft=True)
 
 
 # Ported from agentm's rule q (PR #305) after confirming crickets' own

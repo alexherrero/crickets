@@ -10,7 +10,7 @@ Each run of `/wiki-watch` checks once and stops. It remembers where it got to, a
 
 1. **Turn it on for this machine.** In `~/.claude/.agentm-config.json`, set `{"wiki_watch": {"enabled": true}}`.
 
-2. **Turn it on for the repo.** Create `.harness/wiki-watch.json` in the repo. The file being there is what turns it on. Set `watch_sources`, the paths to watch, and `dispatch_mode`: `"pr"` to get a pull request, or `"direct"` to commit straight to the default branch.
+2. **Turn it on for the repo.** Create `.harness/wiki-watch.json` in the repo. The file being there is what turns it on. Set `watch_sources`, the paths to watch, and `dispatch_mode`: `"pr"` to get a pull request, or `"direct"` to commit to the branch you have checked out and push it.
 
 3. **Register the repo with AgentM,** so the watcher knows which wiki to write:
 
@@ -24,7 +24,7 @@ Each run of `/wiki-watch` checks once and stops. It remembers where it got to, a
 
 5. **Review what it wrote.**
    - **`pr`:** it opens a pull request. Read it and merge it.
-   - **`direct`:** it commits to the default branch. Read the commit.
+   - **`direct`:** it commits to the branch you have checked out and pushes it. Read the commit.
 
 6. **Run it on a schedule.** On Claude Code, `/loop /wiki-watch` keeps it going in a session. For a schedule without a session, use cron:
 

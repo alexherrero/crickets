@@ -25,12 +25,9 @@ sections:
   cross-cutting opinions a LANDING page enforces:
     - curated, not an exhaustive sitemap (completeness lives in the sidebar)
     - organize "do" by user intent (scenarios), not a how-to dump
-    - long enumerations (decisions, design sub-parts) sit behind an index link
+    - long enumerations (design sub-parts) sit behind an index link
     - user-facing vs contributor-facing are separated (dev specs → sidebar/CONTRIBUTING)
     - plain, present-tense prose (see the `user-facing-prose` voice lesson)
 
-  FOLLOW-UP (not built yet): a composer that reads this manifest, loads each
-  section file, applies the resolved voice (base ⊕ overlay) and the target
-  language, and concatenates them into the page. Until then this manifest is the
-  spec + the human-readable assembly order; author from the section files directly.
+  Write the page from the section files, in this order.
 -->

@@ -139,16 +139,16 @@ def load_rule_pack(
 
 
 def render_base_style_banned_line(pack: dict | None = None) -> str:
-    """Render the comma-joined `banned:` line base-style-guide.md#L54 promotes from.
+    """Render the comma-joined `banned:` line that base-style-guide.md carries.
 
     Only `floor_eligible: true` word/phrase-kind rules render — the blanket,
     cross-context subset appropriate for the committed floor every draft
-    inherits (check.py's convention-drift scanner is untiered, so a genre-
+    inherits (that floor is one untiered list, so a genre-
     scoped marketing phrase or an ordinary word like "vibrant" would trip on
     ordinary prose if it were included here; those stay rule-pack/gate-only).
-    Templates and metrics never render (check.py's scanner is a literal
-    comma-list matcher). Deterministic: pack order in, same order out. A term
-    containing a comma is double-quoted (matches check.py's _TERM_RE quoting).
+    Templates and metrics never render (the line is a literal
+    comma list). Deterministic: pack order in, same order out. A term
+    containing a comma is double-quoted (matches _extract_banned_terms' quoting).
     """
     pack = pack if pack is not None else load_shipped_pack()
     terms = [

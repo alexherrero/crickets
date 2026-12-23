@@ -77,7 +77,7 @@ def plan_dispatch(
 ) -> DispatchPlan:
     """Decide how to land a candidate's wiki update from the per-repo marker.
 
-    - dispatch_mode == "direct" -> commit straight to the default branch (the
+    - dispatch_mode == "direct" -> commit on the checked-out branch, no PR (the
       explicit per-repo opt-in; no gh needed).
     - dispatch_mode == "pr" (default) -> open a PR (the DC-W1 boundary). Needs gh;
       when gh is unavailable/unauthenticated we SKIP rather than silently fall back

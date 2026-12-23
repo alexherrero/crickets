@@ -28,8 +28,5 @@ sections:
     - user-facing body; authoring/contributor detail → Modify-a-plugin + the sidebar
     - plain, present-tense prose (the `user-facing-prose` voice lesson)
 
-  FOLLOW-UP (not built yet): the composer (§6) reads this manifest, loads each
-  section, applies the resolved voice (base ⊕ overlay) + the target language, and
-  concatenates. Until then this manifest is the spec + the assembly order; author
-  from the section files directly.
+  Write the page from the section files, in this order.
 -->

@@ -1,7 +1,7 @@
 # <Replace with reference subject — noun-phrase; e.g. "Compatibility" or "Manifest Schema">
 
 <!--
-  Reference mode (per ADR 0004):
+  Reference mode:
     - INFORMATION-oriented: lookup; reader knows what they want to find.
     - Tables-heavy layout. ## ⚡ Quick Reference section near the top is
       idiomatic + signals the mode to check-wiki.py.
