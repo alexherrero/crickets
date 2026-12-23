@@ -173,7 +173,9 @@ description: "Its reviewers assume your change has a bug and go looking for it. 
 # 3.0.0 = the cross-model reviewer reports every defect it can support, not only the worst; the claude fallback asks for high effort on the high tier and medium otherwise; the evidence-tracker hook is retired, because /work now reads the done-check's verdict from the loop record (task 115).
 # 3.0.1 = scripts/project_homes.py and scripts/agentm_home.py are gone: only the evidence-tracker hook
 # used them. The other plugins keep their copies (crickets task 115).
-version: 3.0.1
+# 3.1.0 = the default tier asks for Helium at High, then Neon at High; it was Neon at Medium. On ten past changes with 54 known
+# defects Helium caught 15 and Neon 10, with more findings not worth acting on. The high tier stays on Neon (agentm task 235).
+version: 3.1.0
 category: Coding
 requires: []
 standalone: true

@@ -99,7 +99,7 @@ set -uo pipefail
 # Model tiers. A tier is an ordered list of model families, one effort, one
 # print timeout and one material ceiling; --tier <name> or CROSS_REVIEW_TIER
 # picks it (the flag wins).
-#   default -- Neon at Medium: the reviewer for ordinary passes.
+#   default -- Helium at High, then Neon: the reviewer for ordinary passes.
 #   high    -- Neon at High: direction checks and correctness on large tasks,
 #              where a slower, deeper read is worth the wait.
 #   wording -- Helium at High, then Hydrogen: wording and voice only.
@@ -138,6 +138,14 @@ set -uo pipefail
 # bytes>"). The end goes first, and the end holds CONTRACT and RULES.
 # AGY_PROMPT_MAX_BYTES is the guard: a prompt over it is never sent.
 #
+# Replayed 2026-12-22 (agentm task 235): ten past changes, 28 to 151 KB, holding
+# 54 defects already on record, one call each, scored without the model's name.
+#                            known caught   new real   not worth acting on   slowest
+#   Gemini Helium (High)       15 of 54       8          48 of 72 findings     198s
+#   Gemini Neon (Medium)       10 of 54       4           9 of 23 findings     287s
+# So default prefers Helium. Neon (High) was not in the replay, so high stays on
+# it until the two are compared.
+#
 # CROSS_REVIEW_MAX_BYTES overrides the ceiling; 0 turns the check off. Neither
 # lifts AGY_PROMPT_MAX_BYTES.
 TIER="${CROSS_REVIEW_TIER:-default}"
@@ -157,7 +165,7 @@ case "${OSTYPE:-}" in linux*) AGY_PROMPT_MAX_BYTES=131000 ;; esac
 # test_prose_pass.py holds prose_pass.py's preference to the wording row.
 tier_defaults() {
   case "$1" in
-    default) FAMILIES="Gemini Neon"; EFFORT="Medium"; PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=160000 ;;
+    default) FAMILIES="Gemini Helium,Gemini Neon"; EFFORT="High"; PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=160000 ;;
     high)    FAMILIES="Gemini Neon"; EFFORT="High";   PRINT_TIMEOUT_SECS=480; MAX_MATERIAL_BYTES=160000 ;;
     wording) FAMILIES="Gemini Helium,Gemini Hydrogen"; EFFORT="High"; PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=160000 ;;
     *) return 1 ;;
