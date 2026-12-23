@@ -27,7 +27,7 @@ This closes when `agy` lets a plugin ship a scheduled task.
 
 Before `agy` 1.4, Antigravity ran plugin hooks but ignored what they answered. The stop switch couldn't stop anything, and nothing could add context at the start of a session.
 
-`agy` 1.4 reads a `hooks.json` from each plugin and acts on a hook's answer. crickets runs every hook through a small adapter that translates between the two hosts. `evidence-tracker` is still Claude Code only, because it's built around Claude Code's own tool details.
+`agy` 1.4 reads a `hooks.json` from each plugin and acts on a hook's answer. crickets runs every hook through a small adapter that translates between the two hosts. `session-cost-capture` is still Claude Code only, because it reads Claude Code's own session files.
 
 ## 3. Starting sub-agents
 

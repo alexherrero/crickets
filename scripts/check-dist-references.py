@@ -50,11 +50,7 @@ _PLUGIN_FALLBACK_SLUG_RE = re.compile(r"/plugins/([^/]+)$")
 #       don't share. Real content debt this gate now makes visible; not
 #       Task 3's job to fix (Task 3 is "the gate that would have caught it,
 #       not the content fix").
-#   (c) a genuine, PERMANENT host boundary. None today: the one entry,
-#       `work.md` -> code-review's claude-code-only evidence-tracker, left
-#       the list on 2026-09-10 when work.md began reaching it through
-#       `sibling_plugin.py`. The resolver exits 1 on antigravity, where the
-#       tracker is never emitted, and work.md treats that as a no-op.
+#   (c) a genuine, PERMANENT host boundary. None today.
 # This list mostly shrinks as (a)/(b)-class entries' owning plans land their
 # fix; a (c)-class entry (a genuinely permanent host-boundary fact) may be
 # added when equally justified — never as a shortcut to skip fixing a real,
@@ -67,9 +63,6 @@ _KNOWN_VIOLATIONS: frozenset[tuple[str, str]] = frozenset({
     # folded the wiki-watch skill into it; the emitter deepens its links one folder.
     ("wiki/skills/wiki-watch/SKILL.md", "../../../../wiki/reference/Antigravity-Limitations.md"),
     ("wiki/skills/wiki-watch/SKILL.md", "../../../../wiki/reference/Wiki-Watch-Config.md"),
-    ("code-review/hooks/evidence-tracker/hook.md", "../../wiki/how-to/Use-The-Evidence-Tracker-Hook.md"),
-    ("code-review/hooks/evidence-tracker/hook.md", "../commit-on-stop/hook.md"),
-    ("code-review/hooks/evidence-tracker/hook.md", "../kill-switch/hook.md"),
     ("developer-safety/hooks/commit-on-stop/hook.md", "../../wiki/how-to/Use-The-Base-Hooks.md"),
     ("developer-safety/hooks/kill-switch/hook.md", "../../wiki/how-to/Use-The-Base-Hooks.md"),
 })

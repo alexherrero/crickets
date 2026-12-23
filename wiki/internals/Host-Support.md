@@ -25,7 +25,6 @@ Every customization declares `supported_hosts:` in its manifest, and the generat
 | `harness-context-session-start` | `development-lifecycle` | ✅ effective | ✅ effective | `SessionStart`; the `.harness/` paths reach the model |
 | `conflict-merger-session-start` | `obsidian-vault` | ✅ effective | ✅ effective | `SessionStart` |
 | `session-cost-capture` | `tokens` | ✅ effective | ❌ Claude-only | reads `~/.claude/projects` transcripts; removed from Antigravity |
-| `evidence-tracker` | `code-review` | ✅ effective | ❌ Claude-only | built around Claude's tool payloads; not ported |
 
 Watched running inside `agy` 1.4.11 on 2026-10-30: `kill-switch` (blocks with its message when `.harness/STOP` exists, lets the call through when it doesn't) and `harness-context-session-start` (the `PLAN.md` path reaches the model). The other four are wired the same way and covered by the adapter's tests, but nobody has watched them run inside `agy` yet.
 

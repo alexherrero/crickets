@@ -11,8 +11,7 @@
 #
 # Thin dispatch shim only — all matching logic lives in the co-located
 # commit_msg_gate.py (it needs to read src/wiki/skills/wiki-author's JSON
-# rule pack, which is far more naturally done in Python than re-parsed here;
-# mirrors evidence-tracker's .sh/.py split in src/code-review/hooks/).
+# rule pack, which is far more naturally done in Python than re-parsed here).
 #
 # No automated installer copies this in yet (mirrors coauthor-guard's own
 # convention) — an operator installs it once per repo. Unlike coauthor-guard,

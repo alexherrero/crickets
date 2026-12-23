@@ -41,11 +41,11 @@ The primitives, all delivered.
 - `security-auditor` — boundary threat modeling.
 - `test-engineer` — coverage audit.
 
-Plus the **`evidence-tracker`** hook (fires in `/work`), the `cross-review.sh` script, and the `security-review` + `testing-strategy` skills.
+Plus the `cross-review.sh` script and the `security-review` + `testing-strategy` skills.
 
-![The code-review capability — an implementation of `good` applied to code — composes three surfaces (commands /code-review·/doubt·/simplify, the adversarial sub-agents incl. the cross-model variant, and the evidence-tracker /work-gate hook); the sub-agents are auto-dispatched by /review and the hook gates /work; every reviewer returns a falsifiable finding — failing test · file:line · NO ISSUES, prose rejected](diagrams/crickets-code-review.svg)
+![The code-review capability — an implementation of `good` applied to code — composes two surfaces (commands /code-review·/doubt·/simplify and the adversarial sub-agents incl. the cross-model variant); the sub-agents are auto-dispatched by /review; every reviewer returns a falsifiable finding — failing test · file:line · NO ISSUES, prose rejected](diagrams/crickets-code-review.svg)
 
-*Three operator-invoked commands + the auto-dispatched adversarial sub-agents + the `evidence-tracker` `/work` gate; every reviewer returns a falsifiable finding (prose rejected) — what `good` means concretely.*
+*Three operator-invoked commands + the auto-dispatched adversarial sub-agents; every reviewer returns a falsifiable finding (prose rejected) — what `good` means concretely.*
 
 ## Design
 
@@ -66,17 +66,13 @@ Plus the **`evidence-tracker`** hook (fires in `/work`), the `cross-review.sh` s
 
 Every reviewer returns one of three forms: **a failing test · a `DEFECT` / `VULNERABILITY` / `MISSING-TEST` at `file:line` · `NO ISSUES FOUND`.** **Prose-only critiques are rejected.** This is the discipline that makes the review trustworthy — it forces a finding you can act on or reproduce, not an opinion. It is also what `good` *means*, concretely.
 
-### `evidence-tracker` — the verification gate
-
-A PreToolUse hook (shipped here, enforcing [development-lifecycle](crickets-development-lifecycle.md)'s `/work`): it blocks a `[ ] → [x]` checkbox flip unless the task's verification evidence is present — default-fail, with a per-task `**Evidence:** none — <rationale>` opt-out. It keeps "done" honest. A plan is a file agentm lists among the project's plans — a task's `tasks/<name>/plan.md` in the vault — or a repo-local `.harness/PLAN(-slug).md`, which is gated by its shape alone. The hook asks agentm only when an edit would flip a checkbox, and fails closed when agentm is installed but gives no answer. *Invoked automatically — the hook fires on every `/work` checkbox flip.*
-
 ### Opinions it consumes
 
 code-review **implements `good`** — the adversarial-review contract *is* what `good` looks like applied to code: a change has to survive a hostile read, and a finding has to be a falsifiable `file:line`, not an opinion. *(The standard is hardwired in the reviewers — `adversarial-reviewer.md` declares `opinions: [good]` frontmatter as a **self-provider** binding, per the locked [agentm opinion-registry consumer grammar](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates): code-review IS the `good` opinion's `implements:` artifact, so it stays hardwired with no interpolation, and `scripts/check-opinion-self-provider-drift.py` (PLAN-opinion-consumer-grammar task 3, 2026-07-07) flags agentm's `opinions/good.md` stub if it drifts from this file's own prose. Full request-by-name resolution — `opinion_request("good")` at runtime — remains future registry work.)*
 
 ## Dependencies
 
-- **enhances [development-lifecycle](crickets-development-lifecycle.md)'s `review`** — `/review` dispatches the adversarial pass; the `evidence-tracker` hook gates `/work`.
+- **enhances [development-lifecycle](crickets-development-lifecycle.md)'s `review`** — `/review` dispatches the adversarial pass.
 - **implements the `good` opinion** ([agentm Opinions](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates)) — the adversarial-review contract *is* what `good` looks like.
 - **composed by [diagnostics](crickets-diagnostics.md)** (hypothesis verification — *real bug, or an assumption?*) and **[maintenance](crickets-maintenance.md)** (a no-living-callers check on a removal).
 - **composes [privacy](crickets-privacy.md)'s `pii-scrubber` on the cross-model path** — the raw diff sent to an external model (Gemini → Google) is scrubbed before shell-out, or a pre-flight re-confirm fires on scrub-positive material; opting into a second opinion is not consent to ship a secret to a third party. **`[PENDING-IMPL]`** — the scrub is not yet wired into `cross-review.sh`.
@@ -91,10 +87,12 @@ code-review **implements `good`** — the adversarial-review contract *is* what 
 
 ## References
 
-- crickets `src/code-review/` — commands (`/code-review`, `/doubt`, `/simplify`) · agents (`adversarial-reviewer`, `adversarial-reviewer-cross`, `security-auditor`, `test-engineer`) · `evidence-tracker` hook · `cross-review.sh` · skills (`security-review`, `testing-strategy`); declares `[adversarial-review]`
+- crickets `src/code-review/` — commands (`/code-review`, `/doubt`, `/simplify`) · agents (`adversarial-reviewer`, `adversarial-reviewer-cross`, `security-auditor`, `test-engineer`) · `cross-review.sh` · skills (`security-review`, `testing-strategy`); declares `[adversarial-review]`
 - **Up / composes:** [crickets HLD](crickets-hld.md) · [composition](crickets-composition.md) · [agentm Opinions](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates) (`good`)
 
 ## Amendment log
+
+**2026-12-22 — every defect in one answer, an effort for the Claude fallback, and the evidence gate retired (task 115; code-review 2.8.0).** A reviewer now reports every defect it can support, one block each; it used to pick the worst, so a pass found one bug a round and ran out of rounds. The `claude` fallback asks for `high` effort on the `high` tier and `medium` otherwise; a `high` review of 153 KB took 76 s of its 480 s. The `evidence-tracker` hook is gone: it asked whether files had been read, not whether the step was right, and it covered Claude Code only. `/work` now marks a step done only when its loop record holds a done-check that passed (`loop_record.py ready`), on both hosts. Why not keep both: two gates on one checkbox, and the weaker one is satisfied by opening any test file. Re-audit if steps are marked done with no loop record.
 
 **2026-12-22 — larger reviews, a contract that ignores decoration, and a prompt per pass (agentm task 235; code-review 2.7.0).** Every tier now takes 160 KB, with 300 s on `default` and `wording` and 480 s on `high`. 63 reviews of real diffs up to that size, with the time limit lifted to 900 s, set the numbers: Neon (Medium), Neon (High) and Helium (High) each caught 12 of 12 bugs planted across two distant files, and the slowest usual answer took 128, 235 and 98 seconds. One Neon (High) review took 701 s and would still be cut. At 320 KB all three caught none, because `agy` 1.6.1 cuts a prompt at about 191,600 bytes and tells only the model, and the contract sits at the end. So the script measures the whole prompt and never sends one over 190,000 bytes (131,000 on Linux, the most one argument holds), even with the ceiling off. `validate` reads through bold, list markers and headings, because each of those cost a second full review; it still wants a `path:line`, and a heading above a bare code block no longer passes as a test's path. The second call is shown the rejected answer and the reason: it is a new process with no previous response to look back on. `--pass` picks the opening and the check list, where every pass used to be reviewed as code; the prompt names the ARTIFACT, CONTRACT and RULES sections, which replaces a "PLAN task" the material never had. stderr names the model that answered, for the loop record. Why not split large changes: the operator ruled it out as complicated, and a split hides exactly the bugs that span two files. Why not hand `agy` the material some other way: nothing reviewed so far needs more than 160 KB. Re-audit when `agy` updates (the cut may move), or when reviews degrade for size or time more than one time in ten.
 

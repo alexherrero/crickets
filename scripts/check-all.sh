@@ -10,8 +10,7 @@
 # never re-grow their own inline category+confidence judgment) · unit tests ·
 # vault-content tests (test_voice_kernel, run un-isolated against the real
 # vault; skips itself when none resolves, so it is a no-op in CI) ·
-# evidence-tracker self-test (61 embedded tests — the default-FAIL evidence
-# contract, named- and singleton-plan aware) · generate drift ·
+# generate drift ·
 # dist-references (every emitted plugin's relative links + ${CLAUDE_PLUGIN_ROOT}
 # paths resolve inside the emitted tree; grandfathers known pre-existing gaps) ·
 # agy plugin shape (the Antigravity plugins have the shape `agy` loads: skills
@@ -100,7 +99,6 @@ run "unit tests"     env AGENTM_INSTALL_PREFIX="$ROOT/.no-such-agentm-prefix" ME
 # of check. Four of these were failing against a healthy vault, unnoticed, for
 # exactly as long as nothing ran them.
 run "vault-content tests" python3 scripts/test_voice_kernel.py
-run "evidence-tracker self-test" python3 src/code-review/hooks/evidence-tracker/evidence_tracker.py --mode self-test
 run "generate drift" python3 scripts/generate.py check
 run "dist-references" python3 scripts/check-dist-references.py
 run "agy plugin shape" python3 scripts/check-agy-plugin-shape.py

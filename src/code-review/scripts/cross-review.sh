@@ -440,8 +440,8 @@ call_agy() {
   # the reviewer. A review is meant to judge the material cold, and the recall
   # would also spend plan quota on every call. Harmless when the plugin is absent.
   # CRICKETS_HOOKS=off: every crickets hook skips this call (agy has no flag
-  # that turns hooks off), so a review of a diff fires no evidence-tracker,
-  # session-cost or harness-context hook of its own.
+  # that turns hooks off), so a review of a diff fires no session-cost
+  # or harness-context hook of its own.
   ( cd "$agy_workdir" || exit 1
     CRICKETS_HOOKS=off AGENTM_AGY_RECALL=off agy -p "$full_prompt" --model "$MODEL" --print-timeout "${PRINT_TIMEOUT_SECS}s" \
       < /dev/null 2>"$agy_stderr" )

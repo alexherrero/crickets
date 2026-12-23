@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Reviews stop for you only when something needs you. A step is marked done only when its done-check has passed.
+
+### Added
+
+- **`/work` marks no step done without a done-check that passed** (`development-lifecycle` 2.9.0; task 115). Every done-check verdict is now kept in the step's loop record, a pass included, and `loop_record.py ready` refuses a step whose check never ran or did not pass. It works on Claude Code and Antigravity.
+
+### Changed
+
+- **A review no longer stops for you over a finding it already fixed** (`development-lifecycle` 2.9.0; task 115). At round 3, 29 of 98 reviews stopped for the operator, and 27 of those had been fixed. Now the loop carries on when a later review will read the fix, and runs one more round when none will. It still stops for a finding left open, for a real finding in that extra round, and for a wrong direction, which only your own words clear.
+- **The cross-model reviewer reports every defect it can support** (`code-review` 2.8.0; task 115). It used to report only the worst one, so a pass found one bug a round.
+- **The Claude fallback reviewer thinks harder on hard reviews** (`code-review` 2.8.0; task 115). It runs at high effort on the `high` tier and medium otherwise.
+
+### Removed
+
+- **The `evidence-tracker` hook** (`code-review` 2.8.0; task 115). It blocked marking a step done until some files had been read, which didn't show that the step was right, and it ran on Claude Code only. The done-check replaces it. An `**Evidence:**` line in an old plan does nothing now.
+
 ## [v9.6.0] — 2026-12-22 — Minor: prices for the new Claude models, and reviews that follow the models being served
 
 Opus 5.6 and Sonnet 5.6 have prices, and work routes to them. Hour-long cache writes now cost what Anthropic charges for them, so **main-session totals step up by about 7% to 19% from this release on**. Reviews and prose passes choose their Gemini model from what is being served, and read changes twice as large in one call. A wiki can say which folders it has and who reads them, and the wiki skill works without AgentM.

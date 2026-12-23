@@ -34,7 +34,7 @@ Every plugin works fully on Claude Code. On Antigravity:
 |---|---|---|
 | `development-lifecycle` | ⚠️ Partial | type `/development-lifecycle:plan`, because a bare `/plan` starts `agy`'s own planning mode |
 | `developer-safety` | ✅ Supported | — |
-| `code-review` | ⚠️ Partial | the `evidence-tracker` hook is Claude Code only; the reviewers use the session's tools and model |
+| `code-review` | ⚠️ Partial | the reviewers use the session's tools and model |
 | `wiki` | ⚠️ Partial | `/recent-wiki-changes` is Claude Code only; `/wiki-watch` runs only when you start it ([scheduling limits](Antigravity-Limitations#1-scheduling)) |
 | `tokens` | ❌ Claude Code only | `/token-audit`, `/handoff`, the status-line meter and the cost hook all need Claude Code |
 | `maintenance` | ✅ Supported | — |
@@ -56,7 +56,6 @@ Every plugin works fully on Claude Code. On Antigravity:
 | `coauthor-guard` | `developer-safety` | ✅ | ✅ |
 | `harness-context-session-start` | `development-lifecycle` | ✅ | ✅ |
 | `conflict-merger-session-start` | `obsidian-vault` | ✅ | ✅ |
-| `evidence-tracker` | `code-review` | ✅ | ❌ |
 | `session-cost-capture` | `tokens` | ✅ | ❌ |
 
 [Hooks](Hooks) says what each one does.

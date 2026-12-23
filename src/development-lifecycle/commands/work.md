@@ -3,7 +3,7 @@ name: work
 description: Work .harness/PLAN.md's steps autonomously, keeping its tracker current; safety-gate each step, stop to ask only when one fails the check or needs a clarification.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.1
+version: 0.3.0
 argument-hint: [optional — "--name <plan-name>" to target a named plan or task, and/or "step N" (or "task N") to pick a specific step]
 opinions: [done]
 ---
@@ -144,7 +144,7 @@ If the step touches unfamiliar code, dispatch the `explorer` sub-agent on model 
 
 Run in order, short-circuit on failure: **typecheck → lint → tests → build** (build only if the step affects build output). Commands come from `.harness/init.sh` / package scripts / Makefile. If a gate isn't configured, note it and skip — don't invent one.
 
-**Evidence-tracking + operator-control hooks (graceful-skip).** If a safety/review plugin (e.g. crickets `developer-safety` / `code-review`) is installed, its hooks engage automatically — a default-FAIL evidence contract before a `[ ]`→`[x]` flip, plus `kill-switch` / `commit-on-stop`. Absent those plugins, `/work` runs exactly as written here with no behavior change.
+**Operator-control hooks (graceful-skip).** If a safety plugin (e.g. crickets `developer-safety`) is installed, its `kill-switch` and `commit-on-stop` hooks engage automatically. Without it, `/work` runs exactly as written here with no behavior change.
 
 ### 6. Iterate on failures
 
@@ -182,10 +182,6 @@ Skip in `per-step`. When every step but the last is `[x]` and the last step's ga
 ### 9. Commit
 
 One step, one commit, referencing the step. Follow project trailer conventions (check recent `git log`). **Do not add a `Co-Authored-By:` trailer** — the user is the sole author of intent, the agent is the tool. Don't use `--no-verify`; let pre-commit hooks run.
-
-### 9.5. Reset evidence-tracker state (graceful-skip)
-
-If `code-review`'s evidence-tracker is installed (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sibling_plugin.py" code-review hooks/evidence-tracker/evidence_tracker.py` exits 0 and prints its path — check by path, no dedicated capability is declared for this), reset its per-session read state now that this task boundary is closed: `python3 "$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sibling_plugin.py" code-review hooks/evidence-tracker/evidence_tracker.py)" --mode reset`. This clears the read-before-flip state so the **next** step's evidence requirement is never silently satisfied by reads recorded for the step that just finished (cricketsPluginsA#3's reset gap). Silent no-op if the resolver exits 1 (code-review not installed) or `CLAUDE_PLUGIN_ROOT` is unset.
 
 ### 9.6. Fire post-work reflection (graceful-skip)
 

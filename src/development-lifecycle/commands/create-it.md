@@ -3,7 +3,7 @@ name: create-it
 description: "Make art, sound, a UI look or prose against a reference and prove it matches: spec with a reference folder and likeness list, size, direction check, make, measured asset checks, likeness then craft then voice passes, a done-report with paired images and a playtest checklist. Use for any asset or writing task graded against something that already exists."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.3
+version: 0.3.0
 argument-hint: <what to make>  |  --spec <file>  |  --size small|medium|large  |  --prose
 ---
 
