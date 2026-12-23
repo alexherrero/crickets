@@ -9,7 +9,7 @@ applies-to: [component-overview]
      or bullets for the parallel parts (the pipeline stages, the primitive kinds, the
      per-host destinations). Tables beat prose for parallel items. State the end state
      as current — no version history, no "moved in vX" asides (that's the CHANGELOG /
-     ADR's job). Field-level detail belongs to the Reference page; name it in See also,
+     amendment log's job). Field-level detail belongs to the Reference page; name it in See also,
      don't inline it here. -->
 
 ## How it works

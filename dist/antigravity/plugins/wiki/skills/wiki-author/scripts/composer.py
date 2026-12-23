@@ -22,8 +22,7 @@ makes the proof slice an acceptance test.
 **The page H1** comes from an explicit ``title`` argument — the page identity the
 caller supplies. The manifest is shared across every page of its type (one
 ``component-overview`` manifest, many component pages), so it cannot carry a
-per-page title; ``author-wiring`` (part 3/4) derives the title from the slug, as
-``author.py`` already derives the filename. The composer emits ``# {title}`` and
+per-page title. The composer emits ``# {title}`` and
 ``style_resolver.apply_style_to_page`` anchors the voice comment to it.
 
 **The language seam.** A section is one language-neutral file (the resolved fork:
@@ -33,11 +32,9 @@ non-``en`` value is rejected, not silently honored: the translate-downstream pas
 is a separate, deferred design, and ``lang`` is its reserved entry point so adding
 Spanish never reshapes the section files.
 
-Stdlib-only; sits beside ``author.py`` / ``style_resolver.py`` / ``section_schema.py``
-in the skill's ``scripts/`` dir and is shipped with the skill. ``author-wiring``
-adds the dispatch in ``author_page()`` that calls ``compose_page()`` for a
-manifest and falls back to the verbatim monolith path otherwise; this module owns
-only the transform.
+Stdlib-only; sits beside ``style_resolver.py`` / ``section_schema.py`` in the
+skill's ``scripts/`` dir and is shipped with the skill. ``check-wiki.py`` reads the
+section lists through it; no command composes a whole page today.
 """
 from __future__ import annotations
 
@@ -100,16 +97,13 @@ def compose_voice(
 ) -> str:
     """Inject the resolved house voice once, after the page H1 — or degrade to the bare page.
 
-    Step 3 (resolve) of the pipeline. Mirrors ``author_page()``: the composed
+    Step 3 (resolve) of the pipeline: the composed
     voice (``base ⊕ overlay`` via ``style_resolver``) is emitted as a single
     author-facing comment after the page H1 (``apply_style_to_page`` anchors it),
     guiding the author without rewriting their prose — the ``<…>`` placeholders are
-    left intact. Both emit paths — the composer here and ``author.py``'s verbatim
-    monolith — share this one voice convention, so the parent's verbatim-vs-compose
-    fork (Risk #2) narrows to a single injection point.
+    left intact.
 
-    Resolution is wrapped in the same try/except graceful-degrade ``author_page()``
-    uses: an import failure, a resolver error, or an empty voice all fall back to
+    Resolution degrades gracefully: an import failure, a resolver error, or an empty voice all fall back to
     ``page_text`` unchanged — voice never raises and never blocks composition.
 
     ``resolved_style`` is the determinism seam: pass a fixed ``ResolvedStyle`` to

@@ -42,8 +42,7 @@ Pure, total functions over a section file's *text* — no I/O here (the caller
 passes in ``read_text()``), and a malformed file never raises: it parses to a
 ``SectionFile`` with defaulted fields. Deciding what is *fatally* unparseable
 (a manifest naming an unknown section, an empty body) is ``author-wiring``'s
-fail-closed concern, layered on top of this total parse. Mirrors ``promote.py``'s
-frontmatter-parse convention (one house style for ``--- … ---`` blocks).
+fail-closed concern, layered on top of this total parse.
 """
 from __future__ import annotations
 
@@ -92,8 +91,7 @@ class SectionFile:
 def _split_frontmatter(text: str) -> tuple[dict, str]:
     """Split a leading ``--- … ---`` block into a simple key→value dict + body.
 
-    Mirrors ``promote.py``'s parser (one house convention for frontmatter). No
-    frontmatter → ``({}, text)``."""
+    No frontmatter → ``({}, text)``."""
     m = _FRONTMATTER_RE.match(text)
     if not m:
         return {}, text

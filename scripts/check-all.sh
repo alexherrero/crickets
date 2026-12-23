@@ -24,9 +24,9 @@
 # its count shown in the table) · check-slop --strict (CONS-3, flipped
 # from report-only 2026-07-10 — blocks on warning-tier+; suggestion-tier
 # never fails, by the gate's own design) · check-syntax · hook-parity ·
-# check-no-pii · opinion-snapshot-parity + opinion-self-provider-drift +
-# cross-repo-script-parity (all three report-only; graceful-skip when no
-# agentm sibling to diff against) · board sync
+# check-no-pii · opinion-snapshot-parity + opinion-self-provider-drift
+# (both report-only) + cross-repo-script-parity (blocking since task 109); all
+# three graceful-skip when no agentm sibling to diff against · board sync
 # (graceful-skips when no .harness/project.json or no gh) · tag-reachability
 # (all tags must point to main-reachable commits; graceful-skip when no main
 # branch exists).
@@ -117,7 +117,7 @@ run "check-slop"     python3 scripts/check-slop.py --strict wiki
 run "voice-floor-parity" python3 scripts/check-voice-floor-parity.py --report
 run "opinion-snapshot-parity" python3 scripts/check-opinion-snapshot-parity.py --report
 run "opinion-self-provider-drift" python3 scripts/check-opinion-self-provider-drift.py --report
-run "cross-repo-script-parity" python3 scripts/check-cross-repo-script-parity.py --report
+run "cross-repo-script-parity" python3 scripts/check-cross-repo-script-parity.py
 run "check-syntax"   bash scripts/check-syntax.sh
 run "hook-parity"    python3 scripts/check-hook-parity.py
 run "check-no-pii"   bash scripts/check-no-pii.sh --all

@@ -1,7 +1,7 @@
 # How to <Replace with task — start with a verb; e.g. "Install X into a project" or "Migrate from Y to Z">
 
 <!--
-  How-to mode (per ADR 0004):
+  How-to mode:
     - TASK-oriented: reader has a specific goal; assumes they know why.
     - Numbered ## Steps section OR ≥3 numbered imperative steps in body.
     - NO ## Rationale / ## Why / ## Background / ## Context sections

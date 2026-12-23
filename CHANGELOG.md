@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Everyday reviews now run on Gemini Helium** (`code-review` 3.1.0; agentm task 235). On ten past changes that held 54 known defects, Helium caught 15 and Neon caught 10. Expect more findings per review, and more of them not worth acting on. If Helium isn't being served, Neon takes the review. Direction checks and large tasks stay on Neon.
+- **`check-wiki` no longer warns about long reference pages** (`wiki` 1.8.0). A page is judged by its shape, not its length, as in agentm since August.
+- **The cross-repo check compares what the wiki rules do, and blocks.** It runs crickets' and agentm's `check-wiki.py` on the same 14 small wikis and fails when they disagree. It used to compare rule letters and never fail.
+
+### Fixed
+
+- **The `wiki` plugin's own docs describe what it does now.** The documenter, `/wiki-init` and the templates no longer mention retired phases, sections or tools, and the design page is rewritten to match.
 
 ## [v10.1.0] — 2026-12-22 — Minor: the rules match the rulings, and wiki pages can be moved in one go
 

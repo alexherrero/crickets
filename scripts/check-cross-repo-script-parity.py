@@ -13,14 +13,20 @@ paths, allowlists) that has no business existing in the other repo, and each
 side has grown its own not-yet-ported feature (see below). What SHOULD stay
 in sync is the actual detection/rule CONTRACT -- the set of PII "kinds"
 check-no-pii.sh scans for, and the set of lettered content rules
-check-wiki.py enforces -- because a kind or rule silently added to one copy
-and never ported to the other is real, un-intentional drift worth a human's
-attention.
+check-wiki.py enforces, and what those rules do -- because a kind or rule
+silently added to one copy, or changed in one and never ported to the other, is
+real, un-intentional drift worth a human's attention.
+
+What the rules do is compared by running both copies of check-wiki.py on the
+small wikis in wiki_rule_fixtures.py. The exit code and every reported rule,
+severity, file and line must match; how a message is worded is each copy's own.
+A rule both copies have must fire on at least one of those wikis, so a new rule
+comes with a fixture.
 
 This gate is deliberately NOT a byte-diff (an exact-match assertion would
 permanently red this check on the two known, understood, intentional
-divergences below) -- it compares just the kind-name / rule-letter sets,
-mirroring check-opinion-self-provider-drift.py's own "not a byte-diff by
+divergences below) -- it compares the kind-name and rule-letter sets and the
+rules' results, mirroring check-opinion-self-provider-drift.py's own "not a byte-diff by
 design" posture and check-dist-references.py's grandfather-list idiom for
 naming a known exception explicitly rather than silently swallowing it.
 
@@ -50,15 +56,14 @@ them so: wiki_config.py (how wiki/wiki.json is read), wiki_publish_transform.py,
 check-insider-words.py and home-from-readme.py. None has anything of its own repo in it, and a
 difference between them could publish a folder one repo keeps off its wiki.
 
-Exit 0: every kind/rule matches (modulo the documented exemption above), or
+Exit 0: every kind/rule matches and behaves the same (modulo the documented exemption above), or
         agentm is absent (graceful skip -- printed distinctly from a match)
-Exit 1: an undocumented kind/rule divergence was found
+Exit 1: an undocumented divergence was found. A check-wiki change lands in agentm
+        first, so this is also red between that merge and the crickets half's
 Exit 2: usage/read error (a named crickets-side canonical file is missing --
         that's a real config problem, not agentm-sibling absence)
 
---report forces exit 0 (non-blocking wiring), matching every other
-agentm-sibling-dependent gate's posture (check-opinion-snapshot-parity.py,
-check-opinion-self-provider-drift.py).
+--report forces exit 0, for a look by hand. check-all.sh and CI run it blocking.
 
 Stdlib-only.
 """
@@ -66,11 +71,15 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
+import tempfile
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from src_model import find_agentm_scripts_dir  # noqa: E402
+from wiki_rule_fixtures import FIXTURES  # noqa: E402
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _DEFAULT_CRICKETS_NO_PII = _REPO_ROOT / "src" / "privacy" / "scripts" / "check-no-pii.sh"
@@ -84,6 +93,7 @@ IDENTICAL_WIKI_SCRIPTS = ("wiki_config.py", "wiki_publish_transform.py",
                           "check-insider-words.py", "home-from-readme.py")
 
 _RULE_DEF_RE = re.compile(r"^\s*def rule_([a-z])_", re.MULTILINE)
+_ISSUE_RE = re.compile(r"^(ERROR|WARN): \[(\w)\] (.+?):(\d+): ", re.MULTILINE)
 _PATTERN_KIND_RE = re.compile(r"^\s*'([a-zA-Z][a-zA-Z0-9-]*)\|", re.MULTILINE)
 
 
@@ -118,6 +128,44 @@ def compare_wiki_rules(crickets_text: str, agentm_text: str) -> list[str]:
         findings.append(
             f"check-wiki.py: agentm has rule(s) {sorted(agentm_only)} that "
             f"crickets doesn't -- crickets is the canonical copy, port it back")
+    return findings
+
+
+def run_check_wiki(script: Path, files: "dict[str, str]",
+                   extra: "list[str]") -> "tuple[int, Counter[tuple[str, str, str, str]]]":
+    """The exit code of one check-wiki.py on a small wiki, and what it reported there:
+    (severity, rule, file, line)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        for name, text in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(text.encode("utf-8"))
+        run = subprocess.run(
+            [sys.executable, "-B", str(script.resolve()), "--strict", "--root", str(root / "wiki"), *extra],
+            capture_output=True, encoding="utf-8", errors="replace", cwd=root)
+    said = run.stderr.replace(str(root), "").replace("\\", "/")
+    return run.returncode, Counter(
+        (level, rule, page.lstrip("/"), line) for level, rule, page, line in _ISSUE_RE.findall(said))
+
+
+def compare_wiki_behaviour(crickets_script: Path, agentm_script: Path) -> list[str]:
+    """Where the two copies treat the same small wiki differently."""
+    findings, fired = [], set()
+    for name, files, extra in FIXTURES:
+        (our_exit, ours), (their_exit, theirs) = (
+            run_check_wiki(script, files, extra) for script in (crickets_script, agentm_script))
+        fired |= {rule for _, rule, _, _ in ours | theirs}
+        said = [f"only {repo} reports {level} [{rule}] at {page}:{line}"
+                for repo, only in (("crickets", ours - theirs), ("agentm", theirs - ours))
+                for level, rule, page, line in sorted(only)]
+        if our_exit != their_exit:
+            said.append(f"crickets exits {our_exit}, agentm {their_exit}")
+        findings += [f"check-wiki.py on \"{name}\": {line}" for line in said]
+    shared = (rule_letters(crickets_script.read_text(encoding="utf-8"))
+              & rule_letters(agentm_script.read_text(encoding="utf-8")))
+    if shared - fired:
+        findings.append(f"check-wiki.py: rule(s) {sorted(shared - fired)} report nothing on any wiki in "
+                        f"wiki_rule_fixtures.py -- add a page there that breaks each")
     return findings
 
 
@@ -199,17 +247,21 @@ def main(argv: list[str] | None = None) -> int:
         crickets_wiki.read_text(encoding="utf-8"),
         agentm_wiki.read_text(encoding="utf-8"),
     )
+    findings += compare_wiki_behaviour(crickets_wiki, agentm_wiki)
     findings += compare_identical(crickets_wiki.parent, agentm_dir)
 
     if findings:
         print(f"check-cross-repo-script-parity: {len(findings)} undocumented "
-              f"divergence(s):")
+              f"divergence(s) from {agentm_dir}:")
         for line in findings:
             print(f"  {line}")
+        print("  A check-wiki change lands in agentm first. If that is what this is, land the "
+              "crickets half; if that agentm copy is old, update it.")
     else:
         print("check-cross-repo-script-parity: check-no-pii.sh + check-wiki.py "
               "detection contracts match agentm (modulo the documented "
-              "component-overview rule exemption), and the shared wiki scripts are "
+              "component-overview rule exemption), the wiki rules behave the same on "
+              f"{len(FIXTURES)} small wikis, and the shared wiki scripts are "
               "identical — in sync")
 
     if args.report:

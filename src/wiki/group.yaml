@@ -261,7 +261,9 @@ standalone: true
 # is gone (task 109 step 1, agentm#814).
 # 1.7.0 = getting-started pages: a how-to that may say why before its first step.
 # check-wiki.py and wiki_config.py know the mode, with a template (task 109 step 6).
-version: 1.7.0
+# 1.8.0 = check-wiki.py stops warning about reference pages over 900 words, as agentm's copy
+# did on 2026-08-18; the docs drop retired phases, sections and tools (task 109 step 7).
+version: 1.8.0
 capabilities: [wiki-maintenance, wiki]
 renamed_from: [wiki-maintenance]
 enhances:
@@ -275,7 +277,7 @@ adds:
   - "/wiki-init sets up a wiki's folders, sidebars and section pages while preserving existing files."
   - "/wiki-watch runs one pass to find changes worth documenting and open a pull request. Run it on a loop or a schedule."
   - "/recent-wiki-changes lists wiki pages changed lately across your repos."
-  - "check-wiki.py checks each page's type, length, links and sidebar, while the documenter agent writes the pages."
+  - "check-wiki.py checks each page's type, shape, links and sidebar, while the documenter agent writes the pages."
 needs:
   - what: agentm
     for: "wiki-author updates a wiki page, /wiki-watch keeps a wiki current on a schedule, and /recent-wiki-changes lists pages that changed. All three read your list of repos from AgentM. Without AgentM, wiki-author works in the current repo and the other two do nothing."

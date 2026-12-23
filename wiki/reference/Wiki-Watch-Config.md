@@ -52,7 +52,7 @@ The marker is a small per-repo file carrying the run config. Its **presence is t
 | Mode | Behavior |
 |---|---|
 | `pr` (default) | opens a pull request via `gh` for a human to merge — the async preview boundary. The branch is deterministic (`wiki-watch/<repo-slug>-<token>`), so a re-run reuses it (no duplicate PRs). |
-| `direct` | commits straight to the wiki's default branch — an explicit opt-in for a trusted repo. |
+| `direct` | commits to the branch the repo has checked out and pushes it, with no pull request — an explicit opt-in for a trusted repo. |
 | `pr`, `gh` unavailable | **skips** — it never silently downgrades to direct-commit (that would bypass the human-merge boundary). |
 
 Every git / `gh` step graceful-skips on failure.

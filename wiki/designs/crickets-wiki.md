@@ -13,102 +13,98 @@ approved: 2026-06-23
 > [!NOTE]
 > **LAUNCHED (lifted 2026-06-24, AG Phase 3; originally approved 2026-06-23) · locked 2026-06-28 (final AG design sweep).** child-design — **the `wiki` capability** (opinionated, template-driven wiki maintenance in the operator's voice). `status: launched` (lifted into tracked `wiki/designs/` 2026-06-24, AG Phase 3). Points *up* at the [crickets HLD](crickets-hld.md).
 
-> [!WARNING]
-> **Partly out of date (2026-11-22):** crickets plan 105 retired pieces this page still describes as current; see the amendment log. The later wiki migration reconciles the body.
-
 # wiki
 
 ## Objective
 
-`wiki` **keeps the documentation tree true to what the code does, structured by Diátaxis, and written in the operator's voice** — a write-executor scoped to `wiki/`, a deterministic linter, and a template + voice-learning skill, driven at phase boundaries. It **enforces the `documentation` convention** (the Diátaxis structure, owned by [conventions](crickets-conventions.md)) and applies the operator's **voice** (an agentm opinion). It renames `wiki-maintenance` → `wiki` (bare noun) and declares `[wiki]`.
+`wiki` **keeps a repo's documentation true to what the code does, clearly structured, and written in the operator's voice**. One agent writes the pages, a script checks them, and both work for any repo, with or without AgentM. It enforces the **`documentation` convention** (owned by [conventions](crickets-conventions.md)) and applies the operator's **voice** (an AgentM opinion).
 
 ## Overview
 
-A wiki earns trust only if it stays **true to the code, consistently structured, and in one voice** — otherwise it rots into stale, shapeless prose nobody reads. `wiki` is the system that holds those three: a deterministic structure **floor**, opinionated **authoring**, a drift **watch**, and a **voice-learning** loop — all scoped to `wiki/` and driven at phase boundaries. It enforces the **`documentation` convention** (Diátaxis, from [conventions](crickets-conventions.md)) and writes in the operator's **voice** (an agentm opinion).
+A wiki earns trust only if it stays **true to the code, consistently structured, and in one voice**. Otherwise it fills with stale pages nobody reads. `wiki` holds those three with a check that must pass, one agent that writes, and a watch that notices when the code has moved on. A person approves each change, unless a repo opts in to `/wiki-watch` landing its own.
 
-![The wiki capability: the code + phase artifacts, the documentation convention (Diátaxis, from conventions), and the operator's voice (a learned opinion) feed the documenter (write-executor scoped to wiki/**), which writes through check-wiki.py (the deterministic gate — Diátaxis, length, vendor) to the wiki/** tree; wiki-watch re-triggers the documenter on drift, and operator edits feed a diataxis-author + style-scope-evaluator voice-learning loop that updates the voice](diagrams/crickets-wiki.svg)
+![The wiki capability: the code, the documentation convention (from conventions) and the operator's voice (kept in the vault) feed the documenter, which writes through check-wiki.py to the wiki/ tree. wiki-author sends it a page on request; wiki-watch sends it changes on a schedule. The publish step copies the published folders to the GitHub wiki](diagrams/crickets-wiki.svg)
 
-*The `documenter` authors each page from three inputs — the code + phase artifacts, the **`documentation` convention** (Diátaxis structure, from conventions), and the operator's **voice** — then the deterministic `check-wiki.py` gate must pass before it lands in `wiki/**`. The `wiki-watch` loop re-triggers on drift; the operator's edits feed the voice-learning loop back into the voice.*
+*The `documenter` writes each page from the code, the `documentation` convention and the operator's voice. `check-wiki.py` must pass before the page lands or publishes. `wiki-author` calls the documenter when someone asks; `/wiki-watch` calls it when the code changes.*
 
 ## Design
 
 ### Why a wiki
 
-Docs that drift from the code are worse than no docs — they read as authoritative and quietly mislead. A wiki earns its keep only when three properties hold: it is **true** to what the code does, **structured** so a reader lands on the right kind of page, and written in **one voice**. `wiki` exists to make those hold *automatically*, at phase boundaries, instead of resting on a human remembering to update a page. The trajectory it serves is a navigable knowledge base that compounds.
+Docs that drift from the code are worse than no docs: they read as true and mislead. A wiki is worth keeping when it is **true** to the code, **structured** so a reader lands on the right kind of page, and in **one voice**. `wiki` makes those hold without someone having to remember to update a page.
 
-### The structure — a modified Diátaxis, owned by conventions
+### The structure: six sections, one kind of page each
 
-The structure standard is a **modified Diátaxis** — the **`documentation` convention** owned by [conventions](crickets-conventions.md), which `wiki` enforces. We keep Diátaxis's per-page discipline but reshape the tree, because stock Diátaxis has no home for the documents an engineering wiki actually accumulates: design docs, decision records, architecture overviews, and runbooks.
+The structure is a **modified Diátaxis**, the `documentation` convention that [conventions](crickets-conventions.md) owns and `wiki` enforces.
 
-**Kept from standard Diátaxis — the page modes.** Every page is exactly **one mode** — tutorials · how-to · reference · explanation — and never blends them (the single-mode rule), under length ceilings and a naming style. The mode is what makes a reader land on the right *kind* of page.
+**Every page has one mode.** The modes are how-to, tutorial, getting-started, reference, explanation and index. A page never mixes two. A folder has a default mode, and a page that differs says so in a `<!-- mode: … -->` line. A **getting-started** page is the first page a newcomer reads: a how-to that may say why before its first step, and nowhere after it. No page has a length limit; the check judges its shape.
 
-**Changed — a fixed six-section frame, not four mode-folders.** The tree is **six sections in fixed order: How-to · Reference · Architecture · Designs · Explanation · Operational.** The differences from stock Diátaxis:
+**The default tree is six sections in this order: How-to · Reference · Architecture · Designs · Explanation · Operational.** Stock Diátaxis has no place for system overviews, design docs or runbooks, so three sections are added, and tutorials live in How-to. Architecture appears when the repo has a `wiki/architecture.yml`, and Operational when the repo isn't public. Decisions go in each design's amendment log.
 
-- **Tutorials fold into How-to** — too few to earn a section of their own; task docs live in How-to.
-- **Three sections are added** that Diátaxis has no slot for: **Architecture** (system overviews), **Designs** (the "why we built X" design docs — decision records live in each design's amendment log), and **Operational** (runbooks + ops).
-- **Two are conditional:** **Architecture** renders only when a repo declares `wiki/architecture.yml`; **Operational** renders only on non-public visibility (public wikis suppress it). The other four are always present.
-- **The audience-tag layout is retired** — sections group by intent, not by reader.
+**A repo can declare other folders, and who reads them.** `wiki/wiki.json` names every top-level folder and marks it `user`, `contributor` or `unpublished`. An unpublished folder stays in the repo and off the published wiki, and only its own sidebar lists it. `check-wiki`, `/wiki-init` and the publish step read the same file. With no file, the six sections are all published.
 
-The canonical definition lives in conventions (the `documentation` domain); `wiki` is its **executor** — `check-wiki.py` is the gate, the templates encode it, the `diataxis-author` skill authors against it, and a per-repo `.diataxis-conventions.md` overrides it.
+### Keeping it true
 
-### The system that keeps it true
+1. **The check.** `check-wiki.py` tests each page's place, mode, shape, name, links, images and sidebar entry. It runs in CI before anything is published. AgentM keeps its own copy, and a cross-repo check runs both on the same small wikis and fails when they disagree.
+2. **Writing.** The `documenter` agent writes under `wiki/`, from the code and the templates. When someone asks for a page, it shows its diff first. Each draft gets the `prose-pass` skill: Gemini simplifies it, and the documenter checks the facts. A getting-started page gets the newcomer version, which may add up to 25% more words to explain a term or a step. Without Gemini the documenter does the pass alone and says so. If `agy` is signed out, it stops and asks.
+3. **Watching.** `/wiki-watch` runs one pass: it finds changes worth documenting, sends them to the documenter and opens a pull request, which is the preview. A trusted repo can opt in to `direct`, which pushes the branch it is on, with no pull request. Someone runs it on a loop or a schedule.
+4. **Moving pages.** `wiki-restructure.py` takes a list of moves and renames. It rewrites the links in the wiki and the README, moves the sidebar and front-page entries, and shows one preview. It writes only when given that preview's code, so one approval covers exactly what was shown.
+5. **Home and the README.** Where `wiki.json` names the repo under `home_from_readme`, Home is built from the README, and `home-from-readme.py` fails when the two drift.
+6. **Words a newcomer wouldn't know.** `check-insider-words.py` lists project shorthand on the README and user pages, from a list in `wiki.json`. It also warns about long sentences and unexplained terms.
 
-Four parts, in the order they run:
+### Voice
 
-1. **A deterministic floor.** `check-wiki.py` enforces the `documentation` convention mechanically — single-mode, length (with a soft-warning carve-out for pages whose length is genuinely necessary — worked scenarios, troubleshooting), the vendor gate — in CI (`wiki-sync.yml`). Structure is a gate, not an LLM's mood.
-2. **Opinionated authoring.** The `documenter` agent — **hard-scoped to `wiki/**`** (+ `Home.md` / `_Sidebar.md` / `project.json`), never touching code — authors each page from the code, the documentation convention, and the voice, in templates, preview-before-write. Since 2026-07-16 every drafted page also runs the **`prose-pass` skill** before its preview (Gemini simplifies with the voice pack inlined verbatim; the documenter fact-checks and applies; degradation announced, never blocking — see the 2026-07-16 amendment — except a signed-out `agy`, which stops the documenter to ask the operator to sign in — see the 2026-12-08 amendment).
-3. **A drift watch.** `wiki-watch` runs one cycle that detects doc-worthy changes and re-dispatches the `documenter`, so docs follow the code instead of waiting on a human.
-4. **A voice-learning loop.** When the operator edits a page, `diataxis-author` generalizes the lesson, `style-scope-evaluator` recommends a scope (global / per-project / per-repo), and the confirmed lesson lands in a voice overlay. The voice is **learned and stored, not hardcoded** — which is how the docs sound like the operator across repos.
+The voice is a base style file in the plugin plus the operator's lessons in the vault. The documenter drafts from the base style and the lessons `wiki_context.py` names. The prose pass gets the operator's preferences and the newest wiki-writing lesson. Lessons are edited in the vault by hand. `voice-rules.json` is the one list of banned words, shared by the prose pass, `check-slop` and the commit-message gate.
 
-The floor guarantees structure; authoring + watch keep the docs true to the code; the voice loop keeps them consistent — the three properties, held without a human in the loop.
+### Without AgentM
+
+`wiki_context.py` looks for AgentM's vault: the voice lessons, the project's designs and the list of registered repos. With no AgentM, the answer is "no vault", never an error. `wiki-author` then works in the current repo with the plugin's own style. `/wiki-watch` and `/recent-wiki-changes` need the repo list, so they do nothing.
 
 ### The parts
 
-| Primitive | Kind | What it does |
+| Part | Kind | What it does |
 |---|---|---|
-| `documenter` | agent | The write-executor — creates / updates / prunes pages; **hard-scoped to `wiki/**`** (+ the three index files); never touches code. |
-| `check-wiki.py` | script | The deterministic gate — enforces the `documentation` convention (Diátaxis single-mode · length · vendor). |
-| `diataxis-author` | skill | The authoring + voice-learning skill — templates, the single-mode rule, the edit-driven style-capture loop. |
-| `wiki-author` · `wiki-watch` | skill | Authoring entry + the one-cycle drift watch. |
-| `diataxis-evaluator` · `style-scope-evaluator` | agent | Read-only judges for the ambiguous mode-classification + voice-scope calls. |
-| `composer.py` *(in `diataxis-author`)* | module | The manifest → page transform (`compose_page`): load each `templates/sections/<name>.md`, strip its `<!-- SECTION -->` opinion comment, resolve voice, concatenate in manifest order — deterministic; leaves `<…>` author-fill placeholders intact. |
-| `/wiki-init` · `/wiki-watch` · `/recent-wiki-changes` | command | **Init** (idempotent, preview-first provisioning: scaffolds the six-section IA + per-folder sidebars + landings, drops a parameterized `wiki-sync.yml` into the target's `.github/workflows/`, wires the gate per the distribution split; warns on billed Actions minutes when the target isn't public) · the drift watch · the recent-changes digest. |
-| `wiki-sync.yml` | workflow | The publish **deployment** — one workflow, two jobs: `lint-wiki` (the `check-wiki` gate, on push + PR) then `update-wiki` (`needs: lint-wiki`; `rsync -a` mirror of `wiki/` to the GitHub wiki — add/edit/rename/delete; fails loudly on case-insensitive dupe basenames; graceful-skip when the wiki is disabled; self-heals on the next green push). Between the rsync and the commit, `wiki_publish_transform.py` strips YAML frontmatter and rewrites relative asset links to raw-asset URLs — the two publish-time fixes GitHub Wiki rendering needs (below); a final smoke-check step curls the published Home page and one rewritten asset URL before the run is declared green. Publishing is deployment, lint-gated — not CI. |
-| `wiki_publish_transform.py` | script | The publish-time transform `update-wiki` runs on the freshly-rsynced checkout — idempotent, `.md`-scoped, leaves wiki-internal page links and `[[wikilinks]]` untouched. Referenced by path in this repo's own workflow (same pattern as `check-wiki.py`); vendored into a consuming repo's `.github/scripts/` by `vendor_gate.py`. |
+| `wiki-author` | skill | Where a request for a page starts. Picks the repo, page and mode, sends the documenter, and holds the templates and style files. |
+| `documenter` | agent | Writes, updates and removes pages. Works only under `wiki/`, apart from the README's links when pages move. |
+| `/wiki-init` | command | Sets a wiki up: folders, front pages, sidebars and the workflow. Shows what it would add first, never changes a page that exists, and warns when Actions minutes cost money. |
+| `/wiki-watch` · `/recent-wiki-changes` | command | One watching pass, and a list of pages changed lately across repos. |
+| `check-wiki.py` | script | The check that must pass. |
+| `wiki_config.py` | script | Reads `wiki/wiki.json` for every other script. |
+| `wiki-restructure.py` | script | Moves and renames pages. |
+| `home-from-readme.py` | script | Builds Home from the README, and checks it. |
+| `check-insider-words.py` | script | Finds shorthand and hard reading. |
+| `composer.py` · `section_schema.py` | module | Build a landing page's expected sections from `templates/sections/`; `check-wiki.py` uses them for component overviews. |
+| `vendor_gate.py` | script | Copies the check, the publish step and the config reader into a repo's `.github/scripts/`, because GitHub's runners can't reach the plugin. |
+| `wiki-sync.yml` | workflow | Runs the check, then copies the wiki to the GitHub wiki. A wiki that fails is never published. It ends by fetching the published Home page. |
+| `wiki_publish_transform.py` | script | Prepares the published copy: drops unpublished folders, turns links to their pages into links to the file on GitHub, strips frontmatter and makes image addresses absolute. |
 
-### Opinions + conventions it consumes
+### Opinions and conventions it uses
 
-wiki **enforces the `documentation` convention** ([conventions](crickets-conventions.md)) — the objective Diátaxis structure, one-way: wiki reads + gates it, never authors it. It genuinely **consumes the operator's voice** (the learned prose style, real overlay machinery — `style_resolver.py` + the `diataxis-author` learning loop). It does **not** yet consume `good`: a 2026-07-07 grounding pass (PLAN-opinion-consumer-grammar task 4) found no prose in any shipped `src/wiki/` file stating a `good`-shaped standard (hostile-read / failing-test / defect / no-issues-found) — `documenter.md` explicitly disclaims the closest candidate role ("not a style reviewer and not a quality judge"), and `diataxis-evaluator.md` judges Diátaxis *mode* classification, not content quality. "A page is good when it is true, single-mode, and findable" was this design's own aspirational gloss on `good`, not a citation of a real binding. See [composition](crickets-composition.md)'s Amendment log for the full finding. The split that stands: the **structure** is objective + gate-backed → a convention; the **voice** is subjective + learned → a genuinely-consumed opinion; `good` is neither — not yet grounded. *(Voice: hardwired/overlay today, request-by-name is Phase-3/4 registry work. `good`: no site to wire until one is authored — see the [Opinions design](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates).)*
+`wiki` enforces the `documentation` convention and never writes it. It uses the operator's voice. It does not use the `good` opinion: a 2026-07-07 review found no place in the plugin that states one (see the amendment log).
 
 ## Dependencies
 
-- **requires [conventions](crickets-conventions.md)** — consumes + enforces the **`documentation` convention** (the Diátaxis structure); `check-wiki.py` is that convention's gate. wiki tools the standard; conventions owns it.
-- **enhances [development-lifecycle](crickets-development-lifecycle.md)'s `documentation`** — the `documenter` runs at the loop's phase boundaries to keep docs in step with the code.
-- **consumes the operator's voice** ([agentm Opinions](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates)) — the subjective prose voice (a learned overlay). Does **not** yet consume `good` — no real prose site exists to wire (2026-07-07 grounding pass; see Amendment log).
-- **the Maintainer persona's drift detector (designed)** — a proactive docs-drift loop depends on the agentm **scheduler**; this capability is its write surface. See [Personas](https://github.com/alexherrero/agentm/wiki/agentm-personas).
-- Points up at the [crickets HLD](crickets-hld.md); the requires/enhances mechanics are in [crickets-composition](crickets-composition.md).
+- **[conventions](crickets-conventions.md)** owns the `documentation` convention that `check-wiki.py` enforces.
+- **Enhances [development-lifecycle](crickets-development-lifecycle.md)'s `documentation`:** a project's wiki stays current on request or on a schedule. Nothing in the build loop calls it.
+- **[design](crickets-design.md)** holds the prose pass. Without it, the documenter does the pass alone.
+- **AgentM, optional:** the vault's voice lessons, the project's designs and the list of repos ([AgentM Opinions](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates)).
+- Points up at the [crickets HLD](crickets-hld.md). How plugins fit together is in [crickets-composition](crickets-composition.md).
 
-## Migrations
+## Risks and open questions
 
-- **The capability rename** `wiki-maintenance` → **`wiki`** (bare noun); the group declares both names (`[wiki-maintenance, wiki]`) so existing references resolve (the [composition](crickets-composition.md) rename mechanism).
-- **The `enhances` target re-points** — it enhanced `developer-workflows:documentation`; that capability is now **`development-lifecycle`**.
-- The plugin directory (`src/wiki-maintenance/`) follows the rename at v6.0.
-
-## Risks & open questions
-
-- **All delivered** — the agents, commands, scripts, skills, and the CI workflow ship today; the rename is mechanical.
-- **The `documentation` convention home is new** — the Diátaxis standard + its gate (`check-wiki.py`) ship in wiki today; landing the standard as the `documentation` domain in [conventions](crickets-conventions.md) is the structural lift (conventions owns it, wiki keeps enforcing). Until then the standard lives in wiki's skill + linter.
-- **The Maintainer drift detector is designed, not built** — its proactive loop waits on the agentm scheduler.
-- **Phase-5 conformance sweep** — the wiki conformance pass (analyze the tree against the foundations + the classification spine) is driven through this capability; it is scheduled work, not yet run.
-- **Foundational GitHub-wiki rendering assumptions** — the whole IA rides on three live-verified GitHub Wiki behaviors: page links resolve **by basename only** (folders don't namespace), **case-insensitively**, and GitHub renders the **nearest** `_Sidebar.md` to the viewed page. These give the collapse/expand nav trick *and* the silent-clobber failure mode `check-wiki` guards (the case-insensitive basename-dupe check). Two more, confirmed live and now handled at publish time (`wiki_publish_transform.py`, above): GitHub Wiki **does not render YAML frontmatter** (displayed as raw text above the H1 until stripped), and it serves pages at **flat URLs**, so a tree-relative asset link that resolves in a git checkout 404s until rewritten to `raw.githubusercontent.com/wiki/<owner>/<repo>/<path>`. **Re-audit if** GitHub changes wiki rendering or migrates off Gollum.
-- **Re-audit triggers:** flip `wiki-maintenance` → `wiki` + re-point the `enhances` edge at v6.0; build the Maintainer drift loop when the scheduler lands; run the Phase-5 conformance sweep.
+- **GitHub's wiki has its own rules, and the structure depends on them.** Links find a page by name alone, ignoring case. GitHub shows the nearest `_Sidebar.md`. It doesn't render YAML frontmatter, and it serves pages at flat addresses, so a relative image breaks. `check-wiki.py` and the publish step handle each one. **Re-audit if** GitHub changes how wikis render.
+- **A repo's copies of the scripts go stale.** `/wiki-init --resync-gate` refreshes them after a plugin update; nothing does it by itself.
+- **The restructure tool can't judge wording.** It lists the links a person must decide on and the files that still name an old path. The agent looks for introductions that no longer fit.
+- **`wiki-maintenance` is still declared** beside `wiki`, so older references to that name resolve.
 
 ## References
 
-- crickets `src/wiki-maintenance/` (→ `src/wiki/`) — agents (`documenter`, `diataxis-evaluator`, `style-scope-evaluator`) · commands (`/wiki-init`, `/wiki-watch`, `/recent-wiki-changes`) · scripts (`check-wiki.py`, `wiki_init.py`, `wiki_watch_*`, `vendor_gate.py`) · skills (`diataxis-author`, `wiki-author`, `wiki-watch`) · `wiki-sync.yml`; declares `[wiki]`
-- **Up / enhances:** [crickets HLD](crickets-hld.md) · [composition](crickets-composition.md) · [development-lifecycle](crickets-development-lifecycle.md) · **[conventions](crickets-conventions.md) (the `documentation` convention it enforces)** · [Personas](https://github.com/alexherrero/agentm/wiki/agentm-personas) (Maintainer) · [agentm Opinions](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates) (`good` + the voice)
+- crickets `src/wiki/`: the agent, commands, scripts, skill, templates and workflow
+- [crickets HLD](crickets-hld.md) · [composition](crickets-composition.md) · [development-lifecycle](crickets-development-lifecycle.md) · [conventions](crickets-conventions.md) · [AgentM Opinions](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates)
 
 ## Amendment log
+
+**2026-12-22 — the wiki plugin can do for any repo what the AgentM and crickets restructures did by hand (wiki 1.2.6 to 1.8.0, design 2.3.0; crickets task 109).** `wiki.json` declares a wiki's folders and who reads them. `check-insider-words.py`, `home-from-readme.py` and `wiki-restructure.py` ship in the plugin. A getting-started page may say why before its first step, and the prose pass has a newcomer mode that may add up to 25% more words. `wiki-author` works with no AgentM. The body above is rewritten to match, which also settles the 2026-11-22 entry's unreconciled body: the retired skills, evaluators and learning loop are gone from it, along with the finished rename and the Maintainer drift detector that was never built. The cross-repo check now runs both copies of `check-wiki.py` on the same small wikis and blocks. It found two differences at once: AgentM's copy read links inside code samples, and crickets' still warned about reference pages over 900 words, which AgentM had dropped on 2026-08-18. Both are gone. *Why not keep the check report-only:* comparing rule letters while never failing let both differences stand for months. *The cost:* `check-wiki` changes land in AgentM first, so crickets' pull requests fail until the crickets half lands. *Re-audit trigger:* that wait holds up other work more than once, or a third repo needs its own copy.
 
 **2026-12-11 — stale text cleared (wiki 1.1.1; agentm task 224, finding U19).** The documenter's four per-phase sections described hooks from retired phases (`/setup`, `/plan`, `/work`, `/release`, `/bugfix`) that no longer dispatch it; they are one invocation contract for its two callers, `wiki-author` and `wiki-watch`. Wiki prompts reach their scripts through `${CLAUDE_PLUGIN_ROOT}` or `agentm_home.py` rather than the working directory, and the retired `<vault>/_meta/repos.json` path (the registry is `repos.json` in agentm's engine state directory) and two relative links that broke in the installed plugin are gone. Why not keep the per-phase text: nothing calls it, and it is read on every dispatch. Re-audit: if a phase command dispatches the documenter again.
 

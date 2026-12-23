@@ -13,8 +13,8 @@ sections:
 ---
 <!--
   PAGE TEMPLATE: plugin-reference — the per-plugin page. ONE page documents ONE
-  plugin, and it lives in reference/ (GitHub Wiki flattens to basenames, so the
-  file is reference/<Plugin>.md and links resolve by basename). It is a COMBINED
+  plugin, and it lives in architecture/ (GitHub Wiki flattens to basenames, so the
+  file is architecture/<Plugin>.md and links resolve by basename). It is a COMBINED
   page under two H2 parents:
 
     # <Plugin>

@@ -24,7 +24,7 @@ Off until both line up (see [Wiki-Watch-Config](https://github.com/alexherrero/c
 1. **Device:** `wiki_watch.enabled: true` (or `wiki_watch_enabled: true`) in `<install-prefix>/.agentm-config.json`.
 2. **Repo:** a `<repo>/.harness/wiki-watch.json` marker carrying `watch_sources` and `dispatch_mode` (`pr` default, or `direct`).
 
-**PR is the default boundary:** the PR is the preview, and a human merges. `direct` commits to the default branch and is a per-repo opt-in for a trusted repo only. PII guardrails gate every push (the pre-push hook enforces; the engine also pre-checks). The audit log stays local.
+**PR is the default boundary:** the PR is the preview, and a human merges. `direct` commits to the branch the repo has checked out and pushes it, and is a per-repo opt-in for a trusted repo only. PII guardrails gate every push (the pre-push hook enforces; the engine also pre-checks). The audit log stays local.
 
 ## One cycle
 

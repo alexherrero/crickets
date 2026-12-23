@@ -15,10 +15,12 @@ real ~/Antigravity/agentm clone.
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _HERE = Path(__file__).resolve().parent
 
@@ -47,12 +49,20 @@ SELF_SKIP_PATHS=(
 )
 """
 
-_WIKI_BASE = """def rule_a_location(p, wiki_root, issues):
+# Reports rules a and b on whatever wiki it is run on.
+_WIKI_BASE = """import sys
+
+
+def rule_a_location(p, wiki_root, issues):
     pass
 
 
 def rule_b_mode_block(p, mode, lines, issues):
     pass
+
+
+print("ERROR: [a] wiki/Page.md:1: in the wrong place", file=sys.stderr)
+print("WARN: [b] wiki/Page.md:2: no mode", file=sys.stderr)
 """
 
 
@@ -86,6 +96,54 @@ class TestIdenticalSetsPass(unittest.TestCase):
                 "--agentm-scripts-dir", str(agentm_dir),
             ])
             self.assertEqual(rc, 0)
+
+
+class TestTheRulesBehaveTheSame(unittest.TestCase):
+    REAL = Path(parity._DEFAULT_CRICKETS_WIKI)
+
+    def _findings(self, *change: str) -> "list[str]":
+        """What the check says when one line of a copy of the real check-wiki.py differs.
+        Like agentm's, the copy has none of the rules only crickets has."""
+        text = re.sub(r"\brule_(?=[mno]_)", "only_", self.REAL.read_text(encoding="utf-8"))
+        if change:
+            self.assertEqual(text.count(change[0]), 1)
+            text = text.replace(*change)
+        with tempfile.TemporaryDirectory() as tmp:
+            other = _write(Path(tmp) / "check-wiki.py", text)
+            _write(Path(tmp) / "wiki_config.py",
+                   (self.REAL.parent / "wiki_config.py").read_text(encoding="utf-8"))
+            self.assertEqual(parity.compare_wiki_rules(self.REAL.read_text(encoding="utf-8"), text), [])
+            return parity.compare_wiki_behaviour(self.REAL, other)
+
+    def test_the_same_rules_or_other_words_pass(self):
+        self.assertEqual(self._findings(), [])
+        self.assertEqual(self._findings("page is not under a mode dir", "page sits in no known folder"), [])
+
+    def test_a_rule_that_does_something_else_fails(self):
+        for old, new, where in (
+                ("window = lines[h1_line:h1_line + 25]", "window = lines", "[e] at wiki/reference/Late-Table.md:1"),
+                ('BANNED_HOWTO_HEADINGS = {"rationale", "why",', 'BANNED_HOWTO_HEADINGS = {"rationale",',
+                 "[d] at wiki/how-to/With-Why.md:8"),
+                ("TOPNOTE_WORD_CAP = 60", "TOPNOTE_WORD_CAP = 90", "[q] at wiki/designs/Long-Note.md:3")):
+            with self.subTest(change=new):
+                self.assertTrue(any(where in line for line in self._findings(old, new)))
+
+    def test_the_whole_check_fails_when_a_rule_does_something_else(self):
+        text = re.sub(r"\brule_(?=[mno]_)", "only_", self.REAL.read_text(encoding="utf-8"))
+        for wiki, code in ((text, 0), (text.replace("TOPNOTE_WORD_CAP = 60", "TOPNOTE_WORD_CAP = 90"), 1)):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp:
+                no_pii, _, agentm_dir = _write_pair(tmp, _NO_PII_BASE, wiki)
+                for name in parity.IDENTICAL_WIKI_SCRIPTS:
+                    (agentm_dir / name).write_bytes((self.REAL.parent / name).read_bytes())
+                self.assertEqual(parity.main([
+                    "--crickets-no-pii-script", str(no_pii), "--crickets-wiki-script", str(self.REAL),
+                    "--agentm-scripts-dir", str(agentm_dir)]), code)
+
+    def test_a_shared_rule_that_no_wiki_breaks_fails(self):
+        real = [f for f in parity.FIXTURES if f[0] != "explanation pages"]
+        with mock.patch.object(parity, "FIXTURES", real):
+            self.assertEqual(len(self._findings()), 1)
+            self.assertIn("['q']", self._findings()[0])
 
 
 class TestSharedScriptsAreIdentical(unittest.TestCase):
@@ -246,8 +304,7 @@ class TestRealShippedScriptsMatchLiveAgentmWhenPresent(unittest.TestCase):
     """Not hermetic by design — exercises the real, shipped
     src/privacy/scripts/check-no-pii.sh + src/wiki/scripts/check-wiki.py
     against a real ~/Antigravity/agentm clone, when present, so a genuine
-    undocumented divergence fails on this machine even though check-all.sh
-    wires the script itself with --report. Gracefully skips (not a failure)
+    undocumented divergence fails on this machine. Gracefully skips (not a failure)
     when agentm isn't cloned — same posture as the script's own graceful skip."""
 
     def test_shipped_scripts_match_agentm_or_skip(self):
@@ -255,7 +312,7 @@ class TestRealShippedScriptsMatchLiveAgentmWhenPresent(unittest.TestCase):
         self.assertIn(rc, (0, 1))
         if rc == 1:
             self.fail("check-no-pii.sh and/or check-wiki.py has an undocumented "
-                       "kind/rule divergence from agentm — see the printed "
+                       "divergence from agentm — see the printed "
                        "findings, then either port the missing side or add a "
                        "documented exemption")
 

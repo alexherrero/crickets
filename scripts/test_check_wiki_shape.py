@@ -79,13 +79,11 @@ class ReferenceShapeTest(unittest.TestCase):
         text = "# Ref\n\nOne short lead line.\n\n" + _table(16) + "\n"
         self.assertEqual(_run("reference", text), [])
 
-    def test_reference_over_word_cap_warns(self):
-        # lookup-shaped (a big table, so the ratio check is satisfied) but heavy on
-        # prose words → only the prose-word ceiling fires
+    def test_a_long_reference_page_does_not_warn(self):
+        # lookup-shaped and long: a page's length is never a finding
         prose = "\n".join(["alpha beta gamma delta epsilon zeta eta theta iota kappa"] * 100)
         text = "# Ref\n\n" + _table(20) + "\n\n" + prose + "\n"
-        flags = _run("reference", text)
-        self.assertTrue(any("words of prose" in f.message for f in flags))
+        self.assertEqual(_run("reference", text), [])
 
     def test_combined_plugin_page_exempt(self):
         prose = "\n".join(f"Narrative line {i} explaining it." for i in range(20))

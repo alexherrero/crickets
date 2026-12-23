@@ -1,10 +1,10 @@
 # Documentation templates + stylistic conventions
 
-The normative source `documenter` and `wiki-author` write against — restored from agentm's `harness/documentation.md` (the harness-side predecessor this plugin subsumed), which crickets never carried a copy of even though `documenter.md` linked to it (R2.4 task 5).
+The page shapes the `documenter` writes. The house rules for structure and voice, and a fill-in template per mode, are in the `wiki-author` skill's [`templates/`](../skills/wiki-author/templates/README.md).
 
 ## Templates
 
-Every wiki file starts with `#` H1 + a one-paragraph summary. No YAML front-matter. The core shapes below cover the common cases; section-specific templates follow crickets' canonical `wiki-maintenance` set rather than a fixed count:
+Every wiki file starts with `#` H1 + a one-paragraph summary. Only design pages carry YAML frontmatter, above the H1. The shapes below cover the common cases.
 
 ### Template 1 — "Page" (the default)
 
@@ -39,7 +39,6 @@ Layered on Template 1. Used for explanation pages `documenter` tracks through `p
 
 > [!NOTE]
 > **Status:** pending
-> **Plan:** `.harness/PLAN.md#task-N`
 > **Last updated:** YYYY-MM-DD
 
 <1-paragraph summary.>
@@ -48,13 +47,13 @@ Layered on Template 1. Used for explanation pages `documenter` tracks through `p
 | ... | ... |
 
 ## Intent
-<user-facing why. documenter leaves this alone after /plan writes it.>
+<user-facing why. The documenter leaves a person's wording alone.>
 
 ## Design
-<how it works. Tables, diagrams, `file:line` links. documenter updates if plan shifted.>
+<how it works. Tables, diagrams, `file:line` links. Updated when the design changes.>
 
 ## Implementation
-<filled in by documenter post-/work. Real `file:line` references, actual behavior.>
+<what shipped, from the diff. Real `file:line` references, actual behavior.>
 
 ## Notes
 <footguns, follow-ups, deferred items.>
@@ -95,7 +94,7 @@ For `how-to/<Verb-Object>.md` and the numbered onboarding pages (`how-to/<NN>-<s
 - <link>
 ```
 
-Plain how-to variant: skip the onboarding framing paragraph and the "What you learned" / "Next" sections; use a `## Steps` H2 with a numbered markdown list. **Do not add `## Rationale` / `## Why` / `## Background` / `## Context` — those are explanation H2s and will fail the section-purity lint.**
+Plain how-to variant: skip the onboarding framing paragraph and the "What you learned" / "Next" sections; use a `## Steps` H2 with a numbered markdown list. **Do not add `## Rationale` / `## Why` / `## Background` / `## Context` — those are explanation H2s and fail `check-wiki`.** The page a newcomer reads first is the exception: mark it `<!-- mode: getting-started -->`, and one of them may come before its first step.
 
 ## Stylistic conventions
 
