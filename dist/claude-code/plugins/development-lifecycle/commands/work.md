@@ -12,7 +12,7 @@ You are running the **work** phase of the developer-workflows loop. Work through
 
 **Argument (if any):** $ARGUMENTS
 
-> **Recommended model for this phase:** `opusplan` — Opus 5.5 plans, Sonnet 5.5 executes the long autonomous stretch. Override with `/model` if needed.
+> **Recommended model for this phase:** `opusplan` — Opus plans, Sonnet executes the long autonomous stretch. Override with `/model` if needed.
 
 ## Recoverability gate
 

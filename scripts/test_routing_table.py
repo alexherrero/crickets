@@ -13,6 +13,7 @@ stdlib only — no pytest.
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -75,10 +76,23 @@ class TestRoutingTable(unittest.TestCase):
     def test_opusplan_alias_resolves_to_opus_and_sonnet(self):
         row = routing_table.TABLE["worker-build"]
         self.assertEqual(row.model_id, "opusplan")
-        self.assertEqual(
-            set(routing_table.concrete_model_ids(row.model_id)),
-            {"claude-opus-5-5", "claude-sonnet-5-5"},
-        )
+        opus, sonnet = routing_table.concrete_model_ids(row.model_id)
+        self.assertTrue(opus.startswith("claude-opus-"), opus)
+        self.assertTrue(sonnet.startswith("claude-sonnet-"), sonnet)
+
+    def test_each_family_name_holds_an_id_of_its_own_family(self):
+        for name in ("OPUS", "SONNET", "HAIKU", "FABLE"):
+            model_id = getattr(routing_table, name)
+            self.assertTrue(model_id.startswith(f"claude-{name.lower()}-"), model_id)
+            self.assertIn(model_id, pricing.PRICING)
+
+    def test_routing_uses_the_newest_priced_model_of_each_family(self):
+        # A release adds a price row; the routing table has to move with it.
+        def version(model_id):
+            return tuple(int(n) for n in re.findall(r"\d+", model_id))
+        for name in ("OPUS", "SONNET", "HAIKU", "FABLE"):
+            family = [m for m in pricing.PRICING if m.startswith(f"claude-{name.lower()}-")]
+            self.assertEqual(getattr(routing_table, name), max(family, key=version))
 
     def test_version_is_set(self):
         self.assertTrue(routing_table.VERSION)

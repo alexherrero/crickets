@@ -94,6 +94,10 @@ class TestVerificationClerkStyleGraders(unittest.TestCase):
             self.assertEqual(classification.tier_source, cwt.TIER_SOURCE_ROLE_MATCH)
             self.assertEqual(cwt.agent_tool_alias(classification.model_id), "sonnet")
 
+    def test_the_done_check_grader_is_listed_at_medium(self):
+        # evaluator.md pins `sonnet` and no effort, so it runs at medium.
+        self.assertEqual(cwt.classify_work_type(role_name="evaluator").effort, "medium")
+
 
 if __name__ == "__main__":
     unittest.main()
