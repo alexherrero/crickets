@@ -76,6 +76,24 @@ explaining it the first time.
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-insider-words.py" --strict
 ```
 
+## A Home page built from the README
+
+If the README and the wiki Home should say the same thing, name the repo in
+`wiki/wiki.json`:
+
+```json
+{ "home_from_readme": "https://github.com/you/your-repo" }
+```
+
+`home-from-readme.py` then fails when the two drift. The README is the source: change it,
+then rebuild Home with `--fix`, which prints what it changes. Home gets everything above
+"## Contributing" or "## License", with wiki links as page names and repo files as full
+addresses.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/home-from-readme.py" --fix
+```
+
 ## How to run it
 
 1. **Always preview first** — show the gap-fill plan, write nothing:

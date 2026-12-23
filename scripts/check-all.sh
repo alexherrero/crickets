@@ -111,6 +111,8 @@ run "check-wiki"     python3 src/wiki/scripts/check-wiki.py --strict
 # every wiki page outside the folders wiki/wiki.json keeps for maintainers,
 # where the word lists are too. Its reading warnings are counted, never blocking.
 gate_count "check-insider-words" python3 src/wiki/scripts/check-insider-words.py --strict --summary
+# Home is the README's body with its links rewritten; --fix rebuilds it.
+run "home-from-readme" python3 src/wiki/scripts/home-from-readme.py
 run "check-slop"     python3 scripts/check-slop.py --strict wiki
 run "voice-floor-parity" python3 scripts/check-voice-floor-parity.py --report
 run "opinion-snapshot-parity" python3 scripts/check-opinion-snapshot-parity.py --report

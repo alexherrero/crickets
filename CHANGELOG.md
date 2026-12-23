@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The wiki Home can be built from the README.** Name your repo under `home_from_readme` in `wiki/wiki.json`, and `home-from-readme.py` fails when Home and the README drift. `--fix` rebuilds Home and shows what changed. (`wiki` 1.5.0)
+
 ### Removed
 
 - **Two helper scripts nothing used** (`code-review` 3.0.1; task 115). `project_homes.py` and `agentm_home.py` served the `evidence-tracker` hook that v10.0.0 removed. Other plugins that need them keep their own copies.
