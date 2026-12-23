@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v10.3.0] — 2026-12-23 — Minor: run a whole plan from one session
+
+You can now approve a plan once and have one session run it. `/coordinate` gives each step its own session, checks what comes back, and returns to you only with real decisions and one closing report. It needs the Claude desktop app. Two always-on rules also make sense on Antigravity now.
+
 ### Added
 
 - **`/coordinate` runs a whole plan from one session** (`development-lifecycle` 2.11.0; task 117). You approve the plan once. It gives each step its own session, checks each result, archives that session and starts the next. It comes back only with real decisions and one closing report. It still stops for a change to the spec, anything that can't be undone, a sign-in, real money, or a looser security setting. It needs the Claude desktop app; anywhere else it points you to `/work`.
