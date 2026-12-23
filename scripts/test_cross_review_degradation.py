@@ -626,7 +626,7 @@ class ModelTests(unittest.TestCase):
         result, asked = self._run()
         self.assertEqual(result.returncode, 0, f"stdout={result.stdout!r} stderr={result.stderr!r}")
         self.assertIn("NO ISSUES FOUND", result.stdout)
-        self.assertEqual(asked, ["Gemini Neon (Medium)"])
+        self.assertEqual(asked, ["Gemini Helium (High)"])
 
     def test_override_names_another_model(self):
         result, asked = self._run({"CROSS_REVIEW_MODEL": "Gemini Carbon (High)"})
@@ -636,7 +636,7 @@ class ModelTests(unittest.TestCase):
     def test_empty_override_keeps_the_default(self):
         result, asked = self._run({"CROSS_REVIEW_MODEL": ""})
         self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
-        self.assertEqual(asked, ["Gemini Neon (Medium)"])
+        self.assertEqual(asked, ["Gemini Helium (High)"])
 
     def test_a_model_agy_no_longer_serves_degrades_naming_the_model(self):
         # The 2026-10-16 shape, from agentm task 191's /bugfix.
@@ -662,35 +662,44 @@ class ModelTests(unittest.TestCase):
     # agy renames models by version number now and then (agy 1.6.1 dropped the
     # "4" from "Gemini 4 Neon (Medium)"). The tier's model is asked for under the
     # name the list gives it; a model the caller named is used as given.
-    _RENAMED = tuple(m.replace("Gemini Neon (Medium)", "Gemini 5 Neon (Medium)")
+    _RENAMED = tuple(m.replace("Gemini Helium (High)", "Gemini 5 Helium (High)")
                      for m in _AGY_SERVED_MODELS)
 
     def test_a_model_renamed_by_version_is_asked_for_by_its_listed_name(self):
         result, asked = self._run(models=self._RENAMED)
         self.assertEqual(result.returncode, 0, f"stdout={result.stdout!r} stderr={result.stderr!r}")
         self.assertIn("NO ISSUES FOUND", result.stdout)
-        self.assertEqual(asked, ["Gemini 5 Neon (Medium)"])
+        self.assertEqual(asked, ["Gemini 5 Helium (High)"])
 
     def test_a_named_model_is_never_swapped(self):
-        result, asked = self._run({"CROSS_REVIEW_MODEL": "Gemini Neon (Medium)"},
+        result, asked = self._run({"CROSS_REVIEW_MODEL": "Gemini Helium (High)"},
                                   models=self._RENAMED)
-        self.assertIn("agy does not serve model 'Gemini Neon (Medium)'", _degraded_line(self, result, 1))
-        self.assertEqual(asked, ["Gemini Neon (Medium)"])
+        self.assertIn("agy does not serve model 'Gemini Helium (High)'", _degraded_line(self, result, 1))
+        self.assertEqual(asked, ["Gemini Helium (High)"])
 
     def test_the_newest_of_two_versions_is_asked_for(self):
-        result, asked = self._run(models=self._RENAMED + ("Gemini 6 Neon (Medium)",))
+        result, asked = self._run(models=self._RENAMED + ("Gemini 6 Helium (High)",))
         self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
-        self.assertEqual(asked, ["Gemini 6 Neon (Medium)"])
+        self.assertEqual(asked, ["Gemini 6 Helium (High)"])
 
     def test_no_family_served_degrades_naming_what_is(self):
         # A tier never falls back to a fixed name or to another family's model.
-        gone = tuple(m for m in _AGY_SERVED_MODELS if "Gemini Neon" not in m)
+        gone = tuple(m for m in _AGY_SERVED_MODELS if "Gemini Neon" not in m and "Gemini Helium" not in m)
         result, asked = self._run(models=gone)
         line = _degraded_line(self, result, 1)
-        self.assertIn("agy serves no Gemini Neon (Medium) (CROSS_REVIEW_MODEL names another); it serves ", line)
+        self.assertIn("agy serves no Gemini Helium (High) or Gemini Neon (High) (CROSS_REVIEW_MODEL names another); it serves ", line)
         for name in gone:
             (self.assertNotIn if name.startswith("Claude") else self.assertIn)(name, line)
         self.assertEqual(asked, [])
+
+    def test_default_takes_neon_when_helium_is_gone(self):
+        # Helium leads since the replay of 2026-12-22 (agentm task 235). At any
+        # other effort it is not the model that was compared, so Neon is next.
+        for gone in ("Gemini Helium", "Gemini Helium (High)"):
+            with self.subTest(gone=gone):
+                result, asked = self._run(models=tuple(m for m in _AGY_SERVED_MODELS if gone not in m))
+                self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
+                self.assertEqual(asked, ["Gemini Neon (High)"])
 
     def test_wording_takes_helium_then_hydrogen_then_degrades(self):
         without = lambda *families: tuple(  # noqa: E731
@@ -732,7 +741,7 @@ class ModelTests(unittest.TestCase):
                              ("echo 'Fetching available models...'; exit 0", "agy models listed no models")):
             with self.subTest(body=body):
                 result, calls = self._run_list(body)
-                self.assertIn(f"{reason}, so Gemini Neon (Medium) could not be looked up",
+                self.assertIn(f"{reason}, so Gemini Helium (High) or Gemini Neon (High) could not be looked up",
                               _degraded_line(self, result, 1))
                 self.assertEqual(calls, ["models"])
         self.assertIn("network is down", self._run_list("echo 'network is down' >&2; exit 4")[0].stderr)
@@ -741,12 +750,12 @@ class ModelTests(unittest.TestCase):
         started = time.monotonic()
         result, calls = self._run_list("exec sleep 12", prelude="MODELS_TIMEOUT_SECS=1")
         self.assertLess(time.monotonic() - started, 10)
-        self.assertIn("agy models did not answer in 1s, so Gemini Neon (Medium) could not be looked up",
+        self.assertIn("agy models did not answer in 1s, so Gemini Helium (High) or Gemini Neon (High) could not be looked up",
                       _degraded_line(self, result, 1))
         self.assertEqual(calls, ["models"])
 
     def test_the_list_is_read_once_and_only_when_no_model_is_named(self):
-        rows = "printf 'a\\tGemini Neon (Medium)\\n'; exit 0"
+        rows = "printf 'a\\tGemini Helium (High)\\n'; exit 0"
         result, calls = self._run_list(rows)
         self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
         self.assertEqual(calls, ["models", "-p"])
@@ -803,11 +812,11 @@ class TierTests(unittest.TestCase):
     def test_no_tier_means_default(self):
         result, asked = self._run()
         self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
-        self.assertEqual(asked, ["Gemini Neon (Medium)|300s"])
+        self.assertEqual(asked, ["Gemini Helium (High)|300s"])
 
     def test_each_tier_resolves_to_its_model_and_timeout(self):
         for tier, expected in (
-            ("default", "Gemini Neon (Medium)|300s"),
+            ("default", "Gemini Helium (High)|300s"),
             ("high", "Gemini Neon (High)|480s"),
             ("wording", "Gemini Helium (High)|300s"),
         ):
@@ -847,7 +856,7 @@ class TierTests(unittest.TestCase):
             with self.subTest(value=bad):
                 result, asked = self._run(env_extra={"CROSS_REVIEW_TIMEOUT_SECS": bad})
                 self.assertEqual(result.returncode, 0, f"stderr={result.stderr!r}")
-                self.assertEqual(asked, ["Gemini Neon (Medium)|300s"])
+                self.assertEqual(asked, ["Gemini Helium (High)|300s"])
                 self.assertIn(f"ignoring CROSS_REVIEW_TIMEOUT_SECS='{bad}'", result.stderr)
 
     def test_the_tier_table_ceilings(self):
@@ -862,7 +871,7 @@ class TierTests(unittest.TestCase):
         out = subprocess.run([_BASH, "-c", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(out.stdout.splitlines(), [
-            "default|Gemini Neon|Medium|300|160000",
+            "default|Gemini Helium,Gemini Neon|High|300|160000",
             "high|Gemini Neon|High|480|160000",
             "wording|Gemini Helium,Gemini Hydrogen|High|300|160000",
         ])
@@ -873,7 +882,7 @@ class TierTests(unittest.TestCase):
         r = _run_cross_review("", args=("--tiers",))
         self.assertEqual((r.returncode, r.stderr), (0, ""))
         self.assertEqual(r.stdout.splitlines(), [
-            "default\tGemini Neon\tMedium",
+            "default\tGemini Helium,Gemini Neon\tHigh",
             "high\tGemini Neon\tHigh",
             "wording\tGemini Helium,Gemini Hydrogen\tHigh",
             "antigravity default\tClaude Sonnet\tMedium",
@@ -1147,12 +1156,12 @@ class AntigravityHostTests(unittest.TestCase):
         self.claude(_REVIEW)
         r = self.run_review(env={"CLAUDECODE": "1"})
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("--model Gemini Neon (Medium)", self.calls())
+        self.assertIn("--model Gemini Helium (High)", self.calls())
 
     def test_cross_review_host_wins_over_the_environment(self):
         self.agy(_REVIEW)
         r = self.run_review(env={"CROSS_REVIEW_HOST": "claude-code"})
-        self.assertIn("--model Gemini Neon (Medium)", self.calls())
+        self.assertIn("--model Gemini Helium (High)", self.calls())
         self.agy("exit 1")
         self.claude(_REVIEW)
         r = self.run_review(env={"CLAUDECODE": "1", "CROSS_REVIEW_HOST": "antigravity"})

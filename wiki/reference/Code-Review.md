@@ -57,11 +57,13 @@ You do not need to configure anything. The plugin works out of the box. The cros
 
 | Tier | Model it prefers | Print timeout | Material ceiling | Use for |
 |---|---|---|---|---|
-| `default` | Neon at Medium | 300 s | 160 KB | Ordinary review passes. |
+| `default` | Helium at High, then Neon at High | 300 s | 160 KB | Ordinary review passes. |
 | `high` | Neon at High | 480 s | 160 KB | Direction checks; correctness on large tasks. |
 | `wording` | Helium at High, then Hydrogen at High | 300 s | 160 KB | Wording and voice only. |
 
 The script reads `agy models` before each review and asks for the newest version of the first model on the tier's list. When `agy` serves none of them, it prints a `CROSS-REVIEW-DEGRADED` line that names the models `agy` does serve, and Claude reviews the change instead. To choose a model yourself, set `CROSS_REVIEW_MODEL` to a name `agy models` prints. It is used as given.
+
+Helium leads the `default` tier because it caught more on ten past changes that held 54 known defects: 15, against 10 for Neon at Medium. It also reports more that isn't worth acting on, about five findings a review against one, so expect to set some aside. The `high` tier hasn't been compared yet.
 
 On Antigravity the reviewer is Claude, chosen the same way: Opus at High for the `high` tier, Sonnet at Medium for the others. `cross-review.sh --tiers` prints both tables.
 
