@@ -16,7 +16,7 @@ what each round found, and when a pass stops.
     loop_record.py playtest   --record FILE --text TEXT                       (create / both)
     loop_record.py report     --record FILE
     loop_record.py add-security --record FILE      (the finished diff turned out to need it)
-    loop_record.py cross-review --record FILE --pass NAME --ran cross-model|self-review|none [--reason TEXT]
+    loop_record.py cross-review --record FILE --pass NAME --ran cross-model|self-review|none [--reason TEXT] [--reviewed-by MODEL]
     loop_record.py path       (--slug SLUG | --plan-review) (--plan PLAN.md | --project-root REPO) [--must-exist]
     loop_record.py init --scope plan --record FILE --from-dir FOLDER   (plan-level record, per-plan mode)
 
@@ -97,7 +97,8 @@ is how `/work` refuses to mark a loop step done without one. A small task has a 
 Cross-review outcome: a review pass is meant to be cross-model, and `cross-review.sh` says when
 it was not (`CROSS-REVIEW-DEGRADED`). `cross-review` records, per pass, `ran` = `cross-model`
 (a second model reviewed it), `self-review` (the script fell back to a same-model reviewer) or
-`none` (no review ran), and a `reason`. The record's own `cross_review` is the weakest of its
+`none` (no review ran), a `reason`, and the `model` that gave the review when the caller names it
+(cross-review.sh prints it on stderr: "reviewed by <model> in <n>s"). The record's own `cross_review` is the weakest of its
 passes' (none, then self-review, then cross-model), with the reasons of the passes that set it.
 A record with no review pass (small) reads `none`, "no review at this size". A record written
 before this field existed has none, and reads as "not recorded".
@@ -272,10 +273,14 @@ def _rolled_up_cross_review(entries: List[Dict[str, Any]]) -> Dict[str, Any]:
     ran = RAN_VALUES[max(RAN_VALUES.index(p["cross_review"]["ran"]) for p in recorded)]
     reasons = ["%s: %s" % (p["name"], p["cross_review"]["reason"]) for p in recorded
                if p["cross_review"]["ran"] == ran and p["cross_review"].get("reason")]
-    return {"ran": ran, "reason": "; ".join(reasons)}
+    out = {"ran": ran, "reason": "; ".join(reasons)}
+    models = list(dict.fromkeys(p["cross_review"]["model"] for p in recorded if p["cross_review"].get("model")))
+    if models:
+        out["model"] = ", ".join(models)
+    return out
 
 
-def set_cross_review(record: Dict[str, Any], name: str, ran: str, reason: str = "") -> None:
+def set_cross_review(record: Dict[str, Any], name: str, ran: str, reason: str = "", model: str = "") -> None:
     if ran not in RAN_VALUES:
         raise RecordError("--ran must be one of %s, not '%s'" % (", ".join(RAN_VALUES), ran))
     if ran != "cross-model" and not reason.strip():
@@ -283,7 +288,11 @@ def set_cross_review(record: Dict[str, Any], name: str, ran: str, reason: str = 
     entry = _find(record, name)
     if entry.get("reviewer") != "cross-review":
         raise RecordError("the %s pass is not a cross-review pass" % name)
+    if ran == "none" and model.strip():
+        raise RecordError("--reviewed-by names the model that gave the review; with --ran none there is none")
     entry["cross_review"] = {"ran": ran, "reason": reason.strip()}
+    if model.strip():
+        entry["cross_review"]["model"] = model.strip()
     record["cross_review"] = _rolled_up_cross_review(record["passes"])
 
 
@@ -548,7 +557,8 @@ def render_report(record: Dict[str, Any]) -> str:
     if not cr:
         lines.append("Not recorded (this record predates the field).")
     else:
-        lines.append("- %s%s" % (cr["ran"], (" — %s" % cr["reason"]) if cr.get("reason") else ""))
+        lines.append("- %s%s%s" % (cr["ran"], (" (%s)" % cr["model"]) if cr.get("model") else "",
+                                   (" — %s" % cr["reason"]) if cr.get("reason") else ""))
     lines += ["", "## Not checked", ""]
     unchecked = list(record["not_checked"])
     if not record["passes"] and record.get("review") == "per-plan":
@@ -682,6 +692,7 @@ def _build_parser() -> argparse.ArgumentParser:
     cx.add_argument("--pass", dest="pass_name", required=True)
     cx.add_argument("--ran", required=True, choices=RAN_VALUES)
     cx.add_argument("--reason", default="", help="the CROSS-REVIEW-DEGRADED reason; needed unless cross-model")
+    cx.add_argument("--reviewed-by", default="", help="the model that gave the review, as cross-review.sh names it on stderr")
     pa2 = sub.add_parser("path", help="print where the record goes, beside the spec")
     pa2.add_argument("--slug")
     pa2.add_argument("--plan-review", action="store_true",
@@ -740,7 +751,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
         rec = load(args.record)
         if args.cmd == "cross-review":
-            set_cross_review(rec, args.pass_name, args.ran, args.reason)
+            set_cross_review(rec, args.pass_name, args.ran, args.reason, args.reviewed_by)
             save(args.record, rec)
         elif args.cmd == "open-round":
             print(open_round(rec, args.pass_name))

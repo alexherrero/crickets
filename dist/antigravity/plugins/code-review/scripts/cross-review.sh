@@ -22,17 +22,22 @@
 #   cat review-material.txt | .harness/scripts/cross-review.sh
 #
 # The stdin "review material" is already-assembled text built by the caller
-# (the adversarial-reviewer-cross sub-agent). It should include delimited
-# sections: the diff, the PLAN task, and optionally AGENTS.md. This is
-# cross-review.sh's OWN stdin contract with its caller -- unchanged; only the
-# internal agy invocation stopped using stdin.
+# (review_material.py, for /build-it, /create-it and the
+# adversarial-reviewer-cross sub-agent), in three delimited sections: ARTIFACT,
+# CONTRACT and RULES. The prompt names them. This is cross-review.sh's OWN
+# stdin contract with its caller; only the internal agy invocation stopped
+# using stdin.
+#
+# --pass direction|correctness|likeness|craft says what kind of review this is,
+# and picks the reviewer's opening and check list (set_framing). Correctness is
+# the default.
 #
 # Exit codes:
 #   0 — review produced, output on stdout matches the contract
 #   1 — no cross-model review this time — caller should fall back: agy is
 #       not installed; agy failed, returned nothing, or ran out of its print
-#       timeout; or the material is over MAX_MATERIAL_BYTES, so agy was
-#       never called
+#       timeout; or the material is over MAX_MATERIAL_BYTES, or the whole
+#       prompt over AGY_PROMPT_MAX_BYTES, so agy was never called
 #   2 — no review material on stdin, or agy ran but violated the output
 #       contract twice — caller decides
 #   3 — a reviewer CLI is signed out. Stdout is one
@@ -59,10 +64,15 @@
 # nothing changes: Gemini through agy, then the marker.
 #
 # The contract (what stdout must match): exactly one of
-#   1. A failing test inside a fenced code block
+#   1. A failing test inside a fenced code block that starts with its path
 #   2. A line starting with `DEFECT: path:line`
 #   3. A block starting with `NO ISSUES FOUND`
-# Prose-only responses are rejected.
+# Prose-only responses are rejected. Markdown around a form (bold, a list
+# marker, a heading) is not a violation: nothing downstream parses it, and a
+# retry is a second full call with all the material (validate).
+#
+# After a review, stderr has one "cross-review: reviewed by <model> in <n>s"
+# line, for the caller to put in its loop record.
 #
 # agy's print timeout does not fail the call. agy 1.2.2 writes "[agy] print
 # timeout after <duration> with turn in progress; returning partial output"
@@ -89,8 +99,8 @@ set -uo pipefail
 # print timeout and one material ceiling; --tier <name> or CROSS_REVIEW_TIER
 # picks it (the flag wins).
 #   default -- Neon at Medium: the reviewer for ordinary passes.
-#   high    -- Neon at High, 300s: direction checks and correctness on large
-#              tasks, where a slower, deeper read is worth the wait.
+#   high    -- Neon at High: direction checks and correctness on large tasks,
+#              where a slower, deeper read is worth the wait.
 #   wording -- Helium at High, then Hydrogen: wording and voice only.
 #
 # The model's name is read from `agy models` just before the review
@@ -107,32 +117,36 @@ set -uo pipefail
 # timeout and material ceiling. `cross-review.sh --tiers` prints the table;
 # agentm's daily model watch reads it, to say when a family here is gone.
 #
-# Review material over a tier's ceiling degrades before agy is called (exit
-# 1): past it a review measurably outruns the print timeout, and the call
-# would only burn it. Measured 2026-09-13 on Gemini 4 Argon, code diffs, one
-# call at a time: 34 KB answered in 112s, 50 KB in 154s, 67 KB in 197s, 130 KB
-# in 239s. That put the ceiling at 50 KB for 180s and a guessed 80 KB for 300s.
+# Review material over a tier's ceiling degrades before agy is called (exit 1).
 #
-# Re-measured 2026-12-11 (plan 225, audit U16) on the models agy serves now,
-# code diffs from this repo, the same no-tools call, one call per model, print
-# timeout raised to 420s so the time is the model's and not the cutoff:
-#   Gemini 4 Neon (Medium)    80 KB  answered in  90s  (180s timeout)
-#   Gemini 4 Neon (High)     130 KB  answered in 208s  (300s timeout)
-#   Gemini 4 Hydrogen (High)  80 KB  answered in  74s  (180s timeout)
-# Each answer was a valid failing test. The ceilings are those measured sizes:
-# the largest each model was seen to finish inside its own timeout. One call per
-# model is a point on the curve, not the curve; the ceiling for a tier moves only
-# on another measurement, and 21 of 38 earlier loop records noted a timeout or a
-# degradation, so the degradation rate over the next ten is the check.
+# Measured 2026-12-22 on agy 1.6.1 (agentm task 235): 63 reviews of real diffs
+# up to 160 KB, one call per point, print timeout raised to 900s. 36 held a bug
+# that shows only when two files far apart are read together; the rest were as
+# they shipped, which takes longest, because there is no planted bug to stop at.
+#                            bug caught, 80 KB / 160 KB    slowest answer
+#   Gemini Neon (Medium)       6 of 6 / 6 of 6              128s
+#   Gemini Neon (High)         6 of 6 / 6 of 6              235s, and one at 701s
+#   Gemini Helium (High)       6 of 6 / 6 of 6              98s (documents: 49s)
+# 160 KB is the largest size shown to work, so it is every tier's ceiling. The
+# timeouts are about twice the slowest usual answer; the 701s one would still be
+# cut. A ceiling moves only on another measurement. Before this the ceilings
+# were 80, 130 and 80 KB and the timeouts 180, 300 and 180 seconds.
 #
-# Gemini Helium (High) was timed on 2026-12-22 before it went first for
-# wording: one call, a real 76 KB prose diff, 71s, a valid DEFECT.
+# At 320 KB all three missed every bug, because they never saw it: agy cuts a
+# prompt at about 191,600 bytes and tells only the model ("<truncated N
+# bytes>"). The end goes first, and the end holds CONTRACT and RULES.
+# AGY_PROMPT_MAX_BYTES is the guard: a prompt over it is never sent.
 #
-# CROSS_REVIEW_MAX_BYTES overrides the ceiling; 0 turns the check off.
+# CROSS_REVIEW_MAX_BYTES overrides the ceiling; 0 turns the check off. Neither
+# lifts AGY_PROMPT_MAX_BYTES.
 TIER="${CROSS_REVIEW_TIER:-default}"
 # How long `agy models` may take. It answers in about 3s; a signed-out agy
 # waits 60s for a sign-in before it says so, and that must be heard.
 MODELS_TIMEOUT_SECS=90
+# The largest whole prompt agy is given, in bytes: under the size agy cuts at.
+# Linux refuses a single argument of 131072 bytes or more, and the prompt is one.
+AGY_PROMPT_MAX_BYTES=190000
+case "${OSTYPE:-}" in linux*) AGY_PROMPT_MAX_BYTES=131000 ;; esac
 
 # tier_defaults <tier> -- the tier table: sets FAMILIES (comma-separated, in
 # order of preference), EFFORT, PRINT_TIMEOUT_SECS and MAX_MATERIAL_BYTES.
@@ -142,9 +156,9 @@ MODELS_TIMEOUT_SECS=90
 # test_prose_pass.py holds prose_pass.py's preference to the wording row.
 tier_defaults() {
   case "$1" in
-    default) FAMILIES="Gemini Neon"; EFFORT="Medium"; PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
-    high)    FAMILIES="Gemini Neon"; EFFORT="High";   PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=130000 ;;
-    wording) FAMILIES="Gemini Helium,Gemini Hydrogen"; EFFORT="High"; PRINT_TIMEOUT_SECS=180; MAX_MATERIAL_BYTES=80000 ;;
+    default) FAMILIES="Gemini Neon"; EFFORT="Medium"; PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=160000 ;;
+    high)    FAMILIES="Gemini Neon"; EFFORT="High";   PRINT_TIMEOUT_SECS=480; MAX_MATERIAL_BYTES=160000 ;;
+    wording) FAMILIES="Gemini Helium,Gemini Hydrogen"; EFFORT="High"; PRINT_TIMEOUT_SECS=300; MAX_MATERIAL_BYTES=160000 ;;
     *) return 1 ;;
   esac
 }
@@ -219,29 +233,47 @@ print_tiers() {
 detect_host
 tier_settings default
 
-# Use `read -r -d ''` for the heredoc assignment — `$(cat <<'EOF'...)` gets
-# confused by backticks inside fenced code blocks in the prompt body.
-IFS='' read -r -d '' framing <<'FRAMING_EOF' || true
-You are an adversarial code reviewer. The code below likely contains bugs — your job is to find them. A review that returns "looks good" is either correct (rare) or a failure of rigor (common). Default to skepticism.
+# What every reviewer is told, whatever the pass: the sections it is given and
+# the three forms an answer can take. `read -r -d ''` rather than `$(cat <<EOF)`,
+# which gets confused by the backticks in the text.
+IFS='' read -r -d '' ANSWER_FORMS <<'FORMS_EOF' || true
+The review material has three sections:
+- ARTIFACT: the thing under review.
+- CONTRACT: what it was meant to do.
+- RULES: the rules it has to follow, each with its source.
 
 You MUST produce exactly ONE of these three forms as your entire response. No prose preamble, no prose afterword.
 
-FORM 1 — failing test (preferred):
-Start with a triple-backtick fenced code block whose first line is a path comment (// or #). Put executable test code that fails against the current implementation inside the fence.
+FORM 1 — failing test (preferred when the ARTIFACT is code):
+Start with a triple-backtick fenced code block whose first line is a comment (// or #) giving the test file's path. Put executable test code that fails against the current implementation inside the fence.
 
 FORM 2 — specific defect reference:
 DEFECT: <path/file>:<line>
-Spec says: <quote or paraphrase from the PLAN task>
-Actual: <what the code does>
+Spec says: <quote or paraphrase from CONTRACT or RULES>
+Actual: <what the ARTIFACT does or says>
 Minimal reproducer: <input> → <actual> ≠ <expected>
 
-FORM 3 — explicit no-issues finding (use ONLY if you genuinely found nothing after checking all categories below):
+FORM 3 — explicit no-issues finding (use ONLY if you genuinely found nothing after checking everything on the list below):
 NO ISSUES FOUND
 Reviewed: <file list>
-Categories checked: spec adherence, edge cases, missing tests, unproven tests, API design, security concerns without a lint rule, dead code, regressions
+Categories checked: <the list below, each by name>
 
-Categories to check:
-- Spec adherence vs. the PLAN task's Verification clause
+Prose-only critiques like "consider adding error handling" or "this could be cleaner" are NOT acceptable output. If you cannot produce one of the three forms, produce NO ISSUES FOUND — but only if you honestly checked the whole list.
+FORMS_EOF
+
+# set_framing <pass> -- sets framing, the reviewer's instructions for one kind
+# of pass: its opening, ANSWER_FORMS, then what to check. Until 2026-12-22 every
+# pass got the correctness text, so a plan was reviewed as code that "likely
+# contains bugs". Returns 1 on an unknown pass.
+set_framing() {
+  local opening checks
+  case "$1" in
+    correctness)
+      IFS='' read -r -d '' opening <<'TEXT_EOF' || true
+You are an adversarial code reviewer. The ARTIFACT likely contains bugs — your job is to find them. A review that returns "looks good" is either correct (rare) or a failure of rigor (common). Default to skepticism.
+TEXT_EOF
+      IFS='' read -r -d '' checks <<'TEXT_EOF' || true
+- Spec adherence: what the CONTRACT says must hold, and what its verification would show
 - Edge cases not covered by existing tests (empty input, boundary values, concurrent access, error paths)
 - Missing tests: a behaviour change with no test that would catch its regression
 - Unproven tests: a claimed behaviour with no test that fails if the claim is false; a bug-fix regression test never shown to fail on the pre-fix code in the real failure's shape; assertions too generic to name the behaviour
@@ -249,24 +281,91 @@ Categories to check:
 - Security concerns not caught by lints
 - Dead code or half-finished branches
 - Regressions in code unchanged by the diff
+TEXT_EOF
+      ;;
+    direction)
+      IFS='' read -r -d '' opening <<'TEXT_EOF' || true
+You are checking an approach before anything is built. The ARTIFACT is a short plan, not code. Your job is to find where carrying it out as written would fail the CONTRACT or break a RULE. It is short on purpose: a detail it leaves out is a defect only when leaving it out would lead to the wrong result. Default to skepticism.
+TEXT_EOF
+      IFS='' read -r -d '' checks <<'TEXT_EOF' || true
+- Reach: a Done-when line of the CONTRACT that this approach would not meet
+- Mechanism: a step that would not do what the approach says it does
+- Place: the wrong files, or a file that has to change and is not named
+- Rules: a RULE the approach would break
+- Order: a step that needs something a later step makes
+- Excess: work the CONTRACT does not ask for, or puts under Not doing
+TEXT_EOF
+      ;;
+    likeness)
+      IFS='' read -r -d '' opening <<'TEXT_EOF' || true
+You are checking made work against the reference it has to match. The likeness list is in the RULES or the CONTRACT. Go through it line by line and find where the ARTIFACT does not match. You read text and measurements only: you cannot see a picture or hear a sound, so do not guess at one. Default to skepticism.
+TEXT_EOF
+      IFS='' read -r -d '' checks <<'TEXT_EOF' || true
+- Each line of the likeness list that the text or the measurements can settle: does it hold?
+- Anything measurable that differs from the reference and that the CONTRACT does not accept
+- The lines you could not check from text: name them after "Categories checked"
+TEXT_EOF
+      ;;
+    craft)
+      IFS='' read -r -d '' opening <<'TEXT_EOF' || true
+You are checking the technical quality of made work: an asset with its measurements, an interface or a piece of prose. Whether it resembles the reference is another reviewer's job. Your job is to find what is badly made. You read text and measurements only: you cannot see a picture or hear a sound, so do not guess at one. Default to skepticism.
+TEXT_EOF
+      IFS='' read -r -d '' checks <<'TEXT_EOF' || true
+- Measurements out of the CONTRACT's limits: size, colours, frames, length, loudness, clipping, loop ends
+- Consistency: names, frames, headings or parts that do not follow the pattern the others set
+- Structure, for an interface or prose: order, missing parts, a part that contradicts another
+- Rules: a RULE the work breaks
+- Leftovers: placeholders, unused parts, half-finished pieces
+TEXT_EOF
+      ;;
+    *) return 1 ;;
+  esac
+  framing="${opening}"$'\n'"${ANSWER_FORMS}"$'\n'"What to check:"$'\n'"${checks}"
+}
 
-Prose-only critiques like "consider adding error handling" or "this could be cleaner" are NOT acceptable output. If you cannot produce one of the three forms, produce NO ISSUES FOUND — but only if you honestly checked every category.
-FRAMING_EOF
+PASS=correctness
+set_framing "$PASS"
 
-# Contract validation: pattern-match the first non-whitespace content.
+# validate <answer> -- the contract check: true when one of the three forms is in
+# the answer's first 30 lines. When it is not, reject_reason says why, for the
+# retry. Outside a code fence, Markdown decoration is taken off a line before it
+# is read. The contract itself is not loosened: a DEFECT needs its path:line, and
+# a fenced test needs a path in the comment that opens it, so a heading over a
+# bare fence is not a test.
 validate() {
-  local out="$1"
-  # Strip leading whitespace and any markdown fence decoration, then check
-  # the first few lines for one of the three markers.
-  local head
-  head=$(echo "$out" | sed -n '1,30p')
-  if echo "$head" | grep -qE '^[[:space:]]*NO ISSUES FOUND'; then return 0; fi
-  if echo "$head" | grep -qE '^[[:space:]]*DEFECT:[[:space:]]+\S+:[0-9]+'; then return 0; fi
-  # Failing-test form: a fenced code block starting with `//` or `#` path comment
-  if echo "$head" | grep -qE '^[[:space:]]*```'; then
-    if echo "$head" | grep -qE '^[[:space:]]*(//|#)\s*\S+'; then return 0; fi
-  fi
-  return 1
+  reject_reason=$(printf '%s\n' "$1" | awk '
+    NR > 30 { next }
+    { sub(/\r$/, "") }
+    !/[^ \t]/ { next }
+    /^[ \t>]*(([-*+]|[0-9]+[.)])[ \t]+)?(```|~~~)/ { fence = !fence; first = fence; next }
+    fence && first && !/^[ \t]*#!/ {
+      first = 0
+      if ($0 ~ /^[ \t]*(\/\/|#|--|\/\*|<!--)[ \t]*(([Ff]ile|[Pp]ath|[Tt]est)[ \t]*:[ \t]*)?`?[][A-Za-z0-9_@.+$()\/\\-]*([\/\\][][A-Za-z0-9_.()-]+|\.[A-Za-z][A-Za-z0-9]*)([ \t:`]|$)/) good = 1
+      else bare = 1
+    }
+    {
+      line = $0
+      if (!fence)
+        for (i = 0; i < 2; i++) {
+          sub(/^[ \t>]+/, "", line)
+          sub(/^#+[ \t]+/, "", line)
+          sub(/^([-*+]|[0-9]+[.)])[ \t]+/, "", line)
+          gsub(/[*`]|__/, "", line)
+        }
+      sub(/^[ \t]+/, "", line)
+      if (line ~ /^NO ISSUES FOUND/) good = 1
+      if (line ~ /^DEFECT[ \t]*:/) {
+        if (line ~ /^DEFECT[ \t]*:[ \t]*[^ \t]+:[0-9]+/) good = 1
+        else lineless = 1
+      }
+    }
+    END {
+      if (good) exit
+      if (lineless) print "its DEFECT line does not give the place as path/file:line"
+      else if (bare) print "its code block does not start with a comment that gives the path of the test file"
+      else print "none of the three forms starts a line in its first 30 lines"
+    }')
+  [[ -z "$reject_reason" ]]
 }
 
 # The first line of every prompt agy gets. `agy -p` is a full agent: it has
@@ -288,8 +387,12 @@ NO_TOOLS_LINE="Answer from the review material below alone. Do not run commands,
 # weighed and not built: agy has no read-only tool mode (--mode plan and
 # --sandbox are not a promise of one), and a reviewer that wanders the repo is
 # what the 2026-12-01 measurement above caught burning its whole timeout.
+# The byte ceiling is there because a change over it reaches the reviewer in
+# parts, split by hand, and a part used to look like the whole change.
 limits_line() {
-  printf '%s' "You have no access to the repository: only the review material below. You have ${PRINT_TIMEOUT_SECS} seconds; an answer not finished by then is discarded. If a finding needs code that is not shown, name what you could not check; do not guess at it."
+  local size=""
+  (( MAX_MATERIAL_BYTES > 0 )) && size=" One call takes at most ${MAX_MATERIAL_BYTES} bytes of material, so a larger change comes in parts. When the material is marked \"part N of M\", the other parts exist and are reviewed separately: do not report what may be in them as missing."
+  printf '%s' "You have no access to the repository: only the review material below. You have ${PRINT_TIMEOUT_SECS} seconds; an answer not finished by then is discarded.${size} If a finding needs code that is not shown, name what you could not check; do not guess at it."
 }
 
 # make_agy_workdir -- prints the path of a fresh, empty folder for one agy
@@ -316,15 +419,20 @@ make_agy_workdir() {
   printf '%s\n' "$dir"
 }
 
-# call_agy <framing> -- one agy call from the empty folder in $agy_workdir.
-call_agy() {
-  local prompt="$1"
+# agy_prompt <framing> -- the whole prompt for one agy call.
+agy_prompt() {
   # Concatenate the framing + the review material into ONE prompt string
   # passed via -p -- agy does not append piped stdin to the prompt (unlike
   # gemini -p), confirmed live; see the header comment. agy's own stdin is
   # explicitly closed (a connected-but-unread pipe was observed to
   # intermittently hang until --print-timeout fired).
-  local full_prompt="${NO_TOOLS_LINE}"$'\n'"$(limits_line)"$'\n\n'"${prompt}"$'\n\n=== REVIEW MATERIAL ==='$'\n'"${material}"
+  printf '%s\n%s\n\n%s\n\n=== REVIEW MATERIAL ===\n%s' "$NO_TOOLS_LINE" "$(limits_line)" "$1" "$material"
+}
+
+# call_agy <framing> -- one agy call from the empty folder in $agy_workdir.
+call_agy() {
+  local full_prompt
+  full_prompt=$(agy_prompt "$1")
   # AGENTM_AGY_RECALL=off: agentm's agy plugin (when installed) otherwise runs its
   # recall hooks for this call, putting the operator's memory vault in front of
   # the reviewer. A review is meant to judge the material cold, and the recall
@@ -462,7 +570,15 @@ degrade() {
 # timeout; every other ending degrades with exit 1. <label> goes into the
 # reason (" on retry").
 ask_agy() {
-  local label="$2" started rc elapsed when said timed_out="" rejected listing
+  local label="$2" started rc elapsed when said timed_out="" rejected listing size
+  # agy would cut a longer prompt without a word to this script, and the review
+  # that came back would be of half the change.
+  size=$(agy_prompt "$1" | LC_ALL=C wc -c)
+  size=$((size))
+  if (( size > AGY_PROMPT_MAX_BYTES )); then
+    degrade 1 "the whole prompt${label} is ${size} bytes, over the ${AGY_PROMPT_MAX_BYTES} that reach agy's model uncut" \
+      "cross-review: agy not called${label}; CROSS_REVIEW_MAX_BYTES does not lift this limit"
+  fi
   # A fresh empty folder per call, the retry included: nothing the first call
   # left behind is in front of the second.
   agy_workdir=$(make_agy_workdir) \
@@ -517,6 +633,7 @@ ask_agy() {
       "cross-review: agy call${label} failed (exit $rc after ${elapsed}s); its output follows" \
       ${said:+"$said"} "$output"
   fi
+  reviewed_by="$MODEL"; review_secs=$elapsed
 }
 
 # run_with_timeout <secs> <input-file> <output-file> <cmd...> -- runs cmd with
@@ -583,27 +700,28 @@ ask_claude() {
     degrade 1 "the claude CLI gave no review${label} (exit $rc after ${elapsed}s) after ${agy_reason}" \
       "cross-review: claude -p --model ${CLAUDE_MODEL}${label} ended without a review" ${said:+"$said"} ${output:+"$output"}
   fi
+  reviewed_by="claude CLI, ${CLAUDE_MODEL}"; review_secs=$elapsed
 }
 
-# review_with <ask-function> <name> -- one call, one retry with a sharper
-# format nudge, then the contract verdict. Prints the review and exits 0, or
-# degrades.
+# review_with <ask-function> <name> -- one call, one retry, then the contract
+# verdict. Prints the review and exits 0, or degrades. The retry is a new
+# process that never saw the first answer, so it is shown the answer (its first
+# 4000 characters) and told what was wrong with it.
 review_with() {
-  local ask="$1" name="$2"
+  local ask="$1" name="$2" retry
   "$ask" "$framing" ""
-  if validate "$output"; then
-    printf '%s\n' "$output"
-    exit 0
+  if ! validate "$output"; then
+    echo "cross-review: asking again: the answer was rejected because ${reject_reason}" >&2
+    retry="An earlier answer to this same request was rejected because ${reject_reason}. It is quoted between the lines below. If its finding holds, give that finding again in exactly ONE of the three forms; if it does not, review afresh. No prose preamble. No prose outside the form."
+    retry+=$'\n\n--- rejected answer ---\n'"${output:0:4000}"$'\n--- end of rejected answer ---'
+    "$ask" "${framing}"$'\n\n'"${retry}" " on retry"
+    validate "$output" \
+      || degrade 2 "${name} response violated the output contract twice" \
+           "cross-review: contract violated after retry: ${reject_reason}. Raw output follows on stderr." "$output"
   fi
-  retry_nudge="Your previous response did not match the required output format. Respond again using EXACTLY ONE of the three forms (failing test, DEFECT:, or NO ISSUES FOUND). No prose preamble. No prose outside the form."
-  retry_framing="${framing}"$'\n\n'"${retry_nudge}"
-  "$ask" "$retry_framing" " on retry"
-  if validate "$output"; then
-    printf '%s\n' "$output"
-    exit 0
-  fi
-  degrade 2 "${name} response violated the output contract twice" \
-    "cross-review: contract violated after retry. Raw output follows on stderr." "$output"
+  echo "cross-review: reviewed by ${reviewed_by} in ${review_secs}s" >&2
+  printf '%s\n' "$output"
+  exit 0
 }
 
 # review_agy -- the agy review, its CLI check and model choice included.
@@ -625,12 +743,18 @@ main() {
         [[ $# -ge 2 ]] || { echo "cross-review: --tier needs a name (default, high or wording)" >&2; exit 2; }
         TIER="$2"; shift 2 ;;
       --tier=*) TIER="${1#--tier=}"; shift ;;
+      --pass)
+        [[ $# -ge 2 ]] || { echo "cross-review: --pass needs a name (direction, correctness, likeness or craft)" >&2; exit 2; }
+        PASS="$2"; shift 2 ;;
+      --pass=*) PASS="${1#--pass=}"; shift ;;
       --tiers) print_tiers; exit 0 ;;
-      *) echo "cross-review: unknown argument '$1' (usage: cross-review.sh [--tier default|high|wording] < material, or cross-review.sh --tiers)" >&2; exit 2 ;;
+      *) echo "cross-review: unknown argument '$1' (usage: cross-review.sh [--tier default|high|wording] [--pass direction|correctness|likeness|craft] < material, or cross-review.sh --tiers)" >&2; exit 2 ;;
     esac
   done
   tier_settings "$TIER" \
     || { echo "cross-review: unknown tier '${TIER}' (use default, high or wording)" >&2; exit 2; }
+  set_framing "$PASS" \
+    || { echo "cross-review: unknown pass '${PASS}' (use direction, correctness, likeness or craft)" >&2; exit 2; }
   [[ "$HOST" == antigravity ]] && claude_models "$TIER"
 
   [[ "$HOST" == antigravity ]] || command -v agy >/dev/null 2>&1 \
@@ -644,8 +768,8 @@ main() {
   bytes=$(printf '%s' "$material" | LC_ALL=C wc -c)
   bytes=$((bytes))
   if (( ceiling > 0 && bytes > ceiling )); then
-    degrade 1 "review material is ${bytes} bytes, over the ${ceiling}-byte ceiling for agy's ${PRINT_TIMEOUT_SECS}s print timeout" \
-      "cross-review: agy not called; review the material in parts under ${ceiling} bytes, one call each"
+    degrade 1 "review material is ${bytes} bytes, over the ${ceiling}-byte ceiling for one review" \
+      "cross-review: agy not called; the largest size measured to work is this ceiling"
   fi
 
   agy_stderr=$(mktemp "${TMPDIR:-/tmp}/cross-review.XXXXXX") \

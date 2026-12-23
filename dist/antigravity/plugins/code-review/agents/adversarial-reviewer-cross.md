@@ -3,7 +3,7 @@ name: adversarial-reviewer-cross
 description: Cross-model adversarial reviewer. Shells out to `agy` (the Antigravity CLI, serving Gemini) via the bundled cross-review.sh for a second opinion from a different model. Same contract as adversarial-reviewer (failing test, DEFECT file:line, or NO ISSUES FOUND — no prose). Falls back to a self-review under the adversarial-reviewer contract (this agent reviews the material itself) whenever the script returns no cross-model review (agy missing, failing or out of time, or material over its size ceiling), visibly — relays the script's CROSS-REVIEW-DEGRADED marker rather than degrading silently. A signed-out agy or claude CLI is never a fallback; it stops and asks the operator to sign in.
 kind: agent
 supported_hosts: [claude-code, antigravity]
-version: 0.5.0
+version: 0.6.0
 ---
 > **On Antigravity** this agent runs with the session's own toolset: the host does not enforce the allowlist this agent was written with (agy reads only its own tool names, so the line is dropped). The read-only rule in this file is yours to keep: do not create, write, edit or delete any file, and run no command that changes anything.
 
@@ -21,20 +21,15 @@ You do **NOT** read the implementer's reasoning trace. Fresh context. If the cal
 
 ## Step 2 — assemble the material
 
-Write the blob to a temp file with these delimiters:
+Write the text to a temp file with the script beside `cross-review.sh`, from the repo's folder:
 
-```
-=== DIFF ===
-<git diff output>
-
-=== PLAN TASK ===
-<task title, What, Verification, Constraints — or "standalone review, no plan task" >
-
-=== PROJECT CONVENTIONS ===
-<relevant slice of AGENTS.md — not the whole file, just conventions that bear on the diff>
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/code-review}/scripts/review_material.py" --range <base>..HEAD \
+  --contract "<the task's title, What, Verification and Constraints, or 'standalone review, no plan task'>" \
+  > /tmp/review-material.txt
 ```
 
-Keep PROJECT CONVENTIONS tight — the reviewer needs context, not the whole repo.
+Add `--anchor <spec or plan>` when there is one. It writes three sections, and the reviewer is told to expect exactly these: `=== ARTIFACT ===` (the change), `=== CONTRACT ===` (what it was meant to do) and `=== RULES ===` (the rules that bear on it, picked from the anchor, the governing designs and `AGENTS.md`). If you write the file by hand, use the same three names, and keep RULES to what bears on the diff.
 
 ## Step 3 — invoke the bundled script
 
@@ -44,19 +39,22 @@ Keep PROJECT CONVENTIONS tight — the reviewer needs context, not the whole rep
   bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/code-review}/scripts/cross-review.sh" < /tmp/review-material.txt
   ```
 
+  `--pass direction|correctness|likeness|craft` says what kind of review it is; correctness is the default.
+
 - **Antigravity:** locate the installed `cross-review.sh` path inside the sandbox first (`BypassSandbox: false`), then run it as its own standalone command with `BypassSandbox: true`, a literal resolved path (no `$VAR` expansion, `$(...)`, pipes, or chains), and `< /tmp/review-material.txt` so network and Keychain auth reach `agy` and `claude` and prefix auto-approval holds.
 
 Capture stdout and the exit code.
 
 ## Step 4 — handle the exit code
 
-- **Exit 0:** return the stdout **unchanged** as your findings. The output matches the three-form contract; pass it through.
+- **Exit 0:** return the stdout **unchanged** as your findings. The output matches the three-form contract; pass it through. Name the model for the caller from the stderr line `cross-review: reviewed by <model> in <n>s`.
 - **Exit 1:** no cross-model review this time. Stdout is one `CROSS-REVIEW-DEGRADED: <reason>, using same-model reviewer` line, and the reason names the case:
   - `agy CLI unavailable` — agy is not installed.
   - `agy does not serve model '<MODEL>' (see agy models; CROSS_REVIEW_MODEL names another)` — agy rejected the model the script asked for; agy's error line and the models it does serve follow on the script's stderr. Tell the caller that `CROSS_REVIEW_MODEL` set to a name from that list (or from `agy models`) restores cross-model review.
   - `agy returned no output (...)`, `agy returned partial output (...)` or `agy failed (...)` — agy ran and gave no finished answer. The parenthesis carries agy's exit code, the seconds it ran, and whether its print timeout fired; agy's own stderr follows on the script's stderr.
   - On Antigravity, `the claude CLI gave no review (...) after <agy reason>`, `the claude CLI ran out of its Ns timeout after <agy reason>` or `the claude CLI is unavailable after <agy reason>`: neither Claude through `agy` nor the local `claude` CLI gave a review. The fallback below is then a same-family reviewer; say so.
-  - `review material is N bytes, over the M-byte ceiling ...` — agy was not called: material that size outruns agy's print timeout. You may split the material at file boundaries into parts under M bytes and run the script once per part, handling each part's exit code by these rules.
+  - `review material is N bytes, over the M-byte ceiling ...` — agy was not called: M (160,000) is the largest size shown to work. A change that big is rare. You may split it at file boundaries into parts under M bytes, with the first line of each saying `part N of M` and which files the other parts hold, and run the script once per part, handling each part's exit code by these rules.
+  - `the whole prompt is N bytes, over the M that reach agy's model uncut` — agy was not called: it cuts a longer prompt without saying so. `CROSS_REVIEW_MAX_BYTES` does not lift this one. On Linux M is 131,000, the most one command argument can hold.
 
   Relay the line to the caller verbatim, don't paraphrase it away, then add: *"Cross-model reviewer unavailable — falling back to a same-model self-review."* Then review the material yourself: see **Self-review fallback** below. This agent has no tool to dispatch another sub-agent, so it never tries.
 - **Exit 3:** a reviewer CLI is signed out. Stdout is one `CROSS-REVIEW-NEEDS-LOGIN: <which CLI> signed out: <the command that signs it in>, then run the review again` line. **Do not fall back.** Only the operator can sign in, and a same-model review in its place hides that they need to. Return the line verbatim as your whole answer, under: *"Cross-model review stopped: sign-in needed. Ask the operator to sign in, then run this review again."*

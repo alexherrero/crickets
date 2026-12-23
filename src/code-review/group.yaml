@@ -169,7 +169,8 @@ description: "Its reviewers assume your change has a bug and go looking for it. 
 # 2.5.4 = cross-review.sh asks agy 1.6.1 for its models by their new names (Gemini Neon (Medium), Gemini Neon (High), Gemini Hydrogen (High)); a pin agy renames only by its version number is asked for once more under the listed name, and a model named in CROSS_REVIEW_MODEL is never swapped.
 # 2.5.5 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
 # 2.6.0 = cross-review.sh reads `agy models` before a review and asks for the first family its tier prefers, newest version first: Neon for default and high, Helium then Hydrogen for wording, Claude Sonnet or Opus on Antigravity. With none served it degrades and lists what agy does serve. The version-rename bridge is gone; CROSS_REVIEW_MODEL is still used as given. `--tiers` prints the table (task 113).
-version: 2.6.0
+# 2.7.0 = a review takes 160 KB in every tier, with 300s (480s on high): measured 2026-12-22 on Neon and Helium. A prompt over 190,000 bytes (131,000 on Linux) is never sent, because agy cuts it without a word. --pass direction|correctness|likeness|craft frames the review for what it is; the prompt names ARTIFACT, CONTRACT and RULES; Markdown around an answer form is not a violation; the second call is shown the rejected answer and why; stderr names the reviewing model (agentm task 235).
+version: 2.7.0
 category: Coding
 requires: []
 standalone: true

@@ -68,7 +68,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 # Material ceilings per cross-review.sh tier. test_review_material.py pins these
 # to the table in cross-review.sh so the two cannot drift.
-TIER_CEILINGS: Dict[str, int] = {"default": 80000, "high": 130000, "wording": 80000}
+TIER_CEILINGS: Dict[str, int] = {"default": 160000, "high": 160000, "wording": 160000}
 
 DEFAULT_MAX_RULE_LINES = 40
 RULE_LINE_CHARS = 300

@@ -871,7 +871,8 @@ standalone: true
 # --model is asked for as given and never renamed.
 # 2.7.5 = needs: AgentM names the commands that use it (only: /plan, /work, /setup), so the catalog and the README say the plugin works alone partly (task 108 step 5).
 # 2.7.6 = /release and /bugfix join the commands that need AgentM; both stop without it (task 108 step 7).
-version: 2.7.6
+# 2.8.0 = /build-it (0.2.1) and /create-it (0.2.2) say which pass each cross-model review is (--pass) and record the model that answered (loop_record.py cross-review --reviewed-by); /create-it's likeness pass has a cross-model reader beside Claude's own look, as its records already did (agentm task 235).
+version: 2.8.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

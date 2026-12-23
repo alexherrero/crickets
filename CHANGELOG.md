@@ -16,10 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The cross-model review reads changes twice as large in one go** (`code-review` 2.7.0; agentm task 235). Every tier takes 160 KB, up from 80 KB (130 KB on `high`), with 300 seconds to answer, or 480 on `high`. In 63 timed reviews, Neon and Helium caught every bug planted across two distant files at that size. `agy` cuts a prompt at about 190 KB without telling the caller, so a longer one is now never sent.
+- **Each review is told what kind it is** (`code-review` 2.7.0, `development-lifecycle` 2.8.0). `cross-review.sh --pass direction|correctness|likeness|craft` changes what the reviewer is asked. Before, a plan was reviewed as code that "likely contains bugs". `/create-it` now says the likeness pass gets a cross-model read too, as its records already showed.
+- **A loop record says which model reviewed** (`development-lifecycle` 2.8.0). `cross-review.sh` names it on stderr and `loop_record.py cross-review --reviewed-by` keeps it.
 - **Reviews and prose passes choose their Gemini model from what `agy` serves** (`code-review` 2.6.0, `design` 2.2.0; task 113). `cross-review.sh` and `prose_pass.py` read `agy models` first and ask for the first family they prefer, newest version first, so a renamed or retired model no longer stops them. Wording and prose now use Helium (High), with Hydrogen second; ordinary and high-tier reviews stay on Neon. When no preferred family is served, the `DEGRADED` line lists the models that are. The list costs about 3 seconds a run. `CROSS_REVIEW_MODEL`, `PROSE_PASS_MODEL` and `--model` work as before and skip the list.
 
 ### Fixed
 
+- **A good review is no longer thrown back over its formatting** (`code-review` 2.7.0). A `DEFECT` or `NO ISSUES FOUND` in bold, in a list or under a heading passes; each one used to cost a second full review. A `DEFECT` with no line number still fails, and so does a code block with no test path, which a heading could hide. When the script does ask again, it shows the reviewer the rejected answer and what was wrong with it.
 - **`wiki-author` works in a repo with no AgentM** (`wiki` 1.2.6; task 109 step 1). A new script, `wiki_context.py`, finds the vault's voice lessons, the project's design records and the registered repos. When AgentM or its vault is missing it says "no vault" and the page is written from the repo alone. Before, the skill ran an empty path, and with AgentM installed it called a command that always failed (alexherrero/agentm#814).
 
 ## [v9.5.1] — 2026-12-21 — Patch: crickets is ready for people who have never seen it

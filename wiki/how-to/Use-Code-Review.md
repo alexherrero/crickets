@@ -39,7 +39,7 @@
 The second-opinion reviewer sends the review material (the diff, what the change should do, and the rules) to **Gemini, through `agy`, so it goes to Google**:
 
 - It runs whenever `agy` is on your PATH. Without `agy`, each pass falls back to a Sonnet reviewer and the material goes to no outside model.
-- It **tells you when it can't run**. If `agy` is missing, fails, or times out (180 seconds on the `default` tier, 300 on `high`; see [Code Review](Code-Review#cross-review-tiers)), or if the material exceeds `cross-review.sh`'s size ceiling, the script prints `CROSS-REVIEW-DEGRADED: <reason>`. `/build-it` says so in one line and runs that pass on a Sonnet reviewer.
+- It **tells you when it can't run**. If `agy` is missing, fails, or times out (300 seconds on the `default` tier, 480 on `high`; see [Code Review](Code-Review#cross-review-tiers)), or if the material exceeds `cross-review.sh`'s size ceiling, the script prints `CROSS-REVIEW-DEGRADED: <reason>`. `/build-it` says so in one line and runs that pass on a Sonnet reviewer.
 - It **stops for a sign-in**. If `agy` or the `claude` CLI is signed out, the script prints `CROSS-REVIEW-NEEDS-LOGIN: <which CLI> signed out: <what to run>` and `/build-it` asks you to sign in, then runs the round again. Nothing falls back.
 
 ## Verify

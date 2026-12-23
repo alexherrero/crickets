@@ -58,15 +58,30 @@ You do not need to configure anything. The plugin works out of the box. The cros
 
 | Tier | Model it prefers | Print timeout | Material ceiling | Use for |
 |---|---|---|---|---|
-| `default` | Neon at Medium | 180 s | 80 KB | Ordinary review passes. |
-| `high` | Neon at High | 300 s | 130 KB | Direction checks; correctness on large tasks. |
-| `wording` | Helium at High, then Hydrogen at High | 180 s | 80 KB | Wording and voice only. |
+| `default` | Neon at Medium | 300 s | 160 KB | Ordinary review passes. |
+| `high` | Neon at High | 480 s | 160 KB | Direction checks; correctness on large tasks. |
+| `wording` | Helium at High, then Hydrogen at High | 300 s | 160 KB | Wording and voice only. |
 
 The script reads `agy models` before each review and asks for the newest version of the first model on the tier's list. When `agy` serves none of them, it prints a `CROSS-REVIEW-DEGRADED` line that names the models `agy` does serve, and Claude reviews the change instead. To choose a model yourself, set `CROSS_REVIEW_MODEL` to a name `agy models` prints. It is used as given.
 
 On Antigravity the reviewer is Claude, chosen the same way: Opus at High for the `high` tier, Sonnet at Medium for the others. `cross-review.sh --tiers` prints both tables.
 
-An unknown tier, or any unknown argument, exits 2 before `agy` is called and prints no `CROSS-REVIEW-DEGRADED` line.
+160 KB is the largest change shown to work: at that size each model still caught every bug planted across two distant files. `agy` cuts any prompt at about 190 KB without saying so, so `cross-review.sh` never sends a longer one, even with the ceiling turned off. On Linux a prompt over 131 KB can't be passed to `agy` at all, so larger changes fall back there.
+
+#### Kinds of pass
+
+`--pass <name>` tells the reviewer what it is looking at. Without it, the pass is `correctness`.
+
+| Pass | What the reviewer is asked |
+|---|---|
+| `direction` | Would this plan, carried out as written, meet the contract? |
+| `correctness` | What is wrong with this code? |
+| `likeness` | Which likeness lines does the made work miss, going by its text and measurements? |
+| `craft` | What is badly made? |
+
+The answer is a failing test, a `DEFECT path:line`, or `NO ISSUES FOUND`. Bold text, a list marker or a heading around one is fine. A `DEFECT` with no line number is not: the script asks once more, showing the reviewer its first answer and what was missing. After a review, stderr names the model: `cross-review: reviewed by Gemini Neon (Medium) in 74s`.
+
+An unknown tier or pass, or any other unknown argument, exits 2 before `agy` is called and prints no `CROSS-REVIEW-DEGRADED` line.
 
 #### When a reviewer CLI is signed out
 
@@ -105,7 +120,7 @@ Each override applies on top of the chosen tier.
 | `CROSS_REVIEW_CLAUDE_MODEL` | On Antigravity, the model the `claude` CLI fallback asks for (`sonnet`, `opus` or a full id); beats the tier's. |
 | `CROSS_REVIEW_HOST` | `antigravity` or `claude-code`; beats the detected host. Any other value is ignored with a note on stderr. |
 | `CROSS_REVIEW_TIMEOUT_SECS` | Positive integer seconds; replaces the tier's print timeout. A malformed value is ignored with a note on stderr. |
-| `CROSS_REVIEW_MAX_BYTES` | Byte count; replaces the tier's material ceiling. `0` turns the check off. A malformed value is ignored with a note on stderr. |
+| `CROSS_REVIEW_MAX_BYTES` | Byte count; replaces the tier's material ceiling. `0` turns the check off, up to the most `agy` reads in one prompt. A malformed value is ignored with a note on stderr. |
 
 #### Review material
 
@@ -118,7 +133,7 @@ Each override applies on top of the chosen tier.
 | `--anchor FILE` | The spec, plan or design the change is held to. Without one, `RULES` is empty and says why; exit 0. |
 | `--design FILE` | A design the change is also held to, kept outside the repo's `wiki/designs/`, such as a vault note. Repeatable. A missing file is noted on stderr, not an error. |
 | `--repo-root DIR` | The repo whose `AGENTS.md` and `CLAUDE.md` are searched. Default: the current directory. |
-| `--tier default\|high\|wording` | Picks the byte ceiling: 80 KB, 130 KB, 80 KB. |
+| `--tier default\|high\|wording` | Picks the byte ceiling: 160 KB for each. |
 | `--max-rule-lines N` · `--max-bytes N` | Cap the rule lines (default 40); override the ceiling (`0` = none). |
 
 `RULES` draws first from the anchor: a spec's Rules with their sources, else a plan or design's Locked design calls and Constraints, plus any Likeness list. Next come the Locked design calls of each design that governs the change: the repo's live `wiki/designs/` pages whose `governs:` names a changed path, plus any `--design` file. For each path only the most specific design counts, so one that claims the whole tree speaks only where nothing narrower does. Last come the paragraphs that share the most terms with the changed paths and identifiers, rarer terms counting more: from `AGENTS.md`, `CLAUDE.md` and those designs' `Design` (or `Current design`) sections, with at most 8 from the designs. The same inputs give the same output. Exit 2 on a usage error, an unreadable input, or an empty artifact ("nothing to review").
