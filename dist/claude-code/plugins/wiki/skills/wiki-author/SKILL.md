@@ -3,7 +3,7 @@ name: wiki-author
 description: "Update or create a page in a repo's six-section wiki (how-to · reference · architecture · designs · explanation · operational). Triggers when the operator says 'update the wiki', 'document this in the wiki', 'add this to the wiki', 'create a wiki page for X', or 'update <repo>'s wiki'. Resolves the target repo (cwd, or a registered slug), picks the page and its mode, and dispatches the documenter sub-agent, which drafts from the bundled templates, runs the prose pass, previews the diff and writes only on approval. check-wiki --strict is the gate. Does not invent content: the agent gathers it from the conversation."
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.6.0
+version: 0.7.0
 ---
 
 # wiki-author — the wiki skill
@@ -33,7 +33,7 @@ One page, one mode. Each folder is a mode; a page that mixes them fails `check-w
 
 | Folder | Mode | Holds |
 |---|---|---|
-| `how-to/` | task | steps to get one thing done (a first-run walkthrough lives here too, marked as a tutorial) |
+| `how-to/` | task | steps to get one thing done (a first-run walkthrough lives here too, marked as a tutorial; so does the page a newcomer reads first, marked `<!-- mode: getting-started -->`, which may say why before its first step) |
 | `reference/` | lookup | facts: commands, flags, schemas, configuration |
 | `architecture/` | how it fits | components and how they connect; per-plugin pages use `templates/plugin-reference.md` |
 | `designs/` | decisions | living design pages, changed with an amendment-log entry |
@@ -49,7 +49,7 @@ One page, one mode. Each folder is a mode; a page that mixes them fails `check-w
 
 1. **Conventions.** Load the target repo's `.diataxis-conventions.md` if present; it overrides the defaults.
 2. **Context.** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki_context.py" context --cwd <target repo>` names the notes to read first, one `<kind>` and `<path>` a line: the operator's `voice` lessons, the project's own `project-voice` lessons, and its `design` records. Read the ones this page needs. On exit 1 (no AgentM, or no vault) say "[wiki-author] no vault; using this repo's conventions only" and carry on; on exit 2 (the vault has no home for this project) use the voice lessons it still names.
-3. **Draft.** The documenter drafts from the template for the page's mode, then runs the design plugin's **`prose-pass` skill**: Gemini simplifies with the base style floor (`style/base-style-guide.md`) and the vault's `docs-prose-style` overlay inlined verbatim; Claude lists the facts first, then checks the result against them and the code, and scans for `style/voice-rules.json`'s banned vocabulary. If Gemini is unavailable the pass falls back to Claude alone, and says so.
+3. **Draft.** The documenter drafts from the template for the page's mode, then runs the design plugin's **`prose-pass` skill**: Gemini simplifies with the base style floor (`style/base-style-guide.md`) and the vault's `docs-prose-style` overlay inlined verbatim; Claude lists the facts first, then checks the result against them and the code, and scans for `style/voice-rules.json`'s banned vocabulary. A getting-started page takes `--newcomer`, which lets the pass add up to 25% more words to explain a term or a step. If Gemini is unavailable the pass falls back to Claude alone, and says so.
 4. **Preview.** Show the unified diff with the context bundle beside it. One approval per write, even when one conversation touches several pages.
 5. **Write.** On approval the documenter writes within its `wiki/**` scope ([documenter spec](../../agents/documenter.md)).
 6. **Gate.** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-wiki.py" --strict` stays green. It enforces single mode per page, length ceilings, naming, links, and the component-overview section model (built from `templates/sections/` by `scripts/composer.py` and `scripts/section_schema.py`). Then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-insider-words.py" --strict --repo-root <repo>`: fix any insider word it lists on the page you wrote, and simplify where it warns about a long sentence or an unexplained term. If `wiki/wiki.json` has `home_from_readme`, never edit `Home.md` by hand: change the README, then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/home-from-readme.py" --fix --repo-root <repo>`.

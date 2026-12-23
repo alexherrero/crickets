@@ -10,7 +10,7 @@
     - Reads as instructions, not a learning experience.
 
   N/A appropriate if the page isn't how-to-shaped. Use a different
-  template: tutorial.md (learning) / reference.md (lookup) / explanation.md (why).
+  template: getting-started.md (a newcomer's first page) / tutorial.md (learning) / reference.md (lookup) / explanation.md (why).
 -->
 
 <One-sentence framing of what this how-to accomplishes + the assumption the reader brings — they already know they want to do X; this page shows how.>

@@ -5,7 +5,7 @@ applies-to: [how-to, tutorial]
 ---
 <!-- SECTION steps — numbered, imperative, start each with a verb. how-to: tasks;
      tutorial: learning steps (`## Step N — ...`). NO Rationale/Why/Background heading
-     (that's explanation). Commands shown exactly as run; example lists flagged as
+     (that's explanation; a getting-started page may have one before its steps). Commands shown exactly as run; example lists flagged as
      examples (see the `command-howto-clarity` voice lesson). -->
 
 ## Steps

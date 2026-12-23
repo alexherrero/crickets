@@ -81,6 +81,9 @@ Options:
   --timeout <dur>            agy --print-timeout value: a Go duration (90s, 5m,
                              1h30m) or bare seconds (300 -> 300s); anything
                              else is a usage error (default: 480s)
+  --newcomer                 for a page read by someone new to the project: the
+                             revision may be up to 25% longer than the original,
+                             to say what a term means or why a step matters
   -o, --output <file>        write the revised doc here instead of stdout
 
 Exit codes (cross-review.sh parity):
@@ -102,7 +105,8 @@ counts), and the Document History section stay byte-identical; only body
 prose and table-cell text may change. FACT-GUARD leakage (lesson 3 above) is
 checked the same way. So is length: a revision whose body (everything after the
 frontmatter) has more words than the original is a violation too, and the
-retry says "cut, never add". Violations trigger exactly one retry with the
+retry says "cut, never add". With --newcomer the limit is 25% more words, and
+the prompt and the retry give it as a number. Violations trigger exactly one retry with the
 violations named, then a degraded exit. Suspected stream truncation (lesson
 4 above) does NOT retry the same call — it redirects to a section-by-section
 fallback, since a truncating call fails at the same byte every time.
@@ -214,6 +218,11 @@ def flat_root_space_present(vault) -> bool:
         return False
 WIKI_STYLE_LEAF = "_global/wiki-style"
 
+# How much longer than the original a --newcomer revision may be. A page for
+# someone new to a project often needs a term explained, and the usual rule,
+# never longer, forbids that.
+NEWCOMER_GROWTH = 1.25
+
 TASK_HEADER = """\
 You are running a simplification/readability pass on the document below.
 
@@ -239,6 +248,18 @@ Rules:
   normative.
 - Output the complete revised document and nothing else. No preamble, no
   commentary, no code fence around the document."""
+
+LENGTH_RULE = """\
+- The revision must not have more words than the document you were given.
+  Cut, never add: no new sentences, no added explanation.
+"""
+
+NEWCOMER_RULE = """\
+- The reader has never seen this project. You may add words only to say what a
+  term means or why a step matters, where that reader would be stuck without
+  it. Never add a fact that the document or the FACT-GUARD block doesn't state.
+- The revision may have at most {limit} words, not counting the frontmatter.
+"""
 
 
 # ── pure helpers (unit-tested without agy) ──────────────────────────────────
@@ -375,15 +396,31 @@ def body_word_count(text: str) -> int:
     return len(body.split())
 
 
-def validate_output(original: str, revised: str) -> list[str]:
+def word_limit(original: str, newcomer: bool) -> int:
+    """The most words a revision of `original` may have."""
+    words = body_word_count(original)
+    return int(words * NEWCOMER_GROWTH) if newcomer else words
+
+
+def task_header(original: str, newcomer: bool) -> str:
+    """The rules agy is given for this document, with its word limit."""
+    if not newcomer:
+        return TASK_HEADER
+    return TASK_HEADER.replace(LENGTH_RULE, NEWCOMER_RULE.format(limit=word_limit(original, True)))
+
+
+def validate_output(original: str, revised: str, newcomer: bool = False) -> list[str]:
     """Contract violations of `revised` vs `original` (empty == pass): the
-    structure must hold and the revision must not be longer."""
+    structure must hold and the revision must not be longer than allowed."""
     violations: list[str] = []
     if not revised.strip():
         return ["empty output"]
     n_orig, n_rev = body_word_count(original), body_word_count(revised)
-    if n_rev > n_orig:
-        violations.append(f"revision is longer than the original ({n_rev} words, was {n_orig}): cut, never add")
+    limit = word_limit(original, newcomer)
+    if n_rev > limit:
+        violations.append(
+            f"revision is too long ({n_rev} words, was {n_orig}; at most {limit} allowed)" if newcomer else
+            f"revision is longer than the original ({n_rev} words, was {n_orig}): cut, never add")
     fm_orig = frontmatter_block(original)
     if fm_orig is not None and frontmatter_block(revised) != fm_orig:
         violations.append("YAML frontmatter changed (must be byte-identical)")
@@ -931,7 +968,7 @@ def split_sections(text: str) -> list[str]:
     return [text[s:e] for s, e in zip(ordered, [*ordered[1:], len(text)]) if e > s]
 
 
-def _run_sectioned_pass(agy_cmd: list[str], header: str, guards: list[str], voice_pack: str,
+def _run_sectioned_pass(agy_cmd: list[str], newcomer: bool, guards: list[str], voice_pack: str,
                          original: str, model: str, timeout: str) -> tuple[str, list[str]]:
     """Truncation fallback: simplify the document one heading-section at a
     time instead of in one shot.
@@ -946,7 +983,8 @@ def _run_sectioned_pass(agy_cmd: list[str], header: str, guards: list[str], voic
     revised_parts: list[str] = []
     notes: list[str] = []
     for i, section in enumerate(split_sections(original)):
-        prompt = assemble_prompt(header, guards, voice_pack, escape_risky_tags(section))
+        prompt = assemble_prompt(task_header(section, newcomer), guards, voice_pack,
+                                 escape_risky_tags(section))
         rc, out, err = _call_agy(agy_cmd, prompt, model, timeout)
         _check_signed_out(rc, out, err)
         if rc != 0 or not out.strip():
@@ -954,7 +992,7 @@ def _run_sectioned_pass(agy_cmd: list[str], header: str, guards: list[str], voic
             notes.append(f"section {i}: agy call failed (exit {rc}) — kept original")
             continue
         candidate = restore_risky_tags(unwrap_outer_fence(out))
-        violations = validate_output(section, candidate) + guard_leakage(section, candidate, guards)
+        violations = validate_output(section, candidate, newcomer) + guard_leakage(section, candidate, guards)
         if violations:
             revised_parts.append(section)
             notes.append(f"section {i}: {'; '.join(violations)} — kept original")
@@ -985,6 +1023,9 @@ def main(argv=None) -> int:
     # so a typo never prints PROSE-PASS-DEGRADED or sends the caller to the
     # Claude-only fallback.
     ap.add_argument("--timeout", type=_timeout_arg, default=TIMEOUT_DEFAULT)
+    ap.add_argument("--newcomer", action="store_true",
+                    help="the revision may be up to 25%% longer than the original, to say what "
+                         "a term means or why a step matters to someone new to the project")
     ap.add_argument("-o", "--output")
     args = ap.parse_args(argv)
     args.model = args.model or os.environ.get(MODEL_ENV, "").strip()
@@ -1046,7 +1087,8 @@ def main(argv=None) -> int:
 def _run_agy_pass(agy_cmd: list[str], args, guards: list[str], voice_pack: str) -> int:
     doc_path = Path(args.doc)
     original = doc_path.read_text(encoding="utf-8")
-    prompt = assemble_prompt(TASK_HEADER, guards, voice_pack, escape_risky_tags(original))
+    header = task_header(original, args.newcomer)
+    prompt = assemble_prompt(header, guards, voice_pack, escape_risky_tags(original))
 
     rc, out, err = _call_agy(agy_cmd, prompt, args.model, args.timeout)
     _check_signed_out(rc, out, err)
@@ -1063,29 +1105,32 @@ def _run_agy_pass(agy_cmd: list[str], args, guards: list[str], voice_pack: str) 
         # retrying the identical full-document call would just repeat it.
         # Redirect to a section-by-section pass instead.
         revised, notes = _run_sectioned_pass(
-            agy_cmd, TASK_HEADER, guards, voice_pack, original, args.model, args.timeout)
+            agy_cmd, args.newcomer, guards, voice_pack, original, args.model, args.timeout)
         msg = "prose-pass: stream truncation suspected — fell back to a section-by-section pass"
         if notes:
             msg += "; " + "; ".join(notes)
         print(msg, file=sys.stderr)
-        violations = validate_output(original, revised)
+        violations = validate_output(original, revised, args.newcomer)
         if violations:
             _degraded("sectioned fallback still violated the structural contract",
                       "violations: " + "; ".join(violations))
             print(revised, file=sys.stderr)
             return 2
     else:
-        violations = validate_output(original, revised) + guard_leakage(original, revised, guards)
+        violations = (validate_output(original, revised, args.newcomer)
+                      + guard_leakage(original, revised, guards))
         if violations:
+            length = (f"may have at most {word_limit(original, True)} words, not counting the frontmatter."
+                      if args.newcomer else "must not have more words than the input: cut, never add.")
             nudge = ("\n\nYour previous revision violated the structural contract: "
                      + "; ".join(violations)
                      + ". Revise again. The frontmatter, headings, table structures, "
                        "and Document History must be byte-identical to the input. The "
-                       "revision must not have more words than the input: cut, never add. "
+                       f"revision {length} "
                        "The FACT-GUARD list is verification context only — do not insert "
                        "its lines into the document.")
             rc, out, err = _call_agy(agy_cmd,
-                                     assemble_prompt(TASK_HEADER + nudge, guards, voice_pack,
+                                     assemble_prompt(header + nudge, guards, voice_pack,
                                                      escape_risky_tags(original)),
                                      args.model, args.timeout)
             _check_signed_out(rc, out, err)
@@ -1093,7 +1138,8 @@ def _run_agy_pass(agy_cmd: list[str], args, guards: list[str], voice_pack: str) 
                 _degraded("agy retry failed", f"agy retry exited {rc}{_agy_said(err)}")
                 return 1
             revised = restore_risky_tags(unwrap_outer_fence(out))
-            violations = validate_output(original, revised) + guard_leakage(original, revised, guards)
+            violations = (validate_output(original, revised, args.newcomer)
+                          + guard_leakage(original, revised, guards))
             if violations:
                 _degraded("agy revision violated the structural contract twice",
                           "violations after retry: " + "; ".join(violations))

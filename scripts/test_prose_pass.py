@@ -612,6 +612,27 @@ else:
 """
 
 
+# Adds as many words to each part's paragraph as add.json says, and records each
+# prompt. With "cut", a document holding more than one part is cut off mid-word.
+_ADD_WORDS_IMPL = """\
+import json, sys
+from pathlib import Path
+here = Path(__file__).resolve().parent
+add = json.loads((here / "add.json").read_text())
+prompts = here / "prompts.json"
+sent = json.loads(prompts.read_text()) if prompts.exists() else []
+prompt = sys.argv[sys.argv.index("-p") + 1]
+prompts.write_text(json.dumps(sent + [prompt]))
+doc = prompt.split("=== DOCUMENT ===\\n", 1)[1]
+if add.get("cut") and doc.count("## ") > 1:
+    sys.stdout.write(doc[:20])
+else:
+    for part in ("one", "two"):
+        doc = doc.replace("word %s end." % part, "word %s%s end." % (part, " more" * add.get(part, 0)))
+    sys.stdout.write(doc)
+"""
+
+
 def _make_vault(root: Path) -> Path:
     # Deliberately built on the PRE-stage-2 `projects/` rung: the e2e path must
     # keep working on a vault that never migrated. The current `desk/projects/`
@@ -866,6 +887,82 @@ if model not in SERVED:
 prompt = sys.argv[sys.argv.index("-p") + 1]
 sys.stdout.write(prompt.split("=== DOCUMENT ===\\n", 1)[1])
 """
+
+
+class NewcomerTests(unittest.TestCase):
+    """--newcomer: a revision may be up to 25% longer, and never more."""
+
+    PART = "## Part {0}\n\n" + "word " * 35 + "{0} end.\n"  # 40 words
+    DOC = "---\nname: these words do not count\n---\n" + PART.format("one")
+
+    def _run(self, add: dict, *flags: str, doc: str = DOC):
+        """(result, the prompts sent)"""
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t)
+            _make_vault(tmp)
+            (tmp / "doc.md").write_text(doc, encoding="utf-8")
+            (tmp / "add.json").write_text(json.dumps(add), encoding="utf-8")
+            r = _run_pass(tmp, "--fact-guard-text", "a truth", *flags, fake_impl=_write_fake_agy(tmp, _ADD_WORDS_IMPL))
+            return r, json.loads((tmp / "prompts.json").read_text(encoding="utf-8"))
+
+    def test_a_quarter_more_words_is_accepted_only_with_the_flag(self):
+        r, prompts = self._run({"one": 10}, "--newcomer")
+        self.assertEqual((r.returncode, len(prompts)), (0, 1), r.stderr)
+        self.assertIn("one more more", r.stdout)
+        self.assertIn("at most 50 words", prompts[0])
+        self.assertIn("never seen this project", prompts[0])
+        self.assertNotIn("must not have more words", prompts[0])
+        r, prompts = self._run({"one": 10})
+        self.assertEqual((r.returncode, len(prompts)), (2, 2), r.stderr)
+
+    def test_one_word_past_the_limit_is_refused(self):
+        r, prompts = self._run({"one": 11}, "--newcomer")
+        self.assertEqual((r.returncode, len(prompts)), (2, 2), r.stderr)
+        self.assertIn("51 words, was 40; at most 50 allowed", r.stderr)
+        self.assertIn("51 words, was 40; at most 50 allowed", prompts[1])
+        self.assertIn("The revision may have at most 50 words, not counting the frontmatter. The FACT-GUARD", prompts[1])
+        self.assertNotIn("cut, never add", prompts[1])
+
+    def test_the_limit_rounds_down(self):
+        doc = "one two three four five six seven\n"  # 8.75
+        self.assertEqual(prose_pass.validate_output(doc, doc + "eight\n", newcomer=True), [])
+        self.assertEqual(len(prose_pass.validate_output(doc, doc + "eight nine\n", newcomer=True)), 1)
+
+    def test_structure_and_guards_are_still_held(self):
+        found = prose_pass.validate_output(self.DOC, self.DOC.replace("## Part one", "## Part 1"), newcomer=True)
+        self.assertTrue(any("headings" in v for v in found), found)
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t)
+            _make_vault(tmp)
+            r = _run_pass(tmp, "--newcomer", "--fact-guard-text", "single-operator system — no teams or users",
+                          fake_impl=_write_fake_agy(tmp, _LEAK_GUARD_IMPL))
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("leaked into the document", r.stderr)
+
+    def test_each_section_of_the_fallback_has_its_own_limit(self):
+        doc = self.PART.format("one") + "\n" + self.PART.format("two")
+        r, prompts = self._run({"cut": True, "one": 10, "two": 11}, "--newcomer", doc=doc)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("at most 100 words", prompts[0])
+        self.assertEqual(["at most 50 words" in p for p in prompts], [False, True, True])
+        self.assertIn("one" + " more" * 10 + " end.", r.stdout)
+        self.assertIn("word two end.", r.stdout)
+        self.assertIn("section 1: revision is too long (51 words", r.stderr)
+
+    def test_without_the_flag_nothing_is_said_differently(self):
+        _, prompts = self._run({"one": 1})
+        end = "\n\n=== FACT-GUARD (truths that must not drift) ==="
+        header = prompts[0].split(end)[0]
+        self.assertEqual(header, prose_pass.TASK_HEADER)
+        self.assertIn(
+            "\n- The revision must not have more words than the document you were given.\n"
+            "  Cut, never add: no new sentences, no added explanation.\n", header)
+        self.assertEqual(prompts[1].split(end)[0], header + (
+            "\n\nYour previous revision violated the structural contract: revision is longer than the "
+            "original (41 words, was 40): cut, never add. Revise again. The frontmatter, headings, table "
+            "structures, and Document History must be byte-identical to the input. The revision must not have "
+            "more words than the input: cut, never add. The FACT-GUARD list is verification context only — do "
+            "not insert its lines into the document."))
 
 
 class ModelTests(unittest.TestCase):

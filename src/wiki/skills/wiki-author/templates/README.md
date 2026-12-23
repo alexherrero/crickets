@@ -132,10 +132,14 @@ codification — until then the monoliths stay.
   from the basename dupe-check; `check-wiki` rule-j checks the union of all sidebars.)
 - **Mode follows intent, not folder — pin it with a hint when they diverge.** Intent folders mix
   Diátaxis modes (a how-to filed under `reference/`; a tutorial-shaped page in `how-to/`). A page
-  whose folder default doesn't fit carries an invisible `<!-- mode: tutorial|how-to|reference|explanation|index -->`
+  whose folder default doesn't fit carries an invisible `<!-- mode: tutorial|how-to|getting-started|reference|explanation|index -->`
   comment that `check-wiki` reads (folder default otherwise). Folder→mode defaults: `how-to`
   → how-to, `reference` → reference, `architecture` → index (a landing), `designs`/`explanation`/`decisions`
   → explanation, `operational` → how-to.
+- **A getting-started page may say why before how.** It is the page a newcomer reads first, so it is a
+  how-to with one freedom: a `## Why`, `## Background`, `## Context` or `## Rationale` section may come
+  before its first step. It lives in `how-to/` with a `<!-- mode: getting-started -->` hint, starts from
+  `getting-started.md`, and gets the prose pass with `--newcomer`.
 - **Page basenames are globally unique — case-insensitively.** GitHub Wiki flattens every page to its
   basename and resolves links **case-insensitively**, so `Developer-Safety` and `developer-safety`
   collide and the second silently clobbers the first. `check-wiki` rule-g enforces this. When a
