@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v10.3.1] — 2026-12-23 — Patch: on Antigravity, a slow guard refuses the call
+
+One fix for Antigravity. A guard that ran out of time there said nothing, and the call went ahead. `push-guard` and `kill-switch` now refuse instead. Claude Code is unchanged.
+
 ### Fixed
 
 - **On Antigravity, a slow guard now refuses the call instead of letting it through** (`developer-safety` 0.10.7, `development-lifecycle` 2.11.1, `obsidian-vault` 0.4.11; agentm task 235). `push-guard` and `kill-switch` have 10 and 5 seconds to answer. When they took longer, Antigravity ran the call anyway, so a push that needed your OK could go out without it. They now refuse a second before the limit and say why. On a very busy machine that can refuse a good call; trying again is safe. Other hooks still say nothing when they run out of time.
