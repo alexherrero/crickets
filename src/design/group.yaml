@@ -212,7 +212,8 @@ capabilities: [design-docs, design, architecture]
 # 2.1.4 = prose_pass.py defaults to Gemini Hydrogen (High), agy 1.6.1's name for it; the default, renamed only by its version number, is asked for once more under the listed name, and --model or PROSE_PASS_MODEL is never swapped.
 # 2.1.5 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
 # 2.2.0 = prose_pass.py reads `agy models` and asks for Helium at High, then Hydrogen; with neither served it degrades and lists what agy does serve. --model and PROSE_PASS_MODEL are still used as given. The prose-pass skill (0.4.1) says so (task 113).
-version: 2.2.0
+# 2.2.1 = /design's recommended-model line says Opus, with no version (task 114).
+version: 2.2.1
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:

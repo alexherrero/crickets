@@ -3,7 +3,7 @@ name: bugfix
 description: Bug triage pipeline — Report → Analyze → Fix → Verify. Use instead of /plan + /work for defects.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.3.0
+version: 0.3.1
 argument-hint: <bug report, issue link, or reproduction steps>
 opinions: [how-we-engineer]
 ---

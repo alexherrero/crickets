@@ -3,7 +3,7 @@ name: handoff
 description: Snapshot an expensive session's outputs into a vault handoff directory, then hand each downstream step to a fresh session — as a one-click background-task chip where the host offers them, and always as paste-ready prompts carrying a machine-readable tier/model label.
 kind: command
 supported_hosts: [claude-code]
-version: 0.2.0
+version: 0.2.1
 argument-hint: "<dest-dir> [--title <entry title> --model <model-id> --tier <tier> --effort <effort> --prompt <text>]..."
 ---
 

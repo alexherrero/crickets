@@ -3,7 +3,7 @@ name: design
 description: "Write or update the living design note a project keeps in its vault: objective, current design, open questions, amendment log. One note per area, kept true by amending it; no template walk, no status gate, nothing published to wiki/designs/. Use when a decision settles something a design should say."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 1.2.0
+version: 1.2.1
 argument-hint: <slug or topic> [<what changed or was decided>]
 opinions: [good, how-we-engineer]
 ---

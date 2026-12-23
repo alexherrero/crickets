@@ -59,18 +59,18 @@ Rows are keyed by **work-type** (a superset of persona — it also covers ad-hoc
 
 Two consumers read the table by name, one-way, never re-deriving it: crickets development-lifecycle's dispatch points (routing) and this capability's own routing-conformance report, below (measurement). Kept current by `content-refresh`, in the same pass as `pricing.py` — a model release re-pins both files' id strings together, since they must never disagree about what a given string means.
 
-**The table, seeded** (Phase-R evidence + the live `pricing.py` roster):
+**The table, seeded** (Phase-R evidence). It names families here; the full ids are in `routing_table.py`, once per family:
 
-| Work-type | Tier | Model id | Effort |
+| Work-type | Tier | Model | Effort |
 |---|---|---|---|
-| Research · adversarial audit | T4 · Deep | `claude-opus-4-8` | `max` (+ `ultracode` orchestration) |
-| Roadmap · architecture · priority/board calls | T3 · Architect | `claude-opus-4-8` | `max` |
-| T2-Author — roadmap/architecture-shaped authoring | T2 · Author | `claude-opus-4-8` | `high` |
-| T2-Author — transcription-shaped authoring (staging, tech-lead) | T2 · Author | `claude-sonnet-5` | `high` |
-| Worker build (`/work`, `/bugfix` — the autonomous stretch) | T1 · Execute | `opusplan` (plans on `claude-opus-4-8`, executes on `claude-sonnet-5`) | `medium` |
-| Wiki / mechanical-plus (gate-checked, no planning split) | T1 · Execute | `claude-sonnet-5` | `medium` |
-| Mechanical edits · log-scraping · deterministic passes | T0 · Mechanical | `claude-sonnet-5` (or `claude-haiku-4-5` for the most rote cases) | `low` |
-| *(recognized, not routed)* | — | `claude-fable-5` | — |
+| Research · adversarial audit | T4 · Deep | Opus | `max` (+ `ultracode` orchestration) |
+| Roadmap · architecture · priority/board calls | T3 · Architect | Opus | `max` |
+| T2-Author — roadmap/architecture-shaped authoring | T2 · Author | Opus | `high` |
+| T2-Author — transcription-shaped authoring (staging, tech-lead) | T2 · Author | Sonnet | `high` |
+| Worker build (`/work`, `/bugfix` — the autonomous stretch) | T1 · Execute | `opusplan` (Opus plans, Sonnet executes) | `medium` |
+| Wiki / mechanical-plus (gate-checked, no planning split) · the done-check grader | T1 · Execute | Sonnet | `medium` |
+| Mechanical edits · log-scraping · deterministic passes | T0 · Mechanical | Sonnet | `low` |
+| *(recognized, not routed)* | — | Fable | — |
 
 `claude-fable-5` is a real, pinned model id (`pricing.py`, ~2× Opus's per-MTok rate — the single most expensive row in the table) that no work-type resolves to today; PROMPTS-NEXT.md's own standing rule for this program is "Fable is not used anywhere in this pack." It is named here explicitly, not omitted, for one reason: an `INHERITED` announcement (development-lifecycle's mandatory fan-out contract, below) that shows `claude-fable-5` is then instantly recognizable as the Mythos failure shape — silent inheritance of the most expensive model at fan-out scale — sparing the operator a name lookup mid-incident.
 
@@ -185,3 +185,5 @@ crickets plan 104 (development-lifecycle 1.0.0–1.5.0, code-review 1.0.0) retir
 crickets plan 105 (`tokens` 0.9.0, `development-lifecycle` 2.0.0–2.2.0) retired the `researcher` and `tech-lead` agents and `/orient` that this page names. The routing table and recommended-model lines now name Claude Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2 (`claude-opus-5-5` and so on), and the `worker` and `evaluator` agents pin the `sonnet` alias, so the model ids in this page's table and its stale-pin note are out of date. Where the body above says otherwise, the CHANGELOG's plan 105 entries are current. Why not reconcile the body now: these pages wait for the planned wiki migration, which rewrites them whole. Re-audit trigger: that migration.
 
 **2026-12-11 — the meter records the quota (agentm task 227).** `status_line_meter.py` appends the payload's `rate_limits` windows, with the session cost, to `~/.local/state/crickets/rate-limits.jsonl`: bounded, throttled to a changed percentage or five minutes, silent on any failure. *Why not read it from `claude -p` or a hook:* the status-line payload is the only place the host exposes it (checked against the Claude Code docs; no hook, `-p` result or OpenTelemetry field carries it). *Re-audit trigger:* the host adds the quota to a hook or `-p` result, which makes this file unnecessary.
+
+**2026-12-22 — hour-long cache writes are priced, and each family's id lives in one place (task 114, agentm task 237).** A main session's cache lasts an hour and costs twice the input price to write; the table charged the five-minute rate, so main sessions read 7% to 19% low. `pricing.py` computes the rate from the input price, and the event log carries the count as `cache_write_1h`, a part of `cache_write`. `routing_table.py` names the current Opus, Sonnet, Haiku and Fable once, `classify_work_type.py` reads them from there, and the command files name a family only. The done-check grader is listed at medium. *Why not a stored hour-long price per row:* it is twice the input price on every model, so a column could only disagree with that. *Why not re-price events already logged:* they carry no hour-long count. *Re-audit trigger:* a model whose hour-long cache write is not twice its input price, or a release that adds a price row without moving the family's id, which `test_routing_table.py` now fails on.

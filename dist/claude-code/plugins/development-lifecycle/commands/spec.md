@@ -3,7 +3,7 @@ name: spec
 description: "Write the anchor a task is graded against: Goal, Done when, Rules (each with its source), Not doing, Open questions; create-it adds a reference folder and a likeness list. Run by /plan, /build-it and /create-it; you approve it once. Use when starting any task that has no spec yet."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.2.1
 argument-hint: <brief>  |  --plan <plan.md> [--multi] <brief>  |  --check <spec file>
 ---
 

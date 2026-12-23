@@ -48,7 +48,7 @@
       "description": "Write and keep a living design note for each part of a project. Each note covers its purpose, current design, open questions and change log. A prose pass lets a second model simplify a draft while Claude checks that every fact survives.",
       "name": "design",
       "source": "./plugins/design",
-      "version": "2.2.0"
+      "version": "2.2.1"
     },
     {
       "capabilities": [
@@ -80,7 +80,7 @@
       "description": "Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /build-it and /create-it run the same loop on a single task.",
       "name": "development-lifecycle",
       "source": "./plugins/development-lifecycle",
-      "version": "2.8.0"
+      "version": "2.8.1"
     },
     {
       "capabilities": [
@@ -167,7 +167,7 @@
       "description": "See what a Claude Code session costs. /token-audit breaks a session down by message, five-hour window and cache usage. A status-line meter shows the running cost as you work. /handoff saves an expensive session's results so the next steps can start in fresh, cheaper sessions.",
       "name": "tokens",
       "source": "./plugins/tokens",
-      "version": "0.12.5"
+      "version": "0.13.0"
     },
     {
       "capabilities": [

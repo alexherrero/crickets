@@ -3,7 +3,7 @@ name: work
 description: Work .harness/PLAN.md's steps autonomously, keeping its tracker current; safety-gate each step, stop to ask only when one fails the check or needs a clarification.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.2.1
 argument-hint: [optional — "--name <plan-name>" to target a named plan or task, and/or "step N" (or "task N") to pick a specific step]
 opinions: [done]
 ---
