@@ -3,7 +3,7 @@ name: token-audit
 description: Print a deterministic cost breakdown for a Claude Code session transcript — total cost, cache-read vs cache-write vs fresh-input split (% served from cache), 5h rolling window sums, floor breakdown, and per-message cost curve.
 kind: command
 supported_hosts: [claude-code]
-version: 0.1.0
+version: 0.1.1
 argument-hint: "[--session <session-id>] [--by-phase] [--routing [--routing-fixture <path>]]"
 ---
 
@@ -16,7 +16,7 @@ You are running `/token-audit` — a deterministic cost analyzer for Claude Code
 1. **Resolve the session JSONL path.**
 
    - If `--session <id>` is given, look for the JSONL at `~/.claude/projects/<cwd-slug>/<id>.jsonl` where `<cwd-slug>` is the current working directory with every character but letters and digits → `-` (same convention Claude Code uses for project storage).
-   - Otherwise, check the `CLAUDE_SESSION_ID` environment variable.
+   - Otherwise, use this session's id: `${CLAUDE_SESSION_ID}`. Claude Code fills it in; on a host that leaves the placeholder as written, go to the next line.
    - If neither is present, scan `~/.claude/projects/<cwd-slug>/` for the most-recently modified `.jsonl` file and use it. Print a note: `Using most-recent session: <id>`.
    - If no JSONL is found, print: `No session transcript found. Pass --session <id> to specify one.` and stop.
 

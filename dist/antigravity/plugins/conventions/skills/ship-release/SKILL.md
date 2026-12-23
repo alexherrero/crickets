@@ -3,7 +3,7 @@ name: ship-release
 description: Release discipline and mechanics in one skill — pre-release checklist (CI green on every OS, version bump committed, CHANGELOG authored, dist/ committed, paired-release order locked for cross-repo releases), then the mechanical cut (conventional-commit semver auto-sizing, CHANGELOG prepend, tag, push, `gh release create`).
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.3.2
+version: 0.4.0
 ---
 
 You are running the `ship-release` skill. Work through the pre-release checklist below before cutting anything, then run the mechanical workflow to tag and publish. Trigger phrases: "ship a release", "cut a release", "tag a release", or reviewing a diff that claims to be "release-ready."
@@ -30,13 +30,11 @@ Work through every item. If any is incomplete, fix it before proceeding — do n
 
 ## Changelog shape
 
-Follow the "CHANGELOG + ADR shapes" convention in the project's `CLAUDE.md`. The key requirements:
+Follow the project's changelog convention: look in its `CLAUDE.md` or `AGENTS.md`, then in the user's own global `CLAUDE.md` (a "CHANGELOG + ADR shapes" section, or whatever they call it). If none of them has one, use [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The key requirements:
 
 - Lead with a framing paragraph explaining what this release is about (not just a list of commits).
 - Sections: **Added** (new user-visible capabilities), **Changed** (modifications to existing behavior), **Internal** (infrastructure, refactors, CI) — omit empty sections.
 - For paired releases across sibling repos, URL-link the sibling's release page in the entry. Never describe a paired release without the cross-link.
-
-Do not define the exact format here — `CLAUDE.md` is the authoritative source. If the project's CLAUDE.md does not have the "CHANGELOG + ADR shapes" section, surface that as a gap before proceeding.
 
 ## Paired-release discipline
 
@@ -52,7 +50,7 @@ When two or more repos release together (e.g. `crickets` + `agentm`):
 - **Patch** — bug fixes only; no new primitives, no changed behavior.
 - **Minor** — new primitives (skills, rules, commands, agents), new commands, new user-visible capabilities.
 - **Major** — breaking changes: removed primitives, changed frontmatter schema, incompatible behavioral changes.
-- **Bump only the affected group's `group.yaml`.** A change to `developer-workflows` does not bump `code-review`. Each group versions independently.
+- **Bump only the affected group's `group.yaml`.** A change to `development-lifecycle` does not bump `code-review`. Each group versions independently.
 - **Each PR bumps what it changes.** Every plan lands as its own PR, and that PR bumps the `group.yaml` of each group it touches. There is no integrator to batch the bumps.
 - **Never skip a version.** If the last release was `0.3.1` and you're shipping a minor, the next version is `0.4.0`, not `0.5.0` or `1.0.0`.
 
@@ -60,14 +58,19 @@ When two or more repos release together (e.g. `crickets` + `agentm`):
 
 Once the pre-release checklist above is satisfied, cut the release.
 
+**Show, then carry on.** Invoking this skill authorizes the release. Show the draft notes and each diff as you go, and don't wait for an answer. Once the checklist and the preconditions pass, stop and ask only when:
+
+- the size you were given is smaller than the one the commits call for (step 1);
+- the versions disagree (step 2);
+- a step can't be undone, such as publishing a package version.
+
 ### Preconditions (check first, abort if not met)
 
 1. `gh auth status` — authenticated.
-2. Current branch is the default branch (`gh repo view --json defaultBranchRef -q .defaultBranchRef.name`).
+2. `HEAD` is the tip of the remote default branch, so the notes miss no merged commit: `git fetch origin`, then `git rev-list --left-right --count origin/<default branch>...HEAD` prints two zeros (`gh repo view --json defaultBranchRef -q .defaultBranchRef.name` names it). The local branch doesn't matter: a detached `HEAD` or a release branch will do.
 3. Working tree clean: `git status --porcelain` empty.
-4. Local is pushed: `git fetch && [ -z "$(git log origin/HEAD..HEAD --oneline)" ]`.
-5. At least one commit since the last tag. If `git describe --tags HEAD` equals the last tag exactly, abort with "nothing to ship".
-6. **Coalescence close-out assertions pass (deterministic).** Run `python3 <conventions-plugin-root>/scripts/coalescence_checks.py --tag vX.Y.Z --repo-root .` (on Claude Code, `<conventions-plugin-root>` is `${CLAUDE_PLUGIN_ROOT}`; on a host that doesn't set it, locate the installed `conventions` plugin's own `scripts/` dir). A project whose narrative page lives in agentm (crickets) checks agentm's copy: an installed agentm release carries no wiki, so set `AGENTM_SCRIPTS_DIR` to the `scripts/` folder of an agentm clone that has the release's row, or the check skips. Pass `--item-id <board item id>` when this release's shipping item is tracked in `.harness/project.json`'s board — omit it to skip that sub-check gracefully rather than guess at an id. This mechanizes three of the seven [`coalescence-gate`](../../rules/coalescence-gate.md) items so a release can no longer complete without ever actually having satisfied them: (1) the tag has a matching row in this project's Completed-Features.md-equivalent narrative page (or, for a project with no local copy of its own, in a configured sibling's), (5) no `PLAN.archive.*` file sits flat in `.harness/` outside `.harness/archive/`, and (3) — when an item id is given — that item's board row is closed. A **FAIL** aborts the cut with the script's own specific message; a **SKIP** (the convention isn't wired up in this project, or no item id resolves) does not block. The remaining four `coalescence-gate` items (release-body roadmap ids, a plain-English board pass, dark-registry reconciliation, an orphan census) stay session discipline — they need human judgment this script can't cheaply substitute for.
+4. At least one commit since the last tag. If `git describe --tags HEAD` equals the last tag exactly, abort with "nothing to ship".
+5. **Coalescence close-out assertions pass (deterministic).** Run `python3 <conventions-plugin-root>/scripts/coalescence_checks.py --tag vX.Y.Z --repo-root .` (on Claude Code, `<conventions-plugin-root>` is `${CLAUDE_PLUGIN_ROOT}`; on a host that doesn't set it, locate the installed `conventions` plugin's own `scripts/` dir). A project whose narrative page lives in agentm (crickets) checks agentm's copy: an installed agentm release carries no wiki, so set `AGENTM_SCRIPTS_DIR` to the `scripts/` folder of an agentm clone that has the release's row, or the check skips. Pass `--item-id <board item id>` when this release's shipping item is tracked in `.harness/project.json`'s board — omit it to skip that sub-check gracefully rather than guess at an id. This mechanizes three of the seven [`coalescence-gate`](../../rules/coalescence-gate.md) items so a release can no longer complete without ever actually having satisfied them: (1) the tag has a matching row in this project's Completed-Features.md-equivalent narrative page (or, for a project with no local copy of its own, in a configured sibling's), (5) no `PLAN.archive.*` file sits flat in `.harness/` outside `.harness/archive/`, and (3) — when an item id is given — that item's board row is closed. A **FAIL** aborts the cut with the script's own specific message; a **SKIP** (the convention isn't wired up in this project, or no item id resolves) does not block. Once the notes are drafted (step 3), run it again with `--release-body .release-notes.md`: every `GH #N` they name must be a closed issue. The remaining four `coalescence-gate` items (release-body roadmap ids, a plain-English board pass, dark-registry reconciliation, an orphan census) stay session discipline — they need human judgment this script can't cheaply substitute for.
 
 ### Input handling
 
@@ -93,31 +96,32 @@ Classification rules:
 - `docs:`, `chore:`, `test:`, `ci:`, `build:` → **no-bump**
 - Anything else → **patch**
 
-Take the max across all commits. Respect the user's size hint if it's *larger*; warn + confirm if it's *smaller*.
+Take the max across all commits. Respect the user's size hint if it's *larger*; stop and ask if it's *smaller*.
 
 ### 2. Compute next version
 
-Parse `PREV` as `vMAJOR.MINOR.PATCH`. Bump per the resolved size. If no prior tag, propose `v0.1.0`. This should already match the `group.yaml` bump from checklist item 2 — if it doesn't, flag the mismatch before proceeding rather than silently retagging a different version than what shipped.
+Parse `PREV` as `vMAJOR.MINOR.PATCH`. Bump per the resolved size. If no prior tag, propose `v0.1.0`. This should already match the `group.yaml` bump from checklist item 2 — if it doesn't, stop and report the mismatch rather than tag a different version than what shipped.
 
 ### 3. Draft release notes
 
-Group commits by section (Added / Changed / Fixed / Breaking / Internal), newest first, following the **Changelog shape** above. Show the draft to the user for edit before tagging. Sections with no commits are omitted.
+Group commits by section (Added / Changed / Fixed / Breaking / Internal), newest first, following the **Changelog shape** above. Sections with no commits are omitted. Save the draft to `.release-notes.md` (never commit it), show it, and carry on. Then run precondition 5's check again on that file.
 
 ### 4. Update CHANGELOG.md
 
-Prepend a new section to `CHANGELOG.md` at repo root (create if missing, with a Keep-a-Changelog-style header). Show the diff and confirm. Do not commit yet — the latest-release note (next step) lands in the same commit.
+Prepend a new section to `CHANGELOG.md` at repo root (create if missing, with a Keep-a-Changelog-style header). Show the diff and carry on. Do not commit yet — the latest-release note (next step) lands in the same commit.
 
 ### 5. Update the latest-release note (if the repo has one)
 
-Many repos carry a one-line **latest-release note** — a blockquote callout in `README.md` and the wiki `Home.md` of the form `**Latest release: [vX.Y.Z](…/releases/tag/vX.Y.Z).** <one plain-language sentence on what shipped>`. It is a documented, release-driven element (see the project's `documentation` convention, "Home.md and the repo README"): the README mirrors Home, so update **both** in the same pass. Rewrite the version number, the release-tag link, and the summary sentence so it describes *this* release in plain, user-facing terms — a benefit or headline change, not a changelog dump. Then commit `CHANGELOG.md` + both notes together with message `chore(release): vX.Y.Z`; show the diff before committing.
+Many repos carry a one-line **latest-release note** — a blockquote callout in `README.md` and the wiki `Home.md` of the form `**Latest release: [vX.Y.Z](…/releases/tag/vX.Y.Z).** <one plain-language sentence on what shipped>`. It is a documented, release-driven element (see the project's `documentation` convention, "Home.md and the repo README"): the README mirrors Home, so update **both** in the same pass. Rewrite the version number, the release-tag link, and the summary sentence so it describes *this* release in plain, user-facing terms — a benefit or headline change, not a changelog dump. Then commit `CHANGELOG.md` + both notes together with message `chore(release): vX.Y.Z`, showing the diff as you do.
 
 If the repo has no such note, skip this step. Leave the wiki Architecture "Recent changes" block alone — that is a separate, as-needed architectural narrative, not a per-release element.
 
-### 6. Tag + push + release
+### 6. Land the release commit, then tag + release
+
+Get the release commit onto the default branch the way the repo lands commits: through a pull request when that branch takes no direct push, else `git push origin HEAD:<default branch>`. If it is already there, push nothing. Wait for its checks to pass, `git fetch origin`, and tag the commit **as it is on the default branch**: a squash merge gives it a new SHA.
 
 ```bash
-git tag -a "vX.Y.Z" -m "Release vX.Y.Z — <title>"
-git push origin HEAD
+git tag -a "vX.Y.Z" -m "Release vX.Y.Z — <title>" <release commit>
 git push origin "vX.Y.Z"
 gh release create "vX.Y.Z" \
   --title "vX.Y.Z — <title>" \
@@ -125,19 +129,30 @@ gh release create "vX.Y.Z" \
   --verify-tag
 ```
 
-If any step fails, delete the local tag (`git tag -d vX.Y.Z`) before exiting.
+If the tag push fails, keep the local tag and print the commands left to run by hand. Delete the local tag (`git tag -d vX.Y.Z`) only when it points at the wrong commit and was never pushed.
 
-### 7. Print the release URL
+### 7. Move the branches that installs follow (crickets)
+
+Skip this when the repo has no `scripts/promote.py`. In crickets, installs follow the `stable` branch, so a tag alone reaches nobody:
+
+```bash
+python3 scripts/promote.py rc <release commit>
+python3 scripts/promote.py stable
+```
+
+`stable` moves to the commit `rc` holds. Each move is refused while a check on that commit is still running: wait, then run it again. Both can be moved back (`--rollback vX.Y.Z`). Then `crickets-update` brings this machine to the release, and `crickets-update --check` confirms it.
+
+### 8. Print the release URL
 
 `gh release view vX.Y.Z --json url -q .url`.
 
-### 8. Confirm + link
+### 9. Confirm + link
 
 Print the release URL. If the project's wiki has a `how-to/Cut-A-Release.md` or `operational/Runbook.md`, remind the user to note anything about the release that a future operator would need to know (rollback steps, migrations).
 
 ## Guardrails
 
-- Never push to a non-default branch.
+- Never tag a commit that is not on the default branch.
 - Never overwrite or move existing tags.
 - Never include uncommitted changes.
 - Never amend the release commit after tagging.
@@ -151,26 +166,16 @@ ship-release: cut vX.Y.Z
   commits:   N (maj/min/patch classification)
   notes:     CHANGELOG.md + latest-release note (README + Home) updated + pushed
   release:   https://github.com/<owner>/<repo>/releases/tag/vX.Y.Z
+  installs:  stable moved to vX.Y.Z (only in a repo with scripts/promote.py)
 ```
 
 On abort, one line: what failed and what the user should do next.
 
 ## Failure modes
 
-- **Unpushed commits on default branch** → abort. The release tag must point at a commit that's on the remote, otherwise the GitHub release references a SHA collaborators don't have.
+- **`HEAD` holds commits the remote default branch doesn't** → abort until they land. The release tag must point at a commit that's on the remote, otherwise the GitHub release references a SHA collaborators don't have.
 - **Dirty working tree** → abort. Don't force-stash.
 - **Existing tag collision** → abort. Never overwrite.
-- **Push fails** (protected branch, auth) → leave the local tag in place; print the `gh release create` invocation the user can run by hand after they push.
-- **User rejects the draft notes** → save the draft to `.release-notes.md` and exit; user edits and re-runs the skill.
-
-## Migration history
-
-Two same-named skills existed side by side: the discipline checklist, authored directly in crickets `releasing-conventions` (v0.1.0), and the mechanical executor, originally shipped in `agentm v0.8.0` as a harness-bundled skill and migrated to crickets in toolkit v0.1.0 (paired with `agentm v2.0.0`) because the mechanics are broadly useful outside harness-installed projects. The migrated copy kept living in `agentm harness/skills/ship-release/` as well, so the two repos drifted into duplicate skills of the same name, with this file pointing at "the standalone skill" for mechanics it didn't itself contain. **Consolidated 2026-07-01 (v0.2.0):** the mechanical sections above are folded in; agentm's local copy is removed, and agentm now treats `ship-release` as a crickets-provided graceful-skip skill (its `R-changelog` detection rule still recommends installing it, exactly as `R-dependabot` recommends `dependabot-fixer`). The `/release` phase (crickets `developer-workflows`) suggests this skill as the post-merge follow-up, with a graceful-skip line if `crickets` isn't installed.
-
-**Refined 2026-07-01 (v0.2.1):** added the "Update the latest-release note" step (README + wiki `Home.md`). The merged mechanical workflow tagged the release without touching the documented, release-driven latest-release note, so every cut left it one version behind — a step the old manual habit carried but the skill never encoded. The Architecture "Recent changes" block is deliberately out of scope: it is a separate, as-needed architectural narrative, not a per-release element.
-
-**Refined 2026-07-11 (v0.2.2, Consolidation arc CONS-8):** added checklist item 8, pointing at the new `release-cadence` rule — the Consolidation-arc evidence found eleven distinct features once shipped under one release tagged "Minor," and internal codenames leaking into commit subjects. The rule states the standard; this skill's checklist is where a session actually checks it before tagging.
-
-**Refined 2026-07-11 (v0.3.0):** added mechanical-workflow precondition 6, wiring `scripts/coalescence_checks.py` (new) into the cut itself. Until now `coalescence-gate`'s seven-item checklist was pure session discipline — nothing verified a release had actually satisfied any of it, so a cut could complete without ever having run the checklist it claims to follow. The new script mechanizes three of the seven items (narrative row, archive hygiene, board-item closed) as a cheap file-read or `gh` API assertion apiece; the other four items still need human judgment and stay prose.
-
-**Refined 2026-07-23 (v0.3.1, Loose Ends arc "Release and generator polish"):** added checklist item 9, mirroring the new `development-lifecycle` `/release` constraint 10 (Hook 7) — when the plan behind this release set `touches_architecture: true`, confirm whether the governing living design needs its body + amendment log reconciled in the same landing. Closes the standing FOLLOWUPS item ("Amend `/release` phase spec + `ship-release` skill for HLD-update step," filed at Plan #18, still open as of 2026-07-14): a release could change architecture and ship without its design ever being checked, and nothing in this checklist or `coalescence-gate`'s seven items caught that gap — `coalescence-gate` fires only when a release closes an arc, and none of its seven items ask "did the design need updating." A session-discipline prompt, not a mechanical gate, matching how constraint 4b's own design-reconciliation check works.
+- **The default branch refuses the push** (protected) → land the release commit through a pull request.
+- **The tag push fails** (auth, network) → keep the local tag; print the `git push` and `gh release create` commands to run by hand.
+- **The user wants the notes changed** → edit the CHANGELOG entry and `.release-notes.md`. After publishing, `gh release edit vX.Y.Z --notes-file .release-notes.md` replaces them.

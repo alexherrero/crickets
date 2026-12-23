@@ -3,7 +3,7 @@ name: pii-scrubber
 description: Scan the current git diff (or working tree) for personal information — emails, personal paths, API keys, phone numbers — before commit or push, surfacing file:line findings with redaction suggestions until clean; on request, also review a diff's privacy-engineering shape (Semgrep pre-pass plus judged practices, PRIVACY-RISK findings). Invoke before any git push.
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.2.1
 opinions: [good, how-we-engineer]
 ---
 
@@ -126,7 +126,7 @@ The scan above catches a personal-data literal already in the diff. A privacy re
 | Production data in test fixtures | ASVS-8.3.1 | LLM |
 | Unscoped access to personal data | ASVS-8.1.1 | LLM |
 
-1. **Semgrep pre-pass (deterministic).** `semgrep --config "${CLAUDE_PLUGIN_ROOT:-src/privacy}/scripts/privacy-taint-pack.yml" --json <path-or-diff-range>` covers the four mechanizable rows. Pass its `PRIVACY-RISK` findings through unchanged. If `semgrep` isn't installed, say "Semgrep pre-pass skipped — binary not found; the four mechanizable checks were not run", never claim they ran.
+1. **Semgrep pre-pass (deterministic).** `semgrep --config "${CLAUDE_PLUGIN_ROOT}/scripts/privacy-taint-pack.yml" --json <path-or-diff-range>` covers the four mechanizable rows. Pass its `PRIVACY-RISK` findings through unchanged. If `semgrep` isn't installed, say "Semgrep pre-pass skipped — binary not found; the four mechanizable checks were not run", never claim they ran.
 2. **Judge the rest.** For each LLM row, read the diff and ask the practice's question. A change that touches none of a row's practice is out of scope for it — do not invent a finding. A clean Semgrep run is not a clean privacy review. Hold each row to this standard:
 
 <!-- opinion:good -->

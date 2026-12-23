@@ -5,5 +5,5 @@
   },
   "description": "Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can read and edit yourself. A session-start check looks for conflict copies left by sync services like Google Drive. A read-only health check verifies the vault setup.",
   "name": "obsidian-vault",
-  "version": "0.4.9"
+  "version": "0.4.10"
 }

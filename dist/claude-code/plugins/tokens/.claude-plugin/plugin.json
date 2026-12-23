@@ -5,5 +5,5 @@
   },
   "description": "See what a Claude Code session costs. /token-audit breaks a session down by message, five-hour window and cache usage. A status-line meter shows the running cost as you work. /handoff saves an expensive session's results so the next steps can start in fresh, cheaper sessions.",
   "name": "tokens",
-  "version": "0.13.0"
+  "version": "0.13.1"
 }

@@ -6,6 +6,7 @@ stdlib only -- no pytest.
 """
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -45,6 +46,14 @@ class ReferenceShapeTests(unittest.TestCase):
         gate_inventory = (_CONVENTIONS_ROOT / "reference" / "gate-inventory.md").read_text(encoding="utf-8")
         self.assertIn("| `lint_src` |", gate_inventory)
         self.assertNotIn("| `lint_src` |", documentation_rule)
+
+    def test_the_gate_table_names_every_gate_the_battery_runs(self):
+        battery = (_ROOT / "scripts" / "check-all.sh").read_text(encoding="utf-8")
+        run = re.findall(r'^\s*(?:run|gate_count)\s+"([^"]+)"', battery, re.M)
+        self.assertGreater(len(run), 20, "the battery's gate lines changed shape; this test reads nothing")
+        table = (_CONVENTIONS_ROOT / "reference" / "gate-inventory.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| `([^`]+)` \|", table, re.M)
+        self.assertEqual(sorted(rows), sorted(run))
 
 
 if __name__ == "__main__":

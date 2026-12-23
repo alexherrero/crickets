@@ -1,11 +1,11 @@
 <!-- mode: explanation -->
 # Conventions
 
-The Conventions plugin is a set of house rules for testing and releasing, plus `ship-release`, a skill that cuts a release. Installing it means your agent follows these rules. They're opinions, so read them before you take them on.
+The Conventions plugin is a set of house rules for testing and releasing, plus `ship-release`, a skill that cuts a release. On Antigravity, your agent can load a rule when it applies. Claude Code doesn't load a plugin's rules, so there they are pages to read, and `ship-release` links to two of them. They're opinions, so read them before you take them on.
 
 ## What it changes
 
-Without it, the agent decides each time whether a skipped test is fine, whether a change needs a version bump, and what a release has to check. With it, those answers are fixed:
+Without it, the agent decides each time whether a skipped test is fine, whether a change needs a version bump, and what a release has to check. With the rules, those answers are written down:
 
 - A test is never skipped without a comment saying what blocks it and where that is tracked. "TODO" and "flaky" don't count.
 - A change that adds, changes or removes something users see bumps the plugin's version.

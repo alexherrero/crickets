@@ -9,7 +9,7 @@ You are running the **bugfix** pipeline of the developer-workflows loop. Bugs ha
 
 **Bug report from user:** <what the user typed after /bugfix>
 
-> **Recommended model for this phase:** `opusplan` — Opus plans, Sonnet executes the long autonomous stretch. Override with `/model` if needed.
+> **Model:** keep the session's model.
 
 ## Recoverability gate
 
@@ -41,7 +41,7 @@ Then **open the tracking issue** (graceful-skip): announce a one-sentence title 
 Find the **root cause**, not the first plausible one.
 - **Reproduce locally.** Can't reproduce? Note whether it's environment-specific, flaky (investigate timing/state), or not real.
 - **Seed a starting hypothesis set from the shared `/diagnose` engine (additive, mechanized, runs before the explorer dispatch below).** Check availability: `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/agentm_bridge.py" capability diagnostics`. **Exit 0** → run `python3 "$(python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/sibling_plugin.py" diagnostics scripts/diagnose.py)" --project <slug> <reproduction-traceback-file>` against the reproduction traceback captured above. On `outcome == "layer1_hit"`, fold the returned `path` + `namespace` into `## Analysis` as a starting hypothesis — a prior matching failure-incident is already on file. On `outcome == "written"` (cold start — no prior incident), fold the returned `hypotheses` in instead; this is a graceful no-op, never an error, and never blocks the manual flow below. **Exit 1** (diagnostics unavailable) → skip silently, proceed with an empty hypothesis seed. **`/diagnose` ranks hypotheses; it does not conclude root cause** — this seed is additive context for the passes below, never a replacement for them.
-- **Read the code paths** — dispatch the `explorer` sub-agent on model `sonnet` for unfamiliar areas.
+- **Read the code paths** — dispatch the `explorer` sub-agent for unfamiliar areas.
 - **Ask "why" three times** — the function threw → why? → input malformed → why? → the validator's regex was wrong.
 - **Note load-bearing assumptions** — what else depends on the broken behavior working as it currently does?
 

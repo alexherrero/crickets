@@ -4,7 +4,7 @@ You are running the **work** phase of the developer-workflows loop. Work through
 
 **Argument (if any):** <what the user typed after /work>
 
-> **Recommended model for this phase:** `opusplan` — Opus plans, Sonnet executes the long autonomous stretch. Override with `/model` if needed.
+> **Model:** keep the session's model.
 
 ## Recoverability gate
 
@@ -14,7 +14,7 @@ Invoking this phase **authorizes** finishing it. The stop-gate is **recoverabili
 
 1. **Assume the full step list; the unit is the plan.** Work the steps autonomously, in sequence, with no per-step approval; step 2's pre-check is the only gate. Single-threaded always: never fan out parallel implementers. The autonomy boundary is the safety check, not the step count.
 2. **Gates must be green before the step is marked `[x]`,** per step, never batched to the end of the plan. No "I'll fix this next session" on failed gates. (A `per-plan` review adds one review at the end; it replaces the per-step reviews, not the gates.)
-3. **Never edit or delete a failing test to make it pass.** If a test is wrong (reproduce its intent first), surface it and stop.
+3. **Never weaken, skip or delete a failing test to make it pass.** Fix the code first. If the step changed the contract on purpose, update the test to check the same intent against the new contract, and say so in the report. Stop only when the test catches a change nobody meant and you can't fix the code, or when the test's intent is unclear.
 4. **Feed full error output back** on gate failures — do not summarize. The exact error is the signal.
 5. **Three failures on one step: stop and report.** When the same gate fails three times in a row on the same step, stop the session and report what failed and what was tried (step 6). Never make a 4th attempt on an unresolved gate.
 6. **Do not silently expand step scope.** If it turns out bigger than planned, stop and ask.
@@ -53,6 +53,8 @@ The check is read-only. A plan that is not done or dropped passes silently.
 ### 1.5. Bind this session to the plan's worktree (spawn on the first run, re-enter on resume)
 
 **Pick the branch first.** If no step in the resolved `PLAN.md` is `[x]` yet, this is the plan's **first run** — take *Auto-spawn* below. If any step is already `[x]`, the plan is **resuming** — skip the spawn entirely and take *Re-enter* instead. Either way, the plan pair resolved in step 1 stays authoritative: those are absolute paths, and entering a worktree neither re-resolves them nor moves them.
+
+**In a worktree session, run git as single plain commands from the worktree.** Claude Code refuses loops, heredocs and `cd` into another repo when they mention git. Split a refused command and carry on.
 
 #### Auto-spawn (first run)
 
@@ -96,7 +98,7 @@ It opens a tracker the plan doesn't have yet (a plan written before trackers, or
 
 ### 2. Safety pre-check (before each step)
 
-The session assumes the **full step list** — it does not ask permission per step. Before starting each step, run a go/no-go safety pre-check: **proceed autonomously if the step is safe; stop and ask only when it isn't, or when an important clarification is needed.** Triggers to stop — the step performs a genuinely **unrecoverable** action (per the recoverability gate above: recoverable actions proceed announced; only force-push rewriting published shared history, sole-ref delete of unmerged work, published-tag overwrite, or an immutable deploy/migration stops); needs a decision that isn't locked (an **unresolved decision** — stop, ask, and log it as a design/plan gap); turns out bigger or different than the plan said (scope drift); has a verification that can't be made executable or an unmet prerequisite; or surfaces a failing test that invalidates its premise. Before you stop, record it: `plan_tracker.py step` with `--state` naming the trigger and `--next` naming what the run is waiting on (exit 3 is announced and ignored). Then state the trigger plainly and wait — even mid-plan. No step is small enough to skip it; confidence is when blind spots hide. In `per-step` review a `medium` or `large` step's pre-check includes the **direction check** (step 4's loop, below): a real finding there that says the approach is wrong is a stop trigger like the rest; a real finding that is only a detail inside an approach that stands is corrected and rechecked without a stop (`/build-it` step 3 tells the two apart). Otherwise proceed to step 3.
+The session assumes the **full step list** — it does not ask permission per step. Before starting each step, run a go/no-go safety pre-check: **proceed autonomously if the step is safe; stop and ask only when it isn't, or when an important clarification is needed.** Triggers to stop — the step performs a genuinely **unrecoverable** action (per the recoverability gate above: recoverable actions proceed announced; only force-push rewriting published shared history, sole-ref delete of unmerged work, published-tag overwrite, or an immutable deploy/migration stops); needs a decision that isn't locked (an **unresolved decision** — stop, ask, and log it as a design/plan gap); turns out bigger or different than the plan said (scope drift); has a verification that can't be made executable or an unmet prerequisite; or surfaces a failing test that constraint 3 says to stop for. Before you stop, record it: `plan_tracker.py step` with `--state` naming the trigger and `--next` naming what the run is waiting on (exit 3 is announced and ignored). Then state the trigger plainly and wait — even mid-plan. No step is small enough to skip it; confidence is when blind spots hide. In `per-step` review a `medium` or `large` step's pre-check includes the **direction check** (step 4's loop, below): a real finding there that says the approach is wrong is a stop trigger like the rest; a real finding that is only a detail inside an approach that stands is corrected and rechecked without a stop (`/build-it` step 3 tells the two apart). Otherwise proceed to step 3.
 
 ### 2.5. Per-task isolation check (worktree-per-task mode only)
 
@@ -122,7 +124,7 @@ python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycl
 
 ### 3. Gather context (optional)
 
-If the step touches unfamiliar code, dispatch the `explorer` sub-agent on model `sonnet` for read-only fan-out ("Where is X handled? What tests exist for Y? Return file:line references."). Fan out only for multiple independent questions — for one question, just read.
+If the step touches unfamiliar code, dispatch the `explorer` sub-agent for read-only fan-out ("Where is X handled? What tests exist for Y? Return file:line references."). Fan out only for multiple independent questions — for one question, just read.
 
 ### 4. Implement
 
@@ -140,7 +142,7 @@ Run in order, short-circuit on failure: **typecheck → lint → tests → build
 
 ### 6. Iterate on failures
 
-Feed the **full error output** into the next pass (don't summarize). If a test is itself wrong, **stop** — do not edit or delete it to go green; surface the defect and ask.
+Feed the **full error output** into the next pass (don't summarize). Constraint 3 says when to fix the code, when to update the test, and when to stop.
 
 **Three failures on one step: stop and report.** Count consecutive red runs of the same gate on the same step; a green run resets the count. On the third, stop the session and print what failed (the full error output), what each attempt changed, and what you would try next. Never attempt a 4th pass, and never change the session's own model to push through; the operator decides what happens next.
 
@@ -181,7 +183,7 @@ One step, one commit, referencing the step. Follow project trailer conventions (
 
 ### 11. Loop or stop
 
-After the commit, **loop back to step 2** for the next unchecked step — same session, same context — running the plan autonomously. Stop only when the plan is done (no `[ ]` left) or a safety pre-check fires / a clarification is needed (stop mid-plan and ask). Return a ≤5-bullet summary: steps completed this session; why it stopped (plan done / safety stop); files changed; gates (green per task, or N iterations + why); next.
+After the commit, **loop back to step 2** for the next unchecked step — same session, same context — running the plan autonomously. Stop only when the plan is done (no `[ ]` left) or a safety pre-check fires / a clarification is needed (stop mid-plan and ask). Then report, at whatever length it needs: the steps completed, each with its commit or PR; why it stopped (the plan is done, or what triggered the stop); files changed; the gates, with any that failed and how many tries they took; any test you updated because its contract changed; anything you assumed, skipped or did not check; and what comes next.
 
 ### 12. Finalize the unit (when plan is done, isolation mode only)
 
@@ -201,7 +203,7 @@ python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycl
   on `main` shares no ancestry with the branch commits it came from, so git cannot see that it already
   contains work the branch has since reverted — the back-merge re-adds it with no conflict and no signal.
   Force-pushing your own rebased branch is recoverable → announce + proceed.
-- **`pull-request` (default):** PII guard → push `<worktree-branch>` → `gh pr create` with the close-out summary as its body → **arm auto-merge** (`gh pr merge --auto --squash`, immediately after PR creation). **`gh pr create` and `gh pr merge --auto` are both recoverable** (closeable / revertable) → announce + proceed. A PR that opens but fails to arm (e.g. "Allow auto-merge" isn't enabled on the repo yet — task 4's one-time setting) still counts as success; the helper surfaces the arm failure in its reason, not as a hard stop — merge it by hand and go fix the repo setting.
+- **`pull-request` (default):** PII guard → push `<worktree-branch>` → `gh pr create` with the close-out summary as its body → **arm auto-merge** (`gh pr merge --auto --squash`, immediately after PR creation). **`gh pr create` and `gh pr merge --auto` are both recoverable** (closeable / revertable) → announce + proceed. A PR that opens but fails to arm (e.g. "Allow auto-merge" isn't enabled on the repo yet, a one-time repo setting) still counts as success; the helper surfaces the arm failure in its reason, not as a hard stop — merge it by hand and go fix the repo setting.
 - **`direct-push`:** PII guard → push on current branch (no PR).
 - **`gh` unavailable / unauthenticated / no remote:** fall back to direct push + announce the downgrade. A completed unit of work is **never hard-stopped** by a missing `gh` — the push always goes through.
 
@@ -211,6 +213,6 @@ After the helper returns, drop the plan's root-side worktree pointer — the pla
 python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/worktree_marker.py" clear <slug> --project-root <root>
 ```
 
-Idempotent and local (`.harness/` is gitignored) → recoverable, announce + proceed; a non-zero exit here is informational, never a hard stop. Then `ExitWorktree` `keep` (never `remove` — the branch has an open PR against it; the shepherd in task 5 or the PR's own merge is what eventually cleans it up).
+Idempotent and local (`.harness/` is gitignored) → recoverable, announce + proceed; a non-zero exit here is informational, never a hard stop. Then `ExitWorktree` `keep` (never `remove` — the branch has an open PR against it; the worktree shepherd or the PR's own merge is what eventually cleans it up).
 
 Announce what's about to happen before running. A non-zero exit from the helper is a hard stop — surface the full error output.

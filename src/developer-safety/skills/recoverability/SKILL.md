@@ -3,7 +3,7 @@ name: recoverability
 description: Autonomy doctrine — classify every action as recoverable or unrecoverable, proceed on the former, stop on the latter. The stop-gate is reversibility, not destructiveness or blast-radius. The one home of the doctrine `/work`, `/bugfix` and `/release` summarize.
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.2.1
 ---
 
 You are applying the `recoverability` skill. It governs every action with side effects outside the working tree, in every session. `/work`, `/bugfix` and `/release` carry a short summary of it and point here; this is the full doctrine.
@@ -60,7 +60,7 @@ Ref deletes and tag overwrites stay judgment calls: the script has library funct
 
 ## What stops a push mechanically
 
-The `push-guard` hook (a `PreToolUse` hook on Bash, shipped with this plugin) is the gate for deletions and forced pushes. It answers `ask`, so the host prompts the operator, when a `git push` has a refspec starting `:` or `+`, `--delete`/`-d`, `--force`/`-f` (also in `-fu`), `--mirror` or `--prune`, or `--force-with-lease` / `--force-if-includes` aimed at `main`, `master`, `stable`, `rc`, `release*` or a tag. It lets through plain pushes, `HEAD:<branch>`, `--tags` and a lease push to any other branch: force-pushing your own un-shared branch is recoverable. Prompt rules in the operator's `settings.json` cannot say "a refspec starting with `:`", so the operator will retire the `Bash(git push origin :*)` rule, which matched every push to origin, once the hook is installed. The separate main-push rules stay as they are.
+The `push-guard` hook (a `PreToolUse` hook on Bash, shipped with this plugin) is the gate for deletions and forced pushes. It answers `ask`, so the host prompts the operator, when a `git push` has a refspec starting `:` or `+`, `--delete`/`-d`, `--force`/`-f` (also in `-fu`), `--mirror` or `--prune`, or `--force-with-lease` / `--force-if-includes` aimed at `main`, `master`, `stable`, `rc`, `release*` or a tag. It lets through plain pushes, `HEAD:<branch>`, `--tags` and a lease push to any other branch: force-pushing your own un-shared branch is recoverable. The operator's separate main-push rules in `settings.json` stay as they are.
 
 ## Examples
 

@@ -9,7 +9,7 @@ You are running **design**: keep the project's living design note true. A living
 
 **Topic from the user:** <what the user typed after /design>
 
-> **Recommended model for this phase:** Opus — designing is planning, and every plan and review is held to what it settles. Override with `/model` if needed.
+> **Model:** keep the session's model.
 
 ## Process
 

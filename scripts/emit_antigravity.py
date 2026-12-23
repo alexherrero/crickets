@@ -174,6 +174,26 @@ _AGY_READ_ONLY_NOTE = (
 )
 
 
+# On Antigravity, Claude model advice would move a Gemini session onto Claude, and a
+# session keeps its own model there (agentm 235, D-H6): the recommendation becomes
+# "keep the session's model" and a dispatch no longer names a Claude tier.
+_MODEL_ADVICE_RE = re.compile(r"^> \*\*Recommended model[^\n]*?(?: (The reviewers below [^\n]*))?$", re.M)
+_MODEL_DISPATCH_RES = (
+    (re.compile(r" \((?:it runs on )?model `?(?:sonnet|opus|haiku)`?\)"), ""),
+    (re.compile(r"\(it runs on model `?(?:sonnet|opus|haiku)`?, "), "("),
+    (re.compile(r" on model `?(?:sonnet|opus|haiku)`?(?![\w-])"), ""),
+)
+
+
+def _session_model(text: str) -> str:
+    """Drop the Claude model names a command or agent body gives as advice."""
+    text = _MODEL_ADVICE_RE.sub(
+        lambda m: "> **Model:** keep the session's model." + (f" {m.group(1)}" if m.group(1) else ""), text)
+    for pattern, new in _MODEL_DISPATCH_RES:
+        text = pattern.sub(new, text)
+    return text
+
+
 def _has_key(fm: str, key: str) -> bool:
     return re.search(rf"^{re.escape(key)}:", fm, re.M) is not None
 
@@ -433,7 +453,7 @@ class AntigravityEmitter(HostEmitter):
             # that the host no longer applies (task 225, U32).
             if tools and not {"Write", "Edit"} & set(tools):
                 rest = "\n" + _AGY_READ_ONLY_NOTE.strip("\n") + "\n\n" + rest.lstrip("\n")
-            text = _join_frontmatter(_drop_keys(fm, {"tools", "model"}), rest)
+            text = _join_frontmatter(_drop_keys(fm, {"tools", "model"}), _session_model(rest))
         if slug:
             text = _rewrite_plugin_root(text, slug)
         write_utf8(agents_dir / prim.root.name, text)
@@ -472,7 +492,7 @@ class AntigravityEmitter(HostEmitter):
             return
         taken.add(name)
         fm, rest = _split_frontmatter(render_primitive_text(prim))
-        body = _deepen_links(rest.lstrip("\n"), 1, commands)
+        body = _deepen_links(_session_model(rest).lstrip("\n"), 1, commands)
         body = body.replace("$ARGUMENTS", f"<what the user typed after /{name}>")
         hint = prim.frontmatter.get("argument-hint")
         if hint:

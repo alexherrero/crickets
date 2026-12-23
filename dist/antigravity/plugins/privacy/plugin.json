@@ -5,5 +5,5 @@
   },
   "description": "Catch personal information before it leaves your machine. The pii-scrubber skill scans your diff or working tree for emails, home-folder paths, API keys and phone numbers. It shows each match by file and line and suggests a fix. A pre-push hook you copy into your repo blocks pushes that still have matches.",
   "name": "privacy",
-  "version": "1.0.7"
+  "version": "1.0.8"
 }

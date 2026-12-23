@@ -3,7 +3,7 @@ name: coalescence-gate
 description: Every arc ends with a required close-out checklist that fires when a release closes an arc — narrative rows, roadmap ids in the release body, boards reconciled, the prose gate green, archive moves done, the dark registry reconciled, and an orphan check. Mostly a session discipline `/release` enforces; a narrow slice of three items (narrative row, shipping-item board state, archive hygiene) is machine-checked by ship-release's own coalescence_checks.py on every release.
 kind: rule
 supported_hosts: [claude-code, antigravity]
-version: 0.2.2
+version: 0.2.3
 ---
 
 ## Rule: coalescence-gate
@@ -46,7 +46,7 @@ If all seven are true, the release closes the arc. If any is false, that item is
 
 ## See also
 
-- [`scripts/coalescence_checks.py`](../scripts/coalescence_checks.py) — the deterministic backstop for items 1, 3, and 5's narrowest slices, run from `ship-release`'s mechanical-workflow precondition 6 on every release.
+- [`scripts/coalescence_checks.py`](../scripts/coalescence_checks.py) — the deterministic backstop for items 1, 3, and 5's narrowest slices, run from `ship-release`'s mechanical-workflow precondition 5 on every release.
 - [`release-cadence`](release-cadence.md) — the release-body roadmap-id + commit-vocabulary standard item 2 depends on.
 - [`dark-registry`](dark-registry.md) — the registry item 6 walks.
 - [`coordinator-dispatch`](coordinator-dispatch.md) — the multi-session-job convention that authored this arc in the first place; the arc's own close-out is the first execution of this checklist against itself.

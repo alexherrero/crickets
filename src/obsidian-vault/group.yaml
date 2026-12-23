@@ -53,7 +53,8 @@ capabilities: [storage-backend]
 # the conflict-merger example uses a placeholder project (task 108 step 2).
 # 0.4.8 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
 # 0.4.9 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
-version: 0.4.9
+# 0.4.10 = vault-doctor's commands use the plugin root (task 116).
+version: 0.4.10
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:

@@ -3,7 +3,7 @@ name: harness-context-session-start
 description: On SessionStart, inject the project's .harness/PLAN.md + progress.md paths into session context so the agent reads the plan before plan-status questions or phase commands. Silent no-op when no .harness/ state is present.
 kind: hook
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.2.1
 ---
 
 # harness-context-session-start — surface the harness state at session boot

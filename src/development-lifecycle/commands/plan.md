@@ -3,7 +3,7 @@ name: plan
 description: Turn a brief into .harness/PLAN.md with per-step verification criteria. No code written.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.2.1
+version: 0.2.2
 argument-hint: <brief>  |  --name <slug> <brief> (active named)  |  --stage <slug> <brief> (inactive)  |  --activate <slug> (promote staged→active)
 ---
 
@@ -29,7 +29,7 @@ Every task is graded against a spec. If the task has none, run `/spec` first: it
 6. **Docs are not part of planning.** `/plan` writes no wiki pages: run `wiki-author` when a page should change; a repo that keeps a wiki can let `wiki-watch` catch up on a schedule.
 7. **The board is not part of planning.** `/plan` posts nothing to a project board: a project that keeps one runs the `report-board-drift` cycle (on a loop or cron) to see what the board is missing, and `planner-maintain` to fix it.
 8. **Append one line to the resolved `progress.md`** (the resolver's second field: a task's own `progress.md` under `--name`, `--stage` and `--activate`; in a repo with no vault, the repo-local log agentm names).
-9. **End with a ≤5-bullet summary.** Next command is `/work`.
+9. **End with a short summary.** Next command is `/work`.
 10. **Ground the plan in its governing design (Hook 2, design-doc §6).** Before decomposing, resolve the living design that governs this work and read a **bounded** slice of it (frontmatter + `## Locked design calls`, ≈400-line cap — **never the whole arc**); cite it in the plan's `## Locked design calls` + `parent_design_doc:` frontmatter, or assert greenfield. Graceful-skip when agentm is absent. See step 1b.
 11. **Open the plan's tracker once the plan is written** (step 7b). Only agentm's `tracker.py` writes a tracker: `/plan` calls `plan_tracker.py open` and never writes tracker text itself. The tracker is the plan's only status: the plan carries no `**Status:**` line.
 12. **The invocation is the authorization.** Never plan a step that pauses for approval of a recoverable push, tag, release, archive, `progress.md` append or ROADMAP move: recoverable actions proceed announced, and close-out bookkeeping is autonomous by contract. Only unrecoverable actions stop.
@@ -62,7 +62,7 @@ Every task is graded against a spec: Goal, Done when, Rules (each with its sourc
 
 ### 3. Decompose into steps
 
-Each step is: **small enough** one `/work` session finishes it (≈ one PR); **independently verifiable** (its own pass/fail); **ordered** (dependencies explicit); **concretely scoped**. Rule of thumb: if you can't describe a step's verification in one sentence, or the step touches more than 5 files, split it further. "Manual QA" is a fallback, not a primary check.
+Each step is: **small enough** one `/work` session finishes it (≈ one PR); **independently verifiable** (its own pass/fail); **ordered** (dependencies explicit); **concretely scoped**. Rule of thumb: if you can't describe a step's verification in one sentence, or the step is bigger than `large` (the sizes are under step 4), split it further. "Manual QA" is a fallback, not a primary check.
 
 ### 4. Write the resolved `PLAN.md`
 
@@ -137,6 +137,6 @@ Do **not** start implementing — that's `/work`. Append one line to the resolve
 
 Under `--stage`, lead the line with `staged` (`/plan --stage — staged plan "<title>" with N steps`) so the coordinator's log distinguishes inert plans from active ones.
 
-Summarize in ≤5 bullets: the goal, step count, biggest risk, next command (`/work` to start step 1, or `/plan --activate <slug>` when this was a `--stage` author).
+Summarize: the goal, step count, biggest risk, next command (`/work` to start step 1, or `/plan --activate <slug>` when this was a `--stage` author).
 
-After `progress.md` is written, run `/clear` rather than `/compact`. State is on disk; a compaction summary re-bills on every later turn.
+After `progress.md` is written, tell the operator to run `/clear` rather than `/compact`; only they can. State is on disk; a compaction summary re-bills on every later turn.

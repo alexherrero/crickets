@@ -3,7 +3,7 @@ name: dark-registry
 description: Every capability that is built-but-dark (works, tested, no on-switch) or designed-but-unbuilt names a current owner, a registered future owner, and a disposition trigger — reconciled at every arc exit (owning plan flips it live, or the entry is deleted). The shared convention is the discipline, not one file format — agentm and crickets each keep their own repo-local storage.
 kind: rule
 supported_hosts: [claude-code, antigravity]
-version: 0.1.0
+version: 0.1.1
 ---
 
 ## Rule: dark-registry
@@ -14,8 +14,8 @@ Migrated in (Consolidation arc, CONS-8) from the Consolidation-arc verdict's rul
 
 Two independent lanes of this same Consolidation arc searched for an existing dark-registry convention before this rule existed, found none, and each improvised a different mechanism because the verdict's own instruction (ruling 1) named the *pattern* without naming a canonical *storage format*:
 
-- **agentm's `CONS-1` lane** added `scripts/health/dark-checks.jsonl` — an append-only JSONL file, one record per dark item, schema `{"suite": "dark-registry", "axis": <health-family>, "check": <description>, "pass": null, "dark": true, "weight": 1.0, "owning_plan": <plan-id>}`. This file is a **live input to agentm's health-scorecard machinery**: `scripts/health/health_score.py --dark-checks <file>` merges these records into the nightly scorecard render, excludes them from the axis score itself (dark checks aren't counted for or against the Health Index), and surfaces them in their own "Dark checks (designed, not built)" section (see agentm's `wiki/explanation/Health-Scorecard.md` and `scripts/health/README.md`).
-- **crickets' `CONS-2` lane** added a markdown table ("Forward-owned library code (dark registry)") to `wiki/explanation/Repo-Layout.md` — columns Code / Current owner / Registered future owner / Note.
+- **agentm's `CONS-1` lane** added `scripts/health/dark-checks.jsonl` — an append-only JSONL file, one record per dark item, schema `{"suite": "dark-registry", "axis": <health-family>, "check": <description>, "pass": null, "dark": true, "weight": 1.0, "owning_plan": <plan-id>}`. This file is a **live input to agentm's health-scorecard machinery**: `scripts/health/health_score.py --dark-checks <file>` merges these records into the nightly scorecard render, excludes them from the axis score itself (dark checks aren't counted for or against the Health Index), and surfaces them in their own "Dark checks (designed, not built)" section (see agentm's `wiki/internals/Health-Scorecard.md` and `scripts/health/README.md`).
+- **crickets' `CONS-2` lane** added a markdown table ("Forward-owned library code (dark registry)") to `wiki/internals/Repo-Layout.md` — columns Code / Current owner / Registered future owner / Note.
 
 ### The decision: two repo-local formats, one shared convention
 
@@ -56,7 +56,7 @@ At every arc exit (the trigger the `coalescence-gate` rule's item 6 names), walk
 Before adding a dark-registry entry, confirm:
 
 1. Does it name the code/capability, its current owner, its registered future owner (a real plan/milestone id), and a note?
-2. Is it in the repo's own canonical format (agentm: `scripts/health/dark-checks.jsonl`; crickets: `wiki/explanation/Repo-Layout.md`'s dark-registry table)?
+2. Is it in the repo's own canonical format (agentm: `scripts/health/dark-checks.jsonl`; crickets: `wiki/internals/Repo-Layout.md`'s dark-registry table)?
 
 At every arc exit, confirm every entry in both repos:
 
@@ -67,5 +67,5 @@ At every arc exit, confirm every entry in both repos:
 ## See also
 
 - [`coalescence-gate`](coalescence-gate.md) — item 6 of the arc-exit checklist, which walks this registry.
-- agentm's `scripts/health/dark-checks.jsonl` + `scripts/health/README.md` + `wiki/explanation/Health-Scorecard.md` — the JSONL mechanism + its health-scorecard consumer.
-- crickets' `wiki/explanation/Repo-Layout.md` ("Forward-owned library code (dark registry)") — the markdown-table mechanism.
+- agentm's `scripts/health/dark-checks.jsonl` + `scripts/health/README.md` + `wiki/internals/Health-Scorecard.md` — the JSONL mechanism + its health-scorecard consumer.
+- crickets' `wiki/internals/Repo-Layout.md` ("Forward-owned library code (dark registry)") — the markdown-table mechanism.

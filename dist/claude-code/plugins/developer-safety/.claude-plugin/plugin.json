@@ -5,5 +5,5 @@
   },
   "description": "Guard rails that protect every agent session. A stop file halts the agent. Unfinished work is saved when a session ends. A risky push asks you first. It also carries two opinions you take on by installing it: commits name no AI co-author, and commit subjects carry no internal code names.",
   "name": "developer-safety",
-  "version": "0.10.5"
+  "version": "0.10.6"
 }

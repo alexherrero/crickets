@@ -3,7 +3,7 @@ name: pii-scrubber
 description: Scan the current git diff (or working tree) for personal information — emails, personal paths, API keys, phone numbers — before commit or push, surfacing file:line findings with redaction suggestions until clean; on request, also review a diff's privacy-engineering shape (Semgrep pre-pass plus judged practices, PRIVACY-RISK findings). Invoke before any git push.
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.2.0
+version: 0.2.1
 opinions: [good, how-we-engineer]
 ---
 
