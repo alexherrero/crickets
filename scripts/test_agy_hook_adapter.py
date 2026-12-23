@@ -15,8 +15,10 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
@@ -95,6 +97,42 @@ class TranslateTests(unittest.TestCase):
 
     def test_stop_exit_0_lets_the_agent_stop(self):
         self.assertEqual(adapter.translate("Stop", 0, "", ""), {})
+
+
+class DeadlineTests(unittest.TestCase):
+    """agy's own limit runs from when it starts the adapter, not the script."""
+
+    def test_the_script_is_stopped_a_second_before_its_own_limit(self):
+        # (limit, seconds gone when the script is started, and once it has started)
+        for limit, before, after in ((5, 0, 0), (10, 0, 0), (30, 0, 0), (10, 3, 3), (5, 0, 2.5)):
+            with self.subTest(limit=limit, before=before, after=after), \
+                    mock.patch.object(adapter.time, "monotonic", side_effect=[100.0 + before, 100.0 + after]), \
+                    mock.patch.object(adapter, "STARTED", 100.0), \
+                    mock.patch.object(adapter.subprocess, "Popen") as popen:
+                popen.return_value.communicate.return_value = ("", "")
+                adapter.run_child(["true"], {}, ".", ".", limit)
+                self.assertEqual(popen.return_value.communicate.call_args.kwargs["timeout"],
+                                 limit - after - 1)
+
+    def test_with_no_time_left_the_script_is_not_started(self):
+        with mock.patch.object(adapter, "STARTED", adapter.time.monotonic() - 4), \
+                mock.patch.object(adapter.subprocess, "Popen") as popen:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                adapter.run_child(["true"], {}, ".", ".", 5)
+            popen.assert_not_called()
+
+    def test_any_failure_while_waiting_stops_the_script(self):
+        with mock.patch.object(adapter.subprocess, "Popen") as popen, \
+                mock.patch.object(adapter, "_stop") as stop:
+            popen.return_value.communicate.side_effect = ValueError("bad output")
+            with self.assertRaises(ValueError):
+                adapter.run_child(["true"], {}, ".", ".", 5)
+            stop.assert_called_once_with(popen.return_value)
+
+    def test_options_are_read_off_the_front_only(self):
+        cmd = ["bash", "./hooks/x.sh", "--limit", "9"]
+        self.assertEqual(adapter.split_options(["--limit", "5", "--refuse-on-timeout", "x", *cmd]), (5, "x", cmd))
+        self.assertEqual(adapter.split_options(cmd), (adapter.DEFAULT_LIMIT_SECONDS, "", cmd))
 
 
 class PayloadTests(unittest.TestCase):
@@ -186,6 +224,73 @@ class EndToEndTests(unittest.TestCase):
     def test_kill_switch_denies_when_stop_file_exists(self):
         (self.ws / ".harness" / "STOP").write_text("", encoding="utf-8")
         out = self._run("PreToolUse", self._tool_payload(), "bash", "./hooks/kill-switch/kill-switch.sh")
+        self.assertEqual(out["decision"], "deny")
+        self.assertIn(".harness/STOP", out["reason"])
+
+    def _slow_hook(self, event, *options):
+        """Run a hook that sleeps for longer than the 2 seconds it is given."""
+        d = self.plugin / "hooks" / "slow"
+        d.mkdir(exist_ok=True)
+        (d / "slow.sh").write_text("#!/usr/bin/env bash\nsleep 6\necho late\n", encoding="utf-8")
+        return self._run(event, {**self._tool_payload(), "lastUserInput": "hello"},
+                         "--limit", "2", *options, "bash", "./hooks/slow/slow.sh")
+
+    def test_a_guard_that_runs_out_of_time_refuses_with_a_reason(self):
+        # agy lets a call through when a PreToolUse hook times out, so a guard
+        # has to answer before agy's own limit or it guards nothing.
+        out = self._slow_hook("PreToolUse", "--refuse-on-timeout", "push-guard")
+        self.assertEqual(out["decision"], "deny")
+        self.assertIn("push-guard", out["reason"])
+        self.assertIn("ran out of time", out["reason"])
+
+    def _assert_child_stops(self):
+        """The process whose id the slow hook wrote down is gone soon."""
+        pid = (self.plugin / "pid").read_text(encoding="utf-8").strip()
+        for _ in range(50):  # init may take a moment to clear the stopped process away
+            state = subprocess.run(["ps", "-o", "stat=", "-p", pid], capture_output=True, text=True).stdout.strip()
+            if state[:1] in ("", "Z"):
+                return
+            time.sleep(0.1)
+        self.fail(f"the hook's own child is still running (state {state})")
+
+    def test_a_cancelled_adapter_takes_the_script_with_it(self):
+        d = self.plugin / "hooks" / "slow"
+        d.mkdir()
+        (d / "slow.sh").write_text('sleep 20 &\necho $! > "$CLAUDE_PLUGIN_ROOT/pid.tmp"\n'
+                                   'mv "$CLAUDE_PLUGIN_ROOT/pid.tmp" "$CLAUDE_PLUGIN_ROOT/pid"\nwait\n', encoding="utf-8")
+        proc = subprocess.Popen([sys.executable, "./hooks/_agy_hook_adapter.py", "PreToolUse", "--limit", "30",
+                                 "bash", "./hooks/slow/slow.sh"], cwd=self.plugin, env=self.env,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        proc.stdin.write(json.dumps(self._tool_payload()))
+        proc.stdin.close()
+        for _ in range(200):
+            if (self.plugin / "pid").exists():
+                break
+            time.sleep(0.1)
+        proc.terminate()
+        proc.wait(timeout=30)
+        proc.stdout.close()
+        self._assert_child_stops()
+
+    def test_nothing_a_slow_hook_started_is_left_running(self):
+        d = self.plugin / "hooks" / "slow"
+        d.mkdir()
+        (d / "slow.sh").write_text('sleep 20 &\necho $! > "$CLAUDE_PLUGIN_ROOT/pid"\nwait\n', encoding="utf-8")
+        self._run("PreToolUse", self._tool_payload(), "--limit", "5", "bash", "./hooks/slow/slow.sh")
+        self._assert_child_stops()
+
+    def test_any_other_hook_that_runs_out_of_time_has_no_opinion(self):
+        self.assertIsNone(self._slow_hook("PreToolUse"))
+        for event in ("PostToolUse", "SessionStart", "UserPromptSubmit", "Stop"):
+            with self.subTest(event=event):
+                self.assertEqual(self._slow_hook(event), {})
+
+    def test_a_guard_that_answers_in_time_is_passed_on_unchanged(self):
+        guard = ("--limit", "20", "--refuse-on-timeout", "kill-switch",
+                 "bash", "./hooks/kill-switch/kill-switch.sh")
+        self.assertIsNone(self._run("PreToolUse", self._tool_payload(), *guard))
+        (self.ws / ".harness" / "STOP").write_text("", encoding="utf-8")
+        out = self._run("PreToolUse", self._tool_payload(), *guard)
         self.assertEqual(out["decision"], "deny")
         self.assertIn(".harness/STOP", out["reason"])
 
@@ -319,6 +424,8 @@ class EndToEndTests(unittest.TestCase):
                                   cwd=self.plugin, env=self.env, timeout=30)
         tool = run("PreToolUse")
         self.assertEqual((tool.returncode, tool.stdout), (0, ""))  # NOT {} — that denies the call
+        unreadable = self._run("PreToolUse", self._tool_payload(), "--limit", "soon", "true")
+        self.assertIsNone(unreadable)
         stop = run("Stop")
         self.assertEqual((stop.returncode, json.loads(stop.stdout)), (0, {}))
 

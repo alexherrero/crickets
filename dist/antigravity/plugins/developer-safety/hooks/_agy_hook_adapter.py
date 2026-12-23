@@ -11,7 +11,8 @@ add context). Run unchanged, a Claude hook is silently ignored there.
 This adapter sits between the two. `emit_antigravity.py` writes it into every
 plugin that has hooks, as hooks/_agy_hook_adapter.py, and registers each hook as
 
-    python3 ./hooks/_agy_hook_adapter.py <ClaudeEvent> <command> [args...]
+    python3 ./hooks/_agy_hook_adapter.py <ClaudeEvent> [--limit <seconds>]
+        [--refuse-on-timeout <hook name>] <command> [args...]
 
 so the original script keeps running as it is. The adapter
 
@@ -39,9 +40,16 @@ harmless: agy reads a bare `{}` from a PreToolUse hook as a DENY (measured on
 agy 1.4.11: the tool call is refused with an empty reason). So a PreToolUse
 hook with nothing to say prints nothing at all; the other events take `{}`.
 
+agy stops a hook at the `timeout` in hooks.json, and a PreToolUse hook stopped
+that way lets the call through. `--limit` is that same number: the adapter stops
+the script a second earlier, so it still has time to answer. For a guard
+(`--refuse-on-timeout`) the answer is then a deny; for any other hook it is "no
+opinion".
+
 If the adapter itself fails it answers "no opinion" and exits 0, so a broken
-hook never stalls the agent. That also means a PreToolUse guard fails open;
-the unit tests, not this fallback, are what keep the guard honest.
+hook never stalls the agent. That also means a PreToolUse guard fails open on
+anything but running out of time; the unit tests, not this fallback, are what
+keep the guard honest.
 
 Stdlib only; Python 3.8+.
 """
@@ -50,6 +58,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import signal
 import stat
 import subprocess
 import sys
@@ -58,7 +67,9 @@ import time
 import traceback
 from pathlib import Path
 
-CHILD_TIMEOUT_SECONDS = 25
+STARTED = time.monotonic()
+DEFAULT_LIMIT_SECONDS = 26  # for a hook registered with no `timeout` of its own
+ANSWER_SECONDS = 1  # kept back from the limit, to answer in
 FEEDBACK_EVENT = "PostToolUseFeedback"
 # Per queued message. A failing check prints its verdict last, so keep the tail.
 FEEDBACK_MAX_CHARS = 8_000
@@ -215,14 +226,55 @@ def feedback_text(code: int, stdout: str, stderr: str) -> str:
     return "\n".join(parts)
 
 
-def run_child(cmd: list[str], stdin_json: dict, workspace: str, plugin_dir: str):
-    """Run the original hook script the way Claude Code would."""
+def split_options(args: list[str]) -> tuple[float, str, list[str]]:
+    """(limit in seconds, the guard's name or "", the hook's own command)."""
+    limit, guard = DEFAULT_LIMIT_SECONDS, ""
+    while len(args) > 1 and args[0] in ("--limit", "--refuse-on-timeout"):
+        if args[0] == "--limit":
+            limit = float(args[1])
+        else:
+            guard = args[1]
+        args = args[2:]
+    return limit, guard, args
+
+
+def _stop(proc: subprocess.Popen) -> None:
+    """Stop a hook and whatever it started. Never raises: the answer comes next."""
+    try:
+        if os.name == "nt":
+            proc.kill()
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)  # its own group: start_new_session
+    except OSError:  # already gone; macOS says "not permitted" for that
+        pass
+
+
+def run_child(cmd: list[str], stdin_json: dict, workspace: str, plugin_dir: str, limit: float):
+    """Run the original hook script the way Claude Code would.
+
+    Raises subprocess.TimeoutExpired a second before `limit`, counted from when
+    this adapter started.
+    """
     resolved = [os.path.join(plugin_dir, a[2:]) if a.startswith("./hooks/") else a for a in cmd]
     env = dict(os.environ, CLAUDE_PROJECT_DIR=workspace, CLAUDE_PLUGIN_ROOT=plugin_dir)
-    return subprocess.run(
-        resolved, input=json.dumps(stdin_json), capture_output=True, text=True,
-        cwd=workspace, env=env, timeout=CHILD_TIMEOUT_SECONDS,
+    deadline = STARTED + limit - ANSWER_SECONDS
+    if time.monotonic() >= deadline:
+        raise subprocess.TimeoutExpired(resolved, limit)
+    # The script gets its own process group, so a cancel of this adapter no longer
+    # reaches it. Turn the signal into an exit, which stops the script below.
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda num, _frame: sys.exit(128 + num))
+    proc = subprocess.Popen(
+        resolved, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, cwd=workspace, env=env, start_new_session=True,
     )
+    try:
+        out, err = proc.communicate(json.dumps(stdin_json), timeout=deadline - time.monotonic())
+    except BaseException:  # out of time, or anything else: leave nothing running
+        _stop(proc)
+        raise
+    return subprocess.CompletedProcess(resolved, proc.returncode, out, err)
 
 
 def _json_object(text: str):
@@ -297,6 +349,15 @@ def translate(event: str, code: int, stdout: str, stderr: str) -> dict | None:
     return {}
 
 
+def timed_out(event: str, guard: str) -> dict | None:
+    """The answer for a hook that ran out of time: a guard refuses the call."""
+    if event == "PreToolUse" and guard:
+        return {"decision": "deny", "reason": (
+            f"{guard} ran out of time before it could check this call, so the call was refused. "
+            "The machine may be busy. You can try the same call again.")}
+    return no_opinion(event)
+
+
 def _answer(result: dict | None) -> None:
     if result is not None:
         print(json.dumps(result))
@@ -304,12 +365,14 @@ def _answer(result: dict | None) -> None:
 
 def main(argv: list[str]) -> int:
     if len(argv) < 3 and argv[1:] != [FEEDBACK_EVENT]:
-        print("usage: _agy_hook_adapter.py <ClaudeEvent> <command> [args...]", file=sys.stderr)
+        print("usage: _agy_hook_adapter.py <ClaudeEvent> [--limit <seconds>] "
+              "[--refuse-on-timeout <hook name>] <command> [args...]", file=sys.stderr)
         _answer(no_opinion(argv[1]) if len(argv) > 1 else {})
         return 0
-    event, cmd = argv[1], argv[2:]
+    event, guard = argv[1], ""
     plugin_dir = str(Path(__file__).resolve().parent.parent)
     try:
+        limit, guard, cmd = split_options(argv[2:])
         raw = sys.stdin.read()
         payload = json.loads(raw) if raw.strip() else {}
         if not isinstance(payload, dict):
@@ -322,10 +385,12 @@ def main(argv: list[str]) -> int:
             _answer(no_opinion(event))
             return 0
         workspace = _workspace(payload)
-        proc = run_child(cmd, claude_payload(event, payload, workspace), workspace, plugin_dir)
+        proc = run_child(cmd, claude_payload(event, payload, workspace), workspace, plugin_dir, limit)
         if event == "PostToolUse":
             queue_feedback(payload, feedback_text(proc.returncode, proc.stdout, proc.stderr))
         _answer(translate(event, proc.returncode, proc.stdout, proc.stderr))
+    except subprocess.TimeoutExpired:
+        _answer(timed_out(event, guard))
     except Exception:  # fail open: a broken hook must never stall the agent
         traceback.print_exc(file=sys.stderr)
         _answer(no_opinion(event))

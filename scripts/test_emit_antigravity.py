@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
+import shlex
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -148,6 +151,49 @@ class TestAntigravityEmitter(unittest.TestCase):
         self.assertTrue((pd / "hooks" / "_agy_hook_adapter.py").exists())
         self.assertTrue((pd / "hooks" / "kill-switch" / "kill-switch.sh").exists())
         self.assertFalse((pd / "hooks" / "steer").exists())
+
+    def _handlers(self):
+        """(hook name, plugin dir, handler) for every hook the build registers on agy."""
+        for f in sorted((self.agdist / "plugins").glob("*/hooks.json")):
+            for name, events in json.loads(f.read_text(encoding="utf-8")).items():
+                for event, entries in events.items():
+                    if event != "enabled":
+                        for e in entries:
+                            for h in e.get("hooks", [e]):
+                                yield name, f.parent, h
+
+    def test_every_hook_gets_its_own_limit_and_only_the_two_guards_refuse(self):
+        refusing = {}
+        for name, _, h in self._handlers():
+            with self.subTest(hook=name):
+                self.assertIn(f" --limit {h['timeout']} ", h["command"])
+            m = re.search(r" --refuse-on-timeout (\S+) ", h["command"])
+            if m:
+                refusing[name] = m.group(1)
+        self.assertEqual(refusing, {"push-guard": "push-guard", "kill-switch": "kill-switch"})
+
+    @unittest.skipIf(os.name == "nt", "agy runs the bash hooks on macOS and Linux only")
+    def test_a_slow_guard_refuses_as_registered(self):
+        # Each guard exactly as hooks.json registers it, its script swapped for
+        # one that never answers in time. agy would let the call through.
+        payload = json.dumps({"conversationId": "c", "workspacePaths": [self.tmp.name],
+                              "toolCall": {"name": "run_command", "args": {"CommandLine": "git push"}}})
+        procs = {}
+        for name, plugin, h in self._handlers():
+            if name not in ("push-guard", "kill-switch"):
+                continue
+            (plugin / "hooks" / name / f"{name}.sh").write_text("sleep 6\n", encoding="utf-8")
+            command = h["command"].replace(f"--limit {h['timeout']} ", "--limit 2 ")
+            procs[name] = subprocess.Popen(shlex.split(command), cwd=plugin, text=True,
+                                           stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.assertEqual(set(procs), {"push-guard", "kill-switch"})
+        for name, proc in procs.items():
+            out, _ = proc.communicate(payload, timeout=30)
+            with self.subTest(hook=name):
+                self.assertEqual(proc.returncode, 0)
+                answer = json.loads(out or "null") or {}
+                self.assertEqual(answer.get("decision"), "deny")
+                self.assertIn(name, answer.get("reason", ""))
 
     def test_a_post_tool_use_hook_also_gets_the_feedback_handler(self):
         # agy drops what a PostToolUse hook says, so a PreInvocation handler

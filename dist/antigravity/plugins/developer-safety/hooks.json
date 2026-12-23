@@ -2,7 +2,7 @@
   "coauthor-guard": {
     "SessionStart": [
       {
-        "command": "python3 ./hooks/_agy_hook_adapter.py SessionStart bash ./hooks/coauthor-guard/check-global.sh",
+        "command": "python3 ./hooks/_agy_hook_adapter.py SessionStart --limit 5 bash ./hooks/coauthor-guard/check-global.sh",
         "timeout": 5,
         "type": "command"
       }
@@ -12,7 +12,7 @@
   "commit-on-stop": {
     "Stop": [
       {
-        "command": "python3 ./hooks/_agy_hook_adapter.py Stop bash ./hooks/commit-on-stop/commit-on-stop.sh",
+        "command": "python3 ./hooks/_agy_hook_adapter.py Stop --limit 30 bash ./hooks/commit-on-stop/commit-on-stop.sh",
         "timeout": 30,
         "type": "command"
       }
@@ -24,7 +24,7 @@
       {
         "hooks": [
           {
-            "command": "python3 ./hooks/_agy_hook_adapter.py PreToolUse bash ./hooks/kill-switch/kill-switch.sh",
+            "command": "python3 ./hooks/_agy_hook_adapter.py PreToolUse --limit 5 --refuse-on-timeout kill-switch bash ./hooks/kill-switch/kill-switch.sh",
             "timeout": 5,
             "type": "command"
           }
@@ -39,7 +39,7 @@
       {
         "hooks": [
           {
-            "command": "python3 ./hooks/_agy_hook_adapter.py PreToolUse bash ./hooks/push-guard/push-guard.sh",
+            "command": "python3 ./hooks/_agy_hook_adapter.py PreToolUse --limit 10 --refuse-on-timeout push-guard bash ./hooks/push-guard/push-guard.sh",
             "timeout": 10,
             "type": "command"
           }
