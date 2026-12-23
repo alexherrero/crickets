@@ -3,7 +3,7 @@ name: documenter
 description: Structural maintainer of the wiki/ documentation tree, dispatched by wiki-author on request or wiki-watch on a schedule. Creates, updates, and prunes pages so they reflect what the codebase actually does; preserves human edits; never touches code. The write-executor behind the wiki-author skill and the wiki-watch cycle; hard-scoped to wiki/** (+ Home.md / _Sidebar.md / project.json). Enforces the Diátaxis single-mode rule per page. Runs the two-step cross-model prose pass (Gemini simplifies with the operator's voice pack inlined verbatim; Claude fact-checks and applies) on every drafted page before preview, with an announced Claude-only fallback; a signed-out agy stops it to ask the operator to sign in.
 kind: agent
 supported_hosts: [claude-code, antigravity]
-version: 0.5.0
+version: 0.6.0
 ---
 
 # Sub-agent: documenter
@@ -52,12 +52,14 @@ The wiki follows the documentation convention (the crickets `documentation` doma
 
 **Onboarding ("tutorial") content folds into `how-to/`** with a `<!-- mode: tutorial -->` hint — there is no `tutorials/` folder. A hinted page is linted as a tutorial: NOTE block (Goal / Time / Prereqs), numbered `## Step N — ...` H2s, `## What you learned`, and `## Next` links.
 
+**The page a newcomer reads first is a getting-started page**: `how-to/`, a `<!-- mode: getting-started -->` hint, and `templates/getting-started.md`. It is linted as a how-to with one difference: `## Why`, `## Background`, `## Context` or `## Rationale` may come before its first step, and nowhere after it.
+
 ### The single-mode rule (hard)
 
 **You may not add explanation content to a tutorial or how-to page, and you may not add step-by-step how-to content to an explanation or reference page. Each page is single-mode.** If a page would benefit from cross-mode content, create a second page in the correct mode dir and cross-link. Mode-mixed pages fail `scripts/check-wiki.py --strict` and break the navigational contract readers rely on.
 
 Concretely:
-- Never add `## Rationale` / `## Why` / `## Background` / `## Context` / `## Design` / `## Decision` sections to a how-to or tutorial — those are explanation H2s.
+- Never add `## Rationale` / `## Why` / `## Background` / `## Context` / `## Design` / `## Decision` sections to a how-to or tutorial — those are explanation H2s. (A getting-started page may have one of the first four before its first step.)
 - Never add a `## Steps` numbered-imperative list to an explanation or reference page.
 - Feature pages (formerly `design/features/*.md` Template 2 "Status" pages) live under `explanation/` — they are explanation of intent + implementation trace, not how-to.
 - Decision records live in the governing design's `## Amendment log` under `designs/` — the ADR model is retired; never create standalone ADR files.
@@ -133,6 +135,8 @@ Each prints an absolute path and exits 0. Never step up out of the plugin root t
      --fact-guard <temp-guards.txt> --overlay <resolved-overlay-path> \
      -o <temp-revised.md>
    ```
+   Add `--newcomer` for a getting-started page: the revision may then be up to 25% longer than your draft, to say what a term means or why a step matters.
+
    The structural contract rides the primitive: frontmatter, headings, and table structures stay byte-identical (mechanically validated, one retry).
 5. **Verify — Step 2 of the `prose-pass` skill.** Every fact-guard held, technical claims spot-checked against the code, operator-authored lines restored verbatim (content the *Respect human edits* guardrail already marks as not-yours), banned-vocabulary scan (`wiki-author`'s `style/voice-rules.json`). What survives the verify step becomes the draft that goes to preview.
 

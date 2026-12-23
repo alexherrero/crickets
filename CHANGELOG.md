@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A page for newcomers can say why before how.** Mark it `<!-- mode: getting-started -->`. It is checked like a how-to, but a `## Why`, `## Background`, `## Context` or `## Rationale` section may come before its first step. `wiki-author` has a template for it. (`wiki` 1.7.0)
+- **The prose pass can write for newcomers.** `prose_pass.py --newcomer` lets a revision be up to 25% longer than the original, to explain a term or say why a step matters. Without the flag, a revision still can't be longer. (`design` 2.3.0)
+
 ### Changed
 
 - **Everyday reviews now run on Gemini Helium** (`code-review` 3.1.0; agentm task 235). On ten past changes that held 54 known defects, Helium caught 15 and Neon caught 10. Expect more findings per review, and more of them not worth acting on. If Helium isn't being served, Neon takes the review. Direction checks and large tasks stay on Neon.

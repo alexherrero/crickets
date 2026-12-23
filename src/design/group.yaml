@@ -215,7 +215,8 @@ capabilities: [design-docs, design, architecture]
 # 2.2.1 = /design's recommended-model line says Opus, with no version (task 114).
 # 2.2.2 = prose-pass drops its references to /design steps that no longer exist, and
 # /design says to keep the session's model on Antigravity (task 116).
-version: 2.2.2
+# 2.3.0 = prose_pass.py --newcomer lets a revision be up to 25% longer, to explain a term or a step; the prose-pass skill (0.5.0) says when (task 109 step 6).
+version: 2.3.0
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:

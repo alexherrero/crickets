@@ -160,7 +160,8 @@ class TestClaudeEmitter(unittest.TestCase):
         # 1.4.0 = check-insider-words.py ships in the plugin (task 109 step 3).
         # 1.5.0 = home-from-readme.py ships in the plugin (task 109 step 4).
         # 1.6.0 = wiki-restructure.py ships in the plugin (task 109 step 5).
-        self.assertEqual(self._plugin_json("wiki")["version"], "1.6.0")
+        # 1.7.0 = the getting-started page mode and its template (task 109 step 6).
+        self.assertEqual(self._plugin_json("wiki")["version"], "1.7.0")
         # 0.3.0 = check-no-pii.sh + templates/hooks/pre-push moved into src/pii/
         # so they actually ship inside the plugin payload (R2.4 task 7).
         # 0.3.1 = check-no-pii.sh scan collapsed to one grep per file (fixes a

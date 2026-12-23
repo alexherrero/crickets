@@ -3,7 +3,7 @@ name: prose-pass
 description: Two-step cross-model prose pass for design docs and other authored prose — Gemini simplifies via the headless prose_pass.py script, then Claude verifies every fact-guard held and applies. The prose sibling of code-review's cross-review.sh.
 kind: skill
 supported_hosts: [claude-code, antigravity]
-version: 0.4.2
+version: 0.5.0
 ---
 
 You are applying the `prose-pass` skill: a two-step cross-model readability pass over a finished document. **Gemini simplifies, Claude verifies.** A simplification pass run by the model that wrote the prose is an echo chamber — it cannot see the sentences only the author can parse. A different model's read finds them; your job is to keep its edit honest.
@@ -36,6 +36,8 @@ python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/design}/scripts/pros
 ```
 
 The script assembles a four-block prompt — task header, your fact-guard list, the operator's voice pack (the voice kernel plus the genre overlay, inlined verbatim from the vault), the document — and sends it to `agy` in one shot. The kernel is the `## Voice` section of `<vault>/standards/user-preferences.md`, and the script inlines that whole file; on a vault from before the memory-root trims it finds the older `voice-kernel.md` in the memory space instead. For a genre other than design docs, point `--overlay` at the matching file in the vault's voice library (`<vault>/standards/voice/` on the current vault layout — the vault-root sibling of the memory root — with `Projects/_global/wiki-style/` and older project-space rungs probed as fallbacks). The vault resolves at runtime; never pass a remembered absolute path.
+
+**A page for newcomers takes `--newcomer`.** By default the revision may not be longer than the document. That is wrong for a page someone new to the project reads first, where a term often needs explaining. With `--newcomer` the revision may be up to 25% longer, only to say what a term means or why a step matters. The script gives the model the limit as a number of words and refuses a revision past it. In Step 2, check every added sentence against the code: this mode is where a new claim can slip in.
 
 The script reads `agy models` and asks for Helium at High, or Hydrogen at High when Helium is not served: the `wording` tier of `cross-review.sh`. When neither is served it prints `PROSE-PASS-DEGRADED` with the models `agy` does serve. To name a model yourself, set `PROSE_PASS_MODEL` or pass `--model`, exactly as `agy models` prints it; it is used as given, and `--model` wins over the variable.
 
