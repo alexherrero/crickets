@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`push-guard` asks about five more ways of writing a destructive push** (`developer-safety` 0.10.8; task 120). A forced push went through without a question when it was written as `bash -c -- '…'`, `bash -co errexit '…'` or `env -S '…'`, inside `$(…)` in a here-document that also had a stray quote or backtick, or inside more than six shells. Ordinary pushes still pass without one, unless they sit more than six shells deep, where the guard can't read them.
+
 ## [v10.4.1] — 2026-12-24 — Patch: `/snooze` uses the session you're in
 
 One fix. `/snooze` now looks for another session only when you name one.

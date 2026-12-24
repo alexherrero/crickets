@@ -3,7 +3,7 @@ name: push-guard
 description: PreToolUse hook that asks before a Bash `git push` that deletes a ref, forces, mirrors or prunes. Covers the cases the settings permission rules cannot express (refspec starts with `:` or `+`, `--force-with-lease`, combined short flags, `git -C`, chains).
 kind: hook
 supported_hosts: [claude-code, antigravity]
-version: 0.1.1
+version: 0.1.2
 ---
 
 # push-guard — ask before a destructive push
@@ -22,7 +22,8 @@ Permission rules match command prefixes, so they cannot say "a refspec that star
 | Bare force | `--force`; `-f` (also in `-fu`, `-uf`); a refspec starting with `+` |
 | Lease force to a protected target | `--force-with-lease[=…]` or `--force-if-includes` to `main`, `master`, `stable`, `rc`, `release*`, `refs/heads/<those>`, or a tag. With no refspec it resolves the current branch with `git -C <cwd> rev-parse --abbrev-ref HEAD` (3 s timeout); unresolvable means ask |
 | Mirror or prune | `--mirror`, `--prune` |
-| Parse failure | a command that will not parse (bad quoting) and contains `git` and `push` |
+| Parse failure | a command that will not parse (bad quoting) and contains `git` and `push`; so does a `$(…)` or backtick pair inside a here-doc |
+| Too deep | a `git push` of any kind inside more than six shells or `eval`s, one in another |
 
 Long options match by unique prefix, as git does (`--forc`, `--del`).
 
@@ -32,7 +33,7 @@ Plain pushes, `-u` / `--set-upstream`, `HEAD:<branch>` (including `HEAD:main`, w
 
 ## What it reads
 
-Separators `&&`, `||`, `;`, `|`, `&` and newlines; `git -C <path>` and `git -c k=v`; `VAR=1` and `env` prefixes; `sudo`, `command`, `time` and similar wrappers; `bash -c '…'`, `eval`, `$(…)` and backticks; here-doc bodies and comments are skipped.
+Separators `&&`, `||`, `;`, `|`, `&` and newlines; `git -C <path>` and `git -c k=v`; `VAR=1` and `env` prefixes; `sudo`, `command`, `time` and similar wrappers; `bash -c '…'`, also with options after the `-c` (`bash -c -- '…'`, `bash -co errexit '…'`); `env -S '…'`, split the way `env` splits it; `eval`, `$(…)` and backticks. Comments are skipped. So are here-doc bodies, except the `$(…)` and backticks in one whose end word is unquoted, because the shell runs those. Quotes and a lone backtick in such a body are plain text.
 
 ## Limits
 

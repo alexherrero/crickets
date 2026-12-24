@@ -171,7 +171,10 @@ capabilities: [recoverability]
 # out of time. The hook adapter had its own 25 seconds, longer than agy gives any of them, so agy
 # stopped it first and let the call through. Each hook now stops a second before its own limit
 # (agentm task 235).
-version: 0.10.7
+# 0.10.8 = push-guard reads a script behind `bash -c --` or `bash -co errexit`, `env -S`, and a
+# `$(…)` in a here-doc that also has a stray quote or backtick. It asks about a push inside more
+# shells than it reads (task 120).
+version: 0.10.8
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:
