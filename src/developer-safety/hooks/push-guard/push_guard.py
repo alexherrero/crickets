@@ -12,7 +12,8 @@ Ask for:
   - a lease force (`--force-with-lease`, `--force-if-includes`) to main, master,
     stable, rc, release*, or a tag; a lease push to any other branch passes
   - `--mirror`, `--prune`
-  - a command that does not parse but contains both `git` and `push`
+  - a command that does not parse, or has more shells or `env -S` inside one
+    another than this reads, but contains both `git` and `push`
 
 Stdlib only, Python 3.8+.
 """
@@ -46,6 +47,8 @@ _WRAPPERS = {"env", "command", "builtin", "exec", "nohup", "time", "sudo", "nice
              "if", "elif", "while", "until"}
 _WRAPPER_OPT_ARG = {"-u", "-C", "-n", "-g", "-h", "-p", "-S", "-s", "-k", "-I",
                     "-L", "-P", "-d", "-E", "-a"}
+_ENV_SPLIT = re.compile(r"-[0iv]*S|--s[a-z-]*(?:=|$)")  # env -S, --split-string
+_ENV_ESCAPES = {"_": " ", "t": "\t", "n": "\n", "r": "\r", "f": "\f", "v": "\v"}
 _SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish", "csh", "tcsh"}
 
 
@@ -59,6 +62,53 @@ def _is_assign(w: str) -> bool:
     k = w.split("=", 1)[0]
     return "=" in w and bool(k) and (k[0].isalpha() or k[0] == "_") and all(
         ch.isalnum() or ch == "_" for ch in k)
+
+
+def _mentions_push(text: str) -> bool:
+    return "git" in text and "push" in text
+
+
+def _heredoc_commands(body: str) -> list:
+    """The commands in the `$(...)` and backticks of a here-doc body that expands them.
+
+    Quotes are plain text there, and so is a backtick with no partner. Raises
+    ParseError when a substitution that mentions a push does not parse.
+    """
+    cmds: list = []
+    i = 0
+    while i < len(body):
+        if body[i] == "\\":
+            i += 2
+            continue
+        if body.startswith("$(", i):
+            end = len(body)
+        elif body[i] == "`" and (end := _closing_backtick(body, i + 1)) >= 0:
+            end += 1
+        else:
+            i += 1
+            continue
+        try:
+            sub, i = _backtick(body, i + 1) if body[i] == "`" else lex(body, i + 2, True)
+            cmds.extend(sub)
+        except ParseError:
+            if _mentions_push(body[i:end]):
+                raise
+            i = end
+    return cmds
+
+
+def _closing_backtick(s: str, i: int) -> int:
+    while i < len(s) and s[i] != "`":
+        i += 2 if s[i] == "\\" else 1
+    return i if i < len(s) else -1
+
+
+def _backtick(s: str, start: int):
+    """The commands between a backtick and its partner, and the index after it."""
+    j = _closing_backtick(s, start)
+    if j < 0:
+        raise ParseError("unterminated backtick")
+    return lex(s[start:j].replace("\\`", "`"))[0], j + 1
 
 
 def _skip_heredocs(s: str, i: int, pending: list):
@@ -105,6 +155,7 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
     cur: list = []
     has = False
     pending: list = []
+    opened: list = []  # the "(", "case" and "${" still open, innermost last
     n = len(s)
 
     def end_word():
@@ -118,6 +169,11 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
         end_word()
         if words:
             cmds.append(words)
+            first = next((w for w in words if w not in _WRAPPERS), "")
+            if first == "case" and words[-1] != "esac":
+                opened.append("case")
+            elif first == "esac" and opened[-1:] == ["case"]:
+                opened.pop()
         words = []
 
     def substitution(start: int):
@@ -126,16 +182,13 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
         return j
 
     def backtick(start: int):
-        j = start
-        while j < n and s[j] != "`":
-            j += 2 if s[j] == "\\" else 1
-        if j >= n:
-            raise ParseError("unterminated backtick")
-        cmds.extend(lex(s[start:j].replace("\\`", "`"))[0])
-        return j + 1
+        sub, j = _backtick(s, start)
+        cmds.extend(sub)
+        return j
 
     while i < n:
         c = s[i]
+        in_param = opened[-1:] == ["${"]  # where `#` and parentheses are plain text
         if c == "\\":
             if i + 1 < n and s[i + 1] == "\n":
                 i += 2
@@ -211,12 +264,9 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
             if pending:
                 i, bodies = _skip_heredocs(s, i, pending)
                 for body in bodies:
-                    try:
-                        cmds.extend(lex('"' + body.replace('"', '\\"') + '"')[0])
-                    except ParseError:
-                        pass
+                    cmds.extend(_heredoc_commands(body))
             continue
-        if c == "#" and not has:
+        if c == "#" and not has and not in_param:
             while i < n and s[i] != "\n":
                 i += 1
             continue
@@ -230,13 +280,20 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
             while i < n and s[i] in ";|&":
                 i += 1
             continue
-        if c == "(":
+        if c == "$" and s[i + 1:i + 2] == "{":
+            opened.append("${")
+        elif c == "}" and in_param:
+            opened.pop()
+        if c == "(" and (not in_param or s[i - 1] in "<>"):  # `<(` runs there too
             end_cmd()
+            opened.append("(")
             i += 1
             continue
-        if c == ")":
+        if c == ")" and not in_param:
             end_cmd()
-            if in_sub:
+            if opened[-1:] == ["("]:
+                opened.pop()
+            elif in_sub and not opened:
                 return cmds, i + 1
             i += 1
             continue
@@ -286,9 +343,69 @@ def _strip_redirects(args: list) -> list:
     return out
 
 
+def _env_split(s: str) -> list:
+    """Split the value of `env -S` into words the way env does.
+
+    Raises ParseError on an unclosed quote.
+    """
+    words: list = []
+    cur = None  # the word being read; None between words
+    quote = ""
+    i = 0
+    while i < len(s):
+        c = s[i]
+        i += 1
+        if c == "\\" and i < len(s) and (quote != "'" or s[i] in "\\'"):
+            c = s[i]
+            i += 1
+            if quote or c not in "_c":
+                cur = (cur or "") + _ENV_ESCAPES.get(c, c)
+                continue
+            if c == "c":  # ignore the rest
+                break
+            c = " "
+        if quote:
+            if c == quote:
+                quote = ""
+            else:
+                cur += c
+        elif c in "'\"":
+            quote = c
+            cur = cur or ""
+        elif c.isspace():
+            if cur is not None:
+                words.append(cur)
+            cur = None
+        elif c == "#" and cur is None:
+            break
+        else:
+            cur = (cur or "") + c
+    if quote:
+        raise ParseError("unterminated quote in env -S")
+    return words + ([] if cur is None else [cur])
+
+
+def _shell_script(w: list, k: int) -> int:
+    """The index in w of the script a shell runs, given that of the option holding `c`.
+
+    More options may follow. Each `o` or `O` takes a word of its own, except in
+    zsh and ksh, where the rest of the option word is the value if there is any.
+    """
+    joins = os.path.basename(w[0]) in ("zsh", "ksh")
+    while k < len(w) and w[k][:1] in ("-", "+") and w[k] not in ("-", "--"):
+        opt = w[k]
+        k += 1
+        if joins:
+            k += opt.find("o") == len(opt) - 1
+        elif not opt.startswith("--"):
+            k += opt.count("o") + opt.count("O")
+    return k + (w[k:k + 1] in (["-"], ["--"]))
+
+
 def _unwrap(words: list):
     """Drop assignments and wrapper commands; return (words, from_xargs)."""
     w = list(words)
+    splits = 0
     while w:
         head = w[0]
         if _is_assign(head):
@@ -299,6 +416,16 @@ def _unwrap(words: list):
             w.pop(0)
             while w and (w[0].startswith("-") or _is_assign(w[0])):
                 opt = w.pop(0)
+                split = base == "env" and _ENV_SPLIT.match(opt)
+                if split:
+                    splits += 1
+                    if splits > _MAX_DEPTH:
+                        raise ParseError("too many env -S inside one another")
+                    value = opt[split.end():]
+                    if not value and not opt.endswith("=") and w:
+                        value = w.pop(0)
+                    w[:0] = _env_split(value)
+                    continue
                 if opt in _WRAPPER_OPT_ARG and w and not _is_assign(w[0]):
                     w.pop(0)
             if base == "timeout" and w and not w[0].startswith("-"):
@@ -467,6 +594,9 @@ def analyze_push(args: list, dir_: str) -> list:
 
 def analyze_command(command: str, cwd: str, depth: int = 0) -> list:
     """Hazard reasons for every `git push` in a Bash command. Raises ParseError."""
+    if depth > _MAX_DEPTH:
+        return ["too many shells inside one another to read, and the command "
+                "mentions git push"] if _mentions_push(command) else []
     reasons: list = []
     cmds, _ = lex(command)
     for words in cmds:
@@ -474,10 +604,11 @@ def analyze_command(command: str, cwd: str, depth: int = 0) -> list:
         if not w:
             continue
         head = os.path.basename(w[0])
-        if depth < _MAX_DEPTH and head in _SHELLS:
+        if head in _SHELLS:
             for k, a in enumerate(w[1:], 1):
                 if a.startswith("-") and not a.startswith("--") and "c" in a and k + 1 < len(w):
-                    reasons += analyze_command(w[k + 1], cwd, depth + 1)
+                    for script in w[_shell_script(w, k):][:1]:
+                        reasons += analyze_command(script, cwd, depth + 1)
                     break
             else:
                 if not [a for a in w[1:] if not a.startswith("-")] and "git" in command:
@@ -486,7 +617,7 @@ def analyze_command(command: str, cwd: str, depth: int = 0) -> list:
         if head == "cd" and len(w) > 1 and not w[1].startswith("-"):
             cwd = w[1] if os.path.isabs(w[1]) or not cwd else os.path.join(cwd, w[1])
             continue
-        if depth < _MAX_DEPTH and head == "eval":
+        if head == "eval":
             reasons += analyze_command(" ".join(w[1:]), cwd, depth + 1)
             continue
         if head != "git":
