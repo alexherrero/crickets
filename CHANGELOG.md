@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v10.4.1] — 2026-12-24 — Patch: `/snooze` uses the session you're in
+
+One fix. `/snooze` now looks for another session only when you name one.
+
 ### Fixed
 
 - **`/snooze` no longer takes your note for a session's name** (`development-lifecycle` 2.12.1; task 118). `/snooze wait for input in 10 minutes` said that no session matched "wait for input". Words before the time are now a note for the session you're in, unless they name another one. A full name, a number or a name in quotes picks a session. If the words are only part of a name it asks, and "None, it's a note for this session" is one of the choices. You can also say `this session` or `here`, and `in the morning` for 8 o'clock. If the words look like half a time, as in `next Friday`, it sets nothing and says how to type it. A name with a note after the time, as in `/snooze garden shed until 8am: check it`, still asks when it fits no session.
