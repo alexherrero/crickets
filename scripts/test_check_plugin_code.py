@@ -111,13 +111,12 @@ class TestCheckPluginCode(unittest.TestCase):
                 self.assertEqual(got, code)
                 self.assertIn(said, out)
 
-    def test_claude_runs_in_a_fixed_zone_and_a_scratch_config(self):
+    def test_claude_runs_with_a_scratch_config(self):
         done = mock.Mock(returncode=3, stdout="out ", stderr="err")
         with mock.patch.object(check.subprocess, "run", return_value=done) as run:
             self.assertEqual(check.run_claude("/bin/claude", ["test", "x"], Path("scratch")), (3, "out err"))
         self.assertEqual(run.call_args.args[0], ["/bin/claude", "plugin", "test", "x"])
         env = run.call_args.kwargs["env"]
-        self.assertEqual(env["TZ"], check.TIME_ZONE)
         self.assertEqual(env["CLAUDE_CONFIG_DIR"], str(Path("scratch") / "config"))
 
 

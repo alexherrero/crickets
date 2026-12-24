@@ -105,7 +105,8 @@ cases('a session the app will not move or mark', [
   ['child, 235 overnight: move to House', '24 08:00 a>House !n'],
   ['child, 235 overnight: move to House, check it', '24 08:00 n"check it" a>House"check it" !n'],
   ['child overnight: move to House', 'nothing !n'],
-  ['child overnight: move to Hose', 'nothing !n'],
+  // It asks even so: `move to Hose` may be the start of a note.
+  ['child overnight: move to Hose', 'asks section:Hose of s-House s-Later s-Later this week s-Health and money note-only'],
   ['child overnight', '24 08:00 n'],
   ['report overnight', 'nothing !r'],
   ['report overnight: move to House', 'nothing !r'],

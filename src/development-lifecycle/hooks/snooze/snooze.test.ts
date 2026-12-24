@@ -355,6 +355,22 @@ test('a run a schedule started still gets a note that began with "move to"', asy
   expect(text).toContain('- Your note: `move to Hose`')
 })
 
+test('a nested session still gets a note that began with "move to"', async ($, on) => {
+  app(on, { answers: ["None, it's part of the note"] })
+  const text = await run($, 'Helper overnight: move to v2, then check it')
+  expect(text).toContain('- `Helper`: gets your note')
+  expect(text).toContain('- Your note: `move to v2, then check it`')
+})
+
+test('a name that is typed is not taken for a numbered choice', async ($, on) => {
+  const sections = ['Later', 'Later', 'House', 'Later (2)'].map((name, i) => ({ id: `cg-${i}`, kind: 'manual', name }))
+  const { asked, done } = app(on, { answers: ['Later (2)'], sections })
+  await run($, '235 overnight: move to Lat')
+  expect(asked[0]!.labels).toEqual(['Later', 'Later (3)', 'House', "None, it's part of the note"])
+  await wakeUp($, taskOf(done()).prompt)
+  expect(done().at(-1)!.args.section_id).toBe('cg-3')
+})
+
 test('a numbered choice never takes the name of a real one', async ($, on) => {
   const sections = ['Later', 'Later', 'Later (2)'].map((name, i) => ({ id: `cg-${i}`, kind: 'manual', name }))
   const { asked, done } = app(on, { answers: ['Later (2)'], sections })

@@ -30,12 +30,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = (ROOT / "scripts" / "fixtures" / "plugin-code", ROOT / "src")
-# Its clocks change twice a year, so a test can cover both changes.
-TIME_ZONE = "America/Los_Angeles"
 
 
 def run_claude(claude: str, args: list[str], scratch: Path) -> tuple[int, str]:
-    env = {**os.environ, "TZ": TIME_ZONE, "CLAUDE_CONFIG_DIR": str(scratch / "config")}
+    env = {**os.environ, "CLAUDE_CONFIG_DIR": str(scratch / "config")}
     done = subprocess.run([claude, "plugin", *args], env=env, capture_output=True,
                           text=True, encoding="utf-8", errors="replace", timeout=300)
     return done.returncode, done.stdout + done.stderr

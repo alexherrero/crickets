@@ -220,7 +220,11 @@ jobs:
         # A hook with a register.tsx is code Claude Code runs itself. Its tests
         # live in src/ and don't ship, so this builds each such plugin fresh and
         # adds them. A sample plugin goes first, so it never passes on nothing.
-        run: python3 scripts/check-plugin-code.py --require-cli
+        # `claude plugin test` ignores TZ and uses the machine's time zone. This
+        # one changes its clocks, so tests of dates cover that too.
+        run: |
+          sudo timedatectl set-timezone America/Los_Angeles
+          python3 scripts/check-plugin-code.py --require-cli
 
   bootstrap-from-github:
     # crickets task 107: install from GitHub into an empty HOME, with no

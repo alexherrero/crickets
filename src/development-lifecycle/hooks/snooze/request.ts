@@ -210,7 +210,7 @@ export function readRequest({ text, now, self, sessions, sections, picks = {} }:
   if (pick === NOTE_ONLY) {
     typed = undefined
     note = right
-  } else if (typed !== undefined && chosen.some(canMove)) {
+  } else if (typed !== undefined) {
     section = sections.find(s => s.id === pick) ?? sections.find(s => same(s.name, pick ?? typed!))
     if (!section && pick) return { kind: 'refusal', text: `The sidebar has no section called ${code(pick)}.` }
     if (!section) return sectionQuestion(typed, sections)

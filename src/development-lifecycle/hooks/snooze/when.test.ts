@@ -2,8 +2,9 @@ import { expect, test } from 'claude-code/testing'
 
 import { readWhen } from './when'
 
-// Run in America/Los_Angeles (scripts/check-plugin-code.py sets it), where the
-// clocks went forward on 2026-03-08 and back on 2026-11-01, at 2:00.
+// These hold in any time zone. The test tool uses the computer's own and ignores
+// TZ, so CI sets the machine to Los Angeles, where the clocks went forward on
+// 2026-03-08 and back on 2026-11-01, at 2:00.
 const at = (text: string) => {
   const [date, time] = text.split(' ')
   const [y, mo, d] = date!.split('-').map(Number)
@@ -85,11 +86,16 @@ cases('a time that has gone', [
 cases('when the clocks change', [
   ['overnight', '2026-03-07 22:00', '2026-03-08 08:00'],
   ['overnight', '2026-10-31 22:00', '2026-11-01 08:00'],
-  ['in 3 hours', '2026-03-08 00:30', '2026-03-08 04:30'],
-  ['in 3 hours', '2026-11-01 00:30', '2026-11-01 02:30'],
   ['in 1 day', '2026-03-07 09:00', '2026-03-08 09:00'],
   ['in 1 day', '2026-10-31 09:00', '2026-11-01 09:00'],
 ])
+test('3 hours are 3 hours, also when the clocks change', () => {
+  // The night of the change in the United States, and in Europe.
+  for (const night of ['2026-03-08', '2026-11-01', '2026-03-29', '2026-10-25']) {
+    const now = at(`${night} 00:30`)
+    expect(readWhen('in 3 hours', now)).toEqual({ at: now + 3 * 3_600_000 })
+  }
+})
 cases('not a time', [
   ['', '2026-12-23 09:00', undefined],
   ['until', '2026-12-23 09:00', undefined],
