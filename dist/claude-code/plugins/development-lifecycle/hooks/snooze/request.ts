@@ -105,8 +105,8 @@ const HERE = /^(?:here|it|me|this|this\s+one|(?:(?:this|the)\s+)?(?:current\s+)?
 const NUMBERED = /^(?:(?:task|session)\s+)?#?\d+$/i
 /** A bare `3` may be an hour, or chance: it is a word of `v2.3.0` too. */
 const SHORT_NUMBER = /^\d{1,2}$/
-/** A number in front of more: `235 & 214`, `235 please`. */
-const NUMBER_FIRST = /^(?:(?:tasks?|sessions?)\s+)?(#?\d+)(?![^\s,;&+/])/i
+/** A number in front of more: `235 & 214`, `235 please`, `235: check it`. */
+const NUMBER_FIRST = /^(?:(?:tasks?|sessions?)\s+)?(#?\d+)(?=$|[\s,;&+/]|:(?!\d))/i
 /** A name in quotes that stands by itself, unlike the quotes in `check the "build" log`. */
 const QUOTED = /(?:^|,|\sand\s)\s*["“”][^"“”]*["“”]\s*(?:$|,|and\s)/i
 
@@ -117,14 +117,16 @@ const HALF_TIME = new RegExp(
   String.raw`(?:^|[\s,])(?:${[
     'until|till|by|from|after|before|between|or|the|of|than|to|through|as',
     'early|late|later|later on|first thing|sometime|maybe|starting|beginning|the following|the first|other',
-    'today|tonight|tomorrow|overnight|noon|midday|midnight|dawn|dusk|sunrise|sunset|morning|afternoon|evening|night|weekend',
+    'today|tonight|tomorrow|tmrw|overnight|from now|noon|midday|midnight|dawn|dusk|sunrise|sunset|morning|afternoon|evening|night|weekend',
     'eod|eow|cob|breakfast|lunch|lunchtime|dinner|dinner time|bedtime|after work|christmas|new year(?:[\'’]s)?|a fortnight',
-    'daily|weekly|weekdays|weekends|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve',
+    'daily|weekly|weekdays|weekends',
+    String.raw`(?<=^|(?:until|till|at|by)\s)(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)`,
+    String.raw`\d+\s?(?:m|mins?|h|hrs?|d)`,
     String.raw`(?:until|till|at|by|on|from|the)\s+\d{1,2}`,
-    String.raw`\d{1,2}(?:[:.]\d{2})?\s*[ap]\.?m\.?|\d{1,2}[:.]\d{2}|\d{1,2}h|\d{1,2}(?:st|nd|rd|th)|\d{1,4}[/-]\d{1,2}(?:[/-]\d{1,4})?|\d{1,2}\s+o['’]?clock`,
+    String.raw`\d{1,2}(?:[:.]\d{2})?\s*[ap]\.?m\.?|\d{1,2}[:.]\d{2}|\d{1,2}(?:st|nd|rd|th)|\d{1,4}[/-]\d{1,2}(?:[/-]\d{1,4})?|\d{1,2}\s+o['’]?clock`,
     'minutes|hours|days|weeks|months',
     String.raw`(?:an?|one|\d+|next|this|last|every|each|of|of\s+the)\s+(?:minute|hour|day|week|month|year)`,
-    String.raw`${WEEKDAY}\.?`,
+    String.raw`${WEEKDAY}\.?(?:\s+\d{1,2})?`,
     String.raw`${MONTH}\.?(?:\s+\d{1,2}(?:st|nd|rd|th)?)?(?:,?\s+\d{4})?`,
   ].join('|')})$`,
   'i',

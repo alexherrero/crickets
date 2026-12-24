@@ -99,7 +99,8 @@ test('no usual way to say a time is set as half of itself', () => {
   const first = [
     'the day after', 'the week of', 'two days after', 'a week from', 'not before', 'sometime', 'end of', 'the start of', 'just after', 'right before', 'by',
     'the following', 'the first', 'later on', 'maybe', 'no later than', 'any time after', 'closer to', 'as of', 'starting', 'early', 'late', 'after lunch',
-    'after work', 'lunchtime', 'dinner time', '10 days', 'ten days', 'a fortnight', 'in 3 days', 'in three days', 'next week', 'in a week', 'three', '3.30',
+    'after work', 'lunchtime', 'dinner time', '10 days', 'ten days', 'a fortnight', 'in 3 days', 'in three days', 'next week', 'in a week', 'three', 'until three', '3.30',
+    '3 days from now', 'a week from now', 'in 3d', 'tmrw', 'Friday 9',
     '9h', 'EOD', 'COB', 'midnight', 'the evening of', 'tonight or', 'Monday through', 'weekdays', 'daily', 'every other', 'Christmas', "New Year's",
   ]
   for (const words of first)
@@ -115,7 +116,7 @@ test('a bare short number may be an hour, so it asks', () => {
 test('an everyday note is kept whole, whatever the time', () => {
   const notes = [
     'wait for input', 'remind me', 'look at this', "see what's next", 'check in', "see what's going on", 'check the night run', 'wait for step 9',
-    'wait for task 214 to finish', 'check the "build" log', 'plan the week', 'ask about the 2 failures', 'fix it, then test it', 'wait for PR 253',
+    'do the second one', 'finish step two', 'wait for task 214 to finish', 'check the "build" log', 'plan the week', 'ask about the 2 failures', 'fix it, then test it', 'wait for PR 253',
   ]
   const times: [string, string][] = [
     ['overnight', '24 08:00'], ['until 8am', '24 08:00'], ['in 10 minutes', '23 09:10'], ['for 2 hours', '23 11:00'], ['tomorrow', '24 08:00'],
@@ -135,7 +136,7 @@ cases('joining words and marks left over are not a note', [
   ['on tomorrow: check it', '24 08:00 self"check it"'],
 ])
 test('words that read like sessions ask, even when none fits as typed', () => {
-  for (const typed of ['235 & 214', '235 214', '#235 #214', '235; 214', '235 or 214', '235/214', '235 please', 'the auth session', '#9 please'])
+  for (const typed of ['235 & 214', '235 214', '#235 #214', '235; 214', '235 or 214', '235/214', '235 please', 'the auth session', '#9 please', '235: check it', 'Task 235: check it'])
     expect(told(read(`${typed} in 2 hours`))).toContain(`asks session:${typed} of `)
   // A number no session has is just part of a note.
   expect(told(read('20 tests failed in 2 hours'))).toBe('23 11:00 self"20 tests failed"')
