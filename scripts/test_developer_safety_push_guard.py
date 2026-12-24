@@ -16,6 +16,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -146,6 +147,8 @@ ASK = [
     ("env -S '-u X bash -c \"git push -f\"'", "force"),
     ("env -S 'git\\_push\\_--force\\c ignored' origin main", "force"),
     ("env -S 'git push origin \"x'", "could not be parsed"),
+    ("env -S 'bash -c \"true\\ngit\\tpush\\t--force origin main\"'", "force"),
+    ("env -S " + "-S" * 8 + "'git push -f'", "could not be parsed"),
     # a here-doc with a stray quote or backtick around, or inside, its $(...)
     ("cat <<EOF\nit's $(git push --force origin main) `x\nEOF", "force"),
     ("cat <<EOF\n6\" $(git push --force origin main)\nEOF", "force"),
@@ -153,6 +156,10 @@ ASK = [
     ("cat <<EOF\n$(echo \"it's\"; git push -f)\nEOF", "force"),
     ("cat <<EOF\n`echo \"it's\"; git push -f`\nEOF", "force"),
     ("cat <<EOF\n`git push -f\necho it's`\nEOF", "could not be parsed"),
+    # a `)` inside a substitution that does not end it
+    ("cat <<EOF\nit's $( (true) && git push -f )\nEOF", "force"),
+    ("cat <<EOF\nit's $(f() { :; }; git push -f)\nEOF", "force"),
+    ("cat <<EOF\nit's $(case a in b) :;; a) git push -f;; esac)\nEOF", "force"),
     # more shells inside one another than it reads
     (_nested("git push --force origin main", 6), "force push"),
     (_nested("git push --force origin main", 7), "too many shells"),
@@ -228,6 +235,7 @@ PASS = [
     "git commit -F - <<EOF\nit's a stray ` and git push --force\nEOF",
     "git commit -F - <<EOF\n\\$(git push --force) and \\`git push --force\\`\nEOF",
     "cat <<EOF\n`it's`\nEOF\ngit push origin feature",
+    'echo "$(echo case) $(case a in a) echo 1;; esac) $(( (1 + 2) * 3 ))"; git push origin feature',
     _nested("git push origin feature", 6),
     _nested("git status", 8) + " # push",
 ]
@@ -257,6 +265,11 @@ class TestDecisionTable(unittest.TestCase):
                   {"tool_name": "Bash", "tool_input": {"command": 5}},
                   {"tool_name": "Bash", "tool_input": {}}):
             self.assertEqual(pg.decide(p), "")
+
+    def test_a_long_chain_of_env_splits_is_quick(self) -> None:
+        start = time.monotonic()
+        self.assertTrue(pg.decide(_payload("env -S " + "-S" * 20000 + " true; git push -f")))
+        self.assertLess(time.monotonic() - start, 5)
 
     def test_no_push_is_a_fast_pass_even_if_unparseable(self) -> None:
         self.assertEqual(pg.decide(_payload('echo "unterminated')), "")

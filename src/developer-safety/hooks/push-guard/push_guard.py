@@ -48,6 +48,7 @@ _WRAPPERS = {"env", "command", "builtin", "exec", "nohup", "time", "sudo", "nice
 _WRAPPER_OPT_ARG = {"-u", "-C", "-n", "-g", "-h", "-p", "-S", "-s", "-k", "-I",
                     "-L", "-P", "-d", "-E", "-a"}
 _ENV_SPLIT = re.compile(r"-[0iv]*S|--s[a-z-]*(?:=|$)")  # env -S, --split-string
+_ENV_ESCAPES = {"_": " ", "t": "\t", "n": "\n", "r": "\r", "f": "\f", "v": "\v"}
 _SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish", "csh", "tcsh"}
 
 
@@ -154,6 +155,7 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
     cur: list = []
     has = False
     pending: list = []
+    parens = cases = 0  # open in this substitution: their `)` does not end it
     n = len(s)
 
     def end_word():
@@ -163,10 +165,14 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
         cur, has = [], False
 
     def end_cmd():
-        nonlocal words
+        nonlocal words, cases
         end_word()
         if words:
             cmds.append(words)
+            if words[0] == "case":
+                cases += 1
+            elif words[0] == "esac" and cases:
+                cases -= 1
         words = []
 
     def substitution(start: int):
@@ -274,11 +280,14 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
             continue
         if c == "(":
             end_cmd()
+            parens += 1
             i += 1
             continue
         if c == ")":
             end_cmd()
-            if in_sub:
+            if parens:
+                parens -= 1
+            elif in_sub and not cases:
                 return cmds, i + 1
             i += 1
             continue
@@ -344,7 +353,7 @@ def _env_split(s: str) -> list:
             c = s[i]
             i += 1
             if quote or c not in "_c":
-                cur = (cur or "") + (" " if c == "_" else c)
+                cur = (cur or "") + _ENV_ESCAPES.get(c, c)
                 continue
             if c == "c":  # ignore the rest
                 break
@@ -390,6 +399,7 @@ def _shell_script(w: list, k: int) -> int:
 def _unwrap(words: list):
     """Drop assignments and wrapper commands; return (words, from_xargs)."""
     w = list(words)
+    splits = 0
     while w:
         head = w[0]
         if _is_assign(head):
@@ -402,6 +412,9 @@ def _unwrap(words: list):
                 opt = w.pop(0)
                 split = base == "env" and _ENV_SPLIT.match(opt)
                 if split:
+                    splits += 1
+                    if splits > _MAX_DEPTH:
+                        raise ParseError("too many env -S inside one another")
                     value = opt[split.end():]
                     if not value and not opt.endswith("=") and w:
                         value = w.pop(0)
