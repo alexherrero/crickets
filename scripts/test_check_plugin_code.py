@@ -82,8 +82,8 @@ class TestCheckPluginCode(unittest.TestCase):
             claude = Claude()
             _, problems = check.check_source(src, claude)
         self.assertEqual(problems, [])
-        added = [n for n in claude.calls[1][1] if n not in ("folder.test.ts", "old.test.ts.bak")]
-        self.assertEqual(added, ["panel.test.tsx", "register.test.ts"])
+        (_, built), (_, tested) = claude.calls
+        self.assertEqual(tested, sorted([*built, "panel.test.tsx", "register.test.ts"]))
 
     def _main(self, args, cli="/bin/claude", check_source=None):
         out = io.StringIO()
