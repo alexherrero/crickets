@@ -212,6 +212,14 @@ test('a second run of the same snooze does nothing more', async ($, on) => {
   expect(done().filter(c => c.tool === 'send_message').length).toBe(1)
 })
 
+test('two runs that start at the same moment do the work once', async ($, on) => {
+  const { done } = app(on)
+  await run($, '235 overnight: check it')
+  const { prompt } = taskOf(done())
+  await Promise.all([wakeUp($, prompt), wakeUp($, prompt)])
+  expect(done().filter(c => c.tool === 'send_message').length).toBe(1)
+})
+
 test('what fails is reported, and the rest still happens', async ($, on) => {
   const { done, clock } = app(on, {
     refuse: { 'move_sessions a': 'No section `House`.', 'send_message b': 'That session is [gone](https://example.com).' },
