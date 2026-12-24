@@ -891,7 +891,8 @@ standalone: true
 # in a panel (task 118). Both run as code in the Claude desktop app, with no model: the
 # first crickets plugin that ships code Claude Code runs itself. A terminal and
 # Antigravity get a one-line answer that says where it works.
-version: 2.12.0
+# 2.12.1 = /snooze: words before the time are a note for this session unless they name another (task 118).
+version: 2.12.1
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

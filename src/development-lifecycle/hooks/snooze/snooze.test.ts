@@ -375,6 +375,25 @@ test('when the app will not set the task, nothing is snoozed and it says why', a
   expect((await wakeUp($, refused[0]!.args.prompt)).context?.[0]).toContain('its record is gone')
 })
 
+test('words that name no session are a note for this one, and nothing is asked', async ($, on) => {
+  const { asked, done } = app(on)
+  const text = await run($, 'wait for input in 10 minutes')
+  expect(asked).toEqual([])
+  expect(text).toContain('- `Write the snooze command`: gets your note')
+  expect(text).toContain('- Your note: `wait for input`')
+  expect(done().length).toBe(1)
+})
+
+test('one word that could be a name or a note asks, and either answer is used', async ($, on) => {
+  const { asked } = app(on, { answers: ["None, it's a note for this session", 'Task 214 -> done'] })
+  const note = await run($, 'done overnight')
+  expect(note).toContain('- `Write the snooze command`: gets your note')
+  expect(note).toContain('- Your note: `done`')
+  expect(await run($, 'done overnight')).toContain('- `Task 214 -> done`: shows as unread')
+  const both = ['Task 214 -> done', "None, it's a note for this session"]
+  expect(asked).toEqual([both, both].map(labels => ({ question: 'One session matches "done". Do you mean that one?', labels })))
+})
+
 test('it asks until nothing is unclear', async ($, on) => {
   const { asked, done } = app(on, { answers: ['Task 235', 'House'] })
   const text = await run($, 'task overnight: move to Hose')
@@ -389,10 +408,10 @@ test('it asks until nothing is unclear', async ($, on) => {
 test('a long list of sessions keeps the best matches, and one of sections keeps "none"', async ($, on) => {
   const sections = ['House', 'Later', 'Now', 'Soon'].map((name, i) => ({ id: `cg-${i}`, kind: 'manual', name }))
   const { asked } = app(on, { answers: [undefined, undefined], sections })
-  await run($, 'write task helper overnight')
+  await run($, '"write task helper" overnight')
   await run($, '235 overnight: move to Hose')
   expect(asked.map(a => a.labels)).toEqual([
-    ['Write the snooze command', 'Task 235', 'Task 214 -> done', 'Helper'],
+    ['Write the snooze command', 'Task 235', 'Task 214 -> done', "None, it's a note for this session"],
     ['House', 'Later', 'Now', "None, it's part of the note"],
   ])
 })
@@ -464,7 +483,7 @@ test('one choice comes with a way to stop', async ($, on) => {
 
 test('a session goes by its repository too, also when it works in a worktree', async ($, on) => {
   app(on)
-  expect(await run($, 'crickets overnight')).toContain('- `Write the snooze command`: shows as unread')
+  expect(await run($, '"crickets" overnight')).toContain('- `Write the snooze command`: shows as unread')
 })
 
 for (const [what, answer] of [['dismissed', undefined], ['left unanswered', '']] as const) {
@@ -511,18 +530,18 @@ test("a schedule's own run that nobody has written in can only be sent a note", 
 
 test('an app without a sidebar to use is not taken for a run nobody has written in', async ($, on) => {
   app(on, { lacks: 'ccd_sidebar' })
-  expect(await run($, 'Nightly overnight')).toBe('/snooze works in the Claude desktop app. Nothing was snoozed.')
+  expect(await run($, '"Nightly" overnight')).toBe('/snooze works in the Claude desktop app. Nothing was snoozed.')
 })
 
 test("a schedule's run whose state the app leaves out is not touched to find out", async ($, on) => {
   const { done } = app(on)
-  expect(await run($, 'Backup overnight')).toContain('- `Backup report`: left out, because')
+  expect(await run($, '"Backup" overnight')).toContain('- `Backup report`: left out, because')
   expect(done()).toEqual([])
 })
 
 test("a schedule's run that someone has written in is like any other", async ($, on) => {
   const { done } = app(on)
-  expect(await run($, 'Nightly overnight')).toContain('- `Nightly check`: shows as unread')
+  expect(await run($, '"Nightly" overnight')).toContain('- `Nightly check`: shows as unread')
   // Checking left its mark as it was.
   expect(done()[0]).toEqual({ tool: 'set_unread', args: { session_id: 'r', unread: true } })
 })

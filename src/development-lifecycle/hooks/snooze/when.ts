@@ -35,7 +35,7 @@ const named = (names: string[], word: string) =>
   names.findIndex(name => name === word || (word.length >= 3 && name.startsWith(word)))
 
 function readClock(text: string): Clock | undefined {
-  if (text === 'morning') return MORNING
+  if (/^(?:(?:in )?the )?morning$/.test(text)) return MORNING
   if (text === 'noon') return { hour: 12, minute: 0 }
   const m = /^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$/.exec(text) ?? /^(\d{1,2}):(\d{2})$/.exec(text)
   if (!m) return undefined

@@ -127,7 +127,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'snooze',
       description: 'Set sessions aside until a time you choose',
-      argumentHint: '[sessions] <time>[: note, or move to <section>]',
+      argumentHint: '[sessions, or a note] <time>[: note, or move to <section>]',
       immediate: true,
     })
     await $.command.register({ name: 'snoozes', description: 'Show what is snoozed, and when it comes back', immediate: true })
