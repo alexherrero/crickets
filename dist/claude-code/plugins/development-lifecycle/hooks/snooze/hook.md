@@ -22,10 +22,12 @@ version: 0.1.0
 - `request.ts` and `when.ts` read what was typed. They are plain functions and change nothing.
 - `snooze.ts` keeps one record per snooze in the plugin's store, sets one one-time task on the app's schedule, and does the work when that task runs.
 - `panel.tsx` draws the panel, and reads the records and the schedule again every 10 seconds while it's open.
-- `app.ts` is the only file that calls the app's tools. They have no published contract, so every refusal is passed on in the app's own words.
+- `app.ts` is the only file that calls the app's tools. They have no published contract, so a refusal is passed on in the app's own words.
 
-The run archives itself when everything worked. If something failed it stays in the sidebar with a report, until you clear it in the panel.
+The run archives itself when everything worked. If something failed, a model repeats the report in the run, which stays in the sidebar until you clear it in the panel.
 
 ## Host support
 
 Claude Code only, and only in the desktop app: a terminal has no sidebar and no schedule to use. There both commands say so. On Antigravity, `commands/snooze.md` does.
+
+Claude Code may not run code from plugins on every account yet. This was only tried on one where it does.
