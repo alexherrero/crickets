@@ -206,16 +206,14 @@ export function readRequest({ text, now, self, sessions, sections, picks = {} }:
   let { section: typed, note } = readAction(right, sections)
   const canMove = (s: Session) => !s.nested && !s.scheduled
   let section: Section | undefined
-  if (typed !== undefined && chosen.some(canMove)) {
-    const pick = picks[`section:${typed}`] || undefined
-    if (pick === NOTE_ONLY) {
-      typed = undefined
-      note = right
-    } else {
-      section = sections.find(s => s.id === pick) ?? sections.find(s => same(s.name, pick ?? typed!))
-      if (!section && pick) return { kind: 'refusal', text: `The sidebar has no section called ${code(pick)}.` }
-      if (!section) return sectionQuestion(typed, sections)
-    }
+  const pick = picks[`section:${typed}`] || undefined
+  if (pick === NOTE_ONLY) {
+    typed = undefined
+    note = right
+  } else if (typed !== undefined && chosen.some(canMove)) {
+    section = sections.find(s => s.id === pick) ?? sections.find(s => same(s.name, pick ?? typed!))
+    if (!section && pick) return { kind: 'refusal', text: `The sidebar has no section called ${code(pick)}.` }
+    if (!section) return sectionQuestion(typed, sections)
   }
 
   const stuck: Stuck[] = []

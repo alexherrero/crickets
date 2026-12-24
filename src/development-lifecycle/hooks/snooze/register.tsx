@@ -1,17 +1,16 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import { NoApp, archiveThisSession, isUntouchedRun, otherSessions, sections, thisSession } from './app'
+import { PANEL, drawPanel, openPanel } from './panel'
 import { NOTE_ONLY, type Reading, type Request, readRequest } from './request'
-import { type Snooze, type Task, carryOut, clearSpentTasks, setSnooze, snoozeIn, whenOf } from './snooze'
-import { block, code } from './text'
+import { type Snooze, carryOut, clearSpentTasks, setSnooze, snoozeIn, whenOf, willDo } from './snooze'
+import { block, code, words } from './text'
 
 const NOTHING_SET = 'Nothing was snoozed.'
 /** The app's question dialog holds this many choices, and adds "Other" itself. */
 const MOST_CHOICES = 4
 /** Offered beside a choice that would be the only one: the dialog takes two or more. */
-const STOP = 'Snooze nothing'
-
-const words = (error: unknown) => String((error as Error)?.message ?? error)
+const STOP = { id: undefined, label: 'Snooze nothing' }
 
 /** What the app gives as the answer when a question is closed or left alone. */
 const NO_ANSWER = /^\[(?:User |No preference)|^The user did not answer/
@@ -20,18 +19,22 @@ const NO_ANSWER = /^\[(?:User |No preference)|^The user did not answer/
 async function ask($: EngineInterface, { question, choices }: Extract<Reading, { kind: 'question' }>): Promise<string | undefined> {
   // The way out of a section question comes last, and always shows.
   const wayOut = choices.filter(c => c.id === NOTE_ONLY)
-  const shown = [...choices.filter(c => c.id !== NOTE_ONLY).slice(0, MOST_CHOICES - wayOut.length), ...wayOut]
-  const labels: string[] = []
-  for (const { label } of shown) {
-    let own = label
-    for (let n = 2; labels.includes(own); n++) own = `${label} (${n})`
-    labels.push(own)
-  }
+  const shown: { id?: string; label: string }[] = [...choices.filter(c => c.id !== NOTE_ONLY).slice(0, MOST_CHOICES - wayOut.length), ...wayOut]
+  if (shown.length < 2) shown.push(STOP)
+  // A repeated name gets a number that no other choice has.
+  const used = new Set(shown.map(c => c.label))
+  const labels = shown.map(({ label }, i) => {
+    if (shown.findIndex(c => c.label === label) === i) return label
+    let n = 2
+    while (used.has(`${label} (${n})`)) n++
+    used.add(`${label} (${n})`)
+    return `${label} (${n})`
+  })
   try {
-    const answer = await $.ui.ask(question, { header: 'Snooze', options: labels.length > 1 ? labels : [...labels, STOP] })
+    const answer = await $.ui.ask(question, { header: 'Snooze', options: labels })
     const picked = shown[labels.indexOf(answer)]
     if (picked) return picked.id
-    return answer === STOP || NO_ANSWER.test(answer) ? undefined : answer.trim() || undefined
+    return NO_ANSWER.test(answer) ? undefined : answer.trim() || undefined
   } catch {
     return undefined
   }
@@ -74,9 +77,6 @@ async function understand($: EngineInterface, text: string): Promise<Exclude<Rea
   }
 }
 
-const willDo = ({ move, note }: Pick<Task, 'move' | 'note'>) =>
-  [move && `moves to ${code(move.name)}`, note && 'gets your note'].filter(Boolean).join(' and ') || 'shows as unread'
-
 async function snooze($: EngineInterface, text: string): Promise<string> {
   try {
     const reading = await understand($, text)
@@ -91,7 +91,7 @@ async function snooze($: EngineInterface, text: string): Promise<string> {
     const note = set.tasks.find(t => t.note)?.note
     return [
       `Snoozed until ${whenOf(set.at)}:`,
-      ...set.tasks.map(t => `- ${code(t.title)}: ${willDo(t)}`),
+      ...set.tasks.map(t => `- ${code(t.title)}: ${willDo(t, code)}`),
       ...leftOut,
       ...(note ? [`- Your note: ${code(note)}`] : []),
       '',
@@ -129,11 +129,15 @@ export const register: Register = on => {
       argumentHint: '[sessions] <time>[: note, or move to <section>]',
       immediate: true,
     })
+    await $.command.register({ name: 'snoozes', description: 'Show what is snoozed, and when it comes back', immediate: true })
     return next(e)
   })
 
   // The answer is for the person: no model reads it, now or later.
   on('command.run', { command: 'snooze' }, async ($, e) => ({ text: await snooze($, e.args), isTextDisplayOnly: true }))
+
+  on('command.run', { command: 'snoozes' }, async $ => ({ text: await openPanel($), isTextDisplayOnly: true }))
+  on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => drawPanel($, $.ui.resolve(e)))
 
   on('prompt.submit', async ($, e, next) => {
     const id = e.origin?.kind === 'scheduled-trigger' ? snoozeIn(e.text) : undefined

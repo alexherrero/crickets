@@ -75,7 +75,8 @@ export async function isUntouchedRun($: EngineInterface, id: string): Promise<bo
   try {
     await markUnread($, id, row.state === 'unread')
     return false
-  } catch {
+  } catch (error) {
+    if (error instanceof NoApp) throw error
     return true
   }
 }
@@ -89,7 +90,11 @@ export async function moveTo($: EngineInterface, id: string, section: Section) {
 }
 
 export async function sendNote($: EngineInterface, id: string, message: string) {
-  await call($, 'ccd_session_mgmt', 'send_message', { session_id: id, message })
+  const own = await thisSession($).catch(() => undefined)
+  if (id !== own?.id) return void (await call($, 'ccd_session_mgmt', 'send_message', { session_id: id, message }))
+  // The app won't send a session a message from itself, so the plugin tells it. Not as the person: a note approves nothing.
+  const { drop } = await $.prompt.submit({ text: message, wait: false })
+  if (drop) throw new Error(drop)
 }
 
 export async function archiveThisSession($: EngineInterface) {
@@ -116,10 +121,9 @@ export async function schedule(
   return { mayAsk: !ASKS_NOTHING.settings.includes(settings?.permissions?.defaultMode ?? '') }
 }
 
-/** The ids of the tasks on the app's schedule. A one-time task stays there after it ran. */
-export async function taskIds($: EngineInterface): Promise<string[]> {
-  const rows: { taskId: string }[] = JSON.parse(await call($, 'scheduled-tasks', 'list_scheduled_tasks'))
-  return rows.map(row => row.taskId)
+/** The tasks on the app's schedule. A one-time task stays there after it ran, switched off. */
+export async function scheduledTasks($: EngineInterface): Promise<{ taskId: string; enabled: boolean; lastRunAt?: string }[]> {
+  return JSON.parse(await call($, 'scheduled-tasks', 'list_scheduled_tasks'))
 }
 
 export async function unschedule($: EngineInterface, taskId: string) {

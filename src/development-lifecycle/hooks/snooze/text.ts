@@ -3,3 +3,5 @@
 const plain = (text: string) => text.replaceAll('`', "'")
 export const code = (text: string) => `\`${plain(text).replace(/\s+/g, ' ')}\``
 export const block = (text: string) => ['```', plain(text), '```'].join('\n')
+
+export const words = (error: unknown) => String((error as Error)?.message ?? error)

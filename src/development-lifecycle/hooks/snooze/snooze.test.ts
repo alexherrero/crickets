@@ -33,6 +33,11 @@ function app(
     defaultMode = 'default',
     thinksFor = 0,
     sections = SECTIONS,
+    records = {},
+    schedule = [],
+    store = () => mock.store(on, records),
+    isPlaced = true,
+    lacks,
   }: {
     refuse?: Record<string, string>
     answers?: (string | undefined)[]
@@ -41,31 +46,81 @@ function app(
     defaultMode?: string | null
     thinksFor?: number
     sections?: typeof SECTIONS
+    /** What the plugin's store holds at the start. */
+    records?: Record<string, unknown>
+    /** Tasks that are on the app's schedule from the start. */
+    schedule?: Row[]
+    /** Answers for the plugin's store. */
+    store?: () => void
+    /** Whether the app has room for a panel. */
+    isPlaced?: boolean
+    /** A group of tools this app doesn't have. */
+    lacks?: string
   } = {},
 ) {
   const calls: { tool: string; args: any }[] = []
+  /** What the plugin itself told the session it runs in. */
+  const prompts: { text: string; asUser: unknown }[] = []
   const refused: { tool: string; args: any }[] = []
   const asked: { question: string; labels: string[] }[] = []
   const clock = mock.clock(on, { now: NOW })
-  mock.store(on)
+  store()
   on('command.register', () => ({ value: { command: 'snooze' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  let isOpen = false
+  on('ui.open', () => {
+    isOpen = isPlaced
+    return { value: isPlaced ? { isPlaced } : { isPlaced, reason: 'No room.' } }
+  })
+  on('ui.panes', () => {
+    calls.push({ tool: 'list_panes', args: {} })
+    return { value: isOpen ? [{ id: 'snoozes', title: 'Snoozes', isShown: true, isFocused: false, isPlaced: true }] : [] }
+  })
+  on('model.complete', () => {
+    calls.push({ tool: 'model', args: {} })
+    return { deny: 'No model here.' }
+  })
+  on('model.fork', () => {
+    calls.push({ tool: 'model', args: {} })
+    return { deny: 'No model here.' }
+  })
   on('settings.read', () => {
     if (defaultMode === null) throw new Error('No settings.')
     return { value: { permissions: { defaultMode } } }
   })
-  on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
-  on('mcp.call', (_, { tool, args }) => {
+  on('prompt.submit', (_, e) => {
+    if (e.origin?.kind === 'plugin') {
+      if (refuse.prompt) return { drop: refuse.prompt }
+      prompts.push({ text: e.text, asUser: e.origin.asUser })
+    }
+    return { text: e.text, context: e.context }
+  })
+  const held: Record<string, Promise<void>> = {}
+  /** Keeps the next call of a tool waiting until the function it returns is called. */
+  const hold = (tool: string) => {
+    let release = () => {}
+    held[tool] = new Promise(resolve => (release = resolve))
+    return release
+  }
+  on('mcp.call', async (_, { server, tool, args }) => {
+    if (server === lacks) throw new Error('No such server.')
+    const wait = held[tool]
+    delete held[tool]
+    await wait
     const id = (args.session_id ?? (args.session_ids as string[] | undefined)?.[0] ?? args.taskId) as string | undefined
-    const no = refuse[`${tool} ${id}`] ?? refuse[tool]
+    const toItself = tool === 'send_message' && id === SELF.sessionId ? "A session can't message itself." : undefined
+    const no = refuse[`${tool} ${id}`] ?? refuse[tool] ?? toItself
     if (no) {
       refused.push({ tool, args })
       return said(no, true)
     }
     calls.push({ tool, args })
     const found = id === 'self' ? SELF : [SELF, ...OTHERS].find(row => row.sessionId === id)
-    const tasks = calls.filter(c => c.tool === 'create_scheduled_task').map(c => ({ taskId: c.args.taskId }))
-    const text = { list_scheduled_tasks: [{ taskId: 'nightly' }, ...tasks], get_session: found, list_sessions: OTHERS, list_sections: sections, create_scheduled_task: saved }[tool] ?? 'ok'
+    const tasks = calls
+      .filter(c => c.tool === 'create_scheduled_task')
+      .map(c => ({ taskId: c.args.taskId, enabled: true }))
+      .filter(t => !calls.some(c => c.tool === 'delete_scheduled_task' && c.args.taskId === t.taskId))
+    const text = { list_scheduled_tasks: [{ taskId: 'nightly', enabled: true }, ...schedule, ...tasks], get_session: found, list_sessions: OTHERS, list_sections: sections, create_scheduled_task: saved }[tool] ?? 'ok'
     return said(JSON.stringify(text))
   })
   // The app's question dialog. An answer left undefined is a dismissed one, and
@@ -81,10 +136,13 @@ function app(
   })
   /** What was done, leaving out what was only looked up. */
   const done = () => calls.filter(c => !/^(get|list)_/.test(c.tool))
-  return { done, refused, asked, clock }
+  /** How often the schedule was read, or the open panels. */
+  const looked = (tool = 'list_scheduled_tasks') => calls.filter(c => c.tool === tool).length
+  const close = () => void (isOpen = false)
+  return { done, looked, refused, asked, clock, close, prompts, hold }
 }
 
-const run = async ($: any, args: string) => (await $.command.run({ command: 'snooze', args })).text as string
+const run = async ($: any, args: string, command = 'snooze') => (await $.command.run({ command, args })).text as string
 
 /** The one snooze that is waiting, by the task that was made for it. */
 const taskOf = (calls: { tool: string; args: any }[]) => calls.find(c => c.tool === 'create_scheduled_task')!.args
@@ -186,6 +244,23 @@ test('a session that could not be marked unread is reported beside one that was'
   expect(context?.[0]).toContain("- Task 235: It wasn't marked unread: It is gone.\nDone as asked: Task 214 -> done\n")
 })
 
+test('a run still archives itself when the schedule cannot be read', async ($, on) => {
+  const refuse: Record<string, string> = {}
+  const { done, clock } = app(on, { refuse })
+  await run($, '235 overnight: check it')
+  refuse.list_scheduled_tasks = 'Not now.'
+  await wakeUp($, taskOf(done()).prompt)
+  await clock.advance(10_000)
+  expect(done().at(-1)!.tool).toBe('archive_session')
+})
+
+test('no model reads what either command answers, now or later', async ($: any, on) => {
+  app(on)
+  for (const [command, args] of [['snooze', 'overnight'], ['snoozes', '']]) {
+    expect((await $.command.run({ command, args })).isTextDisplayOnly).toBe(true)
+  }
+})
+
 test('old tasks are cleared one by one, but never the one of a snooze that failed', async ($, on) => {
   const refuse: Record<string, string> = { 'send_message b': 'It is gone.' }
   const { done, clock } = app(on, { refuse })
@@ -265,6 +340,22 @@ test('an answer that is typed is used as typed, and shown so when it fits nothin
   expect(done().length).toBe(1)
 })
 
+test('a run a schedule started still gets a note that began with "move to"', async ($, on) => {
+  app(on, { answers: ["None, it's part of the note"] })
+  const text = await run($, 'Backup overnight: move to Hose')
+  expect(text).toContain('- `Backup report`: gets your note')
+  expect(text).toContain('- Your note: `move to Hose`')
+})
+
+test('a numbered choice never takes the name of a real one', async ($, on) => {
+  const sections = ['Later', 'Later', 'Later (2)'].map((name, i) => ({ id: `cg-${i}`, kind: 'manual', name }))
+  const { asked, done } = app(on, { answers: ['Later (2)'], sections })
+  await run($, '235 overnight: move to Lat')
+  expect(asked[0]!.labels).toEqual(['Later', 'Later (3)', 'Later (2)', "None, it's part of the note"])
+  await wakeUp($, taskOf(done()).prompt)
+  expect(done().at(-1)!.args.section_id).toBe('cg-2')
+})
+
 test('choices that share a name can still be told apart', async ($, on) => {
   const sections = ['Later', 'Later (3)', 'Later'].map((name, i) => ({ id: `cg-${i}`, kind: 'manual', name }))
   const { asked, done } = app(on, { answers: ['Later (2)'], sections })
@@ -313,10 +404,12 @@ test('a nested session is not moved, but still gets its note', async ($, on) => 
 
 test('without the desktop app it says so, and sets nothing', async ($, on) => {
   mock.store(on)
+  mock.clock(on, { now: NOW })
   on('mcp.call', () => {
     throw new Error('No such server.')
   })
   expect(await run($, 'overnight')).toBe('/snooze works in the Claude desktop app. Nothing was snoozed.')
+  expect(await run($, '', 'snoozes')).toBe('/snoozes works in the Claude desktop app.')
 })
 
 test("a schedule's own run that nobody has written in can only be sent a note", async ($, on) => {
@@ -325,6 +418,11 @@ test("a schedule's own run that nobody has written in can only be sent a note", 
   expect(text).toContain('- `Task 235`: shows as unread')
   expect(text).toContain('- `Nightly check`: left out, because')
   expect(done().map(c => c.tool)).toEqual(['create_scheduled_task'])
+})
+
+test('an app without a sidebar to use is not taken for a run nobody has written in', async ($, on) => {
+  app(on, { lacks: 'ccd_sidebar' })
+  expect(await run($, 'Nightly overnight')).toBe('/snooze works in the Claude desktop app. Nothing was snoozed.')
 })
 
 test("a schedule's run whose state the app leaves out is not touched to find out", async ($, on) => {
@@ -359,3 +457,308 @@ for (const [saved, defaultMode, warns] of [
     expect((await run($, 'overnight')).includes('may also stop to ask you')).toBe(warns)
   })
 }
+
+// The panel.
+
+const PANE = {
+  plugin: 'development-lifecycle',
+  component: 'Pane',
+  requestId: 'snoozes',
+  surface: 'desktop',
+  props: { title: 'Snoozes', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
+} as const
+
+const open = async ($: any) => {
+  expect(await run($, '', 'snoozes')).toBe('Opened your snoozes beside the chat.')
+  return $.ui.mount(PANE)
+}
+const texts = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
+const buttons = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Button' })).map((b: any) => b.props.label)
+const press = async (ui: any, label: string) => {
+  const button = (await ui.findAll({ type: 'Button' })).find((b: any) => b.props.label === label)
+  await ui.press({ key: button.key })
+}
+const tools = (calls: { tool: string }[]) => calls.map(c => c.tool)
+
+test('it lists every snooze, soonest first, with the time, the sessions, what will happen and the note', async ($, on) => {
+  app(on)
+  await run($, '235, 214 overnight: move to House, then see [this](https://example.com) *now*')
+  await run($, 'Helper in 2 hours')
+  const ui = await open($)
+  expect(await texts(ui)).toEqual([
+    'Wednesday, December 23 at 11:00 PM',
+    'Helper: shows as unread',
+    'Thursday, December 24 at 8:00 AM',
+    'Task 235: moves to House and gets your note',
+    'Task 214 -> done: moves to House and gets your note',
+    'Your note: see [this](https://example.com) *now*',
+  ])
+  expect(await buttons(ui)).toEqual(['Do it now', 'Cancel', 'Do it now', 'Cancel'])
+  // Text stays text: nothing in it can be clicked or formatted.
+  for (const type of ['Link', 'Markdown']) expect(await ui.find({ type })).toBeUndefined()
+})
+
+test('"Do it now" does the work, takes the task off the schedule and leaves the list', async ($, on) => {
+  const { done } = app(on)
+  await run($, '235 overnight: check it')
+  const { taskId, prompt } = taskOf(done())
+  const ui = await open($)
+  await press(ui, 'Do it now')
+  expect(tools(done())).toEqual(['create_scheduled_task', 'send_message', 'delete_scheduled_task'])
+  expect(done().at(-1)!.args.taskId).toBe(taskId)
+  expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
+  await wakeUp($, prompt)
+  expect(tools(done()).filter(t => t === 'send_message').length).toBe(1)
+})
+
+test('"Do it now" gives the session it is pressed in its own note', async ($, on) => {
+  const { done, prompts } = app(on)
+  await run($, 'overnight: check the backup')
+  const ui = await open($)
+  await press(ui, 'Do it now')
+  expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
+  expect(prompts.length).toBe(1)
+  expect(prompts[0]!.text).toContain('check the backup')
+  // It never counts as the person's words.
+  expect(prompts[0]!.asUser).toBe(undefined)
+  expect(tools(done())).toEqual(['create_scheduled_task', 'delete_scheduled_task'])
+})
+
+test('a session that will not take its own note is reported', async ($, on) => {
+  const { done } = app(on, { refuse: { prompt: 'It was stopped.' } })
+  await run($, 'overnight: check the backup')
+  const ui = await open($)
+  await press(ui, 'Do it now')
+  expect((await texts(ui))[2]).toBe("Write the snooze command: It didn't get your note: It was stopped.")
+  // Done or not, it ran, so the task must not run it again.
+  expect(tools(done())).toEqual(['create_scheduled_task', 'delete_scheduled_task'])
+  expect(await buttons(ui)).toEqual(['Clear'])
+})
+
+test('"Cancel" leaves the list and never runs', async ($, on) => {
+  const { done } = app(on)
+  await run($, '235 overnight: check it')
+  const { taskId, prompt } = taskOf(done())
+  const ui = await open($)
+  await press(ui, 'Cancel')
+  expect(done().slice(1)).toEqual([{ tool: 'delete_scheduled_task', args: { taskId } }])
+  expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
+  expect((await wakeUp($, prompt)).drop).toBeTruthy()
+  expect(tools(done())).not.toContain('send_message')
+})
+
+test('one that failed stays with its reasons until it is cleared', async ($, on) => {
+  const { done, clock } = app(on, { refuse: { 'send_message a': 'It is *gone*.' } })
+  await run($, '235, 214 overnight: check it')
+  const { taskId, prompt } = taskOf(done())
+  await wakeUp($, prompt)
+  const ui = await open($)
+  await clock.advance(HOUR)
+  expect((await texts(ui)).slice(1, 4)).toEqual([
+    "It didn't do everything.",
+    "Task 235: It didn't get your note: It is *gone*.",
+    'Task 214 -> done: done as asked',
+  ])
+  expect(await buttons(ui)).toEqual(['Clear'])
+  await press(ui, 'Clear')
+  expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
+  expect(done().at(-1)).toEqual({ tool: 'delete_scheduled_task', args: { taskId } })
+})
+
+for (const label of ['Do it now', 'Cancel']) {
+  test(`"${label}" does nothing once the run has started`, async ($, on) => {
+    const { done } = app(on)
+    await run($, '235 overnight: check it')
+    const ui = await open($)
+    await wakeUp($, taskOf(done()).prompt)
+    await press(ui, label)
+    expect(tools(done())).toEqual(['create_scheduled_task', 'send_message'])
+    expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
+  })
+}
+
+const record = (id: string, state: string, more: object = {}) => ({
+  [`snooze:${id}`]: { id, setAt: NOW - HOUR, at: NOW, state, tasks: [{ id: 'a', title: 'Task 235' }], ...more },
+})
+
+test('one that broke off part-way says so and can be cleared, one still running cannot', async ($, on) => {
+  const { done } = app(on, {
+    records: {
+      ...record('new', 'running', { at: NOW - 1, changedAt: NOW - 60_000 }),
+      ...record('old', 'running', { changedAt: NOW - 6 * 60_000 }),
+      ...record('fine', 'done'),
+      'other:1': { state: 'waiting' },
+    },
+  })
+  const ui = await open($)
+  const all = await texts(ui)
+  expect(all[1]).toBe('Running now.')
+  expect(all[4]).toContain('It stopped part-way')
+  expect(all.length).toBe(6)
+  expect(await buttons(ui)).toEqual(['Clear'])
+  await press(ui, 'Clear')
+  expect((await texts(ui)).length).toBe(3)
+  expect(done().map(c => c.args.taskId)).toEqual(['snooze-old'])
+})
+
+test('a task the app would not remove when its button was pressed goes later', async ($, on) => {
+  const states = ['cancelled', 'cleared', 'failed', 'waiting']
+  const { done, clock } = app(on, {
+    records: Object.assign({}, ...states.map(state => record(state, state))),
+    schedule: states.map(state => ({ taskId: `snooze-${state}`, enabled: true })),
+  })
+  await run($, '235 overnight: check it')
+  await wakeUp($, taskOf(done()).prompt)
+  await clock.advance(10_000)
+  expect(done().filter(c => c.tool === 'delete_scheduled_task').map(c => c.args.taskId)).toEqual(['snooze-cancelled', 'snooze-cleared'])
+})
+
+test('one cleared while its run was stuck stays cleared when that run goes on', async ($, on) => {
+  const { done, clock, hold } = app(on, { refuse: { 'send_message a': 'It is gone.' } })
+  await run($, '235 overnight: check it')
+  const release = hold('send_message')
+  const running = wakeUp($, taskOf(done()).prompt)
+  await clock.advance(6 * 60_000)
+  const ui = await open($)
+  await press(ui, 'Clear')
+  release()
+  await clock.advance(10_000)
+  // It ends quietly: the person has seen this one, and cleared it.
+  expect((await running).context).toBe(undefined)
+  await clock.advance(10_000)
+  expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
+})
+
+test('a slow look at the schedule does not bring a cancelled one back', async ($, on) => {
+  const { clock, hold } = app(on)
+  await run($, '235 overnight: check it')
+  const ui = await open($)
+  const release = hold('list_scheduled_tasks')
+  const slow = clock.advance(10_000)
+  await press(ui, 'Cancel')
+  release()
+  await slow
+  await clock.settle()
+  expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
+})
+
+test('a button that fails says why', async ($, on) => {
+  const said: string[] = []
+  on('ui.toast', (_, e) => {
+    said.push(JSON.stringify(e))
+    return { value: undefined }
+  })
+  const [[name, value]] = Object.entries(record('x', 'waiting')) as [[string, unknown]]
+  // The list can be read at first. What a button does can't, nor the list after it.
+  let isLocked = false
+  const store = () => {
+    on('store.keys', () => (isLocked ? { deny: 'The list is locked.' } : { value: [name] }))
+    on('store.get', (_, e) => (e.isVersioned ? { deny: 'The record is locked.' } : { value }))
+  }
+  app(on, { store })
+  const ui = await open($)
+  isLocked = true
+  await press(ui, 'Cancel')
+  expect(said.length).toBe(2)
+  expect(said[0]).toContain('The record is locked.')
+  expect(said[1]).toContain('The list is locked.')
+  expect(await texts(ui)).toContain('Task 235: shows as unread')
+})
+
+test('when the records cannot be read, /snoozes says why', async ($, on) => {
+  app(on, { store: () => on('store.keys', () => ({ deny: 'See [this](https://example.com).' })) })
+  const text = await run($, '', 'snoozes')
+  expect(text).toMatch(/^Your snoozes can't be read: `[^`]*See \[this\]\(https:\/\/example\.com\)\.`$/)
+})
+
+test('a note still goes out when the app will not say which session this is', async ($, on) => {
+  const refuse: Record<string, string> = {}
+  const { done } = app(on, { refuse })
+  await run($, '235 overnight: check it')
+  refuse['get_session self'] = 'Not now.'
+  await wakeUp($, taskOf(done()).prompt)
+  expect(tools(done())).toContain('send_message')
+})
+
+test('a panel that stayed open while the plugin was reloaded reads its list again', async ($, on) => {
+  app(on, { records: record('x', 'waiting') })
+  expect(await texts(await $.ui.mount(PANE))).toContain('Task 235: shows as unread')
+})
+
+test('a slow first look after a reload does not replace a newer one', async ($, on) => {
+  const { hold } = app(on, { records: record('x', 'waiting') })
+  const release = hold('list_scheduled_tasks')
+  const mounting = $.ui.mount(PANE)
+  await wakeUp($, promptFor('x'))
+  await run($, '', 'snoozes')
+  release()
+  expect((await texts(await mounting))[0]).toContain('Nothing is snoozed.')
+})
+
+test('one whose task someone removed says it will not run, and both buttons still work', async ($, on) => {
+  const refuse = { delete_scheduled_task: 'No such task.' }
+  const { done } = app(on, { refuse, records: { ...record('x', 'waiting'), ...record('y', 'waiting', { at: NOW + 1 }) } })
+  const ui = await open($)
+  expect((await texts(ui))[1]).toContain("It isn't on the app's schedule any more")
+  await press(ui, 'Do it now')
+  expect(tools(done())).toEqual(['set_unread'])
+  await press(ui, 'Cancel')
+  expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
+})
+
+test('one whose task is off says it will not run, unless that task has only just started', async ($, on) => {
+  app(on, {
+    records: { ...record('paused', 'waiting', { at: NOW + 1 }), ...record('starting', 'waiting', { at: NOW + 2 }), ...record('lost', 'waiting', { at: NOW + 3 }) },
+    schedule: [
+      { taskId: 'snooze-paused', enabled: false },
+      { taskId: 'snooze-starting', enabled: false, lastRunAt: new Date(NOW - 10_000).toISOString() },
+      { taskId: 'snooze-lost', enabled: false, lastRunAt: new Date(NOW - HOUR).toISOString() },
+    ],
+  })
+  const warned = (await texts(await open($))).filter(text => text.startsWith("It isn't on") || text.startsWith('Task'))
+  expect(warned.map(text => text.slice(0, 11))).toEqual(["It isn't on", 'Task 235: s', 'Task 235: s', "It isn't on", 'Task 235: s'])
+})
+
+test('without the schedule it still lists what is snoozed', async ($, on) => {
+  app(on, { refuse: { list_scheduled_tasks: 'Try again.' }, records: record('x', 'waiting') })
+  expect((await texts(await open($)))[1]).toBe('Task 235: shows as unread')
+})
+
+test('while it is open it keeps up with other sessions, and calls no model', async ($, on) => {
+  const { done, clock } = app(on)
+  const ui = await open($)
+  expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
+  await run($, '235 overnight: check it')
+  await clock.advance(10_000)
+  expect(await texts(ui)).toContain('Task 235: gets your note')
+  await wakeUp($, taskOf(done()).prompt)
+  await clock.advance(10_000)
+  expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
+  expect(tools(done())).not.toContain('model')
+})
+
+test('once it is closed it stops looking', async ($, on) => {
+  const { looked, clock, close } = app(on)
+  const ui = await open($)
+  const atFirst = looked()
+  expect(atFirst).toBe(1)
+  await clock.advance(20_000)
+  expect(looked()).toBe(atFirst + 2)
+  close()
+  await ui.unmount()
+  await clock.advance(HOUR)
+  expect(looked()).toBe(atFirst + 2)
+  // One more look at whether it's open, and then nothing.
+  expect(looked('list_panes')).toBe(3)
+  // Opened again, it looks again.
+  await open($)
+  await clock.advance(10_000)
+  expect(looked()).toBe(atFirst + 4)
+})
+
+test('where no panel can open it says so', async ($, on) => {
+  app(on, { isPlaced: false })
+  expect(await run($, '', 'snoozes')).toBe(
+    "The panel can't be shown here. It opens in the Claude desktop app.",
+  )
+})
