@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v10.4.0] — 2026-12-23 — Minor: snooze sessions until later
+
+You can now set a session aside until a time you choose. `/snooze overnight` brings it back at 8 in the morning; with a note, it starts on that note by itself. `/snoozes` opens a panel with everything you've snoozed. Both need the Claude desktop app.
+
 ### Added
 
 - **`/snooze` sets sessions aside until later** (`development-lifecycle` 2.12.0; task 118). Type `/snooze overnight` and the session shows as unread at 8 in the morning. Add a note and it gets that note and starts on it. It can also move to another section of the sidebar. One command can cover several sessions, open or closed: `/snooze 235 and 214 until 8am: check the overnight run`. It uses no tokens unless a session gets a note or something fails. It needs the Claude desktop app; anywhere else it says so and sets nothing. Claude Code may not run code from plugins on every account yet; `/snooze` was only tried on one where it does.
