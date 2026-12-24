@@ -371,6 +371,15 @@ test('a name that is typed is not taken for a numbered choice', async ($, on) =>
   expect(done().at(-1)!.args.section_id).toBe('cg-3')
 })
 
+test('a numbered choice never takes the name of a real one in other capitals', async ($, on) => {
+  const sections = ['later', 'later', 'House', 'Later (2)'].map((name, i) => ({ id: `cg-${i}`, kind: 'manual', name }))
+  const { asked, done } = app(on, { answers: ['later (2)'], sections })
+  await run($, '235 overnight: move to Lat')
+  expect(asked[0]!.labels).toEqual(['later', 'later (3)', 'House', "None, it's part of the note"])
+  await wakeUp($, taskOf(done()).prompt)
+  expect(done().at(-1)!.args.section_id).toBe('cg-3')
+})
+
 test('a numbered choice never takes the name of a real one', async ($, on) => {
   const sections = ['Later', 'Later', 'Later (2)'].map((name, i) => ({ id: `cg-${i}`, kind: 'manual', name }))
   const { asked, done } = app(on, { answers: ['Later (2)'], sections })

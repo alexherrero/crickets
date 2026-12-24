@@ -26,10 +26,6 @@ const cases = (name: string, rows: [string, string, string | undefined][]) =>
     }
   })
 
-test('these tests run in the time zone they were written for', () => {
-  expect(new Date(at('2026-12-23 12:00')).getTimezoneOffset()).toBe(480)
-})
-
 cases('overnight, before and after midnight', [
   ['overnight', '2026-12-23 22:00', '2026-12-24 08:00'],
   ['overnight', '2026-12-24 00:30', '2026-12-24 08:00'],

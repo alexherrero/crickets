@@ -143,11 +143,11 @@ function sectionQuestion(typed: string, sections: Section[]): Reading {
 }
 
 // What may stand between a section's name and a note: commas, new lines, and
-// `and` or `then` as whole words, so `and/or` stays with the note.
+// `and` or `then` as whole words, so `and/or` and `if-then` stay with the note.
 const JOIN = String.raw`(?:[\s,;]|(?:and|then)(?=[\s,;]|$))`
 const JOIN_NEXT = new RegExp(String.raw`^(?:\s*(?:[,;\n]|$)|\s+(?:and|then)(?=[\s,;]|$))`, 'i')
 const JOINS_FIRST = new RegExp(`^${JOIN}+`, 'i')
-const JOINS_LAST = new RegExp(String.raw`(?:[\s,;]|\b(?:and|then)(?=[\s,;]|$))+$`, 'i')
+const JOINS_LAST = new RegExp(String.raw`(?:[\s,;]|(?<=^|[\s,;])(?:and|then)(?=[\s,;]|$))+$`, 'i')
 
 /** What was typed after the colon: a section to move to, by name, and a note. */
 function readAction(text: string, sections: Section[]): { section?: string; note: string } {

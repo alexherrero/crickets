@@ -22,12 +22,13 @@ async function ask($: EngineInterface, { question, choices }: Extract<Reading, {
   const shown: { id?: string; label: string }[] = [...choices.filter(c => c.id !== NOTE_ONLY).slice(0, MOST_CHOICES - wayOut.length), ...wayOut]
   if (shown.length < 2) shown.push(STOP)
   // A repeated name gets a number that makes it nobody else's.
-  const used = new Set(choices.map(c => c.label))
+  // In any capitals, since that is how a typed answer is read.
+  const used = new Set(choices.map(c => c.label.toLowerCase()))
   const labels = shown.map(({ label }, i) => {
     if (shown.findIndex(c => c.label === label) === i) return label
     let n = 2
-    while (used.has(`${label} (${n})`)) n++
-    used.add(`${label} (${n})`)
+    while (used.has(`${label} (${n})`.toLowerCase())) n++
+    used.add(`${label} (${n})`.toLowerCase())
     return `${label} (${n})`
   })
   try {

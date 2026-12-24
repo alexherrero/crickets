@@ -96,6 +96,10 @@ cases('a move, a note, or both', [
   ['235 overnight: move to , check it', '24 08:00 a"move to , check it"'],
   ['235 overnight: find what made it move to House', '24 08:00 a"find what made it move to House"'],
 ])
+cases('a joining word that is part of a longer one stays in the note', [
+  ['235 overnight: check if-then, move to House', '24 08:00 a>House"check if-then"'],
+  ['235 overnight: check either/or/and, move to House', '24 08:00 a>House"check either/or/and"'],
+])
 cases('a section that is not there asks, and sets nothing', [
   ['235 overnight: move to Hose', 'asks section:Hose of s-House s-Later s-Later this week s-Health and money note-only'],
   ['235 overnight: move to Hose then check it', 'asks section:Hose of s-House s-Later s-Later this week s-Health and money note-only'],
