@@ -124,7 +124,7 @@ A hook folder that holds a `register.tsx` puts code in the plugin that Claude Co
 - **Name:** exactly `register.tsx`. Other files in the folder ship with it.
 - **Host:** `supported_hosts: [claude-code]`. Antigravity doesn't run this code.
 - **Limit:** one per group, because Claude Code takes one per plugin.
-- **Tests:** `*.test.ts` or `*.test.tsx` in the same folder, at least one. They stay out of `dist/`. `python3 scripts/check-plugin-code.py` builds the plugin, validates it and runs them.
+- **Tests:** `*.test.ts` or `*.test.tsx` in the hook's folder, at least one. They stay out of `dist/`. `python3 scripts/check-plugin-code.py` builds the plugin, validates it and runs them.
 
 `scripts/fixtures/plugin-code/sample/` is a small working example.
 

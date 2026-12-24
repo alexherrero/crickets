@@ -55,8 +55,9 @@ def check_source(src: Path, run) -> tuple[list[str], list[str]]:
         if hook is None:
             continue
         checked.append(group.slug)
-        tests = sorted(p for p in hook.root.iterdir()
-                       if p.name.endswith((".test.ts", ".test.tsx")) and p.is_file())
+        tests = sorted(p for p in hook.root.rglob("*")
+                       if p.name.endswith((".test.ts", ".test.tsx")) and p.is_file()
+                       and ".harness" not in p.relative_to(hook.root).parts)
         if not tests:
             problems.append(f"{group.slug}: hook '{hook.name}' has code and no tests")
             continue
@@ -69,7 +70,7 @@ def check_source(src: Path, run) -> tuple[list[str], list[str]]:
                 problems.append(f"{group.slug}: claude plugin validate failed\n{out}")
                 continue
             for t in tests:
-                shutil.copy2(t, plugin / "hooks" / hook.name)
+                shutil.copy2(t, plugin / "hooks" / hook.name / t.relative_to(hook.root))
             code, out = run(["test", str(plugin)], scratch)
             if code:
                 problems.append(f"{group.slug}: claude plugin test failed\n{out}")

@@ -2,7 +2,9 @@
 """Tests for scripts/emit_claude.py (crickets v3.0 #40, part 2)."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import sys
 import tempfile
@@ -556,7 +558,9 @@ class TestClaudeEmitter(unittest.TestCase):
         self.assertEqual(list(hj), ["hooks"])
 
     def test_hook_with_code_only(self):
-        hj, files = self._hooks_json(("panel", False, True))
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            hj, files = self._hooks_json(("panel", False, True))
+        self.assertEqual(err.getvalue(), "")  # nothing to warn about: the code is registered
         self.assertEqual(hj, {"modules": ["./panel/register.tsx"]})
         # its other files ship, its tests don't
         self.assertEqual(files, ["hooks.json", "panel/hook.md", "panel/part.ts", "panel/register.tsx"])

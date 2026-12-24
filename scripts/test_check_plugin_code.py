@@ -66,10 +66,12 @@ class TestCheckPluginCode(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             src = Path(t) / "src"
             shutil.copytree(FIXTURES, src, ignore=shutil.ignore_patterns("*.test.ts"))
-            _, problems = check.check_source(src, Claude())
+            claude = Claude()
+            _, problems = check.check_source(src, claude)
         self.assertEqual(problems, ["sample: hook 'code' has code and no tests"])
+        self.assertEqual(claude.calls, [])
 
-    def test_only_test_files_beside_the_hook_are_added(self):
+    def test_only_the_hooks_test_files_are_added(self):
         with tempfile.TemporaryDirectory() as t:
             src = Path(t) / "src"
             shutil.copytree(FIXTURES, src)
@@ -77,13 +79,15 @@ class TestCheckPluginCode(unittest.TestCase):
             (code / "panel.test.tsx").write_text("export {}\n", encoding="utf-8")
             (code / "old.test.ts.bak").write_text("stale\n", encoding="utf-8")
             (code / "folder.test.ts").mkdir()
+            (code / "parts").mkdir()
+            (code / "parts" / "part.test.ts").write_text("export {}\n", encoding="utf-8")
             (code / ".harness").mkdir()
             (code / ".harness" / "scratch.test.ts").write_text("export {}\n", encoding="utf-8")
             claude = Claude()
             _, problems = check.check_source(src, claude)
         self.assertEqual(problems, [])
         (_, built), (_, tested) = claude.calls
-        self.assertEqual(tested, sorted([*built, "panel.test.tsx", "register.test.ts"]))
+        self.assertEqual(tested, sorted([*built, "panel.test.tsx", "part.test.ts", "register.test.ts"]))
 
     def _main(self, args, cli="/bin/claude", check_source=None):
         out = io.StringIO()

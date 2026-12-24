@@ -32,7 +32,7 @@ primitive frontmatter:
 hooks with code (a `register.tsx` in the hook's folder):
   - `claude-code` is the only host: nothing else runs it.
   - at most one per group: Claude Code takes one per plugin.
-  - a `register.ts` or `register.js` is refused, since only `register.tsx` counts.
+  - `register.ts`, `register.js` and the like are refused, since only `register.tsx` counts.
 agent tool allowlists (`kind: agent` only):
   - every agent carries a `tools:` line, unless its `description` says
     "Full tool access" — Claude Code grants a tools-less agent EVERY tool, so a
@@ -328,9 +328,10 @@ def lint_tree(src: Path) -> list[str]:
             if fm.get("name") and fm["name"] != expected:
                 err(path, f"'name' is {fm['name']!r} but the primitive is named {expected!r}", _line_of(path, "name"))
             if kind == "hook":
-                for other in ("register.ts", "register.js"):
-                    if (path.parent / other).exists():
-                        err(path.parent / other, f"a hook's code must be named {HOOK_CODE}")
+                for suffix in (".ts", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"):
+                    other = path.parent / f"register{suffix}"
+                    if other.exists():
+                        err(other, f"a hook's code must be named {HOOK_CODE}")
                 if (path.parent / HOOK_CODE).is_file():
                     if hosts != ["claude-code"]:
                         err(path, f"a hook with code ({HOOK_CODE}) must name claude-code as its "

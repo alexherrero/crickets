@@ -349,7 +349,7 @@ class TestLintSrc(unittest.TestCase):
         self.assertIn("already has a hook with code ('one')", errs[0])
 
     def test_hook_code_under_another_name_fails(self):
-        for name in ("register.ts", "register.js"):
+        for name in ("register.ts", "register.js", "register.jsx", "register.mjs"):
             with self.subTest(name):
                 self._group("a")
                 self._hook("a", name.replace(".", "-"), files=[name])
