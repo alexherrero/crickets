@@ -155,8 +155,7 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
     cur: list = []
     has = False
     pending: list = []
-    opened: list = []  # the "(" and "case" still open: their `)` ends no substitution
-    braces = 0  # the `${` still open: parentheses in it are plain text
+    opened: list = []  # the "(", "case" and "${" still open, innermost last
     n = len(s)
 
     def end_word():
@@ -189,6 +188,7 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
 
     while i < n:
         c = s[i]
+        in_param = opened[-1:] == ["${"]  # where `#` and parentheses are plain text
         if c == "\\":
             if i + 1 < n and s[i + 1] == "\n":
                 i += 2
@@ -266,7 +266,7 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
                 for body in bodies:
                     cmds.extend(_heredoc_commands(body))
             continue
-        if c == "#" and not has:
+        if c == "#" and not has and not in_param:
             while i < n and s[i] != "\n":
                 i += 1
             continue
@@ -281,15 +281,15 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
                 i += 1
             continue
         if c == "$" and s[i + 1:i + 2] == "{":
-            braces += 1
-        elif c == "}" and braces:
-            braces -= 1
-        if c == "(" and not braces:
+            opened.append("${")
+        elif c == "}" and in_param:
+            opened.pop()
+        if c == "(" and (not in_param or s[i - 1] in "<>"):  # `<(` runs there too
             end_cmd()
             opened.append("(")
             i += 1
             continue
-        if c == ")" and not braces:
+        if c == ")" and not in_param:
             end_cmd()
             if opened[-1:] == ["("]:
                 opened.pop()

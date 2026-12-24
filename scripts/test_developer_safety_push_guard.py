@@ -168,6 +168,10 @@ ASK = [
     ('echo "$(echo ${v%%(*})"; git push -f; echo "done :)"', "force"),
     ('echo "$(echo ${v:-(})"; git push -f; echo "done :)"', "force"),
     ("echo ${v:-$(git push -f)}", "force"),
+    ("echo ${v:-<(git push -f)}", "force"),
+    ("v=${name:- #1}\n(git push -f)", "force"),
+    ("(echo ${v%)}; git push -f)", "force"),
+    ('echo "$( (echo ${v%)}); git push -f )"', "force"),
     # more shells inside one another than it reads
     (_nested("git push --force origin main", 6), "force push"),
     (_nested("git push --force origin main", 7), "too many shells"),
