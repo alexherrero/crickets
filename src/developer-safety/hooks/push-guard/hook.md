@@ -23,7 +23,7 @@ Permission rules match command prefixes, so they cannot say "a refspec that star
 | Lease force to a protected target | `--force-with-lease[=…]` or `--force-if-includes` to `main`, `master`, `stable`, `rc`, `release*`, `refs/heads/<those>`, or a tag. With no refspec it resolves the current branch with `git -C <cwd> rev-parse --abbrev-ref HEAD` (3 s timeout); unresolvable means ask |
 | Mirror or prune | `--mirror`, `--prune` |
 | Parse failure | a command that will not parse (bad quoting) and contains `git` and `push`; so does a `$(…)` or backtick pair inside a here-doc |
-| Too deep | a `git push` of any kind inside more than six shells or `eval`s, one in another |
+| Too deep | a `git push` of any kind inside more than six shells, `eval`s or `env -S`, one in another |
 
 Long options match by unique prefix, as git does (`--forc`, `--del`).
 

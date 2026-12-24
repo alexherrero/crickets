@@ -12,8 +12,8 @@ Ask for:
   - a lease force (`--force-with-lease`, `--force-if-includes`) to main, master,
     stable, rc, release*, or a tag; a lease push to any other branch passes
   - `--mirror`, `--prune`
-  - a command that does not parse, or has more shells inside one another than
-    this reads, but contains both `git` and `push`
+  - a command that does not parse, or has more shells or `env -S` inside one
+    another than this reads, but contains both `git` and `push`
 
 Stdlib only, Python 3.8+.
 """
@@ -155,7 +155,8 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
     cur: list = []
     has = False
     pending: list = []
-    parens = cases = 0  # open in this substitution: their `)` does not end it
+    opened: list = []  # the "(" and "case" still open: their `)` ends no substitution
+    braces = 0  # the `${` still open: parentheses in it are plain text
     n = len(s)
 
     def end_word():
@@ -165,14 +166,15 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
         cur, has = [], False
 
     def end_cmd():
-        nonlocal words, cases
+        nonlocal words
         end_word()
         if words:
             cmds.append(words)
-            if words[0] == "case":
-                cases += 1
-            elif words[0] == "esac" and cases:
-                cases -= 1
+            first = next((w for w in words if w not in _WRAPPERS), "")
+            if first == "case" and words[-1] != "esac":
+                opened.append("case")
+            elif first == "esac" and opened[-1:] == ["case"]:
+                opened.pop()
         words = []
 
     def substitution(start: int):
@@ -278,16 +280,20 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
             while i < n and s[i] in ";|&":
                 i += 1
             continue
-        if c == "(":
+        if c == "$" and s[i + 1:i + 2] == "{":
+            braces += 1
+        elif c == "}" and braces:
+            braces -= 1
+        if c == "(" and not braces:
             end_cmd()
-            parens += 1
+            opened.append("(")
             i += 1
             continue
-        if c == ")":
+        if c == ")" and not braces:
             end_cmd()
-            if parens:
-                parens -= 1
-            elif in_sub and not cases:
+            if opened[-1:] == ["("]:
+                opened.pop()
+            elif in_sub and not opened:
                 return cmds, i + 1
             i += 1
             continue
