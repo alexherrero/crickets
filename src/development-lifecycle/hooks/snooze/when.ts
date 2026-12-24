@@ -86,9 +86,7 @@ function readSpan(text: string, now: Date): number | undefined {
 export function readWhen(text: string, nowMs: number): When | undefined {
   const now = new Date(nowMs)
   const words = text.toLowerCase().replace(/,/g, ' ').trim().split(/\s+/)
-  // Not `on overnight` or `at in 2 hours`: there the first word ends a note.
-  const lead = /^(?:overnight|today|tomorrow|in|for)$/.test(words[1] ?? '') ? /^(?:until|till)$/ : /^(?:until|till|at|on)$/
-  if (words.length > 1 && lead.test(words[0]!)) words.shift()
+  if (words.length > 1 && /^(until|till|at|on)$/.test(words[0]!)) words.shift()
   const whole = words.join(' ')
   if (!whole) return undefined
 

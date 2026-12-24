@@ -17,7 +17,7 @@ version: 0.1.0
 
 `/snoozes` opens a panel with every snooze that waits, runs or failed. A waiting one has "Do it now" and "Cancel", a failed one its reasons and "Clear".
 
-It only looks for another session when you name one. Words before the time that name none are a note for the session you're in. When one word is part of a session's name, as in `/snooze resume in 2 hours`, it could be either, so it asks. A name in quotes is always a session. If the words look like half a time, as in `next Friday`, it sets nothing and says how to type it.
+It only looks for another session when you name one. Words before the time that name none are a note for the session you're in. A full name, a number such as `235`, or a name in quotes is a session. Words that are only part of a name, as in `/snooze follow up in 2 hours`, could be either, so it asks. If the words look like half a time, as in `next Friday`, it sets nothing and says how to type it.
 
 ## How it works
 

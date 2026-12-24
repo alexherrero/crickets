@@ -53,10 +53,12 @@ cases('the sessions', [
   ['auth, billing overnight', '24 08:00 d e'],
   ['auth and billing overnight', '24 08:00 d e'],
   ['auth and and billing overnight', '24 08:00 d e'],
-  ['auth billing overnight', '24 08:00 f'],
+  ['auth billing integration overnight', '24 08:00 f'],
+  ['"auth billing" overnight', '24 08:00 f'],
   ['sales and marketing v1 overnight', '24 08:00 h'],
   ['"sales and marketing v1" and 214 overnight', '24 08:00 h b'],
-  ['nightly import overnight', '24 08:00 a'],
+  ['"nightly import" overnight', '24 08:00 a'],
+  ['235 and nightly report overnight: check it', '24 08:00 a"check it" r"check it"'],
   ['greenhouse overnight:  check it', '24 08:00 j"check it"'],
   ['235 and greenhouse overnight', '24 08:00 a j'],
   ['"Garden plans" and billing overnight', '24 08:00 j e'],
@@ -78,7 +80,10 @@ cases('half a time is refused, never set or kept as a note', [
     'the day after | tomorrow', 'until 9 | in the morning', 'tomorrow at 6 | in the morning', '25 December | 8am', 'until Jan 2nd | at 9am',
     'until 12/31 | at 9am', 'a week from | Friday', 'Friday or | Monday', 'next | Friday', 'tonight | at 9pm', 'by | 8am', 'until about | 8am',
     'check it tomorrow morning | at 9:30', 'until 9 | tomorrow', 'Dec 25, 2026 | at 8am', 'the 25th | at 8am', 'this weekend | at 9am',
-    '235 next | Friday', 'every | Friday', 'Friday, | Monday', 'check it tonight | at 9pm',
+    '235 next | Friday', 'every | Friday', 'Friday, | Monday', 'check it tonight | at 9pm', 'in 3 days | at 9am', 'next week | at 9am',
+    'in 2 weeks | on Friday', '235 in 2 days | at 9am', '8.30am | tomorrow', "3 o'clock | tomorrow", 'midday | Friday', 'Fri. | 8am', 'Weds | 8am',
+    'Dec. 25 | 8am', 'until the 25 | at 8am', 'on 26 | at 8am', 'end of day | tomorrow', 'EOD | Friday', 'every day | at 9am', 'first thing | tomorrow',
+    'early | tomorrow', 'later | today at 3pm', 'in a couple of days | at 9am', 'end of the week | at 9am', 'in 2 hours or | in 3 hours',
   ].map((typed): [string, string] => {
     const [words, time] = typed.split(' | ') as [string, string]
     const said = words.replace(/,$/, '')
@@ -90,6 +95,23 @@ cases('half a time is refused, never set or kept as a note', [
   ['next Friday: check it', 'refused: Is `next` part of the time? Type a time such as Friday 8am, Dec 25 8am or in 3 hours.'],
 ])
 
+test('no usual way to say a time is set as half of itself', () => {
+  const first = [
+    'the day after', 'the week of', 'two days after', 'a week from', 'not before', 'sometime', 'end of', 'the start of', 'just after', 'right before', 'by',
+    'the following', 'the first', 'later on', 'maybe', 'no later than', 'any time after', 'closer to', 'as of', 'starting', 'early', 'late', 'after lunch',
+    'after work', 'lunchtime', 'dinner time', '10 days', 'ten days', 'a fortnight', 'in 3 days', 'in three days', 'next week', 'in a week', 'three', '3.30',
+    '9h', 'EOD', 'COB', 'midnight', 'the evening of', 'tonight or', 'Monday through', 'weekdays', 'daily', 'every other', 'Christmas', "New Year's",
+  ]
+  for (const words of first)
+    for (const time of ['tomorrow', 'Friday', 'on Friday', 'at 9:30', 'until 8am', 'noon', 'in the morning', 'overnight', 'Dec 26'])
+      expect(`${words} ${time} -> ${read(`${words} ${time}`).kind}`).toBe(`${words} ${time} -> refusal`)
+})
+test('a bare short number may be an hour, so it asks', () => {
+  const sessions = [SELF, session('v', 'Set up v2.3.0')]
+  expect(told(read('3 tomorrow', { sessions }))).toBe('asks session:3 of v note-only')
+  expect(told(read('#3 tomorrow', { sessions }))).toBe('24 08:00 v')
+})
+
 test('an everyday note is kept whole, whatever the time', () => {
   const notes = [
     'wait for input', 'remind me', 'look at this', "see what's next", 'check in', "see what's going on", 'check the night run', 'wait for step 9',
@@ -99,13 +121,25 @@ test('an everyday note is kept whole, whatever the time', () => {
     ['overnight', '24 08:00'], ['until 8am', '24 08:00'], ['in 10 minutes', '23 09:10'], ['for 2 hours', '23 11:00'], ['tomorrow', '24 08:00'],
     ['tomorrow at 9:30', '24 09:30'], ['on Friday', '25 08:00'], ['in the morning', '24 08:00'], ['until Friday 5pm', '25 17:00'],
   ]
+  // A time given as `in 2 hours` is whole, so a note before it can end in a day.
+  for (const note of ['call them at 5pm', 'prepare the demo for Friday', 'check the run from last night', 'write the plan for tomorrow', 'see what happened then'])
+    expect(told(read(`${note} in 3 hours`))).toBe(`23 12:00 self"${note}"`)
   for (const note of notes) for (const [time, at] of times) expect(`${note} ${time} -> ${told(read(`${note} ${time}`))}`).toBe(`${note} ${time} -> ${at} self"${note}"`)
 })
 cases('joining words and marks left over are not a note', [
   ['and overnight', '24 08:00 self'],
   ['check it: overnight', '24 08:00 self"check it"'],
   ['check it, and overnight', '24 08:00 self"check it"'],
+  ['check it now and then overnight', '24 08:00 self"check it now and then"'],
+  ['235 on tomorrow at 9:30', '24 09:30 a'],
+  ['on tomorrow: check it', '24 08:00 self"check it"'],
 ])
+test('words that read like sessions ask, even when none fits as typed', () => {
+  for (const typed of ['235 & 214', '235 214', '#235 #214', '235; 214', '235 or 214', '235/214', '235 please', 'the auth session', '#9 please'])
+    expect(told(read(`${typed} in 2 hours`))).toContain(`asks session:${typed} of `)
+  // A number no session has is just part of a note.
+  expect(told(read('20 tests failed in 2 hours'))).toBe('23 11:00 self"20 tests failed"')
+})
 cases('this session can be named', [
   ['this  session overnight', '24 08:00 self'],
   ['this conversation overnight', '24 08:00 self'],
@@ -122,7 +156,9 @@ cases('a name that fits several asks, and sets nothing', [
   ['weekly notes overnight', 'asks session:weekly notes of k l note-only'],
   ['weekly notes overnight: check it', 'asks session:weekly notes of k l'],
 ])
-cases('one word of a longer title may be a note, so it asks', [
+cases('part of a title may be a note, so it asks', [
+  ['nightly import overnight', 'asks session:nightly import of a note-only'],
+  ['login page in 2 hours', 'asks session:login page of g note-only'],
   ['review overnight', 'asks session:review of b note-only'],
   ['greenhouse overnight', 'asks session:greenhouse of j note-only'],
   ['review and cleanup overnight', 'asks session:review of b note-only'],

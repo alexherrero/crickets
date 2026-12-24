@@ -101,28 +101,39 @@ function matching(name: string, sessions: Session[]): Session[] {
 
 /** Ways to say the session it was typed in. */
 const HERE = /^(?:here|it|me|this|this\s+one|(?:(?:this|the)\s+)?(?:current\s+)?(?:session|chat|conversation))$/i
-/** `253`, `#253` or `task 253`: a session by its number, so never a note. */
+/** `253`, `#253` or `task 253`: a session by its number. */
 const NUMBERED = /^(?:(?:task|session)\s+)?#?\d+$/i
+/** A bare `3` may be an hour, or chance: it is a word of `v2.3.0` too. */
+const SHORT_NUMBER = /^\d{1,2}$/
+/** A number in front of more: `235 & 214`, `235 please`. */
+const NUMBER_FIRST = /^(?:(?:tasks?|sessions?)\s+)?(#?\d+)(?![^\s,;&+/])/i
 /** A name in quotes that stands by itself, unlike the quotes in `check the "build" log`. */
 const QUOTED = /(?:^|,|\sand\s)\s*["“”][^"“”]*["“”]\s*(?:$|,|and\s)/i
 
 const MONTH = '(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec|january|february|march|april|august|september|october|november|december)'
-const WEEKDAY = '(?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day)'
-/** Ends like half a time: `the day after` in front of `tomorrow`, `25 December` in front of `8am`. */
+const WEEKDAY = '(?:mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day)'
+/** Ends like half a time: `the day after` in front of `tomorrow`, `in 3 days` in front of `at 9am`. */
 const HALF_TIME = new RegExp(
   String.raw`(?:^|[\s,])(?:${[
-    'until|till|by|from|after|before|between|or|the',
-    String.raw`(?:until|till|at|by)\s+\d{1,2}`,
-    'today|tonight|tomorrow|overnight|noon|midnight|morning|afternoon|evening|night|weekend',
-    String.raw`\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?|\d{1,2}:\d{2}|\d{1,2}(?:st|nd|rd|th)|\d{1,4}[/-]\d{1,2}(?:[/-]\d{1,4})?`,
-    WEEKDAY,
-    String.raw`${MONTH}(?:\s+\d{1,2}(?:st|nd|rd|th)?)?(?:,?\s+\d{4})?`,
+    'until|till|by|from|after|before|between|or|the|of|than|to|through|as',
+    'early|late|later|later on|first thing|sometime|maybe|starting|beginning|the following|the first|other',
+    'today|tonight|tomorrow|overnight|noon|midday|midnight|dawn|dusk|sunrise|sunset|morning|afternoon|evening|night|weekend',
+    'eod|eow|cob|breakfast|lunch|lunchtime|dinner|dinner time|bedtime|after work|christmas|new year(?:[\'’]s)?|a fortnight',
+    'daily|weekly|weekdays|weekends|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve',
+    String.raw`(?:until|till|at|by|on|from|the)\s+\d{1,2}`,
+    String.raw`\d{1,2}(?:[:.]\d{2})?\s*[ap]\.?m\.?|\d{1,2}[:.]\d{2}|\d{1,2}h|\d{1,2}(?:st|nd|rd|th)|\d{1,4}[/-]\d{1,2}(?:[/-]\d{1,4})?|\d{1,2}\s+o['’]?clock`,
+    'minutes|hours|days|weeks|months',
+    String.raw`(?:an?|one|\d+|next|this|last|every|each|of|of\s+the)\s+(?:minute|hour|day|week|month|year)`,
+    String.raw`${WEEKDAY}\.?`,
+    String.raw`${MONTH}\.?(?:\s+\d{1,2}(?:st|nd|rd|th)?)?(?:,?\s+\d{4})?`,
   ].join('|')})$`,
   'i',
 )
 /** Belongs to a day or an hour right after it: `next Friday`, `about 8am`. */
-const LEANS_ON_TIME = /(?:^|[\s,])(?:this|next|last|every|each|about|around|past|half)$/i
+const LEANS_ON_TIME = /(?:^|[\s,])(?:come|this|next|last|every|each|about|around|past|half)$/i
 const BARE_TIME = new RegExp(String.raw`^(?:\d|noon|morning|${WEEKDAY}|${MONTH}\s)`, 'i')
+/** Complete by itself, so a note in front of it may end in any words: `in 2 hours`. */
+const SPAN = /^(?:(?:until|till|at|on)\s+)?(?:in|for)\s+(?:\d|an?\s)/i
 
 /** The names in `text`: quoted ones whole, the rest split on commas and `and`. */
 function namesIn(text: string, sessions: Session[]): string[] {
@@ -223,25 +234,34 @@ export function readRequest({ text, now, self, sessions, sections, picks = {} }:
     return { kind: 'refusal', text: `"${gone}" has already gone. Type a time that is still ahead.` }
   }
 
-  const find = (name: string) => (HERE.test(name) ? [self] : matching(name, sessions))
   // Words before the time are a session only when they name one. The rest is a
   // note for this session, unless a note follows the time.
   const { before } = ending
-  const words = before.replace(/:$/, '').replace(JOINS_LAST, '')
+  const time = left.trim().slice(before.length).replace(/^[\s,]+/, '')
   const names = namesIn(before, sessions)
   const mayBeNote = !right && before !== ''
-  // One word of a longer title may be chance: `resume` can be either, so it asks.
+  const titled = (name: string) => sessions.some(s => same(s.title, name))
+  const find = (name: string) => (HERE.test(name) && !titled(name) ? [self] : matching(name, sessions))
+  // Part of a title may be chance: `resume` and `follow up` can be either, so they ask.
   const given = (name: string) =>
-    HERE.test(name) || NUMBERED.test(name) || !!picks[`session:${name}`] ||
-    find(name).some(s => same(s.title, name) || wordsOf(name).length > 1)
+    titled(name) || HERE.test(name) || !!picks[`session:${name}`] || (NUMBERED.test(name) && !SHORT_NUMBER.test(name) && find(name).length > 0)
   const areNames = !mayBeNote || QUOTED.test(before) || names.some(given)
   const noneFits = !names.some(name => find(name).length > 0)
   const pickedNote = names.some(name => picks[`session:${name}`] === NOTE_ONLY)
-  const isNote = pickedNote || (!areNames && noneFits)
+  // These read like sessions even when none fits as typed, so they ask as well.
+  const first = NUMBER_FIRST.exec(before)?.[1]
+  const likeNames =
+    names.some(name => NUMBERED.test(name)) || /\s(?:sessions?|chats?)$/i.test(before) ||
+    (!!first && (first.startsWith('#') || matching(first, sessions).length > 0))
+  const isNote = pickedNote || (!areNames && noneFits && !likeNames)
+
+  // `on` in `see what's going on overnight` is the note's, not the time's.
+  const lent = mayBeNote ? /^(?:on|at)(?=\s+(?:overnight|today|tomorrow|in|for)(?:\s|$))/i.exec(time)?.[0] : undefined
+  const words = lent ? `${before} ${lent}` : before.replace(/(?:[\s,:;]|(?<=^|[\s,])and(?=[\s,:;]|$))+$/i, '')
 
   // Half a time would set the wrong one, so it never becomes a note or a name.
-  const time = left.trim().slice(before.length).replace(/^[\s,]+/, '')
-  if (noneFits && !QUOTED.test(before) && (HALF_TIME.test(words) || (LEANS_ON_TIME.test(words) && BARE_TIME.test(time)))) {
+  const half = SPAN.test(time) ? /\sor$/i.test(words) : HALF_TIME.test(words) || (LEANS_ON_TIME.test(words) && BARE_TIME.test(time))
+  if (noneFits && half && !pickedNote && !QUOTED.test(before)) {
     return {
       kind: 'refusal',
       text:
