@@ -8,6 +8,7 @@ Emits, per group, a `dist/plugins/<slug>/` Claude plugin:
   - `hooks/hooks.json` — each hook primitive translated onto its Claude event
     (read from its settings-fragment-bash.json) with the script path rewritten
     to `${CLAUDE_PLUGIN_ROOT}/...`, and the hook dir bundled under hooks/<name>/.
+    A hook with code (a `register.tsx`) is listed there under `modules`.
   - `.mcp.json` merged from mcp-server primitives.
   - output-styles/ copied from output-style primitives.
   - snippets are DROPPED (Claude can't ship instruction files) — recorded on
@@ -25,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from generate import HostEmitter, dump_json, write_utf8  # noqa: E402  (registered by generate._load_emitters)
-from src_model import Group, Primitive, bundle_ignore, copy_group_scripts, copy_group_templates, copy_group_reference, enhances_to_json, render_primitive_text  # noqa: E402
+from src_model import HOOK_CODE, Group, Primitive, bundle_ignore, copy_group_scripts, copy_group_templates, copy_group_reference, enhances_to_json, render_primitive_text  # noqa: E402
 
 HOST = "claude-code"
 
@@ -67,6 +68,7 @@ class ClaudeEmitter(HostEmitter):
         write_utf8(cp / "plugin.json", dump_json(manifest))
 
         hooks: dict[str, list] = {}
+        modules: list[str] = []
         mcp_servers: dict[str, dict] = {}
 
         for prim in group.primitives:
@@ -76,7 +78,7 @@ class ClaudeEmitter(HostEmitter):
             if kind in _COMPONENT_SUBDIR:
                 self._copy_component(prim, plugin_dir / _COMPONENT_SUBDIR[kind])
             elif kind == "hook":
-                self._emit_hook(prim, plugin_dir, hooks)
+                self._emit_hook(prim, plugin_dir, hooks, modules)
             elif kind == "output-style":
                 self._copy_component(prim, plugin_dir / "output-styles")
             elif kind == "rule":
@@ -92,12 +94,18 @@ class ClaudeEmitter(HostEmitter):
                 print(f"emit_claude: skipping unsupported kind '{kind}' "
                       f"('{prim.name}' in '{group.slug}')", file=sys.stderr)
 
-        if hooks:
+        if len(modules) > 1:
+            raise ValueError(f"group '{group.slug}' has {len(modules)} hooks with code "
+                             f"({', '.join(modules)}); Claude Code takes one per plugin")
+        if hooks or modules:
             hd = plugin_dir / "hooks"
             hd.mkdir(parents=True, exist_ok=True)
             # Claude expects hooks.json wrapped in a top-level "hooks" record
             # (confirmed via `claude plugin validate`, v2.1.112).
-            write_utf8(hd / "hooks.json", dump_json({"hooks": hooks}))
+            write_utf8(hd / "hooks.json", dump_json({
+                **({"hooks": hooks} if hooks else {}),
+                **({"modules": modules} if modules else {}),
+            }))
         if mcp_servers:
             write_utf8(plugin_dir / ".mcp.json",
                        dump_json({"mcpServers": mcp_servers}))
@@ -144,16 +152,22 @@ class ClaudeEmitter(HostEmitter):
             write_utf8(dest_dir / prim.root.name, render_primitive_text(prim))
 
     # ── hooks ──────────────────────────────────────────────────────────────
-    def _emit_hook(self, prim: Primitive, plugin_dir: Path, hooks: dict) -> None:
+    def _emit_hook(self, prim: Primitive, plugin_dir: Path, hooks: dict,
+                   modules: list[str]) -> None:
         # bundle the hook dir (scripts) under hooks/<name>/
         bundled = plugin_dir / "hooks" / prim.name
         bundled.mkdir(parents=True, exist_ok=True)
         if prim.root.is_dir():
             shutil.copytree(prim.root, bundled, dirs_exist_ok=True,
                             ignore=bundle_ignore())
+        has_code = prim.root.is_dir() and (prim.root / HOOK_CODE).is_file()
+        if has_code:
+            modules.append(f"./{prim.name}/{HOOK_CODE}")
         # translate its settings-fragment into Claude hook entries
         frag_path = (prim.root if prim.root.is_dir() else prim.root.parent) / "settings-fragment-bash.json"
         if not frag_path.exists():
+            if has_code:
+                return
             print(f"emit_claude: hook '{prim.name}' has no settings-fragment-bash.json "
                   f"— bundled scripts only, no event registration", file=sys.stderr)
             return

@@ -12,5 +12,8 @@
         "matcher": ".*"
       }
     ]
-  }
+  },
+  "modules": [
+    "./snooze/register.tsx"
+  ]
 }

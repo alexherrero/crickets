@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "matcher": ".*", "hooks": [{ "type": "command", "command": "bash .claude/hooks/plain.sh", "timeout": 5 }] }
+    ]
+  }
+}

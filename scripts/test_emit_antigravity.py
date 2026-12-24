@@ -738,5 +738,17 @@ class TestAntigravityEmitter(unittest.TestCase):
         self.assertNotIn("view_file", stub)
 
 
+    def test_hook_code_never_reaches_antigravity(self):
+        src_model = sys.modules["src_model"]
+        sample = src_model.load_groups(_ROOT / "scripts" / "fixtures" / "plugin-code")[0]
+        with tempfile.TemporaryDirectory() as t:
+            emit_antigravity.AntigravityEmitter().emit_group(sample, Path(t))
+            plugin = Path(t) / "plugins" / "sample"
+            self.assertTrue((plugin / "hooks" / "plain" / "plain.sh").exists())
+            self.assertFalse((plugin / "hooks" / "code").exists())
+            self.assertEqual([p for p in plugin.rglob("*") if p.suffix in (".ts", ".tsx")], [])
+            self.assertNotIn("modules", (plugin / "hooks.json").read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -15,6 +15,7 @@ The `bash scripts/check-all.sh` battery this repo's own [`ci-battery`](../rules/
 | `unit tests` | the full `scripts/test_*.py` suite via `unittest discover` |
 | `vault-content tests` | facts about the operator's own vault, such as the voice section; skips itself where no vault resolves |
 | `generate drift` | `dist/` matches what `scripts/generate.py build` would produce from `src/` |
+| `plugin code` | each plugin with code Claude Code runs itself validates and passes its own tests |
 | `dist-references` | every emitted cross-file reference resolves inside its own plugin tree |
 | `agy plugin shape` | the Antigravity plugins have the shape `agy` loads |
 | `version bump` | a plugin whose `src/<slug>/**` changed also bumped `group.yaml`'s `version:` |

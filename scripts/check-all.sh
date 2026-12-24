@@ -100,6 +100,9 @@ run "unit tests"     env AGENTM_INSTALL_PREFIX="$ROOT/.no-such-agentm-prefix" ME
 # exactly as long as nothing ran them.
 run "vault-content tests" python3 scripts/test_voice_kernel.py
 run "generate drift" python3 scripts/generate.py check
+# Plugins that ship code Claude Code runs itself. Skips without the claude CLI;
+# CI passes --require-cli, so there it can't.
+run "plugin code"    python3 scripts/check-plugin-code.py
 run "dist-references" python3 scripts/check-dist-references.py
 run "agy plugin shape" python3 scripts/check-agy-plugin-shape.py
 run "version bump"   python3 scripts/check-version-bump.py

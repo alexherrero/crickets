@@ -34,7 +34,7 @@
       "description": "This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions: never skip a failing test, bump versions when shipping, and run full checks before committing. Antigravity loads a rule when it applies. On Claude Code they are pages to read, and the release skill links to two of them.",
       "name": "conventions",
       "source": "./dist/claude-code/plugins/conventions",
-      "version": "1.1.0"
+      "version": "1.1.1"
     },
     {
       "capabilities": [
@@ -80,7 +80,7 @@
       "description": "Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /build-it and /create-it run the same loop on a single task.",
       "name": "development-lifecycle",
       "source": "./dist/claude-code/plugins/development-lifecycle",
-      "version": "2.11.1"
+      "version": "2.12.0"
     },
     {
       "capabilities": [

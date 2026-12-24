@@ -29,6 +29,10 @@ primitive frontmatter:
     (`KIND_HOST_EXPRESSIBLE` in `src_model.py`) — catches a primitive
     overstating support for a host whose emitter silently drops its kind.
   - `name` matches the primitive's dir (skill/hook) or file stem (agent).
+hooks with code (a `register.tsx` in the hook's folder):
+  - `claude-code` is the only host: nothing else runs it.
+  - at most one per group: Claude Code takes one per plugin.
+  - `register.ts`, `register.js` and the like are refused, since only `register.tsx` counts.
 agent tool allowlists (`kind: agent` only):
   - every agent carries a `tools:` line, unless its `description` says
     "Full tool access" — Claude Code grants a tools-less agent EVERY tool, so a
@@ -59,6 +63,7 @@ except ImportError:  # graceful-skip when PyYAML is absent
     sys.exit(0)
 
 from src_model import (  # noqa: E402  (after the yaml guard by design)
+    HOOK_CODE,
     HOST_ENUM,
     KIND_ENUM,
     KIND_HOST_EXPRESSIBLE,
@@ -285,6 +290,7 @@ def lint_tree(src: Path) -> list[str]:
             if sub.is_dir() and sub.name not in KNOWN_KIND_DIRS:
                 err(sub, f"unexpected kind folder '{sub.name}' (known: {sorted(KNOWN_KIND_DIRS)})")
 
+    code_hooks: dict[str, str] = {}  # group -> its one hook with code
     for kind, (glb, name_of) in PRIMITIVE_KINDS.items():
         for path in sorted(src.glob(f"*/{glb}")):
             fm = read_frontmatter(path)
@@ -321,6 +327,19 @@ def lint_tree(src: Path) -> list[str]:
             expected = name_of(path)
             if fm.get("name") and fm["name"] != expected:
                 err(path, f"'name' is {fm['name']!r} but the primitive is named {expected!r}", _line_of(path, "name"))
+            if kind == "hook":
+                for suffix in (".ts", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"):
+                    other = path.parent / f"register{suffix}"
+                    if other.exists():
+                        err(other, f"a hook's code must be named {HOOK_CODE}")
+                if (path.parent / HOOK_CODE).is_file():
+                    if hosts != ["claude-code"]:
+                        err(path, f"a hook with code ({HOOK_CODE}) must name claude-code as its "
+                                  f"only host (got {hosts!r})", _line_of(path, "supported_hosts"))
+                    first = code_hooks.setdefault(path.parents[2].name, expected)
+                    if first != expected:
+                        err(path, f"group already has a hook with code ('{first}'); "
+                                  f"Claude Code takes one per plugin")
             if kind == "agent":
                 body = strip_frontmatter(path.read_text(encoding="utf-8"))
                 for key, reason in lint_agent_tools(path, fm, body):

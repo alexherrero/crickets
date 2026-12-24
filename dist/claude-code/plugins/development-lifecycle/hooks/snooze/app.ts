@@ -1,0 +1,131 @@
+// Calls the Claude desktop app's own tools. No model is involved, and the app
+// asks for no permission: a plugin's call is its own grant. Each function here is
+// a plain declaration, because Claude Code follows `$` into nothing else.
+import type { EngineInterface } from 'claude-code'
+
+import type { Section, Session } from './request'
+
+/** The app's tools aren't here: a terminal, or another program. */
+export class NoApp extends Error {}
+
+/** Calls one of the app's tools. Throws the app's own words when it refuses. */
+export async function call($: EngineInterface, server: string, tool: string, args: Record<string, unknown> = {}): Promise<string> {
+  let answer
+  try {
+    answer = await $.mcp.call(server, tool, args)
+  } catch (error) {
+    throw new NoApp(String((error as Error)?.message ?? error))
+  }
+  const text = answer.content.map(block => (block.type === 'text' ? block.text : '')).join('').trim()
+  if (answer.isError) throw new Error(text || `The app refused ${tool}.`)
+  return text
+}
+
+type Row = {
+  sessionId: string
+  title?: string
+  cwd?: string
+  state?: string
+  nestedUnder?: string
+  scheduledTaskId?: string
+}
+
+const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' }
+/** Titles arrive escaped for a web page. */
+const unescaped = (text: string) => text.replace(/&(?:lt|gt|quot|#39|amp);/g, entity => ENTITIES[entity]!)
+
+const asSession = (row: Row): Session => ({
+  id: row.sessionId,
+  title: unescaped(row.title || 'Untitled session'),
+  // A worktree sits inside its repository, which is the name people know.
+  folder: (row.cwd ?? '').replace(/\/\.claude\/worktrees\/.*$/, '').split(/[\\/]/).pop() ?? '',
+  ...(row.nestedUnder && { nested: true }),
+})
+
+async function session($: EngineInterface, id: string): Promise<Row> {
+  return JSON.parse(await call($, 'ccd_session_mgmt', 'get_session', { session_id: id }))
+}
+
+export async function thisSession($: EngineInterface): Promise<Session> {
+  return asSession(await session($, 'self'))
+}
+
+/** The open sessions other than this one, most recent first. */
+export async function otherSessions($: EngineInterface): Promise<Session[]> {
+  const rows: Row[] = JSON.parse(await call($, 'ccd_session_mgmt', 'list_sessions', { limit: 1000 }))
+  return rows.map(asSession)
+}
+
+/** The sections of the sidebar that someone made. The built-in ones have no name. */
+export async function sections($: EngineInterface): Promise<Section[]> {
+  const rows: { id: string; kind: string; name: string }[] = JSON.parse(await call($, 'ccd_sidebar', 'list_sections'))
+  return rows.filter(row => row.kind === 'manual').map(row => ({ id: row.id, name: unescaped(row.name) }))
+}
+
+/**
+ * Whether the app holds this session as a schedule's own run, which it won't
+ * move or mark until someone writes in it. Only the app knows, so this sets the
+ * unread mark to what it already is: that changes nothing, and is refused
+ * exactly when the real thing would be.
+ */
+export async function isUntouchedRun($: EngineInterface, id: string): Promise<boolean> {
+  const row = await session($, id)
+  if (!row.scheduledTaskId) return false
+  if (!row.state) return true
+  try {
+    await markUnread($, id, row.state === 'unread')
+    return false
+  } catch (error) {
+    if (error instanceof NoApp) throw error
+    return true
+  }
+}
+
+export async function markUnread($: EngineInterface, id: string, unread = true) {
+  await call($, 'ccd_sidebar', 'set_unread', { session_id: id, unread })
+}
+
+export async function moveTo($: EngineInterface, id: string, section: Section) {
+  await call($, 'ccd_sidebar', 'move_sessions', { session_ids: [id], section_id: section.id })
+}
+
+export async function sendNote($: EngineInterface, id: string, message: string) {
+  const own = await thisSession($).catch(() => undefined)
+  if (id !== own?.id) return void (await call($, 'ccd_session_mgmt', 'send_message', { session_id: id, message }))
+  // The app won't send a session a message from itself, so the plugin tells it. Not as the person: a note approves nothing.
+  const { drop } = await $.prompt.submit({ text: message, wait: false })
+  if (drop) throw new Error(drop)
+}
+
+export async function archiveThisSession($: EngineInterface) {
+  await call($, 'ccd_session_mgmt', 'archive_session', { session_id: 'self', reason: 'The snooze is done.' })
+}
+
+// The modes in which a run carries on by itself, as the app names them and as settings do.
+const ASKS_NOTHING = { app: /saved in (?:Auto|Bypass permissions) mode/i, settings: ['auto', 'bypassPermissions'] }
+
+/** Sets a one-time task. Its run may stop to ask for something: `mayAsk`. */
+export async function schedule(
+  $: EngineInterface,
+  task: { taskId: string; title: string; prompt: string; fireAt: string },
+): Promise<{ mayAsk: boolean }> {
+  const said = await call($, 'scheduled-tasks', 'create_scheduled_task', {
+    ...task,
+    description: 'Wakes sessions set aside with /snooze.',
+  })
+  if (ASKS_NOTHING.app.test(said)) return { mayAsk: false }
+  if (!/mode was not saved/i.test(said)) return { mayAsk: true }
+  // The app saved no mode, so the run starts in the one from settings. The task
+  // is set by now, so settings that can't be read only mean that it may ask.
+  const settings = (await $.settings.read().catch(() => undefined)) as { permissions?: { defaultMode?: string } } | undefined
+  return { mayAsk: !ASKS_NOTHING.settings.includes(settings?.permissions?.defaultMode ?? '') }
+}
+
+/** The tasks on the app's schedule. A one-time task stays there after it ran, switched off. */
+export async function scheduledTasks($: EngineInterface): Promise<{ taskId: string; enabled: boolean; lastRunAt?: string }[]> {
+  return JSON.parse(await call($, 'scheduled-tasks', 'list_scheduled_tasks'))
+}
+
+export async function unschedule($: EngineInterface, taskId: string) {
+  await call($, 'scheduled-tasks', 'delete_scheduled_task', { taskId })
+}

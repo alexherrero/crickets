@@ -1,0 +1,185 @@
+import { expect, test } from 'claude-code/testing'
+
+import { type Reading, type Request, type Session, readRequest } from './request'
+
+const NOW = new Date(2026, 11, 23, 9, 0).getTime() // a Wednesday, 9:00
+const session = (id: string, title: string, folder = 'work', more: Partial<Session> = {}): Session => ({ id, title, folder, ...more })
+const SELF = session('self', 'Write the snooze command')
+const SESSIONS = [
+  SELF,
+  session('a', 'Task 235: the nightly import'),
+  session('b', 'Task 214 review'),
+  session('c', 'Task 2350 cleanup'),
+  session('d', 'auth'),
+  session('e', 'billing'),
+  session('f', 'auth billing integration'),
+  session('g', 'fix: login page'),
+  session('h', 'Sales and marketing v1'),
+  session('i', 'Sales and marketing v2'),
+  session('j', 'Garden plans', 'greenhouse'),
+  session('k', 'Weekly notes', 'desk'),
+  session('l', 'Weekly notes', 'shelf'),
+  session('n', 'Child of another', 'work', { nested: true }),
+  session('r', 'Nightly report', 'work', { scheduled: true }),
+]
+const SECTIONS = ['House', 'Later', 'Later this week', 'Health and money'].map(name => ({ id: `s-${name}`, name }))
+
+const read = (text: string, more: Partial<Request> = {}) =>
+  readRequest({ text, now: NOW, self: SELF, sessions: SESSIONS, sections: SECTIONS, ...more })
+
+/** One line for a reading: `24 08:00 a>House"note"`, with `!id` for one left out. */
+const told = (r: Reading) => {
+  if (r.kind === 'refusal') return `refused: ${r.text}`
+  if (r.kind === 'question') return `asks ${r.key} of ${r.choices.map(c => c.id).join(' ')}`
+  const parts = r.kind === 'ready' ? r.actions.map(a => `${a.session.id}${a.move ? `>${a.move.name}` : ''}${a.note ? `"${a.note}"` : ''}`) : []
+  const at = r.kind === 'ready' ? new Date(r.at) : undefined
+  const when = at ? [`${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`] : ['nothing']
+  return [...when, ...parts, ...r.stuck.map(s => `!${s.session.id}`)].join(' ')
+}
+const cases = (name: string, rows: [string, string][]) =>
+  test(name, () => {
+    for (const [typed, want] of rows) expect(`${typed} -> ${told(read(typed))}`).toBe(`${typed} -> ${want}`)
+  })
+
+cases('the sessions', [
+  ['overnight', '24 08:00 self'],
+  ['235 and 214 until 8am: check the overnight run', '24 08:00 a"check the overnight run" b"check the overnight run"'],
+  ['235, 214, and billing overnight', '24 08:00 a b e'],
+  ['235, 235 overnight', '24 08:00 a'],
+  [', overnight', '24 08:00 self'],
+  ['235,overnight', '24 08:00 a'],
+  ['"" overnight', '24 08:00 self'],
+  ['Auth overnight', '24 08:00 d'],
+  ['auth, billing overnight', '24 08:00 d e'],
+  ['auth and billing overnight', '24 08:00 d e'],
+  ['auth and and billing overnight', '24 08:00 d e'],
+  ['auth billing overnight', '24 08:00 f'],
+  ['sales and marketing v1 overnight', '24 08:00 h'],
+  ['"sales and marketing v1" and 214 overnight', '24 08:00 h b'],
+  ['nightly import overnight', '24 08:00 a'],
+  ['greenhouse overnight', '24 08:00 j'],
+  ['"Garden plans" and billing overnight', '24 08:00 j e'],
+  ['billing and "Garden plans" overnight', '24 08:00 e j'],
+  ['“Garden plans” overnight', '24 08:00 j'],
+])
+cases('a name that fits none or several asks, and sets nothing', [
+  ['task overnight', 'asks session:task of a b c'],
+  ['Sales and marketing overnight', 'asks session:Sales and marketing of h i'],
+  ['"Sales and marketing" overnight', 'asks session:Sales and marketing of h i'],
+  ['weekly notes overnight', 'asks session:weekly notes of k l'],
+  ['235 and garden shed overnight', 'asks session:garden shed of j self a b c d e f g h i k l n r'],
+])
+cases('where the action starts', [
+  ['at 8:30pm: check it', '23 20:30 self"check it"'],
+  ['until 20:30', '23 20:30 self'],
+  ['235 20:30: see 9:15 log: all of it', '23 20:30 a"see 9:15 log: all of it"'],
+  ['fix: login page tomorrow 8am: look again', '24 08:00 g"look again"'],
+  ['"fix: login page" overnight', '24 08:00 g'],
+  ['235 overnight:', '24 08:00 a'],
+  ['235 overnight: ask about 8am: is it right', '24 08:00 a"ask about 8am: is it right"'],
+])
+cases('a move, a note, or both', [
+  ['235 until Monday 9am: move to House', '28 09:00 a>House'],
+  ['235 overnight: Move to house', '24 08:00 a>House'],
+  ['235 overnight: move to Later this week', '24 08:00 a>Later this week'],
+  ['235 overnight: move to Health and money and check it', '24 08:00 a>Health and money"check it"'],
+  ['235 overnight: move to Later, and check it', '24 08:00 a>Later"check it"'],
+  ['235 overnight: move to Later; then check it, and tell me', '24 08:00 a>Later"check it, and tell me"'],
+  ['235 overnight: move to Later and android builds', '24 08:00 a>Later"android builds"'],
+  ['235 overnight: check it, and move to House', '24 08:00 a>House"check it"'],
+  ['235 overnight: check it and then move to House', '24 08:00 a>House"check it"'],
+  ['235 overnight: check it, move to\tHouse', '24 08:00 a>House"check it"'],
+  ['235 overnight   : check it,and   move to House', '24 08:00 a>House"check it"'],
+  ['235 overnight: check it, and move to House\ntomorrow', '24 08:00 a"check it, and move to House\ntomorrow"'],
+  ['235 overnight: check it\nmove to House', '24 08:00 a>House"check it"'],
+  ['235 overnight: move to Later, and/or check it', '24 08:00 a>Later"and/or check it"'],
+  ['235 overnight: move to , check it', '24 08:00 a"move to , check it"'],
+  ['235 overnight: find what made it move to House', '24 08:00 a"find what made it move to House"'],
+])
+cases('a joining word that is part of a longer one stays in the note', [
+  ['235 overnight: check if-then, move to House', '24 08:00 a>House"check if-then"'],
+  ['235 overnight: check either/or/and, move to House', '24 08:00 a>House"check either/or/and"'],
+])
+cases('a section that is not there asks, and sets nothing', [
+  ['235 overnight: move to Hose', 'asks section:Hose of s-House s-Later s-Later this week s-Health and money note-only'],
+  ['235 overnight: move to Hose then check it', 'asks section:Hose of s-House s-Later s-Later this week s-Health and money note-only'],
+  ['235 overnight: check it, and move to Hose', 'asks section:Hose of s-House s-Later s-Later this week s-Health and money note-only'],
+])
+cases('a session the app will not move or mark', [
+  ['child, 235 overnight: move to House', '24 08:00 a>House !n'],
+  ['child, 235 overnight: move to House, check it', '24 08:00 n"check it" a>House"check it" !n'],
+  ['child overnight: move to House', 'nothing !n'],
+  // It asks even so: `move to Hose` may be the start of a note.
+  ['child overnight: move to Hose', 'asks section:Hose of s-House s-Later s-Later this week s-Health and money note-only'],
+  ['child overnight', '24 08:00 n'],
+  ['report overnight', 'nothing !r'],
+  ['report overnight: move to House', 'nothing !r'],
+  ['report overnight: move to House, check it', '24 08:00 r"check it" !r'],
+  ['report overnight: check it', '24 08:00 r"check it"'],
+])
+
+test('what is left out says why', () => {
+  const why = (text: string) => {
+    const r = read(text)
+    return 'stuck' in r ? r.stuck.map(s => s.why) : []
+  }
+  expect(why('child overnight: move to House')).toEqual(["it's nested under another session, and the app won't move those"])
+  expect(why('report overnight: move to House')).toEqual(["a schedule started it, and the app won't move those"])
+  expect(why('report overnight')).toEqual(["a schedule started it, and the app won't mark those unread"])
+})
+
+test('an answer is used when it is read again', () => {
+  const told2 = (text: string, picks: Record<string, string>) => told(read(text, { picks }))
+  expect(told2('task and 214 overnight', { 'session:task': 'c' })).toBe('24 08:00 c b')
+  // Typed words instead of a choice, and typed words that still fit several.
+  expect(told2('task overnight', { 'session:task': '2350' })).toBe('24 08:00 c')
+  expect(told2('task overnight', { 'session:task': 'notes' })).toBe('asks session:task of k l')
+  expect(told2('task overnight', { 'session:task': '' })).toBe('asks session:task of a b c')
+  const hose = '235 overnight: move to Hose then check it'
+  expect(told2(hose, { 'section:Hose': 's-House' })).toBe('24 08:00 a>House"check it"')
+  expect(told2(hose, { 'section:Hose': 'later' })).toBe('24 08:00 a>Later"check it"')
+  expect(told2(hose, { 'section:Hose': 'note-only' })).toBe('24 08:00 a"move to Hose then check it"')
+})
+
+test('an answer that fits nothing is refused, not asked about again', () => {
+  expect(told(read('task overnight', { picks: { 'session:task': 'zebra' } }))).toBe('refused: No session matches `zebra`.')
+  expect(told(read('overnight: move to Hose', { picks: { 'section:Hose': 'Hsose' } }))).toBe(
+    'refused: The sidebar has no section called `Hsose`.',
+  )
+})
+
+test('a question says what was typed and tells two alike apart', () => {
+  const several = read('weekly notes overnight')
+  const none = read('zebra overnight')
+  const section = read('overnight: move to Hose')
+  if (several.kind !== 'question' || none.kind !== 'question' || section.kind !== 'question') throw new Error('expected questions')
+  expect(several.question).toBe('2 sessions match "weekly notes". Which one do you mean?')
+  expect(several.choices.map(c => c.label)).toEqual(['Weekly notes (desk)', 'Weekly notes (shelf)'])
+  const empty = read('overnight: move to House', { sections: [] })
+  expect(empty.kind === 'question' && empty.question).toBe('The sidebar has no section called "House". Which one do you mean?')
+  expect(none.question).toBe('No session matches "zebra". Which one do you mean?')
+  expect(section.question).toBe(
+    'The sidebar has no section called "Hose". It has House, Later, Later this week, Health and money. Which one do you mean?',
+  )
+})
+
+test('a refusal says what to type', () => {
+  expect(told(read('today at 8am'))).toBe('refused: "today at 8am" has already gone. Type a time that is still ahead.')
+  expect(told(read('235 today 8am: check it tomorrow'))).toContain('"today 8am" has already gone')
+  expect(told(read('235 until 8: check it tomorrow'))).toBe(
+    'refused: Is that 8 in the morning or the evening? Type it as 8am or 8pm.',
+  )
+  expect(told(read('235 till 8'))).toContain('8am or 8pm')
+  expect(told(read('235 at 8'))).toContain('8am or 8pm')
+  expect(told(read('235,until 08: check it'))).toContain('8am or 8pm')
+  for (const typed of ['', '235', '235: check it', 'until 45']) expect(told(read(typed))).toContain('For example: /snooze')
+})
+
+test('a long note is read quickly', () => {
+  const started = Date.now()
+  expect(read(`235: ${'one: two three '.repeat(2000)}`).kind).toBe('refusal')
+  expect(read(`235 overnight: ${'one, and two    then '.repeat(2000)}${' '.repeat(2000)}end`).kind).toBe('ready')
+  expect(read(`235 overnight: x ${'and '.repeat(20000)}end`).kind).toBe('ready')
+  expect(read(`235 overnight: move to House${' '.repeat(2000)}end`).kind).toBe('question')
+  expect(Date.now() - started).toBeLessThan(2000)
+})

@@ -2,7 +2,9 @@
 """Tests for scripts/emit_claude.py (crickets v3.0 #40, part 2)."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import sys
 import tempfile
@@ -520,6 +522,64 @@ class TestClaudeEmitter(unittest.TestCase):
             sd = dist / "plugins" / "sk" / "skills" / "foo" / "scripts"
             self.assertTrue((sd / "helper.py").exists())
             self.assertFalse((sd / "__pycache__").exists())
+
+
+    def _hooks_json(self, *hooks):
+        """Emit a one-group plugin and return its hooks.json. Each hook is
+        `(name, has_event, has_code)`."""
+        src_model = sys.modules["src_model"]
+        with tempfile.TemporaryDirectory() as t:
+            g = Path(t) / "src" / "g"
+            g.mkdir(parents=True)
+            (g / "group.yaml").write_text(
+                "name: G\ndescription: d\nstandalone: true\nrequires: []\n", encoding="utf-8")
+            for name, has_event, has_code in hooks:
+                d = g / "hooks" / name
+                d.mkdir(parents=True)
+                (d / "hook.md").write_text(
+                    f"---\nname: {name}\nkind: hook\nsupported_hosts: [claude-code]\n"
+                    f"description: d\n---\n# {name}\n", encoding="utf-8")
+                if has_event:
+                    (d / "settings-fragment-bash.json").write_text(json.dumps(
+                        {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": f"bash {name}.sh"}]}]}}),
+                        encoding="utf-8")
+                if has_code:
+                    (d / "register.tsx").write_text("export const register = () => {}\n", encoding="utf-8")
+                    (d / "part.ts").write_text("export {}\n", encoding="utf-8")
+                    (d / "part.test.ts").write_text("export {}\n", encoding="utf-8")
+                    (d / "panel.test.tsx").write_text("export {}\n", encoding="utf-8")
+            emit_claude.ClaudeEmitter().emit_group(src_model.load_groups(g.parent)[0], Path(t) / "dist")
+            hd = Path(t) / "dist" / "plugins" / "g" / "hooks"
+            files = sorted(p.relative_to(hd).as_posix() for p in hd.rglob("*") if p.is_file())
+            return json.loads((hd / "hooks.json").read_text(encoding="utf-8")), files
+
+    def test_hook_without_code_has_no_modules(self):
+        hj, _ = self._hooks_json(("plain", True, False))
+        self.assertEqual(list(hj), ["hooks"])
+
+    def test_hook_with_code_only(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            hj, files = self._hooks_json(("panel", False, True))
+        self.assertEqual(err.getvalue(), "")  # nothing to warn about: the code is registered
+        self.assertEqual(hj, {"modules": ["./panel/register.tsx"]})
+        # its other files ship, its tests don't
+        self.assertEqual(files, ["hooks.json", "panel/hook.md", "panel/part.ts", "panel/register.tsx"])
+
+    def test_code_sits_beside_ordinary_hooks(self):
+        hj, _ = self._hooks_json(("panel", False, True), ("plain", True, False))
+        self.assertEqual(hj["modules"], ["./panel/register.tsx"])
+        self.assertEqual(hj["hooks"]["Stop"][0]["hooks"][0]["command"],
+                         "bash ${CLAUDE_PLUGIN_ROOT}/hooks/plain/plain.sh")
+
+    def test_one_hook_with_both_a_script_and_code(self):
+        hj, _ = self._hooks_json(("both", True, True))
+        self.assertEqual(hj["modules"], ["./both/register.tsx"])
+        self.assertEqual(hj["hooks"]["Stop"][0]["hooks"][0]["command"],
+                         "bash ${CLAUDE_PLUGIN_ROOT}/hooks/both/both.sh")
+
+    def test_two_hooks_with_code_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "one per plugin"):
+            self._hooks_json(("one", False, True), ("two", False, True))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,10 @@
+# Built and tested by scripts/check-plugin-code.py. Not a plugin anyone installs.
+name: Sample
+description: A sample plugin with an ordinary hook and a hook with code.
+category: Testing
+standalone: true
+requires: []
+capabilities: [sample]
+adds:
+  - "/sample: says hello."
+version: 0.1.0
