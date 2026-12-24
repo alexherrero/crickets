@@ -1,0 +1,28 @@
+---
+name: snooze
+description: The /snooze command. It sets sessions of the Claude desktop app aside until a time you choose, then wakes each one with your note, moves it to a sidebar section, or shows it as unread. It runs as code, so no model reads the command or the wake-up.
+kind: hook
+supported_hosts: [claude-code]
+version: 0.1.0
+---
+
+# snooze: set sessions aside until later
+
+`/snooze [sessions] <time>[: note, or move to <section>]`
+
+- `/snooze overnight`: this session shows as unread at 8 in the morning.
+- `/snooze 235 and 214 until 8am: check the overnight run`: both get that note at 8.
+- `/snooze Friday: move to Later, then ask how it went`: this one moves and gets a note.
+
+## How it works
+
+- `register.tsx` answers the command and takes the wake-up run's prompt before a model reads it.
+- `request.ts` and `when.ts` read what was typed. They are plain functions and change nothing.
+- `snooze.ts` keeps one record per snooze in the plugin's store, sets one one-time task on the app's schedule, and does the work when that task runs.
+- `app.ts` is the only file that calls the app's tools. They have no published contract, so every refusal is passed on in the app's own words.
+
+The run archives itself when everything worked. If something failed it stays in the sidebar with a report.
+
+## Host support
+
+Claude Code only, and only in the desktop app: a terminal has no sidebar and no schedule to use.

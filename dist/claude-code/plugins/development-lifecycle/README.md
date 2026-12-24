@@ -37,7 +37,7 @@ More on installing: [Install crickets plugins](https://github.com/alexherrero/cr
 
 - **Commands:** `/bugfix`, `/build-it`, `/coordinate`, `/create-it`, `/open`, `/plan`, `/release`, `/setup`, `/spec`, `/work`
 - **Agents:** `evaluator`, `explorer`, `worker`
-- **Hooks:** `harness-context-session-start`
+- **Hooks:** `harness-context-session-start`, `snooze`
 - **Rules:** `edit-over-write`
 - **Output styles:** `terse`
 - **Also:** the scripts and templates the plugin uses.
