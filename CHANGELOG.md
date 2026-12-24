@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`/snooze` no longer takes your note for a session's name** (`development-lifecycle` 2.12.1; task 118). `/snooze wait for input in 10 minutes` said that no session matched "wait for input". Words before the time are now a note for the session you're in, unless they name another one. If a single word could be either, it asks, and "None, it's a note for this session" is one of the choices. You can also say `this session` or `here`, and `in the morning` for 8 o'clock. If the words look like half a time, as in `next Friday`, it sets nothing and says how to type it. A name with a note after the time, as in `/snooze garden shed until 8am: check it`, still asks when it fits no session.
+
 ## [v10.4.0] — 2026-12-23 — Minor: snooze sessions until later
 
 You can now set a session aside until a time you choose. `/snooze overnight` brings it back at 8 in the morning; with a note, it starts on that note by itself. `/snoozes` opens a panel with everything you've snoozed. Both need the Claude desktop app.

@@ -39,6 +39,9 @@ export type Request = {
   picks?: Record<string, string>
 }
 
+// Not a word someone would type as an answer.
+export const NOTE_ONLY = 'note-only'
+
 /** Longer than any time someone would type, in characters. */
 const LONGEST_TIME = 60
 
@@ -96,6 +99,31 @@ function matching(name: string, sessions: Session[]): Session[] {
   return []
 }
 
+/** Ways to say the session it was typed in. */
+const HERE = /^(?:here|it|me|this|this\s+one|(?:(?:this|the)\s+)?(?:current\s+)?(?:session|chat|conversation))$/i
+/** `253`, `#253` or `task 253`: a session by its number, so never a note. */
+const NUMBERED = /^(?:(?:task|session)\s+)?#?\d+$/i
+/** A name in quotes that stands by itself, unlike the quotes in `check the "build" log`. */
+const QUOTED = /(?:^|,|\sand\s)\s*["“”][^"“”]*["“”]\s*(?:$|,|and\s)/i
+
+const MONTH = '(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec|january|february|march|april|august|september|october|november|december)'
+const WEEKDAY = '(?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day)'
+/** Ends like half a time: `the day after` in front of `tomorrow`, `25 December` in front of `8am`. */
+const HALF_TIME = new RegExp(
+  String.raw`(?:^|[\s,])(?:${[
+    'until|till|by|from|after|before|between|or|the',
+    String.raw`(?:until|till|at|by)\s+\d{1,2}`,
+    'today|tonight|tomorrow|overnight|noon|midnight|morning|afternoon|evening|night|weekend',
+    String.raw`\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?|\d{1,2}:\d{2}|\d{1,2}(?:st|nd|rd|th)|\d{1,4}[/-]\d{1,2}(?:[/-]\d{1,4})?`,
+    WEEKDAY,
+    String.raw`${MONTH}(?:\s+\d{1,2}(?:st|nd|rd|th)?)?(?:,?\s+\d{4})?`,
+  ].join('|')})$`,
+  'i',
+)
+/** Belongs to a day or an hour right after it: `next Friday`, `about 8am`. */
+const LEANS_ON_TIME = /(?:^|[\s,])(?:this|next|last|every|each|about|around|past|half)$/i
+const BARE_TIME = new RegExp(String.raw`^(?:\d|noon|morning|${WEEKDAY}|${MONTH}\s)`, 'i')
+
 /** The names in `text`: quoted ones whole, the rest split on commas and `and`. */
 function namesIn(text: string, sessions: Session[]): string[] {
   const names: string[] = []
@@ -111,7 +139,7 @@ function namesIn(text: string, sessions: Session[]): string[] {
 }
 
 /** Asks which session `typed` means. `name` is what was first typed for it. */
-function sessionQuestion(name: string, typed: string, found: Session[], sessions: Session[]): Reading {
+function sessionQuestion(name: string, typed: string, found: Session[], sessions: Session[], mayBeNote: boolean): Reading {
   // None fits: offer the ones that share a word with it first.
   const words = new Set(wordsOf(typed))
   const near = (s: Session) => wordsOf(`${s.title} ${s.folder}`).some(word => words.has(word))
@@ -120,13 +148,16 @@ function sessionQuestion(name: string, typed: string, found: Session[], sessions
   return {
     kind: 'question',
     key: `session:${name}`,
-    question: `${found.length ? `${found.length} sessions match` : 'No session matches'} "${typed}". Which one do you mean?`,
-    choices: offered.map(s => ({ id: s.id, label: repeated(s) ? `${s.title} (${s.folder})` : s.title })),
+    question:
+      found.length === 1
+        ? `One session matches "${typed}". Do you mean that one?`
+        : `${found.length ? `${found.length} sessions match` : 'No session matches'} "${typed}". Which one do you mean?`,
+    choices: [
+      ...offered.map(s => ({ id: s.id, label: repeated(s) ? `${s.title} (${s.folder})` : s.title })),
+      ...(mayBeNote ? [{ id: NOTE_ONLY, label: "None, it's a note for this session" }] : []),
+    ],
   }
 }
-
-// Not a word someone would type as an answer.
-export const NOTE_ONLY = 'note-only'
 
 /** Asks which section `typed` means. */
 function sectionQuestion(typed: string, sections: Section[]): Reading {
@@ -192,24 +223,53 @@ export function readRequest({ text, now, self, sessions, sections, picks = {} }:
     return { kind: 'refusal', text: `"${gone}" has already gone. Type a time that is still ahead.` }
   }
 
+  const find = (name: string) => (HERE.test(name) ? [self] : matching(name, sessions))
+  // Words before the time are a session only when they name one. The rest is a
+  // note for this session, unless a note follows the time.
+  const { before } = ending
+  const words = before.replace(/:$/, '').replace(JOINS_LAST, '')
+  const names = namesIn(before, sessions)
+  const mayBeNote = !right && before !== ''
+  // One word of a longer title may be chance: `resume` can be either, so it asks.
+  const given = (name: string) =>
+    HERE.test(name) || NUMBERED.test(name) || !!picks[`session:${name}`] ||
+    find(name).some(s => same(s.title, name) || wordsOf(name).length > 1)
+  const areNames = !mayBeNote || QUOTED.test(before) || names.some(given)
+  const noneFits = !names.some(name => find(name).length > 0)
+  const pickedNote = names.some(name => picks[`session:${name}`] === NOTE_ONLY)
+  const isNote = pickedNote || (!areNames && noneFits)
+
+  // Half a time would set the wrong one, so it never becomes a note or a name.
+  const time = left.trim().slice(before.length).replace(/^[\s,]+/, '')
+  if (noneFits && !QUOTED.test(before) && (HALF_TIME.test(words) || (LEANS_ON_TIME.test(words) && BARE_TIME.test(time)))) {
+    return {
+      kind: 'refusal',
+      text:
+        `Is ${code(words)} part of the time? Type a time such as Friday 8am, Dec 25 8am or in 3 hours.` +
+        (mayBeNote ? ` If it's a note, put it after the time: ${code(`/snooze ${time}: ${words}`)}` : ''),
+    }
+  }
+
   const chosen: Session[] = []
-  for (const name of namesIn(ending.before, sessions)) {
+  for (const name of isNote ? [] : names) {
     const pick = picks[`session:${name}`] || undefined
     const picked = sessions.filter(s => s.id === pick)
-    const found = picked.length ? picked : matching(pick ?? name, sessions)
+    const found = picked.length ? picked : find(pick ?? name)
     if (pick && !found.length) return { kind: 'refusal', text: `No session matches ${code(pick)}.` }
-    if (found.length !== 1) return sessionQuestion(name, pick ?? name, found, sessions)
-    if (!chosen.includes(found[0]!)) chosen.push(found[0]!)
+    if (found.length !== 1 || !areNames) return sessionQuestion(name, pick ?? name, found, sessions, mayBeNote)
+    if (!chosen.some(s => s.id === found[0]!.id)) chosen.push(found[0]!)
   }
   if (!chosen.length) chosen.push(self)
 
-  let { section: typed, note } = readAction(right, sections)
+  const action = isNote ? words : right
+  // Someone who says it's a note doesn't mean a move.
+  let { section: typed, note } = pickedNote ? { section: undefined, note: action } : readAction(action, sections)
   const canMove = (s: Session) => !s.nested && !s.scheduled
   let section: Section | undefined
   const pick = picks[`section:${typed}`] || undefined
   if (pick === NOTE_ONLY) {
     typed = undefined
-    note = right
+    note = action
   } else if (typed !== undefined) {
     section = sections.find(s => s.id === pick) ?? sections.find(s => same(s.name, pick ?? typed!))
     if (!section && pick) return { kind: 'refusal', text: `The sidebar has no section called ${code(pick)}.` }

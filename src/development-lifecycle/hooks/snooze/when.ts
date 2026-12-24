@@ -35,7 +35,7 @@ const named = (names: string[], word: string) =>
   names.findIndex(name => name === word || (word.length >= 3 && name.startsWith(word)))
 
 function readClock(text: string): Clock | undefined {
-  if (text === 'morning') return MORNING
+  if (/^(?:(?:in )?the )?morning$/.test(text)) return MORNING
   if (text === 'noon') return { hour: 12, minute: 0 }
   const m = /^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$/.exec(text) ?? /^(\d{1,2}):(\d{2})$/.exec(text)
   if (!m) return undefined
@@ -86,7 +86,9 @@ function readSpan(text: string, now: Date): number | undefined {
 export function readWhen(text: string, nowMs: number): When | undefined {
   const now = new Date(nowMs)
   const words = text.toLowerCase().replace(/,/g, ' ').trim().split(/\s+/)
-  if (words.length > 1 && /^(until|till|at|on)$/.test(words[0]!)) words.shift()
+  // Not `on overnight` or `at in 2 hours`: there the first word ends a note.
+  const lead = /^(?:overnight|today|tomorrow|in|for)$/.test(words[1] ?? '') ? /^(?:until|till)$/ : /^(?:until|till|at|on)$/
+  if (words.length > 1 && lead.test(words[0]!)) words.shift()
   const whole = words.join(' ')
   if (!whole) return undefined
 
