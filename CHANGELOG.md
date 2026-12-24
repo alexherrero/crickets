@@ -13,7 +13,7 @@ You can now set a session aside until a time you choose. `/snooze overnight` bri
 
 ### Added
 
-- **`/snooze` sets sessions aside until later** (`development-lifecycle` 2.12.0; task 118). Type `/snooze overnight` and the session shows as unread at 8 in the morning. Add a note and it gets that note and starts on it. It can also move to another section of the sidebar. One command can cover several sessions, open or closed: `/snooze 235 and 214 until 8am: check the overnight run`. It uses no tokens unless a session gets a note or something fails. It needs the Claude desktop app; anywhere else it says so and sets nothing. Claude Code may not run code from plugins on every account yet; `/snooze` was only tried on one where it does.
+- **`/snooze` sets sessions aside until later** (`development-lifecycle` 2.12.0; task 118). Type `/snooze overnight` and the session shows as unread at 8 in the morning. Add a note and it gets that note and starts on it. It can also move to another section of the sidebar. One command can cover several sessions, open or closed: `/snooze 235 and 214 until 8am: check the overnight run`. It uses no tokens unless a session gets a note or something fails. It needs the Claude desktop app; anywhere else it says so and sets nothing. On Antigravity the reply also points to `/schedule`, which wakes the conversation you type it in. Claude Code may not run code from plugins on every account yet; `/snooze` was only tried on one where it does.
 - **`/snoozes` shows them in a panel** (`development-lifecycle` 2.12.0; task 118). It lists every snooze with its time, its sessions and your note. You can do one now or cancel it. One that failed stays with the reason until you clear it.
 
 ### Internal

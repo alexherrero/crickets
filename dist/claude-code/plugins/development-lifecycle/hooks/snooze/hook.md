@@ -28,6 +28,6 @@ The run archives itself when everything worked. If something failed, a model rep
 
 ## Host support
 
-Claude Code only, and only in the desktop app: a terminal has no sidebar and no schedule to use. There both commands say so. On Antigravity, `commands/snooze.md` does.
+Claude Code only, and only in the desktop app: a terminal has no sidebar and no schedule to use. There both commands say so. On Antigravity, `commands/snooze.md` says it and points to `/schedule`, which wakes the conversation it's typed in while that stays open.
 
 Claude Code may not run code from plugins on every account yet. This was only tried on one where it does.
