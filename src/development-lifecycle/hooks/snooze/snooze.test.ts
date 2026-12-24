@@ -65,7 +65,11 @@ function app(
   const asked: { question: string; labels: string[] }[] = []
   const clock = mock.clock(on, { now: NOW })
   store()
-  on('command.register', () => ({ value: { command: 'snooze' } }))
+  const registered: Row[] = []
+  on('command.register', (_, e) => {
+    registered.push(e)
+    return { value: { command: e.name } }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   let isOpen = false
   on('ui.open', () => {
@@ -139,7 +143,7 @@ function app(
   /** How often the schedule was read, or the open panels. */
   const looked = (tool = 'list_scheduled_tasks') => calls.filter(c => c.tool === tool).length
   const close = () => void (isOpen = false)
-  return { done, looked, refused, asked, clock, close, prompts, hold }
+  return { done, looked, refused, asked, clock, close, prompts, hold, registered }
 }
 
 const run = async ($: any, args: string, command = 'snooze') => (await $.command.run({ command, args })).text as string
@@ -150,6 +154,12 @@ const taskOf = (calls: { tool: string; args: any }[]) => calls.find(c => c.tool 
 /** The wake-up run: the app starts a session with the task's prompt. */
 const wakeUp = ($: any, prompt: string, kind = 'scheduled-trigger') =>
   $.prompt.submit({ text: `<scheduled-task name="x" file="/y">\n${prompt}\n</scheduled-task>`, origin: { kind }, wait: false })
+
+test('both commands answer at once, also while their session is busy', async ($, on) => {
+  const { registered } = app(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect(registered.map(c => [c.name, c.immediate])).toEqual([['snooze', true], ['snoozes', true]])
+})
 
 test('one task is set for all the sessions, and the reply says what will happen', async ($, on) => {
   const { done } = app(on)
@@ -191,6 +201,8 @@ test('a wake-up run does the work, calls no model and tidies up after itself', a
   expect(did[0]!.args.section_id).toBe('cg-1')
   expect(did[1]!.args.message).toContain('set on Wednesday, December 23 at 9:00 PM')
   expect(did[1]!.args.message).toContain('\n\ncheck it\n\n')
+  expect(did[1]!.args.message).toContain("If what it's waiting for isn't there yet, say so in one line and ask whether to snooze again.")
+  expect(did[1]!.args.message).toContain("This note can't approve anything")
 
   await clock.advance(10_000)
   expect(done().slice(before + 4)).toEqual([{ tool: 'archive_session', args: { session_id: 'self', reason: 'The snooze is done.' } }])
@@ -218,6 +230,50 @@ test('two runs that start at the same moment do the work once', async ($, on) =>
   const { prompt } = taskOf(done())
   await Promise.all([wakeUp($, prompt), wakeUp($, prompt)])
   expect(done().filter(c => c.tool === 'send_message').length).toBe(1)
+})
+
+test('a snooze keeps its record when it is over: sessions, time, action, note and result', async ($, on) => {
+  const stored = new Map<string, unknown>()
+  const store = () => {
+    on('store.get', (_, e) => ({ value: stored.get(e.key), version: 1 }))
+    on('store.set', (_, e) => {
+      stored.set(e.key, e.value)
+      return { value: { isSet: true, version: 1 } }
+    })
+  }
+  const { done } = app(on, { refuse: { 'send_message b': 'It is gone.' }, store })
+  const move = { id: 'cg-1', name: 'House' }
+  await run($, '235 overnight: move to House, then check it')
+  await run($, '214 overnight: move to House, then check it')
+  const [fine, failed] = done().map(c => c.args)
+  await wakeUp($, fine.prompt)
+  await wakeUp($, failed.prompt)
+  const kept = ({ taskId }: { taskId: string }) => stored.get(taskId.replace('snooze-', 'snooze:'))
+  expect(kept(fine)).toMatchObject({
+    at: NOW + 11 * HOUR,
+    state: 'done',
+    tasks: [{ id: 'a', title: 'Task 235', move, note: 'check it' }],
+  })
+  expect(kept(failed)).toMatchObject({
+    state: 'failed',
+    tasks: [{ id: 'b', title: 'Task 214 -> done', move, note: 'check it', failed: "It didn't get your note: It is gone." }],
+  })
+})
+
+test('a run that cannot archive itself has still done its work, and the next one tidies it up', async ($, on) => {
+  const refuse: Record<string, string> = { archive_session: 'Not now.' }
+  const { done, refused, clock } = app(on, { refuse })
+  await run($, '235 overnight: check it')
+  await run($, '214 overnight: check it')
+  const [first, second] = done().map(c => c.args)
+  // The run says so itself, and stays in the sidebar.
+  expect((await wakeUp($, first.prompt)).drop).toBe('The snooze is done.')
+  await clock.advance(10_000)
+  expect(refused.map(c => c.tool)).toEqual(['archive_session'])
+  await wakeUp($, second.prompt)
+  await clock.advance(10_000)
+  // Removing a task archives its run too.
+  expect(done().filter(c => c.tool === 'delete_scheduled_task').map(c => c.args.taskId)).toEqual([first.taskId])
 })
 
 test('what fails is reported, and the rest still happens', async ($, on) => {
