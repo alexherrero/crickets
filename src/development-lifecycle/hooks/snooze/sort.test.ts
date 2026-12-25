@@ -24,7 +24,12 @@ function app(on: On, { row = {}, names = NAMES, refuse = [] as string[], broken 
       return { deny: 'No model here.' }
     })
   }
-  on('prompt.submit', (_, e) => ({ text: e.text }))
+  // The app moves a schedule's own run only once someone has written in it.
+  let isUntouched = !!row.scheduledTaskId
+  on('prompt.submit', (_, e) => {
+    if (e.origin?.kind !== 'scheduled-trigger') isUntouched = false
+    return { text: e.text }
+  })
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   let wait: Promise<void> | undefined
   /** Keeps the app from answering until the function it returns is called. */
@@ -40,7 +45,7 @@ function app(on: On, { row = {}, names = NAMES, refuse = [] as string[], broken 
     const said = (value: unknown, isError = false): { value: McpToolResult } => ({
       value: { content: [{ type: 'text', text: isError ? String(value) : JSON.stringify(value) }], isError },
     })
-    if (refuse.includes(tool)) return said('Not now.', true)
+    if (refuse.includes(tool) || (tool === 'move_sessions' && isUntouched)) return said('Not now.', true)
     if (tool === 'get_session') return said(self)
     if (tool === 'list_sections') {
       return said([{ id: 'pinned', kind: 'pinned', name: '' }, ...names.map(name => ({ id: id(name), kind: 'manual', name }))])
@@ -115,10 +120,10 @@ for (const [what, setup] of LEFT) {
 }
 
 for (const [where, to] of [['no section', [TO_NOW]], ['House', []]] as const) {
-  test(`when the app takes 3 seconds to say it is in ${where}, that still counts`, async ($, on) => {
+  test(`when the app takes 4 seconds to say it is in ${where}, that still counts`, async ($, on) => {
     const { self, moves, clock } = app(on, { row: { group: undefined } })
     await turn($)
-    await clock.advance(2900)
+    await clock.advance(3900)
     expect(moves).toEqual([])
     Object.assign(self, group(where === 'House' ? where : null))
     await clock.advance(100)
@@ -126,14 +131,27 @@ for (const [where, to] of [['no section', [TO_NOW]], ['House', []]] as const) {
   })
 }
 
+test('a look left over from an earlier turn does not bring back a session you moved out', async ($, on) => {
+  const { self, moves, clock } = app(on, { row: { group: undefined } })
+  await turn($)
+  await clock.advance(200)
+  Object.assign(self, group(null))
+  await turn($)
+  await clock.settle()
+  expect(moves).toEqual([TO_NOW])
+  Object.assign(self, group('Later'))
+  await clock.advance(10_000)
+  expect(moves).toEqual([TO_NOW])
+})
+
 test('when the app never says where it is, it is left alone and no longer asked about', async ($, on) => {
   const { self, moves, tried, clock } = app(on, { row: { group: undefined } })
   await turn($)
-  await clock.advance(5000)
+  await clock.advance(6000)
   Object.assign(self, group('Later'))
   await clock.advance(3_600_000)
   expect(moves).toEqual([])
-  expect(tried.filter(tool => tool === 'get_session').length).toBe(4)
+  expect(tried.filter(tool => tool === 'get_session').length).toBe(5)
 })
 
 test("a subagent's turn moves nothing, and asks the app nothing", async ($, on) => {
@@ -159,14 +177,11 @@ test('a session moved out of Now while it works stays out until it next starts w
 })
 
 test('a scheduled report stays outside the sections until you write in it', async ($, on) => {
-  // Only the app knows whether someone has written in it, and it refuses to move one until then.
-  const refuse = ['move_sessions']
-  const { moves, tried, clock } = app(on, { row: { scheduledTaskId: 'nightly' }, refuse })
+  const { moves, tried, clock } = app(on, { row: { scheduledTaskId: 'nightly' } })
   await start($, { kind: 'scheduled-trigger' })
   await clock.settle()
   expect(tried).toContain('move_sessions')
   expect(moves).toEqual([])
-  refuse.pop()
   await start($, { kind: 'composer' })
   await clock.settle()
   expect(moves).toEqual([TO_NOW])
