@@ -231,7 +231,7 @@ class StartsByItselfTests(unittest.TestCase):
         self.assertIn("If neither shows it, they haven't", bullets[0])
 
     def test_it_carries_on_in_the_same_turn_without_asking(self):
-        self.assertIn("follow `/coordinate <plan path>` in this same turn", self.carry_on)
+        self.assertIn("follow `/coordinate <task name>` in this same turn", self.carry_on)
         self.assertIn("don't ask again, and don't wait for them to type it", self.carry_on)
 
     def test_planning_still_writes_no_code(self):
@@ -254,15 +254,15 @@ class StartsByItselfTests(unittest.TestCase):
         self.assertIn("unless they approved it themself", self.carry_on)
         # An older line for the same plan can carry an approval its latest spec never had.
         self.assertIn("its last `created plan` or `staged plan` line ends `spec approved by the operator`, "
-                      "and the spec file hasn't changed since", self.carry_on)
+                      "and no spec its steps point to has changed since", self.carry_on)
 
     def test_activating_a_staged_plan_follows_the_same_rule(self):
         activate = self.plan.split("- **`--activate <slug>`**", 1)[1].split("\n  - ", 1)[0]
         self.assertIn("go straight to step 8's four conditions", activate)
         self.assertIn("the last `created plan` or `staged plan` line in that `progress.md`, "
-                      "and when the spec last changed", activate)
+                      "and when each spec its steps point to last changed", activate)
         self.assertIn("Where the four don't all hold, stop", activate)
-        self.assertIn("reads the plan and `progress.md` only to decide how it ends", self.plan)
+        self.assertIn("reads the plan, `progress.md` and when its specs last changed only to decide how it ends", self.plan)
 
     def test_the_constraint_and_the_step_agree(self):
         self.assertIn("carry on as the coordinator when step 8's four conditions hold.** Otherwise stop", self.plan)
