@@ -20,7 +20,7 @@ To line up plans without anyone working them yet:
 
 1. **Stage it.** Run `/plan --stage <name> <brief>`. The task is written with its tracker at `queued`, and nothing works it while it stays there.
 2. **Start it.** Run `/plan --activate <name>`. This moves the tracker from `queued` to `active` and writes nothing else. It refuses if the plan or tracker is missing, or the tracker isn't `queued`.
-3. **Work it,** as above. In the desktop app, activating the plan is what starts its run.
+3. **Work it,** as above. Activating a plan can start its run by itself, by the same rule.
 
 Only a task can be staged. In a repo with no vault, AgentM keeps the plan in the repo's own `.harness/` folder, so staging refuses there: write the plan with `--name` instead.
 

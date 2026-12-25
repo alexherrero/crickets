@@ -253,12 +253,14 @@ class StartsByItselfTests(unittest.TestCase):
         self.assertIn('staged plan "<title>" with N steps, spec approved by the operator', self.carry_on)
         self.assertIn("unless they approved it themself", self.carry_on)
         # An older line for the same plan can carry an approval its latest spec never had.
-        self.assertIn("its last `created plan` or `staged plan` line ends `spec approved by the operator`", self.carry_on)
+        self.assertIn("its last `created plan` or `staged plan` line ends `spec approved by the operator`, "
+                      "and the spec file hasn't changed since", self.carry_on)
 
     def test_activating_a_staged_plan_follows_the_same_rule(self):
         activate = self.plan.split("- **`--activate <slug>`**", 1)[1].split("\n  - ", 1)[0]
         self.assertIn("go straight to step 8's four conditions", activate)
-        self.assertIn("the last `created plan` or `staged plan` line in that `progress.md`", activate)
+        self.assertIn("the last `created plan` or `staged plan` line in that `progress.md`, "
+                      "and when the spec last changed", activate)
         self.assertIn("Where the four don't all hold, stop", activate)
         self.assertIn("reads the plan and `progress.md` only to decide how it ends", self.plan)
 
@@ -282,7 +284,7 @@ class StartsByItselfTests(unittest.TestCase):
     def test_the_wiki_page_says_the_same(self):
         page = _read(_ROOT / "wiki" / "how-to" / "Run-A-Whole-Plan.md")
         for needle in ("the run starts by itself", 'Say "stop"', "Type `/coordinate <plan>`", "**The plan has one step.**",
-                       "**You staged it for later.**", "**You haven't approved the spec,**",
+                       "**You staged it for later.**", "**You haven't approved the spec.**",
                        "in a terminal or in Antigravity", "**A coordinator started the session.**"):
             self.assertIn(needle, page)
 

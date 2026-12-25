@@ -19,7 +19,7 @@ Type `/coordinate <plan>` with a task name or the path to a plan. It is the same
 
 - **The plan has one step.** Run `/work` instead.
 - **You staged it for later.** `/plan --activate <name>` starts the run, by the same rule.
-- **You haven't approved the spec,** or the plan's progress log doesn't say you did.
+- **You haven't approved the spec.** When you activate a staged plan in another session, the plan's progress log has to say you did, and the spec can't have changed since.
 - **You wrote the plan in a terminal or in Antigravity.** Open the desktop app to run it, or run `/work` where you are.
 - **A coordinator started the session.** Only the coordinator runs the plan.
 
