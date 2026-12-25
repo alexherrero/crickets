@@ -10,6 +10,10 @@ export type Session = {
   folder: string
   /** The app won't move a session nested under another. */
   nested?: boolean
+  /** The app unpins any session it moves. */
+  pinned?: boolean
+  /** The section it's in, by name. Null: in none. Left out: the app doesn't say. */
+  section?: string | null
   /** The app won't move or mark a run that a schedule started. */
   scheduled?: boolean
 }

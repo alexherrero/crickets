@@ -19,11 +19,16 @@ version: 0.1.0
 
 It only looks for another session when you name one. Words before the time that name none are a note for the session you're in. A full name, a number such as `235`, or a name in quotes is a session. Words that are only part of a name, as in `/snooze follow up in 2 hours`, could be either, so it asks. If the words look like half a time, as in `next Friday`, it sets nothing and says how to type it.
 
+## Now, Soon, Later and Whenever
+
+If your sidebar has a section named Now, a session goes there by itself when it starts work: you write in it, a timer or another session wakes it, or a background job reports back. That covers sessions in Soon, Later, Whenever or no section. One in any other section stays where it is, and so does a pinned or nested one. Without a section named Now, nothing moves.
+
 ## How it works
 
 - `register.tsx` answers the command and takes the wake-up run's prompt before a model reads it.
 - `request.ts` and `when.ts` read what was typed. They are plain functions and change nothing.
 - `snooze.ts` keeps one record per snooze in the plugin's store, sets one one-time task on the app's schedule, and does the work when that task runs.
+- `sort.ts` sends the session it runs in to Now when it starts work.
 - `panel.tsx` draws the panel, and reads the records and the schedule again every 10 seconds while it's open.
 - `app.ts` is the only file that calls the app's tools. They have no published contract, so a refusal is passed on in the app's own words.
 

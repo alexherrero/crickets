@@ -27,6 +27,10 @@ type Row = {
   cwd?: string
   state?: string
   nestedUnder?: string
+  sideChat?: boolean
+  /** Left out while the app doesn't know yet. */
+  group?: { name: string } | null
+  pinned?: boolean
   scheduledTaskId?: string
 }
 
@@ -39,7 +43,9 @@ const asSession = (row: Row): Session => ({
   title: unescaped(row.title || 'Untitled session'),
   // A worktree sits inside its repository, which is the name people know.
   folder: (row.cwd ?? '').replace(/\/\.claude\/worktrees\/.*$/, '').split(/[\\/]/).pop() ?? '',
-  ...(row.nestedUnder && { nested: true }),
+  ...((row.nestedUnder || row.sideChat) && { nested: true }),
+  ...(row.group !== undefined && { section: row.group && unescaped(row.group.name) }),
+  ...(row.pinned && { pinned: true }),
 })
 
 async function session($: EngineInterface, id: string): Promise<Row> {

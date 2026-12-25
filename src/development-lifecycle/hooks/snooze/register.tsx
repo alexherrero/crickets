@@ -4,6 +4,7 @@ import { NoApp, archiveThisSession, isUntouchedRun, otherSessions, sections, thi
 import { PANEL, drawPanel, openPanel } from './panel'
 import { NOTE_ONLY, type Reading, type Request, readRequest } from './request'
 import { type Snooze, carryOut, clearSpentTasks, setSnooze, snoozeIn, whenOf, willDo } from './snooze'
+import { sortSelf } from './sort'
 import { block, code, words } from './text'
 
 const NOTHING_SET = 'Nothing was snoozed.'
@@ -139,6 +140,13 @@ export const register: Register = on => {
 
   on('command.run', { command: 'snoozes' }, async $ => ({ text: await openPanel($), isTextDisplayOnly: true }))
   on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => drawPanel($, $.ui.resolve(e)))
+
+  // Any turn counts: typed, a timer, another session's message, a finished background job.
+  on('turn.start', ($, e, next) => {
+    // The turn doesn't wait for this, and a refusal is nobody's problem.
+    if (e.agentId === undefined) void sortSelf($).catch(() => undefined)
+    return next(e)
+  })
 
   on('prompt.submit', async ($, e, next) => {
     const id = e.origin?.kind === 'scheduled-trigger' ? snoozeIn(e.text) : undefined
