@@ -876,6 +876,7 @@ class AcceptTests(unittest.TestCase):
 
     def test_it_needs_the_commits_and_what_was_read(self):
         for commits, read in (([], self.READ), (["HEAD"], self.READ), (["abc1234", "x"], self.READ),
+                              (["abc1234\n"], self.READ),
                               (["abc1234"], " ")):
             with self.subTest(commits=commits, read=read):
                 rec = self._escalated()

@@ -171,7 +171,7 @@ DEFAULT_DISPOSITION = {
 }
 
 _LINE_RE = re.compile(r"^\S.*:\d+(?:-\d+)?$")
-_COMMIT_RE = re.compile(r"^[0-9a-f]{7,40}$")
+_COMMIT_RE = re.compile(r"[0-9a-f]{7,40}")
 
 BUILD_PASSES = ("correctness",)  # simplicity is folded into it; old records may still carry one
 CREATE_PASSES = ("likeness", "craft", "voice")
@@ -542,7 +542,7 @@ def accept(record: Dict[str, Any], name: str, commits: List[str], read: str) -> 
         raise RecordError("pass %r has a real finding that is not fixed; the operator decides it" % name)
     if any(f.get("security_finding") for f in real):
         raise RecordError("pass %r has a security finding; the operator decides it" % name)
-    if not commits or not all(_COMMIT_RE.match(c) for c in commits):
+    if not commits or not all(_COMMIT_RE.fullmatch(c) for c in commits):
         raise RecordError("--commits needs the commits that hold the fixes, 7 to 40 hex digits each")
     if not (read or "").strip():
         raise RecordError("an acceptance needs text: what the coordinator read and ran")
