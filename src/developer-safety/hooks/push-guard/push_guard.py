@@ -297,7 +297,12 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
                 return cmds, i + 1
             i += 1
             continue
-        if (c == "<" and s[i:i + 2] == "<<" and s[i:i + 3] != "<<<"
+        if s.startswith("<<<", i):  # a here-string: its text is the next word
+            cur.append("<<<")
+            has = True
+            i += 3
+            continue
+        if (c == "<" and s[i:i + 2] == "<<"
                 and "((" not in s[s.rfind("\n", 0, i) + 1:i]):
             j = i + 2
             dash = s[j:j + 1] == "-"
