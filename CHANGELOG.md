@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Sessions go to Now by themselves when they start work** (`development-lifecycle` 2.14.0; task 119). This needs a section named Now in the sidebar of the Claude desktop app. A session in Soon, Later, Whenever or no section then moves to Now when you write in it, a timer or another session wakes it, or a background job reports back. A session in any other section never moves by itself, and neither does a pinned or nested one. Without a section named Now, nothing moves by itself. No model is involved.
+- **`/snooze` puts sessions in Soon, Later or Whenever** (`development-lifecycle` 2.14.0; task 119). With a section named Now, `/snooze 235 until Monday 9am` puts the session in Later straight away and brings it back to Now on Monday. `/snooze 235 in Soon until 3pm` names the section, and `/snooze 235 to Soon` only moves it. A session in any other section stays there unless you name a section for it. The reply says where each session went, or why it stayed.
+
 ### Changed
 
 - **An approved plan starts its own coordinated run** (`development-lifecycle` 2.13.0; task 121). `/coordinate` used to run only when you typed it. Now, in the Claude desktop app, when you approve the spec and the plan has two or more steps, `/plan` carries on as the coordinator and starts a session for each step. Its first message says so, and saying "stop" keeps it from starting more. Activating a staged plan with `/plan --activate` follows the same rule. `/plan` still stops as before for a plan with one step, a plan staged for later, a spec you haven't approved, a terminal or Antigravity, and a session that a coordinator started. Typing `/coordinate` still works, and `/work` is unchanged.

@@ -10,6 +10,12 @@ export type Session = {
   folder: string
   /** The app won't move a session nested under another. */
   nested?: boolean
+  /** The id of the session it's nested under. A side chat has none. */
+  parent?: string
+  /** The app unpins any session it moves. */
+  pinned?: boolean
+  /** The section it's in, by name. Null: in none. Left out: the app doesn't say. */
+  section?: string | null
   /** The app won't move or mark a run that a schedule started. */
   scheduled?: boolean
 }
@@ -20,7 +26,10 @@ export type Action = { session: Session; move?: Section; note?: string }
 export type Stuck = { session: Session; why: string }
 
 export type Reading =
-  | { kind: 'ready'; at: number; actions: Action[]; stuck: Stuck[] }
+  /** `into`: the section to put the sessions in until then, when one was named. */
+  | { kind: 'ready'; at: number; actions: Action[]; stuck: Stuck[]; into?: Section }
+  /** Only a move, right now: no time was typed. */
+  | { kind: 'move'; sessions: Session[]; into: Section }
   /** Every session was left out, each for its own reason. */
   | { kind: 'nothing'; stuck: Stuck[] }
   /** Put the answer in `picks[key]`, a choice's id or typed words, and read again. */
@@ -46,6 +55,9 @@ export const NOTE_ONLY = 'note-only'
 const LONGEST_TIME = 60
 
 const EXAMPLE = 'For example: /snooze 235 and 214 until 8am: check the overnight run'
+
+/** The section with this name, in any capitals. */
+export const sectionCalled = (name: string, sections: Section[]) => sections.find(s => same(s.name, name))
 
 const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -137,6 +149,21 @@ const BARE_TIME = new RegExp(String.raw`^(?:\d|noon|morning|${WEEKDAY}|${MONTH}\
 /** Complete by itself, so a note in front of it may end in any words: `in 2 hours`. */
 const SPAN = /^(?:(?:until|till|at|on)\s+)?(?:in|for)\s+(?:\d|an?\s)/i
 
+/** The sections that `in` and `to` put sessions in. */
+const ASIDE = ['Soon', 'Later', 'Whenever']
+/** `in Soon`, right before the time. */
+const IN_SECTION = new RegExp(String.raw`(?:^|[\s,])in\s+(${ASIDE.join('|')})[\s,]*$`, 'i')
+/** `to Soon` or `move to Soon`, with no time after it. */
+const TO_SECTION = new RegExp(String.raw`(?:^|[\s,:])(?:move\s+)?to\s+(${ASIDE.join('|')})$`, 'i')
+/** Stands in for a sidebar that can't be read, to find out whether a request names a section. */
+export const STAND_IN: Section[] = ['Now', ...ASIDE].map(name => ({ id: name, name }))
+/** Whether a request names a section, by what was read from it. */
+export const namesSection = (reading: Reading) =>
+  reading.kind === 'move' ||
+  (reading.kind === 'question' && reading.key.startsWith('section:')) ||
+  // A scheduled run is also left out when no section was named.
+  (reading.kind === 'ready' && (!!reading.into || reading.stuck.some(s => !s.session.scheduled) || reading.actions.some(a => a.move)))
+
 /** The names in `text`: quoted ones whole, the rest split on commas and `and`. */
 function namesIn(text: string, sessions: Session[]): string[] {
   const names: string[] = []
@@ -219,10 +246,78 @@ function readAction(text: string, sections: Section[]): { section?: string; note
   return { note: text }
 }
 
-export function readRequest({ text, now, self, sessions, sections, picks = {} }: Request): Reading {
+/** What the words in front of the time or the section are: sessions, or a note. */
+function readWho(before: string, hasNote: boolean, { self, sessions, picks = {} }: Request) {
+  const names = namesIn(before, sessions)
+  const mayBeNote = !hasNote && before !== ''
+  const titled = (name: string) => sessions.some(s => same(s.title, name))
+  const find = (name: string) => (HERE.test(name) && !titled(name) ? [self] : matching(name, sessions))
+  // Part of a title may be chance: `resume` and `follow up` can be either, so they ask.
+  const given = (name: string) =>
+    titled(name) || HERE.test(name) || !!picks[`session:${name}`] || (NUMBERED.test(name) && !SHORT_NUMBER.test(name) && find(name).length > 0)
+  const areNames = !mayBeNote || QUOTED.test(before) || names.some(given)
+  const noneFits = !names.some(name => find(name).length > 0)
+  const pickedNote = Object.entries(picks).some(([key, pick]) => key.startsWith('session:') && pick === NOTE_ONLY)
+  // These read like sessions even when none fits as typed, so they ask as well.
+  const first = NUMBER_FIRST.exec(before)?.[1]
+  const likeNames =
+    names.some(name => NUMBERED.test(name)) || /\s(?:sessions?|chats?)$/i.test(before) ||
+    (!!first && (first.startsWith('#') || matching(first, sessions).length > 0))
+
+  /** The sessions the names mean, or what to ask or say first. */
+  const choose = (): Session[] | Reading => {
+    const chosen: Session[] = []
+    for (const name of names) {
+      const pick = picks[`session:${name}`] || undefined
+      const picked = sessions.filter(s => s.id === pick)
+      const found = picked.length ? picked : find(pick ?? name)
+      if (pick && !found.length) return { kind: 'refusal', text: `No session matches ${code(pick)}.` }
+      if (found.length !== 1 || !areNames) return sessionQuestion(name, pick ?? name, found, sessions, mayBeNote)
+      if (!chosen.some(s => s.id === found[0]!.id)) chosen.push(found[0]!)
+    }
+    return chosen.length ? chosen : [self]
+  }
+  return { mayBeNote, pickedNote, noneFits, likeNames, isNote: pickedNote || (!areNames && noneFits && !likeNames), choose }
+}
+
+type Refusal = Extract<Reading, { kind: 'refusal' }>
+
+/** The section called `name`, or a refusal when the sidebar has none. */
+function sectionFor(name: string, sections: Section[]): Section | Refusal {
+  const known = ASIDE.find(aside => same(aside, name))!
+  return sectionCalled(known, sections) ?? { kind: 'refusal', text: `The sidebar has no section called ${code(known)}.` }
+}
+
+/** Whether the last name in `text` is a full title: a session may be called `Look in Soon`. */
+const endsInTitle = (text: string, sessions: Session[]) => {
+  const last = namesIn(text, sessions).at(-1)
+  return last !== undefined && sessions.some(s => same(s.title, last))
+}
+
+/** In small letters, `in soon` after a note is part of the note. */
+const hasCapital = (name: string) => /^[A-Z]/.test(name)
+
+/** Reads `235 to Soon`, which has no time. Undefined when it isn't that. */
+function readMove(text: string, request: Request): Reading | undefined {
+  const asked = TO_SECTION.exec(text)
+  if (!asked || endsInTitle(text, request.sessions)) return undefined
+  const who = readWho(text.slice(0, asked.index).trim(), true, request)
+  if (who.noneFits && !who.likeNames && asked.index > 0 && !hasCapital(asked[1]!)) return undefined
+  const sessions = who.choose()
+  if (!Array.isArray(sessions)) return sessions
+  const into = sectionFor(asked[1]!, request.sections)
+  return 'kind' in into ? into : { kind: 'move', sessions, into }
+}
+
+export function readRequest(request: Request): Reading {
+  const { text, now, sections, picks = {} } = request
+  // A section called Now is what turns the other three on.
+  const files = !!sectionCalled('Now', sections)
   const { left, right } = splitAtColon(text.trim(), now)
   const ending = timeAtEnd(left, now)
   if (!ending?.when) {
+    const move = files && !right ? readMove(left, request) : undefined
+    if (move) return move
     const hour = bareHour(left)
     return {
       kind: 'refusal',
@@ -238,32 +333,29 @@ export function readRequest({ text, now, self, sessions, sections, picks = {} }:
 
   // Words before the time are a session only when they name one. The rest is a
   // note for this session, unless a note follows the time.
-  const { before } = ending
+  let { before } = ending
   const time = left.trim().slice(before.length).replace(/^[\s,]+/, '')
-  const names = namesIn(before, sessions)
-  const mayBeNote = !right && before !== ''
-  const titled = (name: string) => sessions.some(s => same(s.title, name))
-  const find = (name: string) => (HERE.test(name) && !titled(name) ? [self] : matching(name, sessions))
-  // Part of a title may be chance: `resume` and `follow up` can be either, so they ask.
-  const given = (name: string) =>
-    titled(name) || HERE.test(name) || !!picks[`session:${name}`] || (NUMBERED.test(name) && !SHORT_NUMBER.test(name) && find(name).length > 0)
-  const areNames = !mayBeNote || QUOTED.test(before) || names.some(given)
-  const noneFits = !names.some(name => find(name).length > 0)
-  const pickedNote = names.some(name => picks[`session:${name}`] === NOTE_ONLY)
-  // These read like sessions even when none fits as typed, so they ask as well.
-  const first = NUMBER_FIRST.exec(before)?.[1]
-  const likeNames =
-    names.some(name => NUMBERED.test(name)) || /\s(?:sessions?|chats?)$/i.test(before) ||
-    (!!first && (first.startsWith('#') || matching(first, sessions).length > 0))
-  const isNote = pickedNote || (!areNames && noneFits && !likeNames)
+  let who = readWho(before, !!right, request)
+  let into: Section | Refusal | undefined
+  const named = files && !endsInTitle(before, request.sessions) ? IN_SECTION.exec(before) : null
+  if (named) {
+    const rest = before.slice(0, named.index).trim()
+    const others = readWho(rest, !!right, request)
+    if (!others.isNote || hasCapital(named[1]!)) {
+      into = sectionFor(named[1]!, sections)
+      before = rest
+      who = others
+    }
+  }
+  const { mayBeNote, pickedNote, isNote } = who
 
   // `on` in `see what's going on overnight` is the note's, not the time's.
-  const lent = mayBeNote ? /^(?:on|at)(?=\s+(?:overnight|today|tomorrow|in|for)(?:\s|$))/i.exec(time)?.[0] : undefined
+  const lent = mayBeNote && !into ? /^(?:on|at)(?=\s+(?:overnight|today|tomorrow|in|for)(?:\s|$))/i.exec(time)?.[0] : undefined
   const words = lent ? `${before} ${lent}` : before.replace(/(?:[\s,:;]|(?<=^|[\s,])and(?=[\s,:;]|$))+$/i, '')
 
   // Half a time would set the wrong one, so it never becomes a note or a name.
   const half = SPAN.test(time) ? /\sor$/i.test(words) : HALF_TIME.test(words) || (LEANS_ON_TIME.test(words) && BARE_TIME.test(time))
-  if (noneFits && half && !pickedNote && !QUOTED.test(before)) {
+  if (who.noneFits && half && !pickedNote && !QUOTED.test(before)) {
     return {
       kind: 'refusal',
       text:
@@ -272,28 +364,21 @@ export function readRequest({ text, now, self, sessions, sections, picks = {} }:
     }
   }
 
-  const chosen: Session[] = []
-  for (const name of isNote ? [] : names) {
-    const pick = picks[`session:${name}`] || undefined
-    const picked = sessions.filter(s => s.id === pick)
-    const found = picked.length ? picked : find(pick ?? name)
-    if (pick && !found.length) return { kind: 'refusal', text: `No session matches ${code(pick)}.` }
-    if (found.length !== 1 || !areNames) return sessionQuestion(name, pick ?? name, found, sessions, mayBeNote)
-    if (!chosen.some(s => s.id === found[0]!.id)) chosen.push(found[0]!)
-  }
-  if (!chosen.length) chosen.push(self)
+  const chosen = isNote ? [request.self] : who.choose()
+  if (!Array.isArray(chosen)) return chosen
+  // Only now is it certain that the words name a section.
+  if (into && 'kind' in into) return into
 
   const action = isNote ? words : right
   // Someone who says it's a note doesn't mean a move.
   let { section: typed, note } = pickedNote ? { section: undefined, note: action } : readAction(action, sections)
-  const canMove = (s: Session) => !s.nested && !s.scheduled
   let section: Section | undefined
   const pick = picks[`section:${typed}`] || undefined
   if (pick === NOTE_ONLY) {
     typed = undefined
     note = action
   } else if (typed !== undefined) {
-    section = sections.find(s => s.id === pick) ?? sections.find(s => same(s.name, pick ?? typed!))
+    section = sections.find(s => s.id === pick) ?? sectionCalled(pick ?? typed, sections)
     if (!section && pick) return { kind: 'refusal', text: `The sidebar has no section called ${code(pick)}.` }
     if (!section) return sectionQuestion(typed, sections)
   }
@@ -301,20 +386,24 @@ export function readRequest({ text, now, self, sessions, sections, picks = {} }:
   const stuck: Stuck[] = []
   const actions: Action[] = []
   for (const session of chosen) {
-    const move = canMove(session) ? section : undefined
-    if (typed !== undefined && !move) {
-      stuck.push({
-        session,
-        why: session.scheduled
-          ? "a schedule started it, and the app won't move those"
-          : "it's nested under another session, and the app won't move those",
-      })
-      if (!note) continue
+    const why = session.scheduled
+      ? "a schedule started it, and the app won't move those"
+      : session.nested
+        ? "it's nested under another session, and the app won't move those"
+        : files && session.pinned
+          ? "it's pinned, and the app unpins what it moves"
+          : undefined
+    const move = why ? undefined : section
+    if (typed !== undefined && why) {
+      stuck.push({ session, why })
+      // With the four sections it still wakes: it shows as unread.
+      if (!note && (!files || session.scheduled)) continue
     } else if (!move && !note && session.scheduled) {
       stuck.push({ session, why: "a schedule started it, and the app won't mark those unread" })
       continue
     }
     actions.push({ session, ...(move && { move }), ...(note && { note }) })
   }
-  return actions.length ? { kind: 'ready', at: ending.when.at, actions, stuck } : { kind: 'nothing', stuck }
+  if (!actions.length) return { kind: 'nothing', stuck }
+  return { kind: 'ready', at: ending.when.at, actions, stuck, ...(into && { into }) }
 }
