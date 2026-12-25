@@ -102,7 +102,6 @@ const LEFT: [string, Parameters<typeof app>[1]][] = [
   ['nested under another', { row: { ...group('Later'), nestedUnder: 'other' } }],
   ['a side chat', { row: { sideChat: true } }],
   ['pinned', { row: { ...group('Later'), pinned: true } }],
-  ['in a section the app does not say', { row: { group: undefined } }],
   ['in a sidebar with no section called Now', { row: group('Later'), names: ['House', 'Soon', 'Later', 'Nowhere'] }],
 ]
 for (const [what, setup] of LEFT) {
@@ -114,6 +113,28 @@ for (const [what, setup] of LEFT) {
     expect(moves).toEqual([])
   })
 }
+
+for (const [where, to] of [['no section', [TO_NOW]], ['House', []]] as const) {
+  test(`when the app takes 3 seconds to say it is in ${where}, that still counts`, async ($, on) => {
+    const { self, moves, clock } = app(on, { row: { group: undefined } })
+    await turn($)
+    await clock.advance(2900)
+    expect(moves).toEqual([])
+    Object.assign(self, group(where === 'House' ? where : null))
+    await clock.advance(100)
+    expect(moves).toEqual([...to])
+  })
+}
+
+test('when the app never says where it is, it is left alone and no longer asked about', async ($, on) => {
+  const { self, moves, tried, clock } = app(on, { row: { group: undefined } })
+  await turn($)
+  await clock.advance(5000)
+  Object.assign(self, group('Later'))
+  await clock.advance(3_600_000)
+  expect(moves).toEqual([])
+  expect(tried.filter(tool => tool === 'get_session').length).toBe(4)
+})
 
 test("a subagent's turn moves nothing, and asks the app nothing", async ($, on) => {
   const { tried, clock } = app(on, { row: group('Later') })
@@ -135,6 +156,20 @@ test('a session moved out of Now while it works stays out until it next starts w
   await turn($)
   await clock.settle()
   expect(moves).toEqual([TO_NOW, TO_NOW])
+})
+
+test('a scheduled report stays outside the sections until you write in it', async ($, on) => {
+  // Only the app knows whether someone has written in it, and it refuses to move one until then.
+  const refuse = ['move_sessions']
+  const { moves, tried, clock } = app(on, { row: { scheduledTaskId: 'nightly' }, refuse })
+  await start($, { kind: 'scheduled-trigger' })
+  await clock.settle()
+  expect(tried).toContain('move_sessions')
+  expect(moves).toEqual([])
+  refuse.pop()
+  await start($, { kind: 'composer' })
+  await clock.settle()
+  expect(moves).toEqual([TO_NOW])
 })
 
 for (const tool of ['get_session', 'list_sections', 'move_sessions']) {

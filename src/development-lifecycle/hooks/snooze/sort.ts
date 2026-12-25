@@ -22,8 +22,16 @@ export function goesTo(session: Session, sections: Section[]): Section | undefin
   return sectionCalled('Now', sections)
 }
 
+/** How often to look, a second apart, while the app doesn't know yet where a session is. */
+const LOOKS = 4
+
 /** Moves the session this runs in to Now, if that is where it goes. */
 export async function sortSelf($: EngineInterface) {
-  const now = goesTo(await thisSession($), await sections($))
+  let self = await thisSession($)
+  for (let look = 1; self.section === undefined && look < LOOKS; look++) {
+    await $.clock.sleep(1000)
+    self = await thisSession($)
+  }
+  const now = goesTo(self, await sections($))
   if (now) await moveTo($, 'self', now)
 }
