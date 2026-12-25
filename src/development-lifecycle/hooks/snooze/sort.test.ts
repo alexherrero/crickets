@@ -109,7 +109,6 @@ const LEFT: [string, Parameters<typeof app>[1]][] = [
   ['nested under another', { row: { ...group('Later'), nestedUnder: 'other' } }],
   ['a side chat', { row: { sideChat: true } }],
   ['pinned', { row: { ...group('Later'), pinned: true } }],
-  ['in a sidebar with no section called Now', { row: group('Later'), names: ['House', 'Soon', 'Later', 'Nowhere'] }],
 ]
 for (const [what, setup] of LEFT) {
   test(`a session ${what} is left alone`, async ($, on) => {
@@ -120,6 +119,14 @@ for (const [what, setup] of LEFT) {
     expect(moves).toEqual([])
   })
 }
+
+test('without a section called Now it is left alone, and not even looked up', async ($, on) => {
+  const { moves, clock, tried } = app(on, { row: group('Later'), names: ['House', 'Soon', 'Later', 'Nowhere'] })
+  await turn($)
+  await clock.settle()
+  expect(tried).toEqual(['list_sections'])
+  expect(moves).toEqual([])
+})
 
 for (const [where, to] of [['no section', [TO_NOW]], ['House', []]] as const) {
   test(`when the app takes 4 seconds to say it is in ${where}, that still counts`, async ($, on) => {
