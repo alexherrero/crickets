@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v10.5.0] — 2026-12-25 — Minor: sessions go to Now when they start work
+
+Your sidebar in the Claude desktop app can now keep itself sorted by when each session needs you. Make four sections: Now, Soon, Later and Whenever. A session goes to Now by itself when it starts work, and `/snooze` puts it in one of the others until you want it back. Also, a plan you approve now starts its own coordinated run, and that run waits for you less often. A session that was already open when you update may need a restart to pick this up.
+
 ### Added
 
 - **Sessions go to Now by themselves when they start work** (`development-lifecycle` 2.14.0; task 119). This needs a section named Now in the sidebar of the Claude desktop app. A session in Soon, Later, Whenever or no section then moves to Now when you write in it, a timer or another session wakes it, or a background job reports back. A session in any other section never moves by itself, and neither does a pinned or nested one. Without a section named Now, nothing moves by itself. No model is involved.
