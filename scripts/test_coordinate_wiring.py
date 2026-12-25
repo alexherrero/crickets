@@ -161,8 +161,8 @@ class AcceptedFixesTests(unittest.TestCase):
         self.assertIn("Never use `decide`, which records the operator's own words", self.decisions)
 
     def test_what_still_goes_to_the_operator(self):
-        self.assertIn("A finding that isn't fixed, a wrong direction, a security finding, anything `accept` refuses, "
-                      "and any fix you have a doubt about go to the operator", self.decisions)
+        self.assertIn("A finding that isn't fixed, a wrong direction, a security finding, a done-check at `escalate`, "
+                      "anything else `accept` refuses, and any fix you have a doubt about go to the operator", self.decisions)
 
     def test_both_loops_give_the_child_the_same_rule(self):
         rules = []
@@ -178,7 +178,8 @@ class AcceptedFixesTests(unittest.TestCase):
         self.assertEqual(rules[0], rules[1])
         for needle in ("end your turn with `Needs a decision`", "the commits that hold the fixes",
                        "Never run `loop_record.py accept` yourself", "you never close your own round",
-                       "A finding you could not fix, a wrong direction and a security finding still go to the operator",
+                       "A finding you could not fix, a wrong direction, a security finding and a done-check at `escalate` "
+                       "still go to the operator",
                        "With no coordinator, the operator decides, as above"):
             self.assertIn(needle, rules[0])
 

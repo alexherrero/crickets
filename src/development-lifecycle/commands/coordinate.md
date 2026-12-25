@@ -105,7 +105,7 @@ Answer a child's `Needs a decision` yourself in three cases only:
 - **It is a routine choice.** Take the recommended answer.
 - **A review pass stopped at `escalate` and its last fixes are in.** Read each commit the child names and the test that covers it, and run that test yourself. Then accept the fixes, or send them back as a failed check (step 5).
 
-To accept, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loop_record.py" accept --record <record> --pass <name> --commits <sha> --read "<what you read and ran>"`. Never use `decide`, which records the operator's own words. A finding that isn't fixed, a wrong direction, a security finding, anything `accept` refuses, and any fix you have a doubt about go to the operator.
+To accept, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loop_record.py" accept --record <record> --pass <name> --commits <sha> [<sha> ...] --read "<what you read and ran>"`. Never use `decide`, which records the operator's own words. A finding that isn't fixed, a wrong direction, a security finding, a done-check at `escalate`, anything else `accept` refuses, and any fix you have a doubt about go to the operator.
 
 Message the child your answer, say it is yours, and note it for the closing report. Anything on the stop list goes to the operator, whatever the child recommends.
 
