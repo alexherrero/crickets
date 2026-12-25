@@ -2,8 +2,9 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { NoApp, archiveThisSession, isUntouchedRun, otherSessions, sections, thisSession } from './app'
 import { PANEL, drawPanel, openPanel } from './panel'
-import { NOTE_ONLY, type Reading, type Request, readRequest } from './request'
-import { type Snooze, carryOut, clearSpentTasks, setSnooze, snoozeIn, whenOf, willDo } from './snooze'
+import { NOTE_ONLY, type Reading, type Request, type Session, STAND_IN, namesSection, readRequest, sectionCalled } from './request'
+import { type Snooze, type Task, carryOut, clearSpentTasks, setSnooze, snoozeIn, whenOf, willDo } from './snooze'
+import { type Placed, goesTo, isSorted, setAside, sortSelf } from './sort'
 import { block, code, words } from './text'
 
 const NOTHING_SET = 'Nothing was snoozed.'
@@ -41,15 +42,23 @@ async function ask($: EngineInterface, { question, choices }: Extract<Reading, {
   }
 }
 
+type Understood = { reading: Exclude<Reading, { kind: 'question' }>; request: Request; /** Why the sidebar can't be read. */ unread?: string }
+
 /** Reads what was typed, asking until nothing is unclear. Undefined when a question is dismissed. */
-async function understand($: EngineInterface, text: string): Promise<Exclude<Reading, { kind: 'question' }> | undefined> {
+async function understand($: EngineInterface, text: string): Promise<Understood | undefined> {
   const self = await thisSession($)
+  let unread: string | undefined
+  const read = await sections($).catch(error => {
+    if (error instanceof NoApp) throw error
+    unread = words(error)
+    return STAND_IN
+  })
   const request: Request = {
     text,
     now: 0,
     self,
     sessions: [self, ...(await otherSessions($))],
-    sections: /move to/i.test(text) ? await sections($) : [],
+    sections: read,
     picks: {},
   }
   const looked = new Set<string>()
@@ -57,43 +66,75 @@ async function understand($: EngineInterface, text: string): Promise<Exclude<Rea
     // A question can wait a while, and `in 10 minutes` counts from its answer.
     request.now = await $.clock.now()
     const reading = readRequest(request)
+    // A snooze that names no section doesn't need the sidebar.
+    if (unread !== undefined && namesSection(reading)) throw new Error(unread)
     if (reading.kind === 'question') {
       const answer = await ask($, reading)
       if (answer === undefined) return undefined
       request.picks![reading.key] = answer
       continue
     }
-    if (reading.kind !== 'ready') return reading
+    const understood = { reading, request, unread }
+    if (reading.kind !== 'ready' && reading.kind !== 'move') return understood
     // Only the app knows which sessions a schedule started, one at a time.
-    const unseen = reading.actions.map(a => a.session).filter(s => !looked.has(s.id))
+    const chosen = reading.kind === 'move' ? reading.sessions : reading.actions.map(a => a.session)
+    const unseen = chosen.filter(s => !looked.has(s.id))
     const runs = new Set<string>()
     for (const { id } of unseen) {
       looked.add(id)
       if (await isUntouchedRun($, id)) runs.add(id)
     }
-    if (!runs.size) return reading
-    const marked = (s: Request['self']) => (runs.has(s.id) ? { ...s, scheduled: true } : s)
+    if (!runs.size) return understood
+    const marked = (s: Session) => (runs.has(s.id) ? { ...s, scheduled: true } : s)
     request.sessions = request.sessions.map(marked)
     request.self = marked(request.self)
   }
 }
 
+/** What happens to a session at its time, once it is where `placed` says. */
+function thenDoes(task: Task, { session }: Placed, { sections }: Request): string {
+  const { move, note } = task
+  if (move && note && isSorted(move.name) && move.name !== sectionCalled('Now', sections)?.name) {
+    return `${willDo(task, code)}, which starts it, so it ends in \`Now\``
+  }
+  const toNow = !move && !session.scheduled && goesTo(session, sections)
+  return `${toNow ? 'moves to `Now` and ' : ''}${willDo(task, code)}`
+}
+
 async function snooze($: EngineInterface, text: string): Promise<string> {
   try {
-    const reading = await understand($, text)
-    if (!reading) return NOTHING_SET
+    const understood = await understand($, text)
+    if (!understood) return NOTHING_SET
+    const { reading, request, unread } = understood
+    const { into } = reading.kind === 'nothing' || reading.kind === 'refusal' ? {} : reading
+    const place = (session: Session) => setAside($, session, request.sections, into)
+    if (reading.kind === 'move') {
+      const placed: Placed[] = []
+      for (const session of reading.sessions) placed.push(await place(session))
+      return [
+        placed.some(p => p.moved) ? 'Moved, with no wake-up set:' : 'Nothing was moved, and no wake-up is set:',
+        ...placed.map(p => `- ${code(p.session.title)}: ${p.said}`),
+      ].join('\n')
+    }
     if (reading.kind === 'refusal') return `${NOTHING_SET} ${reading.text}`
     const leftOut = reading.stuck.map(({ session, why }) => {
       const still = reading.kind === 'ready' && reading.actions.some(a => a.session.id === session.id)
       return `- ${code(session.title)}: ${still ? 'not moved' : 'left out'}, because ${why}.`
     })
     if (reading.kind === 'nothing') return [NOTHING_SET, ...leftOut].join('\n')
-    const { snooze: set, mayAsk } = await setSnooze($, reading.at, reading.actions)
+    const files = unread === undefined && !!sectionCalled('Now', request.sections)
+    const { snooze: set, mayAsk } = await setSnooze($, reading.at, reading.actions, files)
+    const lines: string[] = []
+    for (const [i, task] of set.tasks.entries()) {
+      const placed = files ? await place(reading.actions[i]!.session) : undefined
+      lines.push(`- ${code(task.title)}: ${placed ? `${placed.said} Then it ${thenDoes(task, placed, request)}.` : willDo(task, code)}`)
+    }
     const note = set.tasks.find(t => t.note)?.note
     return [
       `Snoozed until ${whenOf(set.at)}:`,
-      ...set.tasks.map(t => `- ${code(t.title)}: ${willDo(t, code)}`),
+      ...lines,
       ...leftOut,
+      ...(unread !== undefined ? [`- Nothing was moved, because the sidebar could not be read: ${code(unread)}`] : []),
       ...(note ? [`- Your note: ${code(note)}`] : []),
       '',
       'The app has to be open and the Mac awake then. If not, it happens as soon as they are.',
@@ -127,7 +168,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'snooze',
       description: 'Set sessions aside until a time you choose',
-      argumentHint: '[sessions, or a note] <time>[: note, or move to <section>]',
+      argumentHint: '[sessions, or a note] [in Soon] <time>[: note, or move to <section>]',
       immediate: true,
     })
     await $.command.register({ name: 'snoozes', description: 'Show what is snoozed, and when it comes back', immediate: true })
@@ -139,6 +180,13 @@ export const register: Register = on => {
 
   on('command.run', { command: 'snoozes' }, async $ => ({ text: await openPanel($), isTextDisplayOnly: true }))
   on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => drawPanel($, $.ui.resolve(e)))
+
+  // Any turn counts: typed, a timer, another session's message, a finished background job.
+  on('turn.start', ($, e, next) => {
+    // The turn doesn't wait for this, and a refusal is nobody's problem.
+    if (e.agentId === undefined) void sortSelf($).catch(() => undefined)
+    return next(e)
+  })
 
   on('prompt.submit', async ($, e, next) => {
     const id = e.origin?.kind === 'scheduled-trigger' ? snoozeIn(e.text) : undefined

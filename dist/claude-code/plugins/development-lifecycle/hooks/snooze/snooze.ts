@@ -3,6 +3,7 @@ import type { EngineInterface } from 'claude-code'
 
 import { NoApp, markUnread, moveTo, schedule, scheduledTasks, sendNote, unschedule } from './app'
 import type { Action, Section } from './request'
+import { bringBack } from './sort'
 import { words } from './text'
 
 /** What one session does when the time comes. Neither: it shows as unread. */
@@ -23,6 +24,8 @@ export type Snooze = {
   state: 'waiting' | 'running' | 'done' | 'failed' | 'cancelled' | 'cleared'
   /** When its state last changed. Unset while it waits. */
   changedAt?: number
+  /** Set in a sidebar with a section called Now: a session with no `move` goes there. */
+  toNow?: true
   tasks: Task[]
 }
 
@@ -53,13 +56,14 @@ Reply with nothing else, and use no tools.`
 export const snoozeIn = (prompt: string) => /^snooze-run:([\w-]+)$/m.exec(prompt)?.[1]
 
 /** Writes the record, then sets its one scheduled task. Neither stays without the other. */
-export async function setSnooze($: EngineInterface, at: number, actions: Action[]): Promise<{ snooze: Snooze; mayAsk: boolean }> {
+export async function setSnooze($: EngineInterface, at: number, actions: Action[], toNow: boolean): Promise<{ snooze: Snooze; mayAsk: boolean }> {
   const setAt = await $.clock.now()
   const snooze: Snooze = {
     id: `${setAt.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     setAt,
     at,
     state: 'waiting',
+    ...(toNow && { toNow }),
     tasks: actions.map(({ session, ...what }) => ({ id: session.id, title: session.title, ...what })),
   }
   await $.store.set(key(snooze.id), snooze)
@@ -119,6 +123,7 @@ async function doTask($: EngineInterface, snooze: Snooze, task: Task): Promise<T
   }
   const { move, note } = task
   if (move) await attempt(`It wasn't moved to ${move.name}`, () => moveTo($, task.id, move))
+  else if (snooze.toNow) await attempt("It wasn't moved to Now", () => bringBack($, task.id))
   if (note) await attempt("It didn't get your note", () => sendNote($, task.id, messageFor(snooze, note)))
   if (!move && !note) await attempt("It wasn't marked unread", () => markUnread($, task.id))
   return failures.length ? { ...task, failed: failures.join(' ') } : task
