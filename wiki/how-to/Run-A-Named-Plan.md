@@ -10,7 +10,7 @@ A named plan is a numbered task in your project's AgentM folder, `tasks/NNN-<nam
 
 1. **Write the plan.** Run `/plan --name <name> <brief>`. AgentM numbers a new task, and `/plan` writes its plan, starts its progress log and opens its tracker as `queued`. Everything after the name is the brief. Use a plain name such as `add-login`: lower-case letters, digits and dashes.
 
-2. **Work it.** Run `/work --name <name>`. It works the steps in order, logs each one and keeps the tracker's State and Next current. The last step closes the tracker. Add `step N` to work one step: `/work --name <name> step 3`.
+2. **Work it.** In the Claude desktop app, a plan with two or more steps starts by itself once you've approved its spec: see [Run a whole plan from one session](Run-A-Whole-Plan). Otherwise run `/work --name <name>`. It works the steps in order, logs each one and keeps the tracker's State and Next current. The last step closes the tracker. Add `step N` to work one step: `/work --name <name> step 3`.
 
 3. **Release it.** Run `/release --name <name>` once the last step has landed. It checks the tracker says `done` first. Each step was reviewed while you worked it; to review the finished change again, run `/build-it --check <A..B>` on its commits.
 
@@ -20,7 +20,7 @@ To line up plans without anyone working them yet:
 
 1. **Stage it.** Run `/plan --stage <name> <brief>`. The task is written with its tracker at `queued`, and nothing works it while it stays there.
 2. **Start it.** Run `/plan --activate <name>`. This moves the tracker from `queued` to `active` and writes nothing else. It refuses if the plan or tracker is missing, or the tracker isn't `queued`.
-3. **Work it** with `/work --name <name>`, as above.
+3. **Work it,** as above. In the desktop app, activating the plan is what starts its run.
 
 Only a task can be staged. In a repo with no vault, AgentM keeps the plan in the repo's own `.harness/` folder, so staging refuses there: write the plan with `--name` instead.
 
