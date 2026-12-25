@@ -155,9 +155,13 @@ const ASIDE = ['Soon', 'Later', 'Whenever']
 const IN_SECTION = new RegExp(String.raw`(?:^|[\s,])in\s+(${ASIDE.join('|')})[\s,]*$`, 'i')
 /** `to Soon` or `move to Soon`, with no time after it. */
 const TO_SECTION = new RegExp(String.raw`(?:^|[\s,:])(?:move\s+)?to\s+(${ASIDE.join('|')})$`, 'i')
-/** Whether what was typed needs the sidebar. In small letters, `in soon` is most likely a note's. */
-export const needsSidebar = (text: string) =>
-  /\bmove to\b/i.test(text) || new RegExp(String.raw`\b(?:in|to)\s+(?:${ASIDE.join('|')})\b`).test(text)
+/** Stands in for a sidebar that can't be read, to find out whether a request names a section. */
+export const STAND_IN: Section[] = ['Now', ...ASIDE].map(name => ({ id: name, name }))
+/** Whether a request names a section, by what was read from it. */
+export const namesSection = (reading: Reading) =>
+  reading.kind === 'move' ||
+  (reading.kind === 'question' && reading.key.startsWith('section:')) ||
+  (reading.kind === 'ready' && (!!reading.into || reading.stuck.length > 0 || reading.actions.some(a => a.move)))
 
 /** The names in `text`: quoted ones whole, the rest split on commas and `and`. */
 function namesIn(text: string, sessions: Session[]): string[] {
@@ -283,14 +287,19 @@ function sectionFor(name: string, sections: Section[]): Section | Refusal {
   return sectionCalled(known, sections) ?? { kind: 'refusal', text: `The sidebar has no section called ${code(known)}.` }
 }
 
+/** Whether the last name in `text` is a full title: a session may be called `Look in Soon`. */
+const endsInTitle = (text: string, sessions: Session[]) => {
+  const last = namesIn(text, sessions).at(-1)
+  return last !== undefined && sessions.some(s => same(s.title, last))
+}
+
 /** In small letters, `in soon` after a note is part of the note. */
 const hasCapital = (name: string) => /^[A-Z]/.test(name)
 
 /** Reads `235 to Soon`, which has no time. Undefined when it isn't that. */
 function readMove(text: string, request: Request): Reading | undefined {
   const asked = TO_SECTION.exec(text)
-  // A session may be called `Postpone to Soon`: then only the time is missing.
-  if (!asked || request.sessions.some(s => same(s.title, text))) return undefined
+  if (!asked || endsInTitle(text, request.sessions)) return undefined
   const who = readWho(text.slice(0, asked.index).trim(), true, request)
   if (who.noneFits && !who.likeNames && asked.index > 0 && !hasCapital(asked[1]!)) return undefined
   const sessions = who.choose()
@@ -327,9 +336,7 @@ export function readRequest(request: Request): Reading {
   const time = left.trim().slice(before.length).replace(/^[\s,]+/, '')
   let who = readWho(before, !!right, request)
   let into: Section | Refusal | undefined
-  // A session may be called `Look in Soon`.
-  const isTitle = request.sessions.some(s => same(s.title, before))
-  const named = files && !isTitle ? IN_SECTION.exec(before) : null
+  const named = files && !endsInTitle(before, request.sessions) ? IN_SECTION.exec(before) : null
   if (named) {
     const rest = before.slice(0, named.index).trim()
     const others = readWho(rest, !!right, request)

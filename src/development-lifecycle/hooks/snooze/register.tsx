@@ -2,7 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { NoApp, archiveThisSession, isUntouchedRun, otherSessions, sections, thisSession } from './app'
 import { PANEL, drawPanel, openPanel } from './panel'
-import { NOTE_ONLY, type Reading, type Request, type Session, needsSidebar, readRequest, sectionCalled } from './request'
+import { NOTE_ONLY, type Reading, type Request, type Session, STAND_IN, namesSection, readRequest, sectionCalled } from './request'
 import { type Snooze, type Task, carryOut, clearSpentTasks, setSnooze, snoozeIn, whenOf, willDo } from './snooze'
 import { type Placed, goesTo, isSorted, setAside, sortSelf } from './sort'
 import { block, code, words } from './text'
@@ -49,10 +49,9 @@ async function understand($: EngineInterface, text: string): Promise<Understood 
   const self = await thisSession($)
   let unread: string | undefined
   const read = await sections($).catch(error => {
-    // A snooze that names no section doesn't need the sidebar.
-    if (error instanceof NoApp || needsSidebar(text)) throw error
+    if (error instanceof NoApp) throw error
     unread = words(error)
-    return []
+    return STAND_IN
   })
   const request: Request = {
     text,
@@ -67,6 +66,8 @@ async function understand($: EngineInterface, text: string): Promise<Understood 
     // A question can wait a while, and `in 10 minutes` counts from its answer.
     request.now = await $.clock.now()
     const reading = readRequest(request)
+    // A snooze that names no section doesn't need the sidebar.
+    if (unread !== undefined && namesSection(reading)) throw new Error(unread)
     if (reading.kind === 'question') {
       const answer = await ask($, reading)
       if (answer === undefined) return undefined
@@ -121,7 +122,7 @@ async function snooze($: EngineInterface, text: string): Promise<string> {
       return `- ${code(session.title)}: ${still ? 'not moved' : 'left out'}, because ${why}.`
     })
     if (reading.kind === 'nothing') return [NOTHING_SET, ...leftOut].join('\n')
-    const files = !!sectionCalled('Now', request.sections)
+    const files = unread === undefined && !!sectionCalled('Now', request.sections)
     const { snooze: set, mayAsk } = await setSnooze($, reading.at, reading.actions, files)
     const lines: string[] = []
     for (const [i, task] of set.tasks.entries()) {
@@ -133,7 +134,7 @@ async function snooze($: EngineInterface, text: string): Promise<string> {
       `Snoozed until ${whenOf(set.at)}:`,
       ...lines,
       ...leftOut,
-      ...(unread ? [`- Nothing was moved, because the sidebar could not be read: ${code(unread)}`] : []),
+      ...(unread !== undefined ? [`- Nothing was moved, because the sidebar could not be read: ${code(unread)}`] : []),
       ...(note ? [`- Your note: ${code(note)}`] : []),
       '',
       'The app has to be open and the Mac awake then. If not, it happens as soon as they are.',

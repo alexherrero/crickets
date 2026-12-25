@@ -360,13 +360,13 @@ test('when the sidebar cannot be read the snooze is set all the same, and the re
   const { did } = app(on, { refuse })
   const text = await snooze($, '235 until Monday 9am')
   expect(lines(text)).toEqual(['- `Task 235`: shows as unread', '- Nothing was moved, because the sidebar could not be read: `No window is open.`'])
-  // What was asked needs the sidebar, so nothing is set.
-  expect(await snooze($, '235 in Soon until 11pm')).toBe('Nothing was snoozed. The app said: `No window is open.`')
-  expect(await snooze($, '235 to Soon')).toBe('Nothing was snoozed. The app said: `No window is open.`')
-  expect(await snooze($, '235 overnight: move to House')).toBe('Nothing was snoozed. The app said: `No window is open.`')
+  // These name a section, which needs the sidebar, so nothing is set.
+  for (const typed of ['235 in soon until 11pm', '235 to Soon', '235 overnight: move to House', '235 overnight: move to Later', 'Helper overnight: move to Later']) {
+    expect(await snooze($, typed)).toBe('Nothing was snoozed. The app said: `No window is open.`')
+  }
   expect(did).toEqual(['task'])
-  // These read like a note, which needs no sidebar.
-  for (const typed of ['get back in soon in 2 hours', '235 until Monday 9am: check in later']) {
+  // These only read like it. They are notes.
+  for (const typed of ['get back in soon in 2 hours', '235 until Monday 9am: check in Soon']) {
     expect(await snooze($, typed)).toContain('- Nothing was moved, because the sidebar could not be read')
   }
   expect(did).toEqual(['task', 'task', 'task'])
@@ -476,7 +476,10 @@ test('a title that ends like a section is still a title', async ($, on) => {
   const { did } = app(on)
   expect(lines(await snooze($, 'look in soon until Monday 9am'))[0]).toBe('- `Look in Soon`: went to `Later`. Then it moves to `Now` and shows as unread.')
   expect(await snooze($, 'postpone to soon')).toContain('Type when it should come back')
+  expect(await snooze($, '214 and postpone to soon')).toContain('Type when it should come back')
   expect(did).toEqual(['task', 'move c Later'])
+  expect(lines(await snooze($, '214 and look in soon in Whenever until Monday 9am'))[1]).toContain('`Look in Soon`: went to `Whenever`')
+  expect(lines(await snooze($, '214 and look in soon until Monday 9am'))[0]).toContain('`Task 214`: went to `Later`')
 })
 
 test('at its time it waits until the app says where a session is', async ($, on) => {
