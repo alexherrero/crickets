@@ -53,6 +53,7 @@ export async function sortSelf($: EngineInterface) {
 /** Moves a session whose snooze is over to Now, by the same rule. */
 export async function bringBack($: EngineInterface, id: string) {
   const all = await sections($)
+  if (!sectionCalled('Now', all)) return
   const now = goesTo(await located($, id), all)
   if (now && !(await isUntouchedRun($, id))) await moveTo($, id, now)
 }

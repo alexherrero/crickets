@@ -161,7 +161,8 @@ export const STAND_IN: Section[] = ['Now', ...ASIDE].map(name => ({ id: name, na
 export const namesSection = (reading: Reading) =>
   reading.kind === 'move' ||
   (reading.kind === 'question' && reading.key.startsWith('section:')) ||
-  (reading.kind === 'ready' && (!!reading.into || reading.stuck.length > 0 || reading.actions.some(a => a.move)))
+  // A scheduled run is also left out when no section was named.
+  (reading.kind === 'ready' && (!!reading.into || reading.stuck.some(s => !s.session.scheduled) || reading.actions.some(a => a.move)))
 
 /** The names in `text`: quoted ones whole, the rest split on commas and `and`. */
 function namesIn(text: string, sessions: Session[]): string[] {

@@ -506,3 +506,24 @@ test('it asks about an unclear word before it refuses a section that is not ther
   expect(asked).toEqual(['One session matches "check". Do you mean that one?'])
   expect(where('me')).toBe('Later')
 })
+
+test('when the sidebar cannot be read, a scheduled run in the list does not stop the others', async ($, on) => {
+  const { did } = app(on, { refuse: { list_sections: 'No window is open.' } })
+  const text = await snooze($, '"Nightly check" and 235 until Monday 9am')
+  expect(lines(text)).toEqual([
+    '- `Task 235`: shows as unread',
+    "- `Nightly check`: left out, because a schedule started it, and the app won't mark those unread.",
+    '- Nothing was moved, because the sidebar could not be read: `No window is open.`',
+  ])
+  expect(did).toEqual(['task'])
+})
+
+test('a snooze set with a section called Now, which is gone at its time, moves nothing and does not wait', async ($, on) => {
+  const names = ['Now', 'Later']
+  const { did, drag, comeBack } = app(on, { names })
+  await snooze($, '235 until Monday 9am')
+  names.shift()
+  drag('a', undefined)
+  expect((await comeBack($)).drop).toBeTruthy()
+  expect(did).toEqual(['task', 'move a Later', 'unread a'])
+})
