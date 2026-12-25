@@ -33,7 +33,7 @@ Plain pushes, `-u` / `--set-upstream`, `HEAD:<branch>` (including `HEAD:main`, w
 
 ## What it reads
 
-Separators `&&`, `||`, `;`, `|`, `&` and newlines; `git -C <path>` and `git -c k=v`; `VAR=1` and `env` prefixes; `sudo`, `command`, `time` and similar wrappers; `bash -c '…'`, also with options after the `-c` (`bash -c -- '…'`, `bash -co errexit '…'`); `env -S '…'`, split the way `env` splits it; `eval`, `$(…)` and backticks. Comments are skipped. So are here-doc bodies, except the `$(…)` and backticks in one whose end word is unquoted, because the shell runs those. Quotes and a lone backtick in such a body are plain text. A here-string (`<<< "text"`) is one word, and the lines after it are read.
+Separators `&&`, `||`, `;`, `|`, `&` and newlines; `git -C <path>` and `git -c k=v`; `VAR=1` and `env` prefixes; `sudo`, `command`, `time` and similar wrappers; `bash -c '…'`, also with options after the `-c` (`bash -c -- '…'`, `bash -co errexit '…'`); `env -S '…'`, split the way `env` splits it; `eval`, `$(…)` and backticks. Comments are skipped. So are here-doc bodies, except the `$(…)` and backticks in one whose end word is unquoted, because the shell runs those. Quotes and a lone backtick in such a body are plain text. A here-string (`<<< "text"`) is one word, read as a script when a shell gets it, and the lines after it are read.
 
 ## Limits
 

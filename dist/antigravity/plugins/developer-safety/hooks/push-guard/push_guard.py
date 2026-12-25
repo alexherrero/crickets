@@ -298,6 +298,8 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
             i += 1
             continue
         if s.startswith("<<<", i):  # a here-string: its text is the next word
+            if not "".join(cur).isdigit():  # `0<<<` names a file descriptor
+                end_word()
             cur.append("<<<")
             has = True
             i += 3
@@ -616,8 +618,12 @@ def analyze_command(command: str, cwd: str, depth: int = 0) -> list:
                         reasons += analyze_command(script, cwd, depth + 1)
                     break
             else:
-                if not [a for a in w[1:] if not a.startswith("-")] and "git" in command:
+                operands = [a for a in w[1:] if not a.startswith("-")]
+                if not operands and "git" in command:
                     reasons.append("a shell reads commands from stdin and the command mentions git push")
+                elif operands and operands[0].startswith("<<<"):  # its text is the script
+                    script = operands[0][3:] or "".join(operands[1:2])
+                    reasons += analyze_command(script, cwd, depth + 1)
             continue
         if head == "cd" and len(w) > 1 and not w[1].startswith("-"):
             cwd = w[1] if os.path.isabs(w[1]) or not cwd else os.path.join(cwd, w[1])
