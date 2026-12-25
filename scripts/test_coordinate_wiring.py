@@ -2,10 +2,11 @@
 """Wiring tests for /coordinate and the sessions it starts (task 117, step 1).
 
 /coordinate runs a whole plan from one session: a child per step, each result
-checked and recorded before the child is archived. The contract lives in three
+checked and recorded before the child is archived. The contract lives in four
 files, so these tests hold them together: the command (what a run authorizes, what
-still stops, how a child is briefed and checked), and /work and the worker agent
-(what a session with a coordinator does differently).
+still stops, how a child is briefed and checked), /work and the worker agent
+(what a session with a coordinator does differently), and /plan (when an approved
+plan starts its run by itself, task 121).
 
 stdlib only.
 """
@@ -23,6 +24,7 @@ import wiring_checks as wc  # noqa: E402
 _ROOT = _HERE.parent
 _DL = _ROOT / "src" / "development-lifecycle"
 COORDINATE = _DL / "commands" / "coordinate.md"
+PLAN = _DL / "commands" / "plan.md"
 WORK = _DL / "commands" / "work.md"
 WORKER = _DL / "agents" / "worker.md"
 _DIST = _ROOT / "dist"
@@ -207,6 +209,84 @@ class ChildRulesTests(unittest.TestCase):
     def test_the_worker_applies_it_only_with_a_coordinator(self):
         section = _section(_read(WORKER), self.HEADINGS[WORKER])
         self.assertTrue(section.strip().startswith("If the brief says a coordinator runs the plan"))
+
+
+class StartsByItselfTests(unittest.TestCase):
+    """An approved plan starts its own run: /plan hands over, /coordinate says so (task 121)."""
+
+    def setUp(self):
+        self.plan = _read(PLAN)
+        self.end = _section(self.plan, "### 8. Stop, or carry on as the coordinator")
+        self.carry_on, self.stop = self.end.split("**When any of the four is missing, stop,**", 1)
+        self.command = _read(COORDINATE)
+
+    def test_all_four_conditions_are_needed(self):
+        conditions = self.carry_on.split("**Otherwise, carry on as the coordinator when all four are true:**", 1)[1]
+        bullets = re.findall(r"^- (.+)$", conditions, re.MULTILINE)
+        self.assertEqual(len(bullets), 4, "the spec names four conditions")
+        for bullet, needle in zip(bullets, ("**The operator approved the spec,**", "**The plan has two or more steps.**",
+                                            "**The Claude desktop app's session tools are here:**",
+                                            "**No coordinator started this session.**")):
+            self.assertIn(needle, bullet)
+        self.assertIn("If neither shows it, they haven't", bullets[0])
+
+    def test_it_carries_on_in_the_same_turn_without_asking(self):
+        self.assertIn("follow `/coordinate <task name>` in this same turn", self.carry_on)
+        self.assertIn("don't ask again, and don't wait for them to type it", self.carry_on)
+
+    def test_planning_still_writes_no_code(self):
+        self.assertIn("1. **Do not write any application code.**", self.plan)
+        self.assertIn("You still write no code; the child sessions do", self.carry_on)
+
+    def test_every_other_case_ends_as_before(self):
+        self.assertIn("name the next command: `/work` to start step 1", self.stop)
+        self.assertIn("`/clear`", self.stop)
+        self.assertNotIn("`/clear`", self.carry_on)
+
+    def test_staging_stops_before_the_conditions_are_read(self):
+        staged = self.end.index("**Under `--stage`, stop here.** The next command is `/plan --activate <slug>`")
+        self.assertLess(staged, self.end.index("carry on as the coordinator when all four are true"))
+        self.assertIn("`--stage` always stops", self.plan.split("\n9. ", 1)[1].split("\n", 1)[0])
+
+    def test_the_log_keeps_the_approval_for_a_later_activation(self):
+        self.assertIn('created plan "<title>" with N steps, spec approved by the operator', self.carry_on)
+        self.assertIn('staged plan "<title>" with N steps, spec approved by the operator', self.carry_on)
+        self.assertIn("unless they approved it themself", self.carry_on)
+        # An older line for the same plan can carry an approval its latest spec never had.
+        self.assertIn("its last `created plan` or `staged plan` line ends `spec approved by the operator`, "
+                      "and no spec its steps point to has changed since", self.carry_on)
+
+    def test_activating_a_staged_plan_follows_the_same_rule(self):
+        activate = self.plan.split("- **`--activate <slug>`**", 1)[1].split("\n  - ", 1)[0]
+        self.assertIn("go straight to step 8's four conditions", activate)
+        self.assertIn("the last `created plan` or `staged plan` line in that `progress.md`, "
+                      "and when each spec its steps point to last changed", activate)
+        self.assertIn("Where the four don't all hold, stop", activate)
+        self.assertIn("reads the plan, `progress.md` and when its specs last changed only to decide how it ends", self.plan)
+
+    def test_the_constraint_and_the_step_agree(self):
+        self.assertIn("carry on as the coordinator when step 8's four conditions hold.** Otherwise stop", self.plan)
+
+    def test_the_command_says_it_starts_by_itself_and_can_be_typed(self):
+        description = re.search(r"^description: (.+)$", self.command, re.MULTILINE).group(1)
+        opening = self.command.split("## What running this authorizes", 1)[0].split("---\n", 2)[2]
+        for where in (description, opening):
+            self.assertIn("normally starts by itself", where)
+        self.assertIn("typing it still works", description)
+        self.assertIn("Typing `/coordinate` still works", opening)
+        self.assertIn("that approval is the yes described below", opening)
+
+    def test_a_run_that_starts_by_itself_says_so_and_how_to_stop_it(self):
+        opening = self.command.split("## What running this authorizes", 1)[0]
+        self.assertIn("says so in one line of its first message, with how to stop it", opening)
+        self.assertIn('Say "stop"', opening)
+
+    def test_the_wiki_page_says_the_same(self):
+        page = _read(_ROOT / "wiki" / "how-to" / "Run-A-Whole-Plan.md")
+        for needle in ("the run starts by itself", 'Say "stop"', "Type `/coordinate <plan>`", "**The plan has one step.**",
+                       "**You staged it for later.**", "**You haven't approved the spec.**",
+                       "in a terminal or in Antigravity", "**A coordinator started the session.**"):
+            self.assertIn(needle, page)
 
 
 class HostTests(unittest.TestCase):

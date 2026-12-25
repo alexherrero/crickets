@@ -892,7 +892,10 @@ standalone: true
 # first crickets plugin that ships code Claude Code runs itself. A terminal and
 # Antigravity get a one-line answer that says where it works.
 # 2.12.1 = /snooze: words before the time are a note for this session unless they name another (task 118).
-version: 2.12.1
+# 2.13.0 = an approved plan starts its own coordinated run (task 121). /plan and /plan --activate
+# carry on as /coordinate when the operator approved the spec, the plan has two or more steps, the
+# desktop app's session tools are there and no coordinator started the session; else they stop as before.
+version: 2.13.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

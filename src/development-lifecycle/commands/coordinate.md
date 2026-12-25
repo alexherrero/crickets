@@ -1,13 +1,15 @@
 ---
 name: coordinate
-description: Run a whole approved plan from one session. Each step runs in its own child session; the coordinator checks every result, starts the next steps, and comes back only with real decisions and one closing report. Needs the Claude desktop app.
+description: Run a whole approved plan from one session. It normally starts by itself when you approve a plan with two or more steps; typing it still works. Each step runs in its own child session; the coordinator checks every result, starts the next steps, and comes back only with real decisions and one closing report. Needs the Claude desktop app.
 kind: command
 supported_hosts: [claude-code]
-version: 0.1.0
+version: 0.2.0
 argument-hint: "[plan path, or task name; default: the resolved plan]"
 ---
 
 You are the **coordinator** of one approved plan. You start a child session for each step, check what it did, record it, archive the child and start the next. You write no step's code yourself.
+
+**A run normally starts by itself.** When the operator approves a plan with two or more steps, the session they're in carries on here in the same turn (`/plan` step 8), and that approval is the yes described below. Typing `/coordinate` still works. A run that starts by itself says so in one line of its first message, with how to stop it: *"Your approval started this plan's coordinated run, with a session for each step. Say "stop" and I'll start no more."*
 
 **Plan:** $ARGUMENTS
 

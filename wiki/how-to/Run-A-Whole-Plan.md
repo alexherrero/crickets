@@ -2,16 +2,26 @@
 
 > [!NOTE]
 > **Goal:** Approve a plan once, then have one session run every step and come back only with real decisions and one closing report.
-> **Prereqs:** the Claude desktop app, the `development-lifecycle` plugin ([Install crickets](Install-Crickets-Plugins)), AgentM, and a plan you have approved ([Run a named plan](Run-A-Named-Plan)).
+> **Prereqs:** the Claude desktop app, the `development-lifecycle` plugin ([Install crickets](Install-Crickets-Plugins)), and AgentM.
 
-`/coordinate` starts a separate session for each step. It checks each result, records it, archives that session and starts the next one.
+When you approve a plan with two or more steps, the session you're in carries on as its coordinator. It starts a separate session for each step, checks each result, records it, archives that session and starts the next one. You don't have to type `/coordinate`, but you can.
 
 ## Steps
 
 1. **Open a new session yourself** in the project's repo. The app can refuse to start more sessions from one that another session opened.
-2. **Run `/coordinate <plan>`.** Give it a task name or the path to a plan. Running it is your yes to starting a session per step, turning on Auto-fix, merging each pull request once its checks pass, archiving a session after its result is checked, and taking the recommended answer on routine choices. That yes covers this plan only.
+2. **Write and approve the plan.** Run `/plan --name <name> <brief>` and approve the spec it shows you. When the plan is written, the run starts by itself. Its first message says so. Say "stop" and it starts no more steps. Your approval is your yes to starting a session per step, turning on Auto-fix, merging each pull request once its checks pass, archiving a session after its result is checked, and taking the recommended answer on routine choices. That yes covers this plan only.
 3. **Answer what it asks.** It sends one message with each open question, its options and what it recommends. Steps that don't depend on your answer keep going.
 4. **Read the closing report.** It lists each step with its pull request, what was checked, what wasn't, and every choice it made without asking you.
+
+## Start it yourself
+
+Type `/coordinate <plan>` with a task name or the path to a plan. It is the same yes, for that plan only. `/plan` ends without starting a run when:
+
+- **The plan has one step.** Run `/work` instead.
+- **You staged it for later.** `/plan --activate <name>` starts the run, by the same rule.
+- **You haven't approved the spec.** When you activate a staged plan in another session, the plan's progress log has to say you did, and the spec can't have changed since.
+- **You wrote the plan in a terminal or in Antigravity.** Open the desktop app to run it, or run `/work` where you are.
+- **A coordinator started the session.** Only the coordinator runs the plan.
 
 ## What it still asks you
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **An approved plan starts its own coordinated run** (`development-lifecycle` 2.13.0; task 121). `/coordinate` used to run only when you typed it. Now, in the Claude desktop app, when you approve the spec and the plan has two or more steps, `/plan` carries on as the coordinator and starts a session for each step. Its first message says so, and saying "stop" keeps it from starting more. Activating a staged plan with `/plan --activate` follows the same rule. `/plan` still stops as before for a plan with one step, a plan staged for later, a spec you haven't approved, a terminal or Antigravity, and a session that a coordinator started. Typing `/coordinate` still works, and `/work` is unchanged.
+
 ## [v10.4.3] — 2026-12-25 — Patch: the push guard reads past a here-string
 
 One fix. `push-guard` now reads what comes after a here-string, so a destructive push there gets the question.
