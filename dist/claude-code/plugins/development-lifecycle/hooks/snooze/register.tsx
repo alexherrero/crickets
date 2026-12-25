@@ -72,10 +72,6 @@ async function understand($: EngineInterface, text: string): Promise<Understood 
       const answer = await ask($, reading)
       if (answer === undefined) return undefined
       request.picks![reading.key] = answer
-      // Someone may have moved or pinned one while it was open.
-      request.self = await thisSession($)
-      request.sessions = [request.self, ...(await otherSessions($))]
-      looked.clear()
       continue
     }
     const understood = { reading, request, unread }
@@ -98,6 +94,8 @@ async function understand($: EngineInterface, text: string): Promise<Understood 
 /** What happens to a session at its time, once it is where `placed` says. */
 function thenDoes(task: Task, { session }: Placed, { sections }: Request): string {
   const { move, note } = task
+  // It was pinned, or put under another, while a question was open.
+  if (move && (session.pinned || session.nested)) return `isn't moved to ${code(move.name)} either${note ? ', but gets your note' : ''}`
   if (move && note && isSorted(move.name) && move.name !== sectionCalled('Now', sections)?.name) {
     return `${willDo(task, code)}, which starts it, so it ends in \`Now\``
   }

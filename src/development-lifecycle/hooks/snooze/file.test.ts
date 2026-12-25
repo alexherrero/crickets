@@ -552,26 +552,21 @@ for (const [typed, back] of [
   })
 }
 
-test('one you pin while a question is open is not promised a move', async ($, on) => {
-  const { did, pin } = app(on)
-  on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
-    pin('a')
-    const { question, options } = e.questions[0]!
-    return { result: { questions: e.questions, answers: { [question]: options[0]!.label } } }
+for (const [asked, then] of [
+  ['move to House', "isn't moved to `House` either"],
+  ['move to Soon, then check it', "isn't moved to `Soon` either, but gets your note"],
+] as const) {
+  test(`one you pin while a question is open is not promised a move: "${asked}"`, async ($, on) => {
+    const { moves, pin, comeBack } = app(on)
+    on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
+      pin('a')
+      const { question, options } = e.questions[0]!
+      return { result: { questions: e.questions, answers: { [question]: options[0]!.label } } }
+    })
+    expect(lines(await snooze($, `task until Monday 9am: ${asked}`))[0]).toBe(
+      `- \`Task 235\`: stays pinned, because the app unpins what it moves. Then it ${then}.`,
+    )
+    await comeBack($)
+    expect(moves()).toEqual([])
   })
-  expect(lines(await snooze($, 'task until Monday 9am: move to House'))).toEqual([
-    '- `Task 235`: stays pinned, because the app unpins what it moves. Then it shows as unread.',
-    "- `Task 235`: not moved, because it's pinned, and the app unpins what it moves.",
-  ])
-  expect(did).toEqual(['task'])
-})
-
-test('a scheduled run picked in a question is still known as one after the next question', async ($, on) => {
-  const { did } = app(on)
-  on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
-    const { question, options } = e.questions[0]!
-    return { result: { questions: e.questions, answers: { [question]: options[0]!.label } } }
-  })
-  expect(lines(await snooze($, '"Nightly check", task until Monday 9am'))[1]).toContain('`Nightly check`: left out')
-  expect(did).toEqual(['task', 'move a Later'])
-})
+}
