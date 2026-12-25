@@ -297,7 +297,15 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
                 return cmds, i + 1
             i += 1
             continue
-        if (c == "<" and s[i:i + 2] == "<<" and s[i:i + 3] != "<<<"
+        if s.startswith("<<<", i):  # a here-string: its text is the next word
+            if not "".join(cur).isdigit():  # `0<<<` names a file descriptor
+                end_word()
+            cur.append("<<<")
+            has = True
+            end_word()
+            i += 3
+            continue
+        if (c == "<" and s[i:i + 2] == "<<"
                 and "((" not in s[s.rfind("\n", 0, i) + 1:i]):
             j = i + 2
             dash = s[j:j + 1] == "-"
@@ -605,6 +613,9 @@ def analyze_command(command: str, cwd: str, depth: int = 0) -> list:
             continue
         head = os.path.basename(w[0])
         if head in _SHELLS:
+            for a, text in zip(w, w[1:]):  # a here-string may be its script
+                if a.lstrip("0123456789") == "<<<" and _mentions_push(text):
+                    reasons += analyze_command(text, cwd, depth + 1)
             for k, a in enumerate(w[1:], 1):
                 if a.startswith("-") and not a.startswith("--") and "c" in a and k + 1 < len(w):
                     for script in w[_shell_script(w, k):][:1]:
