@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v10.4.3] — 2026-12-25 — Patch: the push guard reads past a here-string
+
+One fix. `push-guard` now reads what comes after a here-string, so a destructive push there gets the question.
+
 ### Fixed
 
 - **`push-guard` reads the lines after a here-string** (`developer-safety` 0.10.9; task 120). After a line such as `cat <<< "hi"`, it ignored the rest of the command, so a forced push on a later line went through without a question. Ordinary pushes there still pass without one.
