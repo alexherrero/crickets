@@ -887,9 +887,9 @@ class AcceptTests(unittest.TestCase):
     def test_an_accepted_pass_is_closed_but_the_operator_can_still_decide(self):
         rec = self._escalated()
         lr.accept(rec, "correctness", ["abc1234"], self.READ)
-        with self.assertRaises(lr.RecordError):
+        with self.assertRaisesRegex(lr.RecordError, "has stopped \\(accepted\\)"):
             lr.open_round(rec, "correctness")
-        with self.assertRaises(lr.RecordError):
+        with self.assertRaisesRegex(lr.RecordError, "was accepted by the coordinator"):
             lr.add_finding(rec, "correctness", "real", "a.py:9", "slipped in")
         self._refused(rec, "correctness", "reads accepted")
         lr.decide(rec, "correctness", "keep it", OPERATOR)
