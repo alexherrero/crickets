@@ -612,18 +612,19 @@ def analyze_command(command: str, cwd: str, depth: int = 0) -> list:
             continue
         head = os.path.basename(w[0])
         if head in _SHELLS:
+            for k, a in enumerate(w):  # a here-string may be its script
+                fd, op, text = a.partition("<<<")
+                text = text or "".join(w[k + 1:k + 2])
+                if op and (not fd or fd.isdigit()) and _mentions_push(text):
+                    reasons += analyze_command(text, cwd, depth + 1)
             for k, a in enumerate(w[1:], 1):
                 if a.startswith("-") and not a.startswith("--") and "c" in a and k + 1 < len(w):
                     for script in w[_shell_script(w, k):][:1]:
                         reasons += analyze_command(script, cwd, depth + 1)
                     break
             else:
-                operands = [a for a in w[1:] if not a.startswith("-")]
-                if not operands and "git" in command:
+                if not [a for a in w[1:] if not a.startswith("-")] and "git" in command:
                     reasons.append("a shell reads commands from stdin and the command mentions git push")
-                elif operands and operands[0].startswith("<<<"):  # its text is the script
-                    script = operands[0][3:] or "".join(operands[1:2])
-                    reasons += analyze_command(script, cwd, depth + 1)
             continue
         if head == "cd" and len(w) > 1 and not w[1].startswith("-"):
             cwd = w[1] if os.path.isabs(w[1]) or not cwd else os.path.join(cwd, w[1])
