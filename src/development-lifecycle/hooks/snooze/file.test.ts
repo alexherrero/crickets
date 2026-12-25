@@ -85,6 +85,7 @@ function app(on: On, { names = ['House', ...FOUR], refuse = {} as Record<string,
   const where = (which: string) => find(which).in
   /** Someone drags a session. */
   const drag = (which: string, to?: string | null) => void (find(which).in = to)
+  const pin = (which: string) => void (find(which).pinned = true)
   const moves = () => did.filter(d => d.startsWith('move '))
   /** The one snooze's time comes: the app starts a session with its prompt. */
   const comeBack = async ($: any) => {
@@ -93,7 +94,7 @@ function app(on: On, { names = ['House', ...FOUR], refuse = {} as Record<string,
     self = 'me'
     return answer
   }
-  return { did, moves, tasks, models, where, drag, comeBack, clock }
+  return { did, moves, tasks, models, where, drag, pin, comeBack, clock }
 }
 
 const snooze = async ($: any, args: string) => (await $.command.run({ command: 'snooze', args })).text as string
@@ -265,6 +266,15 @@ test('"move to Soon" with a note ends in Now, because the note starts the sessio
   expect(where('me')).toBe('Now')
 })
 
+for (const section of ['Later', 'Whenever']) {
+  test(`"move to ${section}" with a note says that it ends in Now`, async ($, on) => {
+    app(on)
+    expect(lines(await snooze($, `235 in Soon until Monday 9am: move to ${section}, then check it`))[0]).toBe(
+      `- \`Task 235\`: went to \`Soon\`. Then it moves to \`${section}\` and gets your note, which starts it, so it ends in \`Now\`.`,
+    )
+  })
+}
+
 test('"move to Soon" without a note ends in Soon', async ($, on) => {
   const { where, comeBack } = app(on)
   expect(lines(await snooze($, '235 until Monday 9am: move to Soon'))[0]).toBe('- `Task 235`: went to `Later`. Then it moves to `Soon`.')
@@ -372,7 +382,7 @@ test('when the sidebar cannot be read the snooze is set all the same, and the re
   expect(did).toEqual(['task', 'task', 'task'])
 })
 
-test('without a section called Now, nothing is filed and nothing new is read', async ($, on) => {
+test('without a section called Now, nothing is filed', async ($, on) => {
   const { did, comeBack } = app(on, { names: ['House', 'Soon', 'Later', 'Whenever'] })
   expect(lines(await snooze($, '235 until Monday 9am: move to House'))).toEqual(['- `Task 235`: moves to `House`'])
   expect(lines(await snooze($, 'wait for input in Soon until 11pm'))).toEqual([
@@ -527,3 +537,17 @@ test('a snooze set with a section called Now, which is gone at its time, moves n
   expect((await comeBack($)).drop).toBeTruthy()
   expect(did).toEqual(['task', 'move a Later', 'unread a'])
 })
+
+for (const [typed, back] of [
+  ['until Monday 9am', ['unread a']],
+  ['until Monday 9am: move to House, then check it', ['note a']],
+] as const) {
+  test(`one you pin before its time stays pinned: "${typed}"`, async ($, on) => {
+    const { did, pin, comeBack } = app(on)
+    await snooze($, `235 ${typed}`)
+    pin('a')
+    const { context } = await comeBack($)
+    expect(did).toEqual(['task', 'move a Later', ...back])
+    if (typed.includes('move')) expect(context[0]).toContain("- Task 235: It wasn't moved to House: it's pinned, and the app unpins what it moves.")
+  })
+}

@@ -58,6 +58,12 @@ export async function bringBack($: EngineInterface, id: string) {
   if (now && !(await isUntouchedRun($, id))) await moveTo($, id, now)
 }
 
+/** Moves a session whose snooze is over to the section asked for, unless it was pinned since. */
+export async function takeTo($: EngineInterface, id: string, section: Section) {
+  if ((await sessionBy($, id)).pinned) throw new Error("it's pinned, and the app unpins what it moves.")
+  await moveTo($, id, section)
+}
+
 /** Where a session is after `/snooze`, and what to say of that. */
 export type Placed = { session: Session; moved: boolean; said: string }
 

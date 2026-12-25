@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 
 import { NoApp, markUnread, moveTo, schedule, scheduledTasks, sendNote, unschedule } from './app'
 import type { Action, Section } from './request'
-import { bringBack } from './sort'
+import { bringBack, takeTo } from './sort'
 import { words } from './text'
 
 /** What one session does when the time comes. Neither: it shows as unread. */
@@ -122,7 +122,7 @@ async function doTask($: EngineInterface, snooze: Snooze, task: Task): Promise<T
     }
   }
   const { move, note } = task
-  if (move) await attempt(`It wasn't moved to ${move.name}`, () => moveTo($, task.id, move))
+  if (move) await attempt(`It wasn't moved to ${move.name}`, () => (snooze.toNow ? takeTo($, task.id, move) : moveTo($, task.id, move)))
   else if (snooze.toNow) await attempt("It wasn't moved to Now", () => bringBack($, task.id))
   if (note) await attempt("It didn't get your note", () => sendNote($, task.id, messageFor(snooze, note)))
   if (!move && !note) await attempt("It wasn't marked unread", () => markUnread($, task.id))
