@@ -363,7 +363,13 @@ test('when the sidebar cannot be read the snooze is set all the same, and the re
   // What was asked needs the sidebar, so nothing is set.
   expect(await snooze($, '235 in Soon until 11pm')).toBe('Nothing was snoozed. The app said: `No window is open.`')
   expect(await snooze($, '235 to Soon')).toBe('Nothing was snoozed. The app said: `No window is open.`')
+  expect(await snooze($, '235 overnight: move to House')).toBe('Nothing was snoozed. The app said: `No window is open.`')
   expect(did).toEqual(['task'])
+  // These read like a note, which needs no sidebar.
+  for (const typed of ['get back in soon in 2 hours', '235 until Monday 9am: check in later']) {
+    expect(await snooze($, typed)).toContain('- Nothing was moved, because the sidebar could not be read')
+  }
+  expect(did).toEqual(['task', 'task', 'task'])
 })
 
 test('without a section called Now, nothing is filed and nothing new is read', async ($, on) => {
@@ -483,4 +489,17 @@ test('at its time it waits until the app says where a session is', async ($, on)
   await clock.advance(1000)
   await back
   expect(did).toEqual(['task', 'move a Later', 'move a Now', 'unread a'])
+})
+
+test('it asks about an unclear word before it refuses a section that is not there', async ($, on) => {
+  const { where } = app(on, { names: ['House', 'Now', 'Later'] })
+  const asked: string[] = []
+  on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
+    const { question, options } = e.questions[0]!
+    asked.push(question)
+    return { result: { questions: e.questions, answers: { [question]: options.at(-1)!.label } } }
+  })
+  expect(lines(await snooze($, 'check in whenever in 2 hours')).at(-1)).toBe('- Your note: `check in whenever`')
+  expect(asked).toEqual(['One session matches "check". Do you mean that one?'])
+  expect(where('me')).toBe('Later')
 })

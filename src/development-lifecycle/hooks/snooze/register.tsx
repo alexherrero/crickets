@@ -2,7 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { NoApp, archiveThisSession, isUntouchedRun, otherSessions, sections, thisSession } from './app'
 import { PANEL, drawPanel, openPanel } from './panel'
-import { MAY_NAME_SECTION, NOTE_ONLY, type Reading, type Request, type Session, readRequest, sectionCalled } from './request'
+import { NOTE_ONLY, type Reading, type Request, type Session, needsSidebar, readRequest, sectionCalled } from './request'
 import { type Snooze, type Task, carryOut, clearSpentTasks, setSnooze, snoozeIn, whenOf, willDo } from './snooze'
 import { type Placed, goesTo, isSorted, setAside, sortSelf } from './sort'
 import { block, code, words } from './text'
@@ -50,7 +50,7 @@ async function understand($: EngineInterface, text: string): Promise<Understood 
   let unread: string | undefined
   const read = await sections($).catch(error => {
     // A snooze that names no section doesn't need the sidebar.
-    if (error instanceof NoApp || MAY_NAME_SECTION.test(text)) throw error
+    if (error instanceof NoApp || needsSidebar(text)) throw error
     unread = words(error)
     return []
   })

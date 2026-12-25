@@ -30,7 +30,7 @@ With one, `/snooze` also puts sessions in the other three:
 - `/snooze 235 to Whenever`: it only moves. No wake-up is set.
 - `/snooze 235 Friday: move to House`: it goes to Later, and on Friday to House instead of Now.
 
-A session in any other section, such as House, stays there and still wakes, unless you name a section for it. Nested sessions, pinned ones and a scheduled task's untouched run never move, but they still wake. The reply says where each session went, or why it stayed. Where a session is when its time comes decides, so one you dragged to House in the meantime stays there.
+A session in any other section, such as House, stays there and still wakes, unless you name a section for it. Nested sessions and pinned ones never move, but they still wake. A scheduled task's run that nobody has written in never moves, and can only be sent a note. The reply says where each session went, or why it stayed. Where a session is when its time comes decides, so one you dragged to House in the meantime stays there.
 
 `in soon` after a note, in small letters, is part of the note: `/snooze get back in soon in 2 hours`. Write `in Soon` to name the section.
 

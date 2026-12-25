@@ -155,8 +155,9 @@ const ASIDE = ['Soon', 'Later', 'Whenever']
 const IN_SECTION = new RegExp(String.raw`(?:^|[\s,])in\s+(${ASIDE.join('|')})[\s,]*$`, 'i')
 /** `to Soon` or `move to Soon`, with no time after it. */
 const TO_SECTION = new RegExp(String.raw`(?:^|[\s,:])(?:move\s+)?to\s+(${ASIDE.join('|')})$`, 'i')
-/** Whether what was typed may need the sidebar. */
-export const MAY_NAME_SECTION = new RegExp(String.raw`\bmove to\b|\b(?:in|to)\s+(?:${ASIDE.join('|')})\b`, 'i')
+/** Whether what was typed needs the sidebar. In small letters, `in soon` is most likely a note's. */
+export const needsSidebar = (text: string) =>
+  /\bmove to\b/i.test(text) || new RegExp(String.raw`\b(?:in|to)\s+(?:${ASIDE.join('|')})\b`).test(text)
 
 /** The names in `text`: quoted ones whole, the rest split on commas and `and`. */
 function namesIn(text: string, sessions: Session[]): string[] {
@@ -274,8 +275,10 @@ function readWho(before: string, hasNote: boolean, { self, sessions, picks = {} 
   return { mayBeNote, pickedNote, noneFits, likeNames, isNote: pickedNote || (!areNames && noneFits && !likeNames), choose }
 }
 
+type Refusal = Extract<Reading, { kind: 'refusal' }>
+
 /** The section called `name`, or a refusal when the sidebar has none. */
-function sectionFor(name: string, sections: Section[]): Section | Extract<Reading, { kind: 'refusal' }> {
+function sectionFor(name: string, sections: Section[]): Section | Refusal {
   const known = ASIDE.find(aside => same(aside, name))!
   return sectionCalled(known, sections) ?? { kind: 'refusal', text: `The sidebar has no section called ${code(known)}.` }
 }
@@ -290,10 +293,10 @@ function readMove(text: string, request: Request): Reading | undefined {
   if (!asked || request.sessions.some(s => same(s.title, text))) return undefined
   const who = readWho(text.slice(0, asked.index).trim(), true, request)
   if (who.noneFits && !who.likeNames && asked.index > 0 && !hasCapital(asked[1]!)) return undefined
-  const into = sectionFor(asked[1]!, request.sections)
-  if ('kind' in into) return into
   const sessions = who.choose()
-  return Array.isArray(sessions) ? { kind: 'move', sessions, into } : sessions
+  if (!Array.isArray(sessions)) return sessions
+  const into = sectionFor(asked[1]!, request.sections)
+  return 'kind' in into ? into : { kind: 'move', sessions, into }
 }
 
 export function readRequest(request: Request): Reading {
@@ -323,7 +326,7 @@ export function readRequest(request: Request): Reading {
   let { before } = ending
   const time = left.trim().slice(before.length).replace(/^[\s,]+/, '')
   let who = readWho(before, !!right, request)
-  let into: Section | undefined
+  let into: Section | Refusal | undefined
   // A session may be called `Look in Soon`.
   const isTitle = request.sessions.some(s => same(s.title, before))
   const named = files && !isTitle ? IN_SECTION.exec(before) : null
@@ -331,9 +334,7 @@ export function readRequest(request: Request): Reading {
     const rest = before.slice(0, named.index).trim()
     const others = readWho(rest, !!right, request)
     if (!others.isNote || hasCapital(named[1]!)) {
-      const section = sectionFor(named[1]!, sections)
-      if ('kind' in section) return section
-      into = section
+      into = sectionFor(named[1]!, sections)
       before = rest
       who = others
     }
@@ -357,6 +358,8 @@ export function readRequest(request: Request): Reading {
 
   const chosen = isNote ? [request.self] : who.choose()
   if (!Array.isArray(chosen)) return chosen
+  // Only now is it certain that the words name a section.
+  if (into && 'kind' in into) return into
 
   const action = isNote ? words : right
   // Someone who says it's a note doesn't mean a move.
