@@ -105,9 +105,8 @@ async function snooze($: EngineInterface, text: string): Promise<string> {
     const understood = await understand($, text)
     if (!understood) return NOTHING_SET
     const { reading, request, unread } = understood
-    const titleOf = (id?: string) => request.sessions.find(s => s.id === id)?.title
     const { into } = reading.kind === 'nothing' || reading.kind === 'refusal' ? {} : reading
-    const place = (session: Session) => setAside($, session, { into, sections: request.sections, titleOf })
+    const place = (session: Session) => setAside($, session, request.sections, into)
     if (reading.kind === 'move') {
       const placed: Placed[] = []
       for (const session of reading.sessions) placed.push(await place(session))

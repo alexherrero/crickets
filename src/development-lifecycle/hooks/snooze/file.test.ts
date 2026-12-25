@@ -14,6 +14,10 @@ const SESSIONS: Row[] = [
   { sessionId: 'b', title: 'Task 214', in: 'Soon' },
   { sessionId: 'h', title: 'Paint the hall', in: 'House' },
   { sessionId: 'n', title: 'Helper', in: 'Now', nestedUnder: 'a' },
+  { sessionId: 'n2', title: 'Old helper', in: null, nestedUnder: 'closed' },
+  { sessionId: 'closed', title: 'Finished work', in: null, isArchived: true },
+  { sessionId: 'c', title: 'Look in Soon', in: null },
+  { sessionId: 'd', title: 'Postpone to Soon', in: null },
   { sessionId: 'p', title: 'Shopping list', in: 'Soon', pinned: true },
   { sessionId: 'r', title: 'Nightly check', in: null, scheduledTaskId: 'nightly' },
   { sessionId: 'u', title: 'Lost one' },
@@ -54,7 +58,7 @@ function app(on: On, { names = ['House', ...FOUR], refuse = {} as Record<string,
     const no = refuse[`${tool} ${which}`] || refuse[tool]
     if (no) return said(no, true)
     if (tool === 'get_session') return said(shown(find(which)))
-    if (tool === 'list_sessions') return said(rows.filter(row => row.sessionId !== self && row.sessionId !== 'run').map(shown))
+    if (tool === 'list_sessions') return said(rows.filter(row => row.sessionId !== self && row.sessionId !== 'run' && !row.isArchived).map(shown))
     if (tool === 'list_sections') return said(names.map(name => ({ id: id(name), kind: 'manual', name })))
     if (tool === 'list_scheduled_tasks') return said(tasks.map(({ taskId }) => ({ taskId, enabled: true })))
     if (tool === 'create_scheduled_task') {
@@ -80,7 +84,7 @@ function app(on: On, { names = ['House', ...FOUR], refuse = {} as Record<string,
   /** The section a session is in. */
   const where = (which: string) => find(which).in
   /** Someone drags a session. */
-  const drag = (which: string, to: string | null) => void (find(which).in = to)
+  const drag = (which: string, to?: string | null) => void (find(which).in = to)
   const moves = () => did.filter(d => d.startsWith('move '))
   /** The one snooze's time comes: the app starts a session with its prompt. */
   const comeBack = async ($: any) => {
@@ -453,4 +457,30 @@ test('without a section called Now, a pinned session still moves at its time whe
   expect(lines(await snooze($, '"Shopping list" until Monday 9am: move to House'))).toEqual(['- `Shopping list`: moves to `House`'])
   await comeBack($)
   expect(did).toEqual(['task', 'move p House'])
+})
+
+test('a nested session whose parent is closed still has it named', async ($, on) => {
+  app(on)
+  expect(lines(await snooze($, '"Old helper" until Monday 9am'))[0]).toBe(
+    '- `Old helper`: stays under its parent `Finished work`. Then it shows as unread.',
+  )
+})
+
+test('a title that ends like a section is still a title', async ($, on) => {
+  const { did } = app(on)
+  expect(lines(await snooze($, 'look in soon until Monday 9am'))[0]).toBe('- `Look in Soon`: went to `Later`. Then it moves to `Now` and shows as unread.')
+  expect(await snooze($, 'postpone to soon')).toContain('Type when it should come back')
+  expect(did).toEqual(['task', 'move c Later'])
+})
+
+test('at its time it waits until the app says where a session is', async ($, on) => {
+  const { did, drag, comeBack, clock } = app(on)
+  await snooze($, '235 until Monday 9am')
+  drag('a', undefined)
+  const back = comeBack($)
+  await clock.advance(1000)
+  drag('a', 'Later')
+  await clock.advance(1000)
+  await back
+  expect(did).toEqual(['task', 'move a Later', 'move a Now', 'unread a'])
 })

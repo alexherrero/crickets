@@ -3,7 +3,7 @@
 // asked to. Having a section called Now is what turns all of it on.
 import type { EngineInterface } from 'claude-code'
 
-import { isUntouchedRun, moveTo, sections, sessionBy, thisSession } from './app'
+import { isUntouchedRun, moveTo, sections, sessionBy } from './app'
 import { type Section, type Session, sectionCalled } from './request'
 import { code, words } from './text'
 
@@ -27,6 +27,17 @@ export function goesTo(session: Session, sections: Section[]): Section | undefin
 
 /** How often to look, a second apart, while the app doesn't know yet where a session is. */
 const LOOKS = 5
+
+/** A session, once the app knows where it is, or as it is when that takes too long. */
+async function located($: EngineInterface, id: string): Promise<Session> {
+  let session = await sessionBy($, id)
+  for (let look = 1; session.section === undefined && look < LOOKS; look++) {
+    await $.clock.sleep(1000)
+    session = await sessionBy($, id)
+  }
+  return session
+}
+
 let starts = 0
 
 /** Moves the session this runs in to Now, if that is where it goes. */
@@ -34,19 +45,15 @@ export async function sortSelf($: EngineInterface) {
   const mine = ++starts
   const all = await sections($)
   if (!sectionCalled('Now', all)) return
-  let self = await thisSession($)
-  for (let look = 1; self.section === undefined && look < LOOKS; look++) {
-    await $.clock.sleep(1000)
-    self = await thisSession($)
-  }
-  const now = goesTo(self, all)
+  const now = goesTo(await located($, 'self'), all)
   // A newer turn looks for itself. After it, a session someone dragged away must stay there.
   if (now && mine === starts) await moveTo($, 'self', now)
 }
 
 /** Moves a session whose snooze is over to Now, by the same rule. */
 export async function bringBack($: EngineInterface, id: string) {
-  const now = goesTo(await sessionBy($, id), await sections($))
+  const all = await sections($)
+  const now = goesTo(await located($, id), all)
   if (now && !(await isUntouchedRun($, id))) await moveTo($, id, now)
 }
 
@@ -60,7 +67,8 @@ export type Placed = { session: Session; moved: boolean; said: string }
 export async function setAside(
   $: EngineInterface,
   known: Session,
-  { into, sections, titleOf }: { into?: Section; sections: Section[]; titleOf: (id?: string) => string | undefined },
+  sections: Section[],
+  into?: Section,
 ): Promise<Placed> {
   const to = into ?? sectionCalled('Later', sections)
   let session = known
@@ -73,8 +81,9 @@ export async function setAside(
   }
   const { id, nested, pinned, scheduled, section } = session
   if (nested) {
-    const parent = titleOf(session.parent)
-    return stays(`stays under its parent${parent ? ` ${code(parent)}` : ''}.`)
+    // The parent may be closed, so it isn't always among the sessions read before.
+    const parent = session.parent && (await sessionBy($, session.parent).catch(() => undefined))
+    return stays(`stays under its parent${parent ? ` ${code(parent.title)}` : ''}.`)
   }
   if (pinned) return stays('stays pinned, because the app unpins what it moves.')
   if (scheduled) return stays('stays where it is, because a schedule started it.')

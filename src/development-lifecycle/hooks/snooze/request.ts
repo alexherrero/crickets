@@ -286,7 +286,8 @@ const hasCapital = (name: string) => /^[A-Z]/.test(name)
 /** Reads `235 to Soon`, which has no time. Undefined when it isn't that. */
 function readMove(text: string, request: Request): Reading | undefined {
   const asked = TO_SECTION.exec(text)
-  if (!asked) return undefined
+  // A session may be called `Postpone to Soon`: then only the time is missing.
+  if (!asked || request.sessions.some(s => same(s.title, text))) return undefined
   const who = readWho(text.slice(0, asked.index).trim(), true, request)
   if (who.noneFits && !who.likeNames && asked.index > 0 && !hasCapital(asked[1]!)) return undefined
   const into = sectionFor(asked[1]!, request.sections)
@@ -323,7 +324,9 @@ export function readRequest(request: Request): Reading {
   const time = left.trim().slice(before.length).replace(/^[\s,]+/, '')
   let who = readWho(before, !!right, request)
   let into: Section | undefined
-  const named = files ? IN_SECTION.exec(before) : null
+  // A session may be called `Look in Soon`.
+  const isTitle = request.sessions.some(s => same(s.title, before))
+  const named = files && !isTitle ? IN_SECTION.exec(before) : null
   if (named) {
     const rest = before.slice(0, named.index).trim()
     const others = readWho(rest, !!right, request)
