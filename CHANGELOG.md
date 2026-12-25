@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Sessions go to Now by themselves when they start work** (`development-lifecycle` 2.14.0; task 119). This needs a section named Now in the sidebar of the Claude desktop app. A session in Soon, Later, Whenever or no section then moves to Now when you write in it, a timer or another session wakes it, or a background job reports back. A session in any other section never moves by itself, and neither does a pinned or nested one. Without a section named Now, nothing moves by itself. No model is involved.
-- **`/snooze` puts sessions in Soon, Later or Whenever** (`development-lifecycle` 2.14.0; task 119). With a section named Now, `/snooze 235 until Monday 9am` puts the session in Later straight away and brings it back to Now on Monday. `/snooze 235 in Soon until 3pm` names the section, and `/snooze 235 to Soon` only moves it. A session in any other section stays there unless you name one of the three. The reply says where each session went, or why it stayed.
+- **`/snooze` puts sessions in Soon, Later or Whenever** (`development-lifecycle` 2.14.0; task 119). With a section named Now, `/snooze 235 until Monday 9am` puts the session in Later straight away and brings it back to Now on Monday. `/snooze 235 in Soon until 3pm` names the section, and `/snooze 235 to Soon` only moves it. A session in any other section stays there unless you name a section for it. The reply says where each session went, or why it stayed.
 
 ### Changed
 
