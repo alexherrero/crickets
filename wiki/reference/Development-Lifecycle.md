@@ -86,7 +86,7 @@ A session starts work when you write in it, a timer or another session wakes it,
 | `/snooze 235 Friday: move to House` | It goes to Later, and to House on Friday | It stays, and goes to House on Friday |
 
 - **Never moved:** nested sessions, which stay under their parent, and pinned ones, because the app unpins what it moves. Both still wake. A scheduled task's run stays put until you write in it.
-- **At its time,** where the session is then decides. One you dragged to House in the meantime stays there. Cancelling a snooze moves nothing.
+- **Going back to Now** depends on where the session is by then. One you dragged to House in the meantime stays there. A `move to` you asked for happens wherever it is. Cancelling a snooze moves nothing.
 - **A move to Soon, Later or Whenever with a note** ends in Now, because the note starts the session.
 - **After a note,** write `in Soon` with a capital. In small letters it is part of the note: `/snooze get back in soon in 2 hours`.
 - **The reply** says where each session went, or why it stayed. No model is involved in any move.
