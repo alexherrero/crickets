@@ -21,7 +21,7 @@ It only looks for another session when you name one. Words before the time that 
 
 ## Now, Soon, Later and Whenever
 
-If your sidebar has a section named Now, a session goes there by itself when it starts work: you write in it, a timer or another session wakes it, or a background job reports back. That covers sessions in Soon, Later, Whenever or no section. One in any other section stays where it is, and so does a pinned or nested one. Without a section named Now, nothing moves.
+If your sidebar has a section named Now, a session goes there by itself when it starts work: you write in it, a timer or another session wakes it, or a background job reports back. That covers sessions in Soon, Later, Whenever or no section. One in any other section stays where it is, and so do a pinned one, a nested one, and a scheduled task's run that nobody has written in. Without a section named Now, nothing moves.
 
 ## How it works
 

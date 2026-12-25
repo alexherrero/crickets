@@ -29,13 +29,13 @@ let starts = 0
 /** Moves the session this runs in to Now, if that is where it goes. */
 export async function sortSelf($: EngineInterface) {
   const mine = ++starts
+  const all = await sections($)
   let self = await thisSession($)
   for (let look = 1; self.section === undefined && look < LOOKS; look++) {
     await $.clock.sleep(1000)
-    // A newer turn looks for itself. After it, a session someone dragged away must stay there.
-    if (mine !== starts) return
     self = await thisSession($)
   }
-  const now = goesTo(self, await sections($))
-  if (now) await moveTo($, 'self', now)
+  const now = goesTo(self, all)
+  // A newer turn looks for itself. After it, a session someone dragged away must stay there.
+  if (now && mine === starts) await moveTo($, 'self', now)
 }

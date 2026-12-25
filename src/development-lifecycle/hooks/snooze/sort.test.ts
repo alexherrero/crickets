@@ -31,15 +31,17 @@ function app(on: On, { row = {}, names = NAMES, refuse = [] as string[], broken 
     return { text: e.text }
   })
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
-  let wait: Promise<void> | undefined
-  /** Keeps the app from answering until the function it returns is called. */
-  const hold = () => {
+  const held: Record<string, Promise<void>> = {}
+  /** Keeps the next call of a tool waiting until the function it returns is called. */
+  const hold = (tool: string) => {
     let release = () => {}
-    wait = new Promise(resolve => (release = resolve))
+    held[tool] = new Promise(resolve => (release = resolve))
     return release
   }
   on('mcp.call', async (_, { tool, args }) => {
     tried.push(tool)
+    const wait = held[tool]
+    delete held[tool]
     await wait
     if (broken) throw new Error('No such server.')
     const said = (value: unknown, isError = false): { value: McpToolResult } => ({
@@ -144,6 +146,20 @@ test('a look left over from an earlier turn does not bring back a session you mo
   expect(moves).toEqual([TO_NOW])
 })
 
+test('nor does one whose answer from the app comes late', async ($, on) => {
+  const { self, moves, clock, hold } = app(on, { row: group('Later') })
+  const release = hold('get_session')
+  await turn($)
+  await clock.settle()
+  await turn($)
+  await clock.settle()
+  expect(moves).toEqual([TO_NOW])
+  Object.assign(self, group('Later'))
+  release()
+  await clock.settle()
+  expect(moves).toEqual([TO_NOW])
+})
+
 test('when the app never says where it is, it is left alone and no longer asked about', async ($, on) => {
   const { self, moves, tried, clock } = app(on, { row: { group: undefined } })
   await turn($)
@@ -206,7 +222,7 @@ test("without the app's tools, as in a terminal, the turn starts all the same", 
 
 test('a turn does not wait for an app that is slow to answer', async ($, on) => {
   const { moves, clock, hold } = app(on, { row: group('Later') })
-  const release = hold()
+  const release = hold('get_session')
   expect((await turn($)).turnId).toBe(`t${turns}`)
   expect(moves).toEqual([])
   release()
