@@ -72,6 +72,10 @@ async function understand($: EngineInterface, text: string): Promise<Understood 
       const answer = await ask($, reading)
       if (answer === undefined) return undefined
       request.picks![reading.key] = answer
+      // Someone may have moved or pinned one while it was open.
+      request.self = await thisSession($)
+      request.sessions = [request.self, ...(await otherSessions($))]
+      looked.clear()
       continue
     }
     const understood = { reading, request, unread }

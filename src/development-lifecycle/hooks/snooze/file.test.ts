@@ -551,3 +551,27 @@ for (const [typed, back] of [
     if (typed.includes('move')) expect(context[0]).toContain("- Task 235: It wasn't moved to House: it's pinned, and the app unpins what it moves.")
   })
 }
+
+test('one you pin while a question is open is not promised a move', async ($, on) => {
+  const { did, pin } = app(on)
+  on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
+    pin('a')
+    const { question, options } = e.questions[0]!
+    return { result: { questions: e.questions, answers: { [question]: options[0]!.label } } }
+  })
+  expect(lines(await snooze($, 'task until Monday 9am: move to House'))).toEqual([
+    '- `Task 235`: stays pinned, because the app unpins what it moves. Then it shows as unread.',
+    "- `Task 235`: not moved, because it's pinned, and the app unpins what it moves.",
+  ])
+  expect(did).toEqual(['task'])
+})
+
+test('a scheduled run picked in a question is still known as one after the next question', async ($, on) => {
+  const { did } = app(on)
+  on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
+    const { question, options } = e.questions[0]!
+    return { result: { questions: e.questions, answers: { [question]: options[0]!.label } } }
+  })
+  expect(lines(await snooze($, '"Nightly check", task until Monday 9am'))[1]).toContain('`Nightly check`: left out')
+  expect(did).toEqual(['task', 'move a Later'])
+})
