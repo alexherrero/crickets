@@ -302,6 +302,7 @@ def lex(s: str, i: int = 0, in_sub: bool = False):
                 end_word()
             cur.append("<<<")
             has = True
+            end_word()
             i += 3
             continue
         if (c == "<" and s[i:i + 2] == "<<"
@@ -612,10 +613,8 @@ def analyze_command(command: str, cwd: str, depth: int = 0) -> list:
             continue
         head = os.path.basename(w[0])
         if head in _SHELLS:
-            for k, a in enumerate(w):  # a here-string may be its script
-                fd, op, text = a.partition("<<<")
-                text = text or "".join(w[k + 1:k + 2])
-                if op and (not fd or fd.isdigit()) and _mentions_push(text):
+            for a, text in zip(w, w[1:]):  # a here-string may be its script
+                if a.lstrip("0123456789") == "<<<" and _mentions_push(text):
                     reasons += analyze_command(text, cwd, depth + 1)
             for k, a in enumerate(w[1:], 1):
                 if a.startswith("-") and not a.startswith("--") and "c" in a and k + 1 < len(w):

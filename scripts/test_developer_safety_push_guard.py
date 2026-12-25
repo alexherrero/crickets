@@ -183,6 +183,7 @@ ASK = [
     ("git push <<< y --force origin main", "force"),
     ("git push origin main --force<<<hi", "force"),
     ("git push<<<y -f", "force"),
+    ("git push <<<\"\" --force origin main", "force"),
     # a shell runs its here-string
     ("bash <<< 'git push --force origin main'", "force"),
     ("bash -s <<<'git push origin :x'", "deletes"),
@@ -280,6 +281,7 @@ PASS = [
     "bash <<< 'git push origin feature'",
     "bash run.sh <<< 'git push origin feature'",
     "bash <<< \"it's\"\ngit push origin feature",
+    "bash -c 'echo ok' <<<'' 'git push -f'",
     "git push origin feature <<< --force",
     "git push origin feature<<<--force",
     "git push origin feature 0<<<--force",
