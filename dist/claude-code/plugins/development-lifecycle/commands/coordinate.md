@@ -3,7 +3,7 @@ name: coordinate
 description: Run a whole approved plan from one session. It normally starts by itself when you approve a plan with two or more steps; typing it still works. Each step runs in its own child session; the coordinator checks every result, starts the next steps, and comes back only with real decisions and one closing report. Needs the Claude desktop app.
 kind: command
 supported_hosts: [claude-code]
-version: 0.2.0
+version: 0.3.0
 argument-hint: "[plan path, or task name; default: the resolved plan]"
 ---
 
@@ -24,6 +24,7 @@ For this plan only, the operator has already said yes to:
 - merging those pull requests once their required checks pass
 - archiving a child after you have checked its result
 - taking the recommended answer on a routine choice, listed in the closing report
+- accepting the fixes from a step's last review round, after you have read them (step 6 below)
 
 ## What still stops for the operator
 
@@ -98,10 +99,13 @@ Then start every step that is now ready (step 4), on this same wake-up.
 
 ### 6. Decisions
 
-Answer a child's `Needs a decision` yourself in two cases only:
+Answer a child's `Needs a decision` yourself in three cases only:
 
 - **The spec, the plan or a recorded ruling settles it.** Give that answer, even when the child recommends another.
 - **It is a routine choice.** Take the recommended answer.
+- **A review pass stopped at `escalate` and its last fixes are in.** Read each commit the child names and the test that covers it, and run that test yourself. Then accept the fixes, or send them back as a failed check (step 5).
+
+To accept, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loop_record.py" accept --record <record> --pass <name> --commits <sha> --read "<what you read and ran>"`. Never use `decide`, which records the operator's own words. A finding that isn't fixed, a wrong direction, a security finding, anything `accept` refuses, and any fix you have a doubt about go to the operator.
 
 Message the child your answer, say it is yours, and note it for the closing report. Anything on the stop list goes to the operator, whatever the child recommends.
 
@@ -114,6 +118,7 @@ When every step is `[x]`, run the plan's own overall verification. Then close th
 - each step, with its pull request or release
 - what you checked yourself, and what nobody checked
 - **every choice taken without asking,** yours and the children's, with the reason
+- **every last-round fix you accepted,** with its commits, saying that the operator hasn't read it
 - anything left: a child you could not archive, a card nobody clicked, a follow-up
 
 If the run stops early, give the same report and say what stopped it.

@@ -6,10 +6,12 @@ what each round found, and when a pass stops.
                           [--security] [--prose] [--no-voice]
     loop_record.py init       --record FILE  (same flags as `passes`, plus [--review per-step|per-plan])
     loop_record.py open-round --record FILE --pass NAME
-    loop_record.py add        --record FILE --pass NAME --class CLASS --line PATH:LINE --text TEXT [--wrong-direction]
+    loop_record.py add        --record FILE --pass NAME --class CLASS --line PATH:LINE --text TEXT
+                          [--wrong-direction] [--security-finding]
     loop_record.py stop       --record FILE --pass NAME
     loop_record.py status     --record FILE
     loop_record.py dispose    --record FILE --pass NAME --round N --finding I --disposition TEXT [--operator-quote TEXT]
+    loop_record.py accept     --record FILE --pass NAME --commits SHA [SHA ...] --read TEXT   (the coordinator's)
     loop_record.py requirement --record FILE --text TEXT --status met|not-met --evidence TEXT
     loop_record.py not-checked --record FILE --text TEXT
     loop_record.py pair       --record FILE --reference PATH --made PATH      (create / both)
@@ -69,6 +71,8 @@ Stop rule, per pass (`stop`): after a round, the pass is
                 any round
     decided     the operator settled the pass (`decide`): go ahead past a direction finding,
                 or accept a fix that no further round reviewed. The decision is kept and shown
+    accepted    the coordinator of a /coordinate run accepted the last round's fixes (`accept`).
+                It never reads as the operator's decision
     continue    otherwise (also before any round is opened). After round 3 that means everything
                 is fixed and no later review reads it, so one more round opens
 A fifth round is refused, and so is a round of a pass whose fixes a later review has already read.
@@ -82,6 +86,14 @@ Only the operator settles it: `dispose` needs their words for it (`--operator-qu
 may not close its own round. Without a decision, an escalated pass stays escalated. The
 quote is kept and shown in the report; the script cannot prove the operator wrote it, only that the
 agent had to put one on the record.
+
+`accept` is for the coordinator of a plan, never for the session that made the fix; the script cannot
+tell them apart, so the commands say it. It settles one case: a review pass at `escalate` with every
+`real` finding fixed. It names the commits and what the coordinator read, and the report says the
+operator has not read them. It is refused for the direction check, the security pass and the
+done-check, while a `real` finding is open, and when any `real` finding of the pass is marked
+`--security-finding`. Those are the operator's, through `decide`, which still works after an
+acceptance: the operator's word wins.
 
 Doubt theater (`status`): two or more rounds that came back with findings while the whole
 record holds no `real` one. Reviews ran and none of it mattered.
@@ -159,6 +171,7 @@ DEFAULT_DISPOSITION = {
 }
 
 _LINE_RE = re.compile(r"^\S.*:\d+(?:-\d+)?$")
+_COMMIT_RE = re.compile(r"^[0-9a-f]{7,40}$")
 
 BUILD_PASSES = ("correctness",)  # simplicity is folded into it; old records may still carry one
 CREATE_PASSES = ("likeness", "craft", "voice")
@@ -355,7 +368,8 @@ def open_round(record: Dict[str, Any], name: str) -> int:
 
 
 def add_finding(record: Dict[str, Any], name: str, cls: str, line: str, text: str,
-                disposition: Optional[str] = None, wrong_direction: bool = False) -> None:
+                disposition: Optional[str] = None, wrong_direction: bool = False,
+                security_finding: bool = False) -> None:
     """Record a finding in the pass's latest round."""
     if wrong_direction and (name != "direction" or cls != "real"):
         raise RecordError("--wrong-direction marks a real finding of the direction pass")
@@ -363,6 +377,8 @@ def add_finding(record: Dict[str, Any], name: str, cls: str, line: str, text: st
         raise RecordError("a wrong direction is the operator's to settle: record it without a disposition")
     if cls not in CLASSES:
         raise RecordError("class must be one of %s, not %r" % (", ".join(CLASSES), cls))
+    if security_finding and cls != "real":
+        raise RecordError("--security-finding marks a real finding")
     if not _LINE_RE.match((line or "").strip()):
         raise RecordError("a finding must cite a line as path:LINE (or path:LINE-LINE), got %r" % line)
     if not (text or "").strip():
@@ -373,11 +389,15 @@ def add_finding(record: Dict[str, Any], name: str, cls: str, line: str, text: st
     if p.get("decision"):
         raise RecordError("pass %r was decided by the operator; a new finding needs a new decision, "
                           "not a quiet add" % name)
+    if p.get("acceptance"):
+        raise RecordError("pass %r was accepted by the coordinator; a new finding is the operator's to decide" % name)
     finding = {"class": cls, "line": line.strip(), "text": text.strip()}
     if disposition and disposition.strip():
         finding["disposition"] = disposition.strip()
     if wrong_direction:
         finding["wrong_direction"] = True
+    if security_finding:
+        finding["security_finding"] = True
     p["rounds"][-1]["findings"].append(finding)
 
 
@@ -470,6 +490,7 @@ def add_playtest(record: Dict[str, Any], text: str) -> None:
 
 
 MIN_QUOTE_CHARS = 4
+ACCEPTED_BY = "accepted by the coordinator, not read by the operator"
 
 
 def _operator_quote(text: Optional[str], what: str) -> str:
@@ -504,6 +525,30 @@ def decide(record: Dict[str, Any], name: str, decision: str, operator_quote: Opt
             f["disposition"] = "decided by the operator: %s" % p["decision"]
 
 
+def accept(record: Dict[str, Any], name: str, commits: List[str], read: str) -> None:
+    """Record that the plan's coordinator accepted the last round's fixes, which no review has read.
+
+    Kept apart from `decision`, so it can never read as the operator's. Everything it refuses
+    stays at `escalate`, for the operator.
+    """
+    p = _find(record, name)
+    if p["kind"] != "pass" or name == "security":
+        raise RecordError("the %s pass is not the coordinator's to accept; the operator decides it" % name)
+    verdict = stop_verdict(record, name)
+    if verdict != "escalate":
+        raise RecordError("pass %r reads %s, not escalate; there is nothing to accept" % (name, verdict))
+    real = [f for r in p["rounds"] for f in r["findings"] if f["class"] == "real"]
+    if any(not f.get("disposition") for f in real):
+        raise RecordError("pass %r has a real finding that is not fixed; the operator decides it" % name)
+    if any(f.get("security_finding") for f in real):
+        raise RecordError("pass %r has a security finding; the operator decides it" % name)
+    if not commits or not all(_COMMIT_RE.match(c) for c in commits):
+        raise RecordError("--commits needs the commits that hold the fixes, 7 to 40 hex digits each")
+    if not (read or "").strip():
+        raise RecordError("an acceptance needs text: what the coordinator read and ran")
+    p["acceptance"] = {"by": "coordinator", "commits": list(commits), "read": read.strip()}
+
+
 def _readers(record: Dict[str, Any], name: str) -> List[Dict[str, Any]]:
     """The later passes that read what this one had fixed, in order."""
     names = [p["name"] for p in record["passes"]]
@@ -514,6 +559,8 @@ def stop_verdict(record: Dict[str, Any], name: str) -> str:
     p = _find(record, name)
     if p.get("decision"):
         return "decided"
+    if p.get("acceptance"):
+        return "accepted"
     if not p["rounds"]:
         return "continue"
     real = [f for r in p["rounds"] for f in r["findings"] if f["class"] == "real"]
@@ -583,13 +630,15 @@ def render_report(record: Dict[str, Any]) -> str:
     met = sum(1 for r in reqs if r["status"] == "met")
     escalated = [p["name"] for p in record["passes"] if stop_verdict(record, p["name"]) == "escalate"]
     decided = [p["name"] for p in record["passes"] if stop_verdict(record, p["name"]) == "decided"]
+    accepted = [p["name"] for p in record["passes"] if stop_verdict(record, p["name"]) == "accepted"]
     scope = " · Scope: plan" if record.get("scope") == "plan" else ""
     lines += ["# Done-report", "",
               "Profile: %s · Size: %s%s" % (record["profile"], record["size"], scope),
-              "Result: %d of %d requirements met · %d real finding(s) open · escalated: %s · %s"
+              "Result: %d of %d requirements met · %d real finding(s) open · escalated: %s · %s%s"
               "doubt theater: %s"
               % (met, len(reqs), _open_real(record), ", ".join(escalated) or "none",
                  ("decided by the operator: %s · " % ", ".join(decided)) if decided else "",
+                 ("%s: %s · " % (ACCEPTED_BY, ", ".join(accepted))) if accepted else "",
                  "yes" if doubt_theater(record) else "no"),
               "", "## Requirements", ""]
     if not reqs:
@@ -614,6 +663,9 @@ def render_report(record: Dict[str, Any]) -> str:
             verdict = "decided by the operator: %s" % p["decision"]
             if p.get("decision_quote"):
                 verdict += ' (operator said: "%s")' % p["decision_quote"]
+        elif verdict == "accepted":
+            verdict = "%s: %s (commits: %s)" % (ACCEPTED_BY, p["acceptance"]["read"],
+                                               ", ".join(p["acceptance"]["commits"]))
         elif verdict == "carry-on":
             verdict = "carry-on: fixed in round %d, read next by %s" % (len(p["rounds"]),
                                                                        _readers(record, p["name"])[0]["name"])
@@ -732,12 +784,19 @@ def _build_parser() -> argparse.ArgumentParser:
             sp.add_argument("--disposition", help="what was done with it, when already known")
             sp.add_argument("--wrong-direction", action="store_true",
                             help="direction pass only: the approach would not meet the anchor; the operator settles it")
+            sp.add_argument("--security-finding", action="store_true",
+                            help="a real finding about security: a coordinator may not accept its fix")
     dc = sub.add_parser("decide", help="record the operator's call on a pass with a real finding standing")
     dc.add_argument("--record", required=True)
     dc.add_argument("--pass", dest="pass_name", required=True)
     dc.add_argument("--decision", required=True, help="what the operator decided, in their words")
     dc.add_argument("--operator-quote", required=True,
                     help="the operator's own message, quoted; decide is refused without one")
+    ac = sub.add_parser("accept", help="record that a plan's coordinator accepted an escalated pass's last fixes")
+    ac.add_argument("--record", required=True)
+    ac.add_argument("--pass", dest="pass_name", required=True)
+    ac.add_argument("--commits", required=True, nargs="+", metavar="SHA", help="the commits that hold the fixes")
+    ac.add_argument("--read", required=True, help="what the coordinator read and ran before accepting")
     st = sub.add_parser("status", help="every pass's verdict, finding counts, doubt theater")
     st.add_argument("--record", required=True)
     ds = sub.add_parser("dispose", help="record what was done with a finding")
@@ -846,7 +905,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             save(args.record, rec)
         elif args.cmd == "add":
             add_finding(rec, args.pass_name, args.cls, args.line, args.text, args.disposition,
-                        args.wrong_direction)
+                        args.wrong_direction, args.security_finding)
             save(args.record, rec)
         elif args.cmd == "stop":
             verdict = stop_verdict(rec, args.pass_name)
@@ -864,6 +923,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 dispose(rec, args.pass_name, args.round_n, args.index, args.disposition, args.operator_quote)
             elif args.cmd == "decide":
                 decide(rec, args.pass_name, args.decision, args.operator_quote)
+            elif args.cmd == "accept":
+                accept(rec, args.pass_name, args.commits, args.read)
             elif args.cmd == "requirement":
                 add_requirement(rec, args.text, args.status, args.evidence)
             elif args.cmd == "not-checked":

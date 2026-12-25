@@ -11,7 +11,7 @@ that holds the one review). A record written before the switch existed counts as
 Per mode it prints:
     records          step records and plan-level records
     reviews          review passes that ran (a pass with at least one round), their rounds,
-                     and the operator-decided and escalated ones
+                     and the operator-decided, coordinator-accepted and escalated ones
     findings         by class, how many were `real`, and the share
     cross-review     passes by how the review ran: cross-model, self-review, none. Self-review
                      and none are the fallbacks
@@ -97,7 +97,7 @@ def summarize(records: List[Dict[str, Any]]) -> Dict[str, Any]:
         mine = [r for r in records if r.get("review", "per-step") == mode]
         m = {"records": len(mine),
              "plan_level_records": sum(1 for r in mine if r.get("scope") == "plan"),
-             "reviews_run": 0, "rounds": 0, "decided": 0, "escalated": 0, "done_checks": 0,
+             "reviews_run": 0, "rounds": 0, "decided": 0, "accepted": 0, "escalated": 0, "done_checks": 0,
              "findings": {c: 0 for c in CLASSES}, "cross_review": {"cross-model": 0, "self-review": 0, "none": 0,
                                                                   "not recorded": 0},
              "windows": []}  # type: Dict[str, Any]
@@ -113,6 +113,7 @@ def summarize(records: List[Dict[str, Any]]) -> Dict[str, Any]:
                 m["rounds"] += len(rounds)
                 verdict = _LR.stop_verdict(r, p["name"])
                 m["decided"] += verdict == "decided"
+                m["accepted"] += verdict == "accepted"
                 m["escalated"] += verdict == "escalate"
                 for rd in rounds:
                     for f in rd["findings"]:
@@ -200,7 +201,8 @@ def render(summary: Dict[str, Any], spend_note: str) -> str:
         lines += [
             "- records: %d (%d plan-level)" % (m["records"], m["plan_level_records"]),
             "- review passes run: %d in %d round(s); done-checks run: %d; decided by the operator: %d; "
-            "escalated: %d" % (m["reviews_run"], m["rounds"], m["done_checks"], m["decided"], m["escalated"]),
+            "accepted by the coordinator: %d; escalated: %d" % (m["reviews_run"], m["rounds"], m["done_checks"], m["decided"],
+                                m["accepted"], m["escalated"]),
             "- findings: %d (%s); real: %d of %d (%s)"
             % (m["findings_total"], ", ".join("%s %d" % (c, f[c]) for c in CLASSES), f["real"],
                m["findings_total"], share),

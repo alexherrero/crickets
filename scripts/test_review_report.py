@@ -93,6 +93,17 @@ class SummaryTests(unittest.TestCase):
         s = rr.summarize([rec])["per-step"]
         self.assertEqual((s["decided"], s["escalated"]), (1, 0))
 
+    def test_a_coordinators_acceptance_is_not_counted_as_the_operators(self):
+        rec = step_record()
+        for _ in range(4):
+            lr.open_round(rec, "correctness")
+            lr.add_finding(rec, "correctness", "real", "a.py:1", "again", disposition="fixed")
+        lr.accept(rec, "correctness", ["abc1234"], "read the fix")
+        s = rr.summarize([rec])
+        self.assertEqual([s["per-step"][k] for k in ("decided", "accepted", "escalated")], [0, 1, 0])
+        self.assertIn("decided by the operator: 0; accepted by the coordinator: 1; escalated: 0",
+                      rr.render(s, "not asked for"))
+
     def test_no_records_for_a_mode_renders_as_none(self):
         text = rr.render(rr.summarize([reviewed(step_record())]), "not asked for")
         self.assertIn("## per-plan\n\nNo records.", text)
