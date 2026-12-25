@@ -898,7 +898,11 @@ standalone: true
 # 2.14.0 = the sidebar sections Now, Soon, Later and Whenever (task 119). With a section named
 # Now, a session goes there by itself when it starts work, and /snooze files sessions into the
 # other three and brings them back. Without one, nothing changes.
-version: 2.14.0
+# 2.15.0 = a coordinator may accept the fixes from a step's last review round (task 121), through
+# loop_record.py accept. It is recorded as the coordinator's, never the operator's, and refused for
+# an unfixed finding, the direction check, the security pass, the done-check and a finding marked
+# --security-finding.
+version: 2.15.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

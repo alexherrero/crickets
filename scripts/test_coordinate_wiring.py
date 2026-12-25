@@ -50,10 +50,11 @@ class ContractTests(unittest.TestCase):
         self.assertIn("For this plan only", said)
         for needle in ("starting a child session for each step", "Auto-fix",
                        "once their required checks pass", "archiving a child after you have checked its result",
-                       "routine choice, listed in the closing report"):
+                       "routine choice, listed in the closing report",
+                       "accepting the fixes from a step's last review round, after you have read them"):
             self.assertIn(needle, said)
-        self.assertEqual(len(re.findall(r"^- ", said, re.MULTILINE)), 5,
-                         "a run authorizes five things; a sixth needs the operator's approval")
+        self.assertEqual(len(re.findall(r"^- ", said, re.MULTILINE)), 6,
+                         "a run authorizes six things; a seventh needs the operator's approval")
 
     def test_what_still_stops(self):
         stops = _section(self.text, "## What still stops for the operator")
@@ -122,7 +123,7 @@ class ContractTests(unittest.TestCase):
 
     def test_decisions_are_answered_only_where_settled_and_collected_otherwise(self):
         decide = _section(self.text, "### 6. Decisions")
-        self.assertIn("in two cases only", decide)
+        self.assertIn("in three cases only", decide)
         self.assertIn("The spec, the plan or a recorded ruling settles it.** Give that answer, even when the child "
                       "recommends another", decide)
         self.assertIn("It is a routine choice.** Take the recommended answer", decide)
@@ -131,11 +132,61 @@ class ContractTests(unittest.TestCase):
         self.assertIn("Keep the other steps moving", decide)
 
     def test_the_closing_report_lists_the_choices_taken(self):
-        self.assertIn("**every choice taken without asking,**", _section(self.text, "### 7. Close"))
+        close = _section(self.text, "### 7. Close")
+        self.assertIn("**every choice taken without asking,**", close)
+        self.assertIn("**every last-round fix you accepted,** with its commits, saying that the operator hasn't read it",
+                      close)
 
     def test_it_stays_short(self):
         # The operator asked for clear rules over long explanation, so a model follows them all.
-        self.assertLess(len(self.text.split()), 1700)
+        # 1,700 until the coordinator could accept last-round fixes (task 121).
+        self.assertLess(len(self.text.split()), 1850)
+
+
+class AcceptedFixesTests(unittest.TestCase):
+    """The coordinator may accept the last review round's fixes; the child never does (task 121)."""
+
+    def setUp(self):
+        self.decisions = _section(_read(COORDINATE), "### 6. Decisions")
+
+    def test_the_coordinator_reads_and_tests_each_fix_first(self):
+        for needle in ("Read each commit the child names and the test that covers it, and run that test yourself",
+                       "Then accept the fixes, or send them back", "Message the child your answer, say it is yours"):
+            self.assertIn(needle, self.decisions)
+
+    def test_the_command_it_runs_is_accept_and_never_decide(self):
+        call = re.search(r"scripts/loop_record\.py\" (\S+) ([^`]+)`", self.decisions)
+        self.assertEqual(call.group(1), "accept")
+        self.assertEqual(set(re.findall(r"--[a-z-]+", call.group(2))), {"--record", "--pass", "--commits", "--read"})
+        self.assertIn("Never use `decide`, which records the operator's own words", self.decisions)
+
+    def test_what_still_goes_to_the_operator(self):
+        self.assertIn("A finding that isn't fixed, a wrong direction, a security finding, a done-check at `escalate`, "
+                      "anything else `accept` refuses, and any fix you have a doubt about go to the operator", self.decisions)
+
+    def test_both_loops_give_the_child_the_same_rule(self):
+        rules = []
+        for name in ("build-it.md", "create-it.md"):
+            text = _read(_DL / "commands" / name)
+            rule = [p for p in text.split("\n\n") if p.startswith("**When a coordinator runs the plan**")]
+            self.assertEqual(len(rule), 1, name)
+            rules += rule
+            self.assertIn("Add `--security-finding` to a real one about security", text)
+            # Everything outside that paragraph is what a session with no coordinator follows.
+            self.assertIn("`decide` is refused without their quoted message, and you never close a round yourself",
+                          text.replace(rule[0], ""))
+        self.assertEqual(rules[0], rules[1])
+        for needle in ("end your turn with `Needs a decision`", "the commits that hold the fixes",
+                       "Never run `loop_record.py accept` yourself", "you never close your own round",
+                       "A finding you could not fix, a wrong direction, a security finding and a done-check at `escalate` "
+                       "still go to the operator",
+                       "With no coordinator, the operator decides, as above"):
+            self.assertIn(needle, rules[0])
+
+    def test_the_wiki_page_says_the_same(self):
+        page = _read(_ROOT / "wiki" / "how-to" / "Run-A-Whole-Plan.md")
+        self.assertIn("accepting the last fixes from a step's review", page)
+        self.assertIn("**A review finding that isn't fixed, or a security one,**", page)
 
 
 class ChildRulesTests(unittest.TestCase):

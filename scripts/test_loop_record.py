@@ -791,6 +791,147 @@ class DecideTests(unittest.TestCase):
             self.assertEqual(out.getvalue().strip(), "decided")
 
 
+class AcceptTests(unittest.TestCase):
+    """A coordinator's acceptance of an escalated pass's last fixes: never the operator's (task 121)."""
+
+    READ = "read both commits; test_parser passes"
+
+    def _escalated(self, name="correctness", fixed=True, **mark):
+        """Four rounds, each with a real finding: the extra round found one too."""
+        rec = lr.new_record("create" if name == "likeness" else "build", "medium")
+        for n in range(1, 5):
+            lr.open_round(rec, name)
+            lr.add_finding(rec, name, "real", "a.py:%d" % n, "bug %d" % n,
+                           disposition="fixed" if fixed or n < 4 else None, **(mark if n == 4 else {}))
+        self.assertEqual(lr.stop_verdict(rec, name), "escalate")
+        return rec
+
+    def _refused(self, rec, name, needle):
+        before = json.dumps(rec)
+        with self.assertRaises(lr.RecordError) as cm:
+            lr.accept(rec, name, ["abc1234"], self.READ)
+        self.assertIn(needle, str(cm.exception))
+        self.assertEqual(json.dumps(rec), before)
+
+    def test_it_is_recorded_as_the_coordinators_and_never_as_the_operators(self):
+        for name in ("correctness", "likeness"):
+            with self.subTest(name=name):
+                rec = self._escalated(name)
+                lr.accept(rec, name, ["abc1234", "def5678"], self.READ)
+                self.assertEqual(lr.stop_verdict(rec, name), "accepted")
+                self.assertEqual(_pass(rec, name)["acceptance"],
+                                 {"by": "coordinator", "commits": ["abc1234", "def5678"], "read": self.READ})
+                self.assertNotIn("decision", _pass(rec, name))
+                text = lr.render_report(rec)
+                self.assertIn("accepted by the coordinator, not read by the operator: %s ·" % name, text)
+                self.assertIn("4 round(s), accepted by the coordinator, not read by the operator: %s "
+                              "(commits: abc1234, def5678)" % self.READ, text)
+                self.assertIn("escalated: none", text)
+                self.assertNotIn("decided by the operator", text)
+                self.assertNotIn("operator said", text)
+
+    def test_a_finding_that_is_not_fixed_is_refused(self):
+        self._refused(self._escalated(fixed=False), "correctness", "not fixed")
+
+    def test_a_finding_left_open_in_an_earlier_round_is_refused(self):
+        rec = self._escalated()
+        del _pass(rec, "correctness")["rounds"][0]["findings"][0]["disposition"]
+        self._refused(rec, "correctness", "not fixed")
+
+    def test_a_wrong_direction_is_refused_answered_or_not(self):
+        rec = lr.new_record("build", "medium")
+        lr.open_round(rec, "direction")
+        lr.add_finding(rec, "direction", "real", "approach.md:1", "wrong file", wrong_direction=True)
+        self._refused(rec, "direction", "the operator decides it")
+        lr.dispose(rec, "direction", 1, 1, "revised", OPERATOR)
+        self._refused(rec, "direction", "the operator decides it")
+
+    def test_a_security_finding_is_refused_in_any_pass_and_any_round(self):
+        self._refused(self._escalated(security_finding=True), "correctness", "security finding")
+        rec = self._escalated()
+        _pass(rec, "correctness")["rounds"][0]["findings"][0]["security_finding"] = True
+        self._refused(rec, "correctness", "security finding")
+        rec = lr.new_record("build", "medium", security=True)
+        for n in range(4):
+            lr.open_round(rec, "security")
+            lr.add_finding(rec, "security", "real", "a.py:1", "injection", disposition="fixed")
+        self.assertEqual(lr.stop_verdict(rec, "security"), "escalate")
+        self._refused(rec, "security", "the operator decides it")
+
+    def test_the_done_check_is_refused(self):
+        self._refused(self._escalated("done-check"), "done-check", "the operator decides it")
+
+    def test_a_pass_that_did_not_escalate_has_nothing_to_accept(self):
+        rec = lr.new_record("build", "medium")
+        self._refused(rec, "correctness", "nothing to accept")
+        for n in range(3):
+            lr.open_round(rec, "correctness")
+            lr.add_finding(rec, "correctness", "real", "a.py:1", "bug", disposition="fixed")
+        self._refused(rec, "correctness", "reads continue")  # the extra round is still owed
+        lr.open_round(rec, "correctness")
+        self._refused(rec, "correctness", "reads done")
+        rec = self._escalated()
+        lr.decide(rec, "correctness", "accept it", OPERATOR)
+        self._refused(rec, "correctness", "reads decided")
+
+    def test_it_needs_the_commits_and_what_was_read(self):
+        for commits, read in (([], self.READ), (["HEAD"], self.READ), (["abc1234", "x"], self.READ),
+                              (["abc1234\n"], self.READ),
+                              (["abc1234"], " ")):
+            with self.subTest(commits=commits, read=read):
+                rec = self._escalated()
+                with self.assertRaises(lr.RecordError):
+                    lr.accept(rec, "correctness", commits, read)
+                self.assertEqual(lr.stop_verdict(rec, "correctness"), "escalate")
+
+    def test_an_accepted_pass_is_closed_but_the_operator_can_still_decide(self):
+        rec = self._escalated()
+        lr.accept(rec, "correctness", ["abc1234"], self.READ)
+        with self.assertRaisesRegex(lr.RecordError, "has stopped \\(accepted\\)"):
+            lr.open_round(rec, "correctness")
+        with self.assertRaisesRegex(lr.RecordError, "was accepted by the coordinator"):
+            lr.add_finding(rec, "correctness", "real", "a.py:9", "slipped in")
+        self._refused(rec, "correctness", "reads accepted")
+        lr.decide(rec, "correctness", "keep it", OPERATOR)
+        self.assertEqual(lr.stop_verdict(rec, "correctness"), "decided")
+        self.assertNotIn("accepted by the coordinator", lr.render_report(rec))
+
+    def test_the_security_mark_is_for_a_real_finding(self):
+        rec = lr.new_record("build", "medium")
+        lr.open_round(rec, "correctness")
+        with self.assertRaises(lr.RecordError):
+            lr.add_finding(rec, "correctness", "noise", "a.py:1", "x", security_finding=True)
+
+    def test_through_the_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "loop.json")
+
+            def run(*args):
+                out = io.StringIO()
+                with redirect_stdout(out), redirect_stderr(out):
+                    code = lr.main([args[0], "--record", path] + list(args[1:]))
+                return code, out.getvalue().strip()
+
+            def escalate(*mark):
+                if os.path.exists(path):
+                    os.unlink(path)
+                run("init", "--profile", "build", "--size", "medium")
+                for _ in range(4):
+                    run("open-round", "--pass", "correctness")
+                    self.assertEqual(run("add", "--pass", "correctness", "--class", "real", "--line", "a.py:1",
+                                         "--text", "x", "--disposition", "fixed", *mark)[0], 0)
+                self.assertEqual(run("stop", "--pass", "correctness"), (3, "escalate"))
+
+            accept = ("accept", "--pass", "correctness", "--commits", "abc1234", "def5678", "--read", self.READ)
+            escalate("--security-finding")
+            self.assertEqual(run(*accept)[0], 2)
+            self.assertEqual(run("stop", "--pass", "correctness"), (3, "escalate"))
+            escalate()
+            self.assertEqual(run(*accept)[0], 0)
+            self.assertEqual(run("stop", "--pass", "correctness"), (0, "accepted"))
+            self.assertIn('"verdict": "accepted"', run("status")[1])
+
+
 class RequirementReplaceTests(unittest.TestCase):
     def test_recording_a_line_again_replaces_its_entry(self):
         rec = lr.new_record("build", "medium")

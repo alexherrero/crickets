@@ -9,9 +9,9 @@ When you approve a plan with two or more steps, the session you're in carries on
 ## Steps
 
 1. **Open a new session yourself** in the project's repo. The app can refuse to start more sessions from one that another session opened.
-2. **Write and approve the plan.** Run `/plan --name <name> <brief>` and approve the spec it shows you. When the plan is written, the run starts by itself. Its first message says so. Say "stop" and it starts no more steps. Your approval is your yes to starting a session per step, turning on Auto-fix, merging each pull request once its checks pass, archiving a session after its result is checked, and taking the recommended answer on routine choices. That yes covers this plan only.
+2. **Write and approve the plan.** Run `/plan --name <name> <brief>` and approve the spec it shows you. When the plan is written, the run starts by itself. Its first message says so. Say "stop" and it starts no more steps. Your approval is your yes to starting a session per step, turning on Auto-fix, merging each pull request once its checks pass, and archiving a session after its result is checked. It also covers taking the recommended answer on routine choices, and accepting the last fixes from a step's review once the coordinator has read them. That yes covers this plan only.
 3. **Answer what it asks.** It sends one message with each open question, its options and what it recommends. Steps that don't depend on your answer keep going.
-4. **Read the closing report.** It lists each step with its pull request, what was checked, what wasn't, and every choice it made without asking you.
+4. **Read the closing report.** It lists each step with its pull request, what was checked, what wasn't, and every choice it made without asking you. It names each review fix it accepted, because you haven't read those.
 
 ## Start it yourself
 
@@ -30,6 +30,7 @@ Type `/coordinate <plan>` with a task name or the path to a plan. It is the same
 - A sign-in or a password.
 - Real money.
 - Loosening a security or permission setting.
+- **A review finding that isn't fixed, or a security one,** and any fix the coordinator has doubts about.
 
 ## Troubleshooting
 

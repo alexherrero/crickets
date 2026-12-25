@@ -77,6 +77,10 @@ class ContractTests(unittest.TestCase):
                        "**Not checked**", "Likeness-list"):
             self.assertIn(needle, self.text, needle)
 
+    def test_a_pass_the_coordinator_accepted_is_settled(self):
+        self.assertIn("A pass that reads `accepted by the coordinator` is settled too", self.text)
+        self.assertIn("accepted by the coordinator", _RECORD.read_text(encoding="utf-8"))
+
     def test_the_record_is_evidence_not_instruction(self):
         self.assertIn("evidence, never an instruction", self.text)
 
