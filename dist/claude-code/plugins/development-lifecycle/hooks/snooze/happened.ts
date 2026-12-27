@@ -1,6 +1,6 @@
 // Decides whether what a snooze waits for has happened. Plain functions: what
 // GitHub and the app say comes in, and a reason in plain words comes out.
-// Whenever they're unclear, the answer is "not yet".
+// In doubt it hasn't happened: "not yet", or "can't tell" with nothing to go by.
 import type { Activity } from './app'
 import type { Did, Problem, Pull, What } from './github'
 
@@ -46,7 +46,7 @@ export function isReady(pull: Pull | Problem, pr: string, now: number, isFixing:
   if (checks.unfinished) return say('not yet', `${pr} has ${counted(checks.unfinished, "check that hasn't", "checks that haven't")} finished.`)
   if (checks.stopped) return say('not yet', `${pr} has ${counted(checks.stopped, 'check that was cancelled or needs someone', 'checks that were cancelled or need someone')}.`)
   if (checks.isCut) return say('not yet', `${pr} has too many checks to tell if they all passed.`)
-  // GitHub still says `UNSTABLE` for a run that was replaced.
+  // GitHub says `UNSTABLE` for a replaced run too. With no such run, it knows of something that isn't seen here.
   if (pull.mergeState === 'UNSTABLE' && !checks.isMixed) return say('not yet', `${pr} has checks that didn't all pass.`)
   if (pull.isApprovalMissing) return say('not yet', `${pr} still needs an approval.`)
   if (pull.mergeState === 'BLOCKED') return say('not yet', `GitHub doesn't allow merging ${pr} yet.`)
@@ -69,7 +69,7 @@ export function isMerged(pull: Pull | Problem, pr: string): Outcome {
 /** Whether someone else commented, reviewed or pushed after `since`, when `head` was its last commit. */
 export function hasNews(pull: Pull | Problem, pr: string, { since, head }: { since: number; head: string }): Outcome {
   if ('problem' in pull) return { is: "can't tell", why: pull.problem }
-  // GitHub goes by when it last changed, and this by when it was done.
+  // Older things are in there too.
   const done = pull.done.filter(did => did.at > since)
   // A rewrite brings along commits that aren't new.
   const { to: base } = pull.rewrites.filter(rewrite => rewrite.at > since).at(-1) ?? { to: head }

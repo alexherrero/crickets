@@ -1,7 +1,7 @@
 // Asks GitHub about a pull request, through the `gh` command and the sign-in it
 // already has. This is the only file that runs `gh`. One request answers whether
 // a pull request is ready, merged or has news. It asks for no title, comment,
-// review or commit text, so what other people wrote never gets here.
+// review or commit text. The names of checks are only compared with each other.
 import type { EngineInterface } from 'claude-code'
 
 import { words } from './text'
@@ -11,7 +11,7 @@ export type Address = { number: number; repo?: string }
 /** Why GitHub or the app couldn't be asked, in words for the person. */
 export type Problem = { problem: string }
 
-/** One thing someone else did. `who` is left out for an account that is gone. */
+/** One thing someone else did. `who` is left out for an account that is gone, or a name that doesn't look like one. */
 export type Did = { at: number; who?: string; what: What; count: number; url: string }
 export type What = 'comment' | 'review' | 'approval' | 'request for changes' | 'push'
 
@@ -34,7 +34,10 @@ export type Pull = {
   checks: { total: number; failed: number; unfinished: number; stopped: number; isCut: boolean; isMixed: boolean }
   /** The last commit. */
   head: string
-  /** What others did since the time asked about and maybe a little before, oldest first. `isCut`: there is more than this shows. */
+  /**
+   * What others did, oldest first. It holds older things too, so go by `at`.
+   * `isCut`: there is more since the time asked about than this shows.
+   */
   done: Did[]
   isCut: boolean
   /** Rewrites of the branch in that time, by anyone. `to`: its last commit then, if GitHub still knows it. */

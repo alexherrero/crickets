@@ -63,7 +63,7 @@ const PR = { number: 371, repo: 'octo/tools' }
 test('one request, as a list of arguments, that asks for no text and no token', async () => {
   const { $, argvs } = says()
   const pull = await askGitHub($, PR, SINCE)
-  expect('problem' in pull ? pull.problem : [pull.number, pull.repo, pull.url]).toEqual([371, 'octo/tools', URL])
+  expect('problem' in pull ? pull.problem : [pull.number, pull.repo, pull.url, pull.head]).toEqual([371, 'octo/tools', URL, 'c1'])
   expect(argvs.length).toBe(1)
   const argv = argvs[0]!
   const query = argv.at(-1)!
@@ -132,6 +132,13 @@ const other = { workflowRun: { event: 'push', workflow: { databaseId: 1 } } }
 const app = { workflowRun: null }
 for (const [name, more, want] of [
   ['every check passed', {}, 'happened: PR 371 is ready to merge.'],
+  ['merged', { state: 'MERGED', mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' }, 'happened: PR 371 was merged.'],
+  ['closed', { state: 'CLOSED' }, 'stuck: PR 371 was closed without merging.'],
+  ['a draft', { isDraft: true }, 'not yet: PR 371 is still a draft.'],
+  ['a conflict', { mergeable: 'CONFLICTING' }, "stuck: PR 371 is stuck: there's a conflict with its base branch."],
+  ['a conflict, said another way', { mergeStateStatus: 'DIRTY' }, "stuck: PR 371 is stuck: there's a conflict with its base branch."],
+  ['behind its base', { mergeStateStatus: 'BEHIND' }, "stuck: PR 371 is stuck: it's behind its base branch."],
+  ['not worked out yet', { mergeable: 'UNKNOWN' }, "not yet: GitHub hasn't worked out yet if PR 371 can be merged."],
   ['checks that were skipped or say nothing', { checks: [check('a', 'SKIPPED'), check('b', 'NEUTRAL'), status('SUCCESS')] }, 'happened: PR 371 is ready to merge.'],
   ['a failed check', { checks: [check('a', 'FAILURE'), check('b', 'SUCCESS')] }, 'stuck: PR 371 is stuck: a check failed.'],
   ['every way to fail', { checks: [check('a', 'TIMED_OUT'), check('b', 'STARTUP_FAILURE'), status('ERROR'), status('FAILURE')] }, 'stuck: PR 371 is stuck: 4 checks failed.'],
