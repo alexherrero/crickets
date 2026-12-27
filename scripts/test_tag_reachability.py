@@ -152,5 +152,40 @@ class TestMixedTagsOnlyOffMainReported(unittest.TestCase):
         self.assertNotIn("v1.0.0", tags)
 
 
+class TestLocalMainAndOriginMainApart(unittest.TestCase):
+    """Local main and origin/main can each be behind the other."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="ctr-apart-"))
+        self.repo = self.tmp / "repo"
+        _init_repo(self.repo)
+        self.old = _git(self.repo, "rev-parse", "HEAD").stdout.strip()
+        (self.repo / "release.txt").write_text("release\n", encoding="utf-8")
+        _git(self.repo, "add", "release.txt")
+        _git(self.repo, "commit", "-q", "-m", "release")
+        self.new = _git(self.repo, "rev-parse", "HEAD").stdout.strip()
+        _git(self.repo, "tag", "v1.0.0")
+        _git(self.repo, "checkout", "-q", "--detach")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _mains(self, *, local: str, origin: str) -> None:
+        _git(self.repo, "update-ref", "refs/heads/main", local)
+        _git(self.repo, "update-ref", "refs/remotes/origin/main", origin)
+
+    def test_a_released_tag_passes_when_local_main_is_behind(self):
+        self._mains(local=self.old, origin=self.new)
+        self.assertEqual(mod.check_tag_reachability(cwd=self.repo), [])
+
+    def test_a_tag_on_local_main_passes_when_origin_main_is_behind(self):
+        self._mains(local=self.new, origin=self.old)
+        self.assertEqual(mod.check_tag_reachability(cwd=self.repo), [])
+
+    def test_a_tag_on_neither_main_fails(self):
+        self._mains(local=self.old, origin=self.old)
+        self.assertEqual(mod.check_tag_reachability(cwd=self.repo), [("v1.0.0", self.new)])
+
+
 if __name__ == "__main__":
     unittest.main()

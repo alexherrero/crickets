@@ -73,7 +73,7 @@ Each primitive links to the source that implements it. The commands and the thre
 
 ### Now, Soon, Later and Whenever
 
-These four sections sort your sidebar by when each session needs you. To turn them on, make a section named Now in the sidebar of the Claude desktop app. The plugin never makes one itself, and without it no session moves by itself. Make Soon, Later and Whenever too, and drag the four into place once. A session that was already open follows the rules after it restarts.
+These four sections sort your sidebar by when each session needs you. To turn them on, make a section named Now in the sidebar of the Claude desktop app. The plugin never makes one itself, and without it no session moves by itself. Make Soon, Later and Whenever too, and drag the four into place once. A session that was already open follows the rules once the app reloads its plugins, which it does after an update. If one doesn't, restart it.
 
 A session starts work when you write in it, a timer or another session wakes it, or a background job reports back.
 

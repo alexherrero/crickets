@@ -4,6 +4,9 @@
 Exits 0 when all tags are main-reachable (or no tags exist, or main doesn't exist).
 Exits 1 when any tag points to a commit not reachable from main.
 
+"main" is the local branch and `origin/main` together. Either one can be behind the
+other, so a tag on either is on main.
+
 This is the code-side backstop for the concurrent-release coordination guarantee:
 tagging a worker/plan-branch tip is the force-push-on-shared-tag trap — two concurrent
 plans racing to tag the same ref name would create/overwrite a tag pointing at a branch
@@ -28,12 +31,10 @@ def _run(args: list[str], *, cwd: str | Path | None = None) -> subprocess.Comple
     return subprocess.run(args, capture_output=True, text=True, cwd=cwd)
 
 
-def _main_ref(*, cwd: str | Path | None = None) -> str | None:
-    """Return the first resolvable main ref name, or None (graceful-skip)."""
-    for ref in ("main", "origin/main"):
-        if _run(["git", "rev-parse", "--verify", ref], cwd=cwd).returncode == 0:
-            return ref
-    return None
+def _main_refs(*, cwd: str | Path | None = None) -> list[str]:
+    """Return the main refs that resolve; none means a graceful skip."""
+    return [ref for ref in ("refs/heads/main", "refs/remotes/origin/main")
+            if _run(["git", "rev-parse", "--verify", ref], cwd=cwd).returncode == 0]
 
 
 def list_tags(*, cwd: str | Path | None = None) -> list[str]:
@@ -49,9 +50,10 @@ def resolve_tag_commit(tag: str, *, cwd: str | Path | None = None) -> str | None
     return sha if r.returncode == 0 and sha else None
 
 
-def is_reachable_from_main(sha: str, main_ref: str, *, cwd: str | Path | None = None) -> bool:
-    """Return True if sha is an ancestor of main_ref (reachable from main HEAD)."""
-    return _run(["git", "merge-base", "--is-ancestor", sha, main_ref], cwd=cwd).returncode == 0
+def is_reachable_from_main(sha: str, main_refs: list[str], *, cwd: str | Path | None = None) -> bool:
+    """Return True if sha is an ancestor of any of main_refs."""
+    return any(_run(["git", "merge-base", "--is-ancestor", sha, ref], cwd=cwd).returncode == 0
+               for ref in main_refs)
 
 
 def check_tag_reachability(*, cwd: str | Path | None = None) -> list[tuple[str, str]]:
@@ -61,8 +63,8 @@ def check_tag_reachability(*, cwd: str | Path | None = None) -> list[tuple[str, 
     resolves (graceful-skip for fresh repos, CI shallow clones, or non-main default
     branch names).
     """
-    main_ref = _main_ref(cwd=cwd)
-    if main_ref is None:
+    main_refs = _main_refs(cwd=cwd)
+    if not main_refs:
         return []
     tags = list_tags(cwd=cwd)
     if not tags:
@@ -72,7 +74,7 @@ def check_tag_reachability(*, cwd: str | Path | None = None) -> list[tuple[str, 
         sha = resolve_tag_commit(tag, cwd=cwd)
         if sha is None:
             continue
-        if not is_reachable_from_main(sha, main_ref, cwd=cwd):
+        if not is_reachable_from_main(sha, main_refs, cwd=cwd):
             off_main.append((tag, sha))
     return off_main
 
