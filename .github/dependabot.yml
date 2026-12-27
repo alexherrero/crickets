@@ -1,0 +1,25 @@
+# Dependabot opens these pull requests and nothing merges them by itself.
+# Once a month, the minor and patch updates of one kind share a pull request,
+# and each major version gets its own. Security fixes come as soon as GitHub
+# has one; they are switched on in the repository's settings, not here.
+version: 2
+updates:
+  # Python: requirements.txt.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      python-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # GitHub Actions, in .github/workflows.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      actions-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
