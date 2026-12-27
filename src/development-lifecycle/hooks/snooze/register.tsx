@@ -124,6 +124,8 @@ async function snooze($: EngineInterface, text: string): Promise<string> {
       return `- ${code(session.title)}: ${still ? 'not moved' : 'left out'}, because ${why}.`
     })
     if (reading.kind === 'nothing') return [NOTHING_SET, ...leftOut].join('\n')
+    // It's understood, but nothing watches for it yet, and a snooze that only has its deadline would be wrong.
+    if (reading.until) return `${NOTHING_SET} It can't wait for that yet.`
     const files = unread === undefined && !!sectionCalled('Now', request.sections)
     const { snooze: set, mayAsk } = await setSnooze($, reading.at, reading.actions, files)
     const lines: string[] = []
