@@ -3,7 +3,9 @@
 // a plain declaration, because Claude Code follows `$` into nothing else.
 import type { EngineInterface } from 'claude-code'
 
+import type { Address, Problem, Pull } from './github'
 import type { Section, Session } from './request'
+import { words } from './text'
 
 /** The app's tools aren't here: a terminal, or another program. */
 export class NoApp extends Error {}
@@ -32,6 +34,11 @@ type Row = {
   group?: { name: string } | null
   pinned?: boolean
   scheduledTaskId?: string
+  lastActivityAt?: string
+  isArchived?: boolean
+  /** Of its newest open pull request, else its newest. */
+  prNumber?: number
+  prState?: string
 }
 
 const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' }
@@ -65,6 +72,50 @@ export async function thisSession($: EngineInterface): Promise<Session> {
 export async function otherSessions($: EngineInterface): Promise<Session[]> {
   const rows: Row[] = JSON.parse(await call($, 'ccd_session_mgmt', 'list_sessions', { limit: 1000 }))
   return rows.map(asSession)
+}
+
+/** The mark on a session's row, left out when the app can't say, and when it last did something. */
+export type Activity = { state?: string; activeAt: number; isArchived: boolean }
+
+/** What a session is doing now. */
+export async function activity($: EngineInterface, id: string): Promise<Activity | Problem> {
+  try {
+    const { state, lastActivityAt, isArchived } = await session($, id)
+    return { state, activeAt: Date.parse(lastActivityAt ?? ''), isArchived: !!isArchived }
+  } catch (error) {
+    return { problem: `The app can't say what that session is doing: ${words(error)}` }
+  }
+}
+
+type PullRow = { number: number; url: string; repo: string; host?: string }
+type PullStatus = { bound: boolean; pr?: PullRow; monitor?: { auto_fix?: boolean }; otherBoundPrs?: (PullRow & { auto_fix?: boolean })[] }
+
+async function pullStatus($: EngineInterface, id: string): Promise<PullStatus> {
+  return JSON.parse(await call($, 'ccd_pr', 'get_status', { session_id: id }))
+}
+
+/** The pull request of the session this runs in, if it has one on GitHub. */
+export async function ownPull($: EngineInterface): Promise<Address | undefined> {
+  const { bound, pr } = await pullStatus($, 'self')
+  return bound && pr && (pr.host ?? 'github.com') === 'github.com' ? { number: pr.number, repo: pr.repo } : undefined
+}
+
+/**
+ * Whether Auto-fix is on for an open pull request, in any open session. Undefined
+ * when the app can't say.
+ */
+export async function isAutoFixOn($: EngineInterface, pull: Pick<Pull, 'url'>): Promise<boolean | undefined> {
+  const isIt = (row?: PullRow) => row?.url.toLowerCase() === pull.url.toLowerCase()
+  try {
+    const rows: Row[] = JSON.parse(await call($, 'ccd_session_mgmt', 'list_sessions', { limit: 1000 }))
+    // A row names one of its pull requests, and an open one if it has any.
+    const asked = rows.filter(row => row.prNumber && !['MERGED', 'CLOSED'].includes(row.prState ?? '')).map(row => row.sessionId)
+    const all = await Promise.all(['self', ...asked].map(id => pullStatus($, id).catch(() => undefined)))
+    const isOn = all.some(one => one && ((isIt(one.pr) && one.monitor?.auto_fix) || one.otherBoundPrs?.some(row => isIt(row) && row.auto_fix)))
+    return isOn || (all.includes(undefined) ? undefined : false)
+  } catch {
+    return undefined
+  }
 }
 
 /** The sections of the sidebar that someone made. The built-in ones have no name. */
