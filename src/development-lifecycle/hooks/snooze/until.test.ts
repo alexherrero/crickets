@@ -122,11 +122,8 @@ test('words that fit none of the four are refused with the list', () => {
   ]
   for (const words of near)
     for (const front of ['', '235 ', '235 in Soon '])
-      for (const after of ['', ': check it', ': run it tomorrow', ': the import: tomorrow', ': run it in 2 hours']) {
-        // Without `until <words>:`, a number in front of more words asks which session it is, as for a time.
-        if (front && !after) continue
+      for (const after of ['', ': check it', ': run it tomorrow', ': the import: tomorrow', ': run it in 2 hours'])
         refusedWithTheFour(`${front}until ${words}${after}`)
-      }
   for (const words of near)
     for (const front of ['', '235 ', '235, ', '"Sales v1" ', 'NAS and 214 ', '235 in Soon '])
       for (const time of ['Friday', 'in 2 hours', 'tomorrow at 9:30'])
