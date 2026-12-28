@@ -2,7 +2,7 @@
 // refusal. Plain functions: nothing here calls the app or stores anything.
 import { code } from './text'
 import { THE_FOUR, UNTIL, type Until, type Waiting, waitAtEnd } from './until'
-import { type When, readWhen } from './when'
+import { type When, readPlainWhen, readWhen, whenOf } from './when'
 
 export type Session = {
   id: string
@@ -38,8 +38,8 @@ export type Reading =
   | { kind: 'nothing'; stuck: Stuck[] }
   /** Put the answer in `picks[key]`, a choice's id or typed words, and read again. */
   | { kind: 'question'; key: string; question: string; choices: { id: string; label: string }[] }
-  /** Ready to show: what was typed is in code marks. */
-  | { kind: 'refusal'; text: string }
+  /** Ready to show: what was typed is in code marks. `isName`: it only says which name fits nothing. */
+  | { kind: 'refusal'; text: string; isName?: true }
 
 export type Request = {
   text: string
@@ -77,18 +77,23 @@ const holds = (text: string, words: string[]) => {
   return words.length > 0 && words.every(word => all.has(word))
 }
 
-type Ending = { when: ReturnType<typeof readWhen>; before: string }
+type Ending = { when: When; before: string }
 
-/** The longest ending of `text` that is a time, one that has gone included. */
-function timeAtEnd(typed: string, now: number): Ending | undefined {
+/** The longest ending of `text` that `read` knows as a time, one that has gone included. */
+function timeAtEnd(typed: string, request: Request, read: typeof readWhen): Ending | undefined {
   const text = typed.trimEnd()
   // Only the last few words can be a time, so a long note costs nothing here.
   const tail = text.slice(-LONGEST_TIME)
   for (const { index } of tail.matchAll(/[^\s,]+/g)) {
     const from = text.length - tail.length + index
     if (from > 0 && !/[\s,]/.test(text[from - 1]!)) continue
-    const when = readWhen(text.slice(from), now)
-    if (when !== undefined) return { when, before: text.slice(0, from).trim() }
+    const when = read(text.slice(from), request.now)
+    if (when === undefined) continue
+    const before = text.slice(0, from).trim()
+    // In `235 in later today`, Later is the section. In `check in later today` it isn't.
+    const isAfterIn = /^later[\s,]/i.test(text.slice(from)) && /(?:^|\s)in$/i.test(before)
+    const isSection = isAfterIn && (text[from] === 'L' || areOnlyNames(before.slice(0, -2).trim(), request))
+    if (!isSection) return { when, before }
   }
   return undefined
 }
@@ -144,9 +149,19 @@ const HALF_TIME = new RegExp(
 )
 /** Belongs to a day or an hour right after it: `next Friday`, `about 8am`. */
 const LEANS_ON_TIME = /(?:^|[\s,])(?:come|this|next|last|every|each|about|around|past|half)$/i
-const BARE_TIME = new RegExp(String.raw`^(?:\d|noon|morning|${WEEKDAY}|${MONTH}\s)`, 'i')
-/** Complete by itself, so a note in front of it may end in any words: `in 2 hours`. */
-const SPAN = /^(?:(?:until|till|at|on)\s+)?(?:in|for)\s+(?:\d|an?\s)/i
+const BARE_TIME = new RegExp(String.raw`^(?:\d|noon|midnight|morning|${WEEKDAY}|${MONTH}\s)`, 'i')
+/** Complete by itself, so a note in front of it may end in any words: `in 2 hours`. `Friday in 2 weeks` is one time. */
+const SPAN = /^(?:(?:until|till|at|on)\s+)?(?:in|for)(?!\s+the\s|.*\sweeks?\b)\s/i
+/** A length of time with no `in` in front, so it may be half of one: `an hour`, `5 minutes`. */
+const LENGTH = /^(?!(?:(?:until|till|at|on)[\s,]+)?(?:in|for|after|next|end)[\s,]).*(?:\b(?:m|mins?|minutes?|h|hrs?|hours?|d|days?|weeks?)|\d[mhd])(?:\s+from\s+now)?$/i
+/** Belongs to a length right after it: `about an hour`, `twice an hour`. */
+const LEANS_ON_LENGTH =
+  /(?:^|[\s,])(?:next|last|every|each|about|around|past|half|over|under|within|least|most|exactly|roughly|nearly|almost|just|only|another|once|twice|times|hundred|(?:in|for|after)\s+\d+|[–—-])$/i
+/** The `on` or `at` in front of a time that needs none, so it's the end of a note: `see what's going on tonight`. */
+const lentIn = (time: string) =>
+  LENGTH.test(time) || /^(?:(?:on|at)\s+(?:overnight|today|tomorrow|in|for|tonight|this|later|after|end|next\s+(?:week|month))|on\s+midnight)(?:\s|$)/i.test(time)
+    ? /^(?:on|at)(?=\s)/i.exec(time)?.[0]
+    : undefined
 
 /** The sections that `in` and `to` put sessions in. */
 const ASIDE = ['Soon', 'Later', 'Whenever']
@@ -271,7 +286,7 @@ function readWho(before: string, hasNote: boolean, { self, sessions, picks = {} 
       const pick = picks[`session:${name}`] || undefined
       const picked = sessions.filter(s => s.id === pick)
       const found = picked.length ? picked : find(pick ?? name)
-      if (pick && !found.length) return { kind: 'refusal', text: `No session matches ${code(pick)}.` }
+      if (pick && !found.length) return { kind: 'refusal', text: `No session matches ${code(pick)}.`, isName: true }
       if (found.length !== 1 || !areNames) return sessionQuestion(`session:${name}`, pick ?? name, found, sessions, mayBeNote)
       if (!chosen.some(s => s.id === found[0]!.id)) chosen.push(found[0]!)
     }
@@ -285,7 +300,7 @@ type Refusal = Extract<Reading, { kind: 'refusal' }>
 /** The section called `name`, or a refusal when the sidebar has none. */
 function sectionFor(name: string, sections: Section[]): Section | Refusal {
   const known = ASIDE.find(aside => same(aside, name))!
-  return sectionCalled(known, sections) ?? { kind: 'refusal', text: `The sidebar has no section called ${code(known)}.` }
+  return sectionCalled(known, sections) ?? { kind: 'refusal', text: `The sidebar has no section called ${code(known)}.`, isName: true }
 }
 
 /** Whether the last name in `text` is a full title: a session may be called `Look in Soon`. */
@@ -329,7 +344,7 @@ type Split = {
 }
 
 /** Splits at the first colon that has a time, or a thing to wait for, right before it. */
-function split(text: string, request: Request): Split {
+function split(text: string, request: Request, read: typeof readWhen): Split {
   const { now, sessions } = request
   let unread: string | undefined
   const isTitle = (name: string) => sessions.some(s => same(s.title, name))
@@ -347,7 +362,8 @@ function split(text: string, request: Request): Split {
   }
 
   const quoted = [...text.matchAll(/["“”][^"“”]*["“”]/g)].map(m => [m.index, m.index + m[0].length] as const)
-  const time = timeAtEnd(text, now)
+  const time = timeAtEnd(text, request, read)
+  const last = read === readPlainWhen ? timeAtEnd(text, request, readWhen) : time
   const from = text.search(UNTIL)
   let isUnclear: boolean | undefined
   let noted: Split | undefined
@@ -355,14 +371,14 @@ function split(text: string, request: Request): Split {
     if (quoted.some(([from, to]) => index > from && index < to)) continue
     if (/\d$/.test(text.slice(0, index)) && /^\d/.test(text.slice(index + 1))) continue
     // In `until PR 371 is merged: tomorrow`, what's after the colon is no note.
-    const isTimeAlone = !!time && time.before.length <= index + 1
+    const isTimeAlone = !!last && last.before.length <= index + 1
     const left = text.slice(0, index)
     const parts = { left, right: text.slice(index + 1).trim() }
     const waiting = waitIn(left)
     if (waiting && (waiting.by || (!isTimeAlone && areOnlyNames(waiting.before, request)))) return { ...parts, waiting }
-    if (timeAtEnd(left, now) || bareHour(left)) return parts
+    if (timeAtEnd(left, request, read) || bareHour(left)) return parts
     // Words in front may be a note, and then a time further on is what counts.
-    if (waiting) noted ??= { ...parts, waiting }
+    if (waiting && !isTimeAlone) noted ??= { ...parts, waiting }
     // The first colon after it ends `until <words>:`.
     if (from >= 0 && from < index && !parts.right.startsWith('//'))
       isUnclear ??= !isTimeAlone && !isInTitle(left) && areOnlyNames(text.slice(0, from).trim(), request)
@@ -374,9 +390,16 @@ function split(text: string, request: Request): Split {
   return noted ?? { ...whole, waiting }
 }
 
-/** Half a time would set the wrong one, so it never becomes a note or a name. `words` are in front of `time`. */
-function refuseHalfTime(words: string, time: string, mayBeNote: boolean): Refusal | undefined {
-  const isHalf = SPAN.test(time) ? /\sor$/i.test(words) : HALF_TIME.test(words) || (LEANS_ON_TIME.test(words) && BARE_TIME.test(time))
+/** Half a time would set the wrong one, so it never becomes a note or a name. `words` are in front of `time`, at the end of `left`. */
+function refuseHalfTime(words: string, time: string, left: string, mayBeNote: boolean): Refusal | undefined {
+  const isLength = LENGTH.test(time)
+  const isHalf = SPAN.test(time)
+    ? /\sor$/i.test(words)
+    : HALF_TIME.test(words) ||
+      (LEANS_ON_TIME.test(words) && BARE_TIME.test(time)) ||
+      // `1,5 hours` is one time, and `fix issue 42, 5 minutes` isn't.
+      (isLength && (LEANS_ON_LENGTH.test(words) || (/\d$/.test(words) && left.endsWith(`,${time}`)))) ||
+      (/(?:^|\s)(?:mid|middle|end)$/i.test(words) && /^next\s/i.test(time))
   if (!isHalf) return undefined
   return {
     kind: 'refusal',
@@ -393,7 +416,7 @@ function refuseInFront(words: string, said: string, right: string, mayBeNote: bo
     const typed = `${words.slice(0, aside.index)} in ${aside[1]} ${said}${right && `: ${right}`}`.trim()
     return { kind: 'refusal', text: `To put it there until then, type \`in\`: ${code(`/snooze ${typed}`)}` }
   }
-  if (!timeAtEnd(words, request.now) && !/(?:^|\s)or$/i.test(words) && words.search(UNTIL) < 0) return undefined
+  if (!timeAtEnd(words, request, readWhen) && !/(?:^|\s)or$/i.test(words) && words.search(UNTIL) < 0) return undefined
   return {
     kind: 'refusal',
     text:
@@ -417,21 +440,24 @@ function readFinishes(name: string, { self, sessions, picks = {} }: Request): Se
   return found.length === 1 && isSure ? found[0]! : sessionQuestion(`finishes:${name}`, plain, found, sessions, false)
 }
 
-export function readRequest(request: Request): Reading {
+function readWith(read: typeof readWhen, request: Request): Reading {
   const { text, now, sections, picks = {} } = request
   const files = hasFour(request)
-  const { left, right, waiting, isUnclear, unread } = split(text.trim(), request)
-  const ending: Ending | undefined = waiting ?? timeAtEnd(left, now)
+  const { left, right, waiting, isUnclear, unread } = split(text.trim(), request, read)
+  const ending: Ending | undefined = waiting ?? timeAtEnd(left, request, read)
   const theFour: Refusal = { kind: 'refusal', text: `${unread ? `${code(unread)} isn't a time it can read. ` : ''}${WHAT_TO_TYPE}` }
-  if (!ending?.when || isUnclear) {
+  if (!ending || isUnclear) {
     const move = files && !right && !isUnclear ? readMove(left, request) : undefined
     if (move) return move
     const hour = bareHour(left) ?? bareHour(`at ${unread}`)
     return hour ? { kind: 'refusal', text: `Is that ${hour} in the morning or the evening? Type it as ${hour}am or ${hour}pm.` } : theFour
   }
-  if (ending.when === 'past') {
-    const gone = waiting?.by ?? left.trim().slice(ending.before.length).trim()
-    return { kind: 'refusal', text: `"${gone}" has already gone. Type a time that is still ahead.` }
+  if (!(typeof ending.when === 'object' && 'at' in ending.when)) {
+    const typed = waiting?.by ?? left.trim().slice(ending.before.length).trim()
+    if (ending.when === 'past') return { kind: 'refusal', text: `"${typed}" has already gone. Type a time that is still ahead.` }
+    const { gone } = ending.when
+    const why = gone > now ? "isn't today any more" : 'has already gone'
+    return { kind: 'refusal', text: `"${typed}" means ${whenOf(gone)}, and that ${why}. Type a time that is still ahead.` }
   }
 
   // Words before the time are a session only when they name one. The rest is a
@@ -453,13 +479,13 @@ export function readRequest(request: Request): Reading {
   const { mayBeNote, pickedNote, isNote } = who
 
   // `on` in `see what's going on overnight` is the note's, not the time's.
-  const lent = mayBeNote && !into ? /^(?:on|at)(?=\s+(?:overnight|today|tomorrow|in|for)(?:\s|$))/i.exec(time)?.[0] : undefined
+  const lent = mayBeNote && !into ? lentIn(time) : undefined
   const words = lent ? `${before} ${lent}` : before.replace(/(?:[\s,:;]|(?<=^|[\s,])and(?=[\s,:;]|$))+$/i, '')
 
   // `235 until the build is green or Friday`: no question about names helps.
   const fitsNone = !waiting && /(?:^|[\s,])(?:until|till)\s.*\sor$/is.test(words)
   if (who.noneFits && !pickedNote && !QUOTED.test(before)) {
-    const refused = waiting ? refuseInFront(words, time, right, mayBeNote, request) : refuseHalfTime(words, time, mayBeNote)
+    const refused = waiting ? refuseInFront(words, time, right, mayBeNote, request) : refuseHalfTime(words, time, left.trim(), mayBeNote)
     if (refused) return fitsNone ? theFour : refused
   }
 
@@ -509,4 +535,17 @@ export function readRequest(request: Request): Reading {
   }
   if (!actions.length) return { kind: 'nothing', stuck }
   return { kind: 'ready', at: ending.when.at, actions, stuck, ...(into && { into }), ...(until && { until }) }
+}
+
+/** Reads what was typed. An everyday time may stand in a note, so what plain times set or move by themselves stays as it was. */
+export function readRequest(request: Request): Reading {
+  let hasEveryday = false
+  const reading = readWith((text, now) => {
+    const when = readWhen(text, now)
+    if (when && !readPlainWhen(text, now)) hasEveryday = true
+    return when
+  }, request)
+  if (!hasEveryday) return reading
+  const plain = readWith(readPlainWhen, request)
+  return plain.kind === 'refusal' || plain.kind === 'question' ? reading : plain
 }

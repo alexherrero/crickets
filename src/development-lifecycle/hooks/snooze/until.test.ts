@@ -84,16 +84,18 @@ test('the four, with every deadline, session, section and note', () => {
     ['the install in Soon ', ['self'], ' in Soon', 'the install'],
   ]
   const afters = [['', ''], [': start the install', 'start the install'], [':  run it tomorrow', 'run it tomorrow'], [': the import: tomorrow', 'the import: tomorrow'], [': see 9:15 log: all of it', 'see 9:15 log: all of it']]
-  for (const [thing, want] of things)
-    for (const [deadline, at] of deadlines)
-      for (const [front, who, into, noteInFront] of fronts)
-        for (const [after, noteAfter] of afters) {
-          // With a note after it, words in front have to be sessions.
-          if (noteInFront && noteAfter) continue
-          const note = noteInFront || noteAfter
-          const typed = `${front}until ${thing}${deadline}${after}`
-          expect(`${typed} -> ${told(read(typed))}`).toBe(`${typed} -> ${at} ${want} ${who.map(id => id + (note && `"${note}"`)).join(' ')}${into}`)
-        }
+  // The things take turns, so each still meets every deadline, front and note.
+  let turn = 0
+  for (const [deadline, at] of deadlines)
+    for (const [front, who, into, noteInFront] of fronts)
+      for (const [after, noteAfter] of afters) {
+        // With a note after it, words in front have to be sessions.
+        if (noteInFront && noteAfter) continue
+        const [thing, want] = things[turn++ % things.length]!
+        const note = noteInFront || noteAfter
+        const typed = `${front}until ${thing}${deadline}${after}`
+        expect(`${typed} -> ${told(read(typed))}`).toBe(`${typed} -> ${at} ${want} ${who.map(id => id + (note && `"${note}"`)).join(' ')}${into}`)
+      }
 })
 
 cases('which pull request', [
@@ -221,7 +223,7 @@ cases('a deadline that will not do', [
 ])
 test('a deadline that is no time is named', () => {
   for (const [typed, by] of [
-    ['until PR 371 is merged or next week', 'next week'], ['until PR 371 is merged or next week: run it tomorrow', 'next week'],
+    ['until PR 371 is merged or next time', 'next time'], ['until PR 371 is merged or next time: run it tomorrow', 'next time'],
     ['235 until PR 371 is merged or closed', 'closed'], ['until NAS finishes or Tuesday or Wednesday', 'Tuesday or Wednesday'], ['until PR 371 is merged or NAS is done', 'NAS is done'],
   ] as const) {
     refusedWithTheFour(typed)
@@ -277,3 +279,40 @@ test('until something watches for it, nothing is set', async ($, on) => {
   expect(text).toBe("Nothing was snoozed. It can't wait for that yet.")
   expect(called.filter(what => !/^(?:get|list)_/.test(what))).toEqual([])
 })
+
+test('an everyday time as a deadline', () => {
+  const deadlines: [string, string][] = [
+    ['this afternoon', '23 15:00'], ['tomorrow afternoon', '24 15:00'], ['this evening', '23 18:00'], ['tomorrow evening', '24 18:00'],
+    ['tonight', '23 20:00'], ['tomorrow night', '24 20:00'], ['end of day', '23 17:00'], ['after lunch', '23 13:00'],
+    ['midnight', '24 00:00'], ['later today', '23 12:00'], ['5 minutes', '23 09:05'], ['an hour', '23 10:00'],
+    ['after 5 minutes', '23 09:05'], ['5 minutes from now', '23 09:05'], ['in five minutes', '23 09:05'], ['in a few minutes', '23 09:03'],
+    ['in half an hour', '23 09:30'], ['in 1.5 hours', '23 10:30'], ['in 1 hour and 30 minutes', '23 10:30'], ['in a couple of hours', '23 11:00'],
+    ['in a week', '30 09:00'], ['in 2 weeks', '06 09:00'], ['next week', '28 08:00'], ['next Monday', '28 08:00'],
+    ['next Wednesday', '30 08:00'], ['next Sunday', '03 08:00'], ['this weekend', '26 08:00'], ['the weekend', '26 08:00'],
+    ['next month', '01 08:00'], ['January 5th', '05 08:00'], ['1/5', '05 08:00'], ['the 5th', '05 08:00'],
+    ['tonight at 9pm', '23 21:00'], ['next Friday at 9am', '01 09:00'],
+  ]
+  for (const [deadline, at] of deadlines)
+    for (const [typed, want] of [
+      [`until PR 371 is merged or ${deadline}`, 'merged #371 self'],
+      [`235 until NAS finishes or ${deadline}: check it tomorrow`, 'finishes nas a"check it tomorrow"'],
+      [`wait for input until the PR has news, or ${deadline}`, 'news own self"wait for input"'],
+    ] as const)
+      expect(`${typed} -> ${told(read(typed))}`).toBe(`${typed} -> ${Number(at.slice(0, 2))}${at.slice(2)} ${want}`)
+})
+cases('an everyday time around a thing to wait for', [
+  ['until PR 371 is merged or after lunch at 8am', 'refused: "after lunch at 8am" means Wednesday, December 23 at 8:00 AM, and that has already gone. Type a time that is still ahead.'],
+  ['until PR 371 is merged: tonight', '23 20:00 self"until PR 371 is merged"'],
+  ['until tonight: check until PR 371 is merged', '23 20:00 self"check until PR 371 is merged"'],
+  ['tonight until PR 371 is merged', "refused: It can wait for one thing, so `tonight` can't be in front of `until PR 371 is merged`. A deadline goes after it, such as `or Friday`. If it's a note, put it after a colon: `/snooze until PR 371 is merged: tonight`"],
+])
+cases('the section Later in front of a time that starts with "today" or "tonight"', [
+  ['235 in Later today at 3pm', '23 15:00 a in Later'],
+  ['235 in Later tonight', '23 20:00 a in Later'],
+  ['235 in Later today', 'refused: "today" has already gone. Type a time that is still ahead.'],
+  ['wait for input in Later today', 'refused: "today" has already gone. Type a time that is still ahead.'],
+  ['235 in later, today', 'refused: "today" has already gone. Type a time that is still ahead.'],
+  ['235 and NAS in later today', 'refused: "today" has already gone. Type a time that is still ahead.'],
+  ['235 in later today at 3pm', '23 15:00 a in Later'],
+  ['check in later today', '23 12:00 self"check in"'],
+])

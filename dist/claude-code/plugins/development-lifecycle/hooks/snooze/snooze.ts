@@ -5,6 +5,7 @@ import { NoApp, markUnread, moveTo, schedule, scheduledTasks, sendNote, unschedu
 import type { Action, Section } from './request'
 import { bringBack, takeTo } from './sort'
 import { words } from './text'
+import { whenOf } from './when'
 
 /** What one session does when the time comes. Neither: it shows as unread. */
 export type Task = {
@@ -32,9 +33,6 @@ export type Snooze = {
 const PREFIX = 'snooze:'
 const key = (id: string) => PREFIX + id
 const taskId = (id: string) => `snooze-${id}`
-
-export const whenOf = (at: number) =>
-  new Date(at).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 /** What will happen to a session, or did. `shown` marks up a section's name. */
 export const willDo = ({ move, note }: Pick<Task, 'move' | 'note'>, shown = (name: string) => name) =>

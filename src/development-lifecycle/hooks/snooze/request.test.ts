@@ -77,13 +77,13 @@ cases('words that name no session are a note for this one', [
 ])
 cases('half a time is refused, never set or kept as a note', [
   ...[
-    'the day after | tomorrow', 'until 9 | in the morning', 'tomorrow at 6 | in the morning', '25 December | 8am', 'until Jan 2nd | at 9am',
-    'until 12/31 | at 9am', 'a week from | Friday', 'Friday or | Monday', 'next | Friday', 'tonight | at 9pm', 'by | 8am', 'until about | 8am',
-    'check it tomorrow morning | at 9:30', 'until 9 | tomorrow', 'Dec 25, 2026 | at 8am', 'the 25th | at 8am', 'this weekend | at 9am',
-    '235 next | Friday', 'every | Friday', 'Friday, | Monday', 'check it tonight | at 9pm', 'in 3 days | at 9am', 'next week | at 9am',
+    'the day after | tomorrow', 'until 9 | in the morning', 'tomorrow at 6 | in the morning', '25 December | 8am',
+    'a week from | Friday', 'Friday or | Monday', 'by | 8am', 'until about | 8am',
+    'check it tomorrow morning | at 9:30', 'until 9 | tomorrow', 'Dec 25, 2026 | at 8am',
+    'every | Friday', 'Friday, | Monday', 'in 3 days | at 9am',
     'in 2 weeks | on Friday', '235 in 2 days | at 9am', '8.30am | tomorrow', "3 o'clock | tomorrow", 'midday | Friday', 'Fri. | 8am', 'Weds | 8am',
     'Dec. 25 | 8am', 'until the 25 | at 8am', 'on 26 | at 8am', 'end of day | tomorrow', 'EOD | Friday', 'every day | at 9am', 'first thing | tomorrow',
-    'early | tomorrow', 'later | today at 3pm', 'in a couple of days | at 9am', 'end of the week | at 9am', 'in 2 hours or | in 3 hours',
+    'early | tomorrow', 'in a couple of days | at 9am', 'end of the week | at 9am', 'in 2 hours or | in 3 hours',
   ].map((typed): [string, string] => {
     const [words, time] = typed.split(' | ') as [string, string]
     const said = words.replace(/,$/, '')
@@ -92,7 +92,21 @@ cases('half a time is refused, never set or kept as a note', [
       `refused: Is \`${said}\` part of the time? Type a time such as Friday 8am, Dec 25 8am or in 3 hours. If it's a note, put it after the time: \`/snooze ${time}: ${said}\``,
     ]
   }),
-  ['next Friday: check it', 'refused: Is `next` part of the time? Type a time such as Friday 8am, Dec 25 8am or in 3 hours.'],
+])
+cases('a day in everyday words is a whole time, with or without an hour after it', [
+  ['until Jan 2nd at 9am', '2 09:00 self'],
+  ['until 12/31 at 9am', '31 09:00 self'],
+  ['next Friday', '1 08:00 self'],
+  ['235 next Friday', '1 08:00 a'],
+  ['next Friday: check it', '1 08:00 self"check it"'],
+  ['tonight at 9pm', '23 21:00 self'],
+  ['check it tonight at 9pm', '23 21:00 self"check it"'],
+  ['the 25th at 8am', '25 08:00 self'],
+  ['this weekend at 9am', '26 09:00 self'],
+  ['next week at 9am', '28 09:00 self'],
+  ['later today at 3pm', '23 15:00 self'],
+  ['check it tomorrow evening at 6:30', '24 18:30 self"check it"'],
+  ['tomorrow afternoon at 9:30', 'refused: Is `tomorrow afternoon` part of the time? Type a time such as Friday 8am, Dec 25 8am or in 3 hours. If it\'s a note, put it after the time: `/snooze at 9:30: tomorrow afternoon`'],
 ])
 
 test('no usual way to say a time is set as half of itself', () => {
@@ -103,9 +117,11 @@ test('no usual way to say a time is set as half of itself', () => {
     '3 days from now', 'a week from now', 'in 3d', 'tmrw', 'Friday 9',
     '9h', 'EOD', 'COB', 'midnight', 'the evening of', 'tonight or', 'Monday through', 'weekdays', 'daily', 'every other', 'Christmas', "New Year's",
   ]
+  // These are days in everyday words with an hour after them.
+  const isWhole = /^(?:(?:next week|in a week) (?:at 9:30|noon|in the morning)|after lunch noon)$/
   for (const words of first)
     for (const time of ['tomorrow', 'Friday', 'on Friday', 'at 9:30', 'until 8am', 'noon', 'in the morning', 'overnight', 'Dec 26'])
-      expect(`${words} ${time} -> ${read(`${words} ${time}`).kind}`).toBe(`${words} ${time} -> refusal`)
+      expect(`${words} ${time} -> ${read(`${words} ${time}`).kind}`).toBe(`${words} ${time} -> ${isWhole.test(`${words} ${time}`) ? 'ready' : 'refusal'}`)
 })
 test('a bare short number may be an hour, so it asks', () => {
   const sessions = [SELF, session('v', 'Set up v2.3.0')]
@@ -303,3 +319,101 @@ test('a long note is read quickly', () => {
   expect(read(`${'one, and two    then '.repeat(500)}${' '.repeat(2000)}end overnight`).kind).toBe('ready')
   expect(Date.now() - started).toBeLessThan(2000)
 })
+/** Everyday times, and when they are from `NOW`. */
+const EVERYDAY: [string, string][] = [
+  ['this afternoon', '23 15:00'], ['tomorrow afternoon', '24 15:00'], ['this evening', '23 18:00'], ['tomorrow evening', '24 18:00'],
+  ['tonight', '23 20:00'], ['tomorrow night', '24 20:00'], ['end of day', '23 17:00'], ['after lunch', '23 13:00'],
+  ['midnight', '24 00:00'], ['later today', '23 12:00'], ['5 minutes', '23 09:05'], ['an hour', '23 10:00'],
+  ['after 5 minutes', '23 09:05'], ['5 minutes from now', '23 09:05'], ['in five minutes', '23 09:05'], ['in a few minutes', '23 09:03'],
+  ['in half an hour', '23 09:30'], ['in 1.5 hours', '23 10:30'], ['in 1 hour and 30 minutes', '23 10:30'], ['in a couple of hours', '23 11:00'],
+  ['in a week', '30 09:00'], ['in 2 weeks', '06 09:00'], ['next week', '28 08:00'], ['next Monday', '28 08:00'],
+  ['next Wednesday', '30 08:00'], ['next Sunday', '03 08:00'], ['this weekend', '26 08:00'], ['the weekend', '26 08:00'],
+  ['next month', '01 08:00'], ['January 5th', '05 08:00'], ['1/5', '05 08:00'], ['the 5th', '05 08:00'],
+  ['tonight at 9pm', '23 21:00'], ['next Friday at 9am', '01 09:00'], ['on the 5th at noon', '05 12:00'], ['until tonight', '23 20:00'],
+]
+test('an everyday time by itself, with sessions, and with a note on either side', () => {
+  for (const [time, at] of EVERYDAY)
+    for (const [typed, want] of [
+      [time, 'self'],
+      [`235 ${time}`, 'a'],
+      [`"Garden plans", 214 and 235 ${time}`, 'j b a'],
+      [`${time}: check it`, 'self"check it"'],
+      [`235 ${time}: check it tomorrow`, 'a"check it tomorrow"'],
+      [`wait for input ${time}`, 'self"wait for input"'],
+      [`check the "build" log, ${time}`, 'self"check the "build" log"'],
+    ] as const)
+      expect(`${typed} -> ${told(read(typed))}`).toBe(`${typed} -> ${Number(at.slice(0, 2))}${at.slice(2)} ${want}`)
+})
+cases('words that belong to an everyday time or to the note', [
+  ...([['tonight', '23 20:00'], ['this evening', '23 18:00'], ['later today', '23 12:00'], ['after lunch', '23 13:00'], ['end of day', '23 17:00'], ['next week', '28 08:00'],
+    ['5 minutes', '23 09:05'], ['an hour', '23 10:00'], ['midnight', '24 00:00']] as const).map(
+    ([time, at]): [string, string] => [`see what's going on ${time}`, `${at} self"see what's going on"`],
+  ),
+  ['look at this next week', '28 08:00 self"look at this"'],
+  ['run it once tonight', '23 20:00 self"run it once"'],
+  ['run it once end of day', '23 17:00 self"run it once"'],
+  ['run it once next week', '28 08:00 self"run it once"'],
+  ['run it once after 5 minutes', '23 09:05 self"run it once"'],
+  ['run it once in 2 weeks', '6 09:00 self"run it once"'],
+  ['fix issue 42 in 2 weeks', '6 09:00 self"fix issue 42"'],
+  ['fix issue 42 after 5 minutes', '23 09:05 self"fix issue 42"'],
+  ['fix issue 42 an hour', '23 10:00 self"fix issue 42"'],
+  ['fix issue 42 5 minutes', '23 09:05 self"fix issue 42"'],
+  ['fix issue 42, 5 minutes', '23 09:05 self"fix issue 42"'],
+  ['235,5 minutes', '23 09:05 a'],
+  ['wait,5 minutes', '23 09:05 self"wait"'],
+  ['do this in a week', '30 09:00 self"do this"'],
+  ['do this an hour', '23 10:00 self"do this"'],
+  ['call them on Friday in half an hour', '23 09:30 self"call them on Friday"'],
+  ['check in later today', '23 12:00 self"check in"'],
+  // As in v10.5.0: a comma or more spaces around the `in` change nothing.
+  ['about until, in 10 minutes', '23 09:10 self"about"'],
+  ['only at , in 10 minutes', '23 09:10 self"only"'],
+  ['twice in, 10 minutes', '23 09:10 self"twice"'],
+  ['going on , in 10 minutes', '23 09:10 self"going"'],
+  ['just until  in 10 minutes', '23 09:10 self"just"'],
+  ['early in  the morning', 'refused: Is `early` part of the time? Type a time such as Friday 8am, Dec 25 8am or in 3 hours. If it\'s a note, put it after the time: `/snooze in the morning: early`'],
+])
+cases('half an everyday time is refused too', [
+  ...[
+    'the day after | tonight', 'a week from | next Friday', 'Friday or | tonight', 'after | the weekend', 'early | next week', 'mid | next week', 'end | next month',
+    'later | tonight', 'Friday | in 2 weeks', 'about | an hour', 'over | an hour', 'over | 5 minutes from now', 'twice | an hour', 'every | 5 minutes', 'the next | 2 hours', 'in 1, | 5 hours', 'wait 1, | 5 hours', 'in 2 | 3 hours',
+    '2 – | 3 hours', 'an hour or | 2 hours', 'in about | five minutes', 'half past | midnight', 'tomorrow | midnight', 'next week or | in half an hour',
+  ].map((typed): [string, string] => {
+    const [words, time] = typed.split(' | ') as [string, string]
+    const said = words.replace(/,$/, '')
+    return [
+      `${words} ${time}`.replace('1, 5', '1,5'),
+      `refused: Is \`${said}\` part of the time? Type a time such as Friday 8am, Dec 25 8am or in 3 hours. If it's a note, put it after the time: \`/snooze ${time}: ${said}\``,
+    ]
+  }),
+])
+cases('an everyday time that has gone, with the hour it tried', [
+  ['after lunch at 8am', 'refused: "after lunch at 8am" means Wednesday, December 23 at 8:00 AM, and that has already gone. Type a time that is still ahead.'],
+  ['235 the 23rd: check it', 'refused: "the 23rd" means Wednesday, December 23 at 8:00 AM, and that has already gone. Type a time that is still ahead.'],
+])
+test('later today is not tomorrow', () => {
+  expect(told(read('later today', { now: new Date(2026, 11, 23, 22).getTime() }))).toBe(
+    `refused: "later today" means Thursday, December 24 at 1:00 AM, and that isn't today any more. Type a time that is still ahead.`,
+  )
+})
+cases('a line that already had a time keeps it, with any everyday time in its note', [
+  ['tonight: run it tomorrow', '24 08:00 self"tonight: run it"'],
+  ['review the next hour in 2 hours', '23 11:00 self"review the next hour"'],
+  ["write tonight's plan until 8pm", `23 20:00 self"write tonight's plan"`],
+  ['ask what broke after 5 minutes: look at the log Friday', '25 08:00 self"ask what broke after 5 minutes: look at the log"'],
+  ['plan next week for the team tomorrow', '24 08:00 self"plan next week for the team"'],
+  ['give it an hour to finish until 8pm', '23 20:00 self"give it an hour to finish"'],
+])
+// The two may be one time, so it's refused, as in v10.5.0. The reply says how to type it.
+cases('an everyday time right in front of another is not taken for a note', [
+  [
+    'plan the next week tomorrow',
+    "refused: Is `plan the next week` part of the time? Type a time such as Friday 8am, Dec 25 8am or in 3 hours. If it's a note, put it after the time: `/snooze tomorrow: plan the next week`",
+  ],
+  [
+    'give it an hour until 8pm',
+    "refused: Is `give it an hour` part of the time? Type a time such as Friday 8am, Dec 25 8am or in 3 hours. If it's a note, put it after the time: `/snooze until 8pm: give it an hour`",
+  ],
+  ['tomorrow: plan the next week', '24 08:00 self"plan the next week"'],
+])

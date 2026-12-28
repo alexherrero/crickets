@@ -552,6 +552,28 @@ test('it says what it could not read, and sets nothing', async ($, on) => {
   expect(done()).toEqual([])
 })
 
+test('a refusal ends with what was typed', async ($, on) => {
+  const { done } = app(on)
+  expect(await run($, '235 at 8')).toBe(
+    'Nothing was snoozed. Is that 8 in the morning or the evening? Type it as 8am or 8pm.\n\nYou typed: `235 at 8`',
+  )
+  expect(await run($, '  this evening:  see [a](https://example.com) `b`\n')).toBe(
+    'Nothing was snoozed. "this evening" means Wednesday, December 23 at 6:00 PM, and that has already gone. Type a time that is still ahead.\n\n' +
+      "You typed: `this evening: see [a](https://example.com) 'b'`",
+  )
+  const [start, end] = [`start ${'x'.repeat(93)}🌱`, `🌱${'x'.repeat(96)}end`]
+  expect(await run($, `${start}${'very '.repeat(20)}${end}`)).toContain(`\n\nYou typed: \`${start} … ${end}\``)
+  expect(await run($, `${start}${end}`)).toContain(`\n\nYou typed: \`${start}${end}\``)
+  expect(done()).toEqual([])
+})
+
+test('the reply names the day and the hour, also when none was typed', async ($, on) => {
+  app(on)
+  expect(await run($, '5 minutes')).toContain('Snoozed until Wednesday, December 23 at 9:05 PM:')
+  expect(await run($, '235 tomorrow afternoon')).toContain('Snoozed until Thursday, December 24 at 3:00 PM:')
+  expect(await run($, 'next week: check it')).toContain('Snoozed until Monday, December 28 at 8:00 AM:')
+})
+
 const NOT_SAVED = "This session's permission mode was not saved with this task: its runs start in the default mode."
 for (const [saved, defaultMode, warns] of [
   ['This task was saved in Auto mode because this session is in it.', 'default', false],

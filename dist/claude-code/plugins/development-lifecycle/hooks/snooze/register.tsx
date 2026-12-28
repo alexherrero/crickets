@@ -3,11 +3,14 @@ import type { EngineInterface, Register } from 'claude-code'
 import { NoApp, archiveThisSession, isUntouchedRun, otherSessions, sections, thisSession } from './app'
 import { PANEL, drawPanel, openPanel } from './panel'
 import { NOTE_ONLY, type Reading, type Request, type Session, STAND_IN, namesSection, readRequest, sectionCalled } from './request'
-import { type Snooze, type Task, carryOut, clearSpentTasks, setSnooze, snoozeIn, whenOf, willDo } from './snooze'
+import { type Snooze, type Task, carryOut, clearSpentTasks, setSnooze, snoozeIn, willDo } from './snooze'
 import { type Placed, goesTo, isSorted, setAside, sortSelf } from './sort'
 import { block, code, words } from './text'
+import { whenOf } from './when'
 
 const NOTHING_SET = 'Nothing was snoozed.'
+/** How much of a refused line is repeated, in letters. */
+const MOST_TYPED = 200
 /** The app's question dialog holds this many choices, and adds "Other" itself. */
 const MOST_CHOICES = 4
 /** Offered beside a choice that would be the only one: the dialog takes two or more. */
@@ -103,6 +106,13 @@ function thenDoes(task: Task, { session }: Placed, { sections }: Request): strin
   return `${toNow ? 'moves to `Now` and ' : ''}${willDo(task, code)}`
 }
 
+/** The end of a refusal: what was typed. The session's own record of the line is blank. A long one keeps both its ends. */
+function typedAs(text: string) {
+  const typed = [...text.trim()]
+  if (typed.length > MOST_TYPED) typed.splice(MOST_TYPED / 2, typed.length - MOST_TYPED, ' … ')
+  return typed.length ? `\n\nYou typed: ${code(typed.join(''))}` : ''
+}
+
 async function snooze($: EngineInterface, text: string): Promise<string> {
   try {
     const understood = await understand($, text)
@@ -118,7 +128,7 @@ async function snooze($: EngineInterface, text: string): Promise<string> {
         ...placed.map(p => `- ${code(p.session.title)}: ${p.said}`),
       ].join('\n')
     }
-    if (reading.kind === 'refusal') return `${NOTHING_SET} ${reading.text}`
+    if (reading.kind === 'refusal') return `${NOTHING_SET} ${reading.text}${reading.isName ? '' : typedAs(text)}`
     const leftOut = reading.stuck.map(({ session, why }) => {
       const still = reading.kind === 'ready' && reading.actions.some(a => a.session.id === session.id)
       return `- ${code(session.title)}: ${still ? 'not moved' : 'left out'}, because ${why}.`

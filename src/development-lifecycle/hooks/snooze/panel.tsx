@@ -3,8 +3,9 @@
 import type { Elements, EngineInterface, RenderElement } from 'claude-code'
 
 import { NoApp } from './app'
-import { type Listed, cancel, clear, doNow, listSnoozes, whenOf, willDo } from './snooze'
+import { type Listed, cancel, clear, doNow, listSnoozes, willDo } from './snooze'
 import { code, words } from './text'
+import { whenOf } from './when'
 
 export const PANEL = 'snoozes'
 const REFRESH_MS = 10_000
