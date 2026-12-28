@@ -304,6 +304,9 @@ cases('an everyday time around a thing to wait for', [
   ['until PR 371 is merged or after lunch at 8am', 'refused: "after lunch at 8am" means Wednesday, December 23 at 8:00 AM, and that has already gone. Type a time that is still ahead.'],
   ['until PR 371 is merged: tonight', '23 20:00 self"until PR 371 is merged"'],
   ['until tonight: check until PR 371 is merged', '23 20:00 self"check until PR 371 is merged"'],
+  ['tonight: until PR 371 is merged or on tomorrow', '23 20:00 self"until PR 371 is merged or on tomorrow"'],
+  ['235 in Later tonight: run it tomorrow', '23 20:00 a"run it tomorrow" in Later'],
+  ['review in soon tonight: run it tomorrow', '23 20:00 b"run it tomorrow" in Soon'],
   ['tonight until PR 371 is merged', "refused: It can wait for one thing, so `tonight` can't be in front of `until PR 371 is merged`. A deadline goes after it, such as `or Friday`. If it's a note, put it after a colon: `/snooze until PR 371 is merged: tonight`"],
 ])
 cases('the section Later in front of a time that starts with "today" or "tonight"', [

@@ -334,7 +334,7 @@ test('without a section called Later the session stays, and still comes back to 
 test('a section you name that is not there is refused, and nothing is set or moved', async ($, on) => {
   const { did } = app(on, { names: ['House', 'Now', 'Later'] })
   for (const typed of ['235 in Whenever until 11pm', '235 to Whenever', 'wait for input in Whenever until 11pm']) {
-    expect(await snooze($, typed)).toBe('Nothing was snoozed. The sidebar has no section called `Whenever`.')
+    expect(await snooze($, typed)).toBe(`Nothing was snoozed. The sidebar has no section called \`Whenever\`.\n\nYou typed: \`${typed}\``)
   }
   expect(did).toEqual([])
 })

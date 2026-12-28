@@ -128,7 +128,7 @@ async function snooze($: EngineInterface, text: string): Promise<string> {
         ...placed.map(p => `- ${code(p.session.title)}: ${p.said}`),
       ].join('\n')
     }
-    if (reading.kind === 'refusal') return `${NOTHING_SET} ${reading.text}${reading.isName ? '' : typedAs(text)}`
+    if (reading.kind === 'refusal') return `${NOTHING_SET} ${reading.text}${typedAs(text)}`
     const leftOut = reading.stuck.map(({ session, why }) => {
       const still = reading.kind === 'ready' && reading.actions.some(a => a.session.id === session.id)
       return `- ${code(session.title)}: ${still ? 'not moved' : 'left out'}, because ${why}.`

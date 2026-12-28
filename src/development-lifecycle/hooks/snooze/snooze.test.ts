@@ -419,7 +419,7 @@ test('a long list of sessions keeps the best matches, and one of sections keeps 
 test('an answer that is typed is used as typed, and shown so when it fits nothing', async ($, on) => {
   const { done } = app(on, { answers: ['214', '[a](https://example.com) `b`'] })
   expect(await run($, 'task overnight')).toContain('- `Task 214 -> done`: shows as unread')
-  expect(await run($, 'task overnight')).toBe("Nothing was snoozed. No session matches `[a](https://example.com) 'b'`.")
+  expect(await run($, 'task overnight')).toBe("Nothing was snoozed. No session matches `[a](https://example.com) 'b'`.\n\nYou typed: `task overnight`")
   expect(done().length).toBe(1)
 })
 

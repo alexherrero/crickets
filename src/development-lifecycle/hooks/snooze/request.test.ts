@@ -339,6 +339,10 @@ test('an everyday time by itself, with sessions, and with a note on either side'
       [`"Garden plans", 214 and 235 ${time}`, 'j b a'],
       [`${time}: check it`, 'self"check it"'],
       [`235 ${time}: check it tomorrow`, 'a"check it tomorrow"'],
+      // The time in front of the colon wins, as in `overnight: run it tomorrow`.
+      [`${time}: run it tomorrow`, 'self"run it tomorrow"'],
+      [`until ${time.replace(/^(?:on|until) /, '')}: get ready for Friday 5pm`, 'self"get ready for Friday 5pm"'],
+      [`garden, 214 ${time}: run it in 2 hours`, 'j"run it in 2 hours" b"run it in 2 hours"'],
       [`wait for input ${time}`, 'self"wait for input"'],
       [`check the "build" log, ${time}`, 'self"check the "build" log"'],
     ] as const)
@@ -362,6 +366,10 @@ cases('words that belong to an everyday time or to the note', [
   ['fix issue 42, 5 minutes', '23 09:05 self"fix issue 42"'],
   ['235,5 minutes', '23 09:05 a'],
   ['wait,5 minutes', '23 09:05 self"wait"'],
+  ['watch the flypast tonight', '23 20:00 self"watch the flypast"'],
+  // Set by v10.5.0, so read the same.
+  ['past the morning', '24 08:00 self"past"'],
+  ['past tomorrow at 9am', '24 09:00 self"past"'],
   ['do this in a week', '30 09:00 self"do this"'],
   ['do this an hour', '23 10:00 self"do this"'],
   ['call them on Friday in half an hour', '23 09:30 self"call them on Friday"'],
@@ -378,6 +386,7 @@ cases('half an everyday time is refused too', [
   ...[
     'the day after | tonight', 'a week from | next Friday', 'Friday or | tonight', 'after | the weekend', 'early | next week', 'mid | next week', 'end | next month',
     'later | tonight', 'Friday | in 2 weeks', 'about | an hour', 'over | an hour', 'over | 5 minutes from now', 'twice | an hour', 'every | 5 minutes', 'the next | 2 hours', 'in 1, | 5 hours', 'wait 1, | 5 hours', 'in 2 | 3 hours',
+    'past | the weekend', 'past | next week', 'past | this evening', 'past | tonight', 'past | tomorrow night', 'past | end of day', 'past | the 5th at noon', 'past | after lunch', 'past | later today', 'past | until the weekend',
     '2 – | 3 hours', 'an hour or | 2 hours', 'in about | five minutes', 'half past | midnight', 'tomorrow | midnight', 'next week or | in half an hour',
   ].map((typed): [string, string] => {
     const [words, time] = typed.split(' | ') as [string, string]
@@ -398,13 +407,43 @@ test('later today is not tomorrow', () => {
   )
 })
 cases('a line that already had a time keeps it, with any everyday time in its note', [
-  ['tonight: run it tomorrow', '24 08:00 self"tonight: run it"'],
+  ['check what broke tonight: look at the log Friday', '25 08:00 self"check what broke tonight: look at the log"'],
+  // With no colon, nothing is in front of one.
+  ['next , week, in the morning', '24 08:00 self"next , week"'],
+  ['the next week: plan it tomorrow', '24 08:00 self"the next week: plan it"'],
+  ['ask them and garden tonight: look at the log Friday', '25 08:00 self"ask them and garden tonight: look at the log"'],
   ['review the next hour in 2 hours', '23 11:00 self"review the next hour"'],
   ["write tonight's plan until 8pm", `23 20:00 self"write tonight's plan"`],
   ['ask what broke after 5 minutes: look at the log Friday', '25 08:00 self"ask what broke after 5 minutes: look at the log"'],
   ['plan next week for the team tomorrow', '24 08:00 self"plan next week for the team"'],
   ['give it an hour to finish until 8pm', '23 20:00 self"give it an hour to finish"'],
 ])
+cases('an everyday time in front of a colon wins over a time in the note', [
+  ['tonight: get ready for Friday', '23 20:00 self"get ready for Friday"'],
+  ['fix: login page tonight: run it tomorrow', '23 20:00 g"run it tomorrow"'],
+  ['this session, tonight : run it tomorrow', '23 20:00 self"run it tomorrow"'],
+  ['notes tonight: run it tomorrow', 'asks session:notes of k l'],
+  ['after lunch at 8am: run it tomorrow', 'refused: "after lunch at 8am" means Wednesday, December 23 at 8:00 AM, and that has already gone. Type a time that is still ahead.'],
+  ['tonight:', '23 20:00 self'],
+])
+test("a time inside a session's title is part of the title", () => {
+  const sessions = [SELF, ...['Tonight: deploy', 'Release tonight', 'After lunch', 'Release', 'Plan Friday', 'Check the build', 'What broke'].map((title, i) => session(`t${i}`, title))]
+  for (const [typed, want] of [
+    ['Tonight: deploy tomorrow', '24 08:00 t0'],
+    ['Release and tonight: deploy tomorrow', '24 08:00 t3 t0'],
+    ['Release, tonight: deploy tomorrow', '24 08:00 t3 t0'],
+    ['Release tonight: run it tomorrow', '24 08:00 self"Release tonight: run it"'],
+    ['Release tonight : run it tomorrow', '24 08:00 self"Release tonight : run it"'],
+    ['After lunch: run it tomorrow', '24 08:00 self"After lunch: run it"'],
+    ['Plan Friday this evening: run it tomorrow', '23 18:00 t4"run it tomorrow"'],
+    ['Tonight: run it tomorrow', '23 20:00 self"run it tomorrow"'],
+    ['Release this evening: run it tomorrow', '23 18:00 t3"run it tomorrow"'],
+    // Words from two titles are neither session.
+    ['check what broke tonight: look at the log Friday', '25 08:00 self"check what broke tonight: look at the log"'],
+    ['tonight: run Tonight: deploy tomorrow', '23 20:00 self"run Tonight: deploy tomorrow"'],
+  ] as const)
+    expect(`${typed} -> ${told(read(typed, { sessions }))}`).toBe(`${typed} -> ${want}`)
+})
 // The two may be one time, so it's refused, as in v10.5.0. The reply says how to type it.
 cases('an everyday time right in front of another is not taken for a note', [
   [

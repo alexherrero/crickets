@@ -38,8 +38,8 @@ export type Reading =
   | { kind: 'nothing'; stuck: Stuck[] }
   /** Put the answer in `picks[key]`, a choice's id or typed words, and read again. */
   | { kind: 'question'; key: string; question: string; choices: { id: string; label: string }[] }
-  /** Ready to show: what was typed is in code marks. `isName`: it only says which name fits nothing. */
-  | { kind: 'refusal'; text: string; isName?: true }
+  /** Ready to show: what was typed is in code marks. */
+  | { kind: 'refusal'; text: string }
 
 export type Request = {
   text: string
@@ -272,6 +272,8 @@ function readWho(before: string, hasNote: boolean, { self, sessions, picks = {} 
   const areNames = !mayBeNote || QUOTED.test(before) || names.some(given)
   const areAllNames = areNames && names.every(given)
   const noneFits = !names.some(name => find(name).length > 0)
+  // `the` in `the next week` is in many titles, and means none of them.
+  const allFit = names.every(name => given(name) || (find(name).length > 0 && !HALF_TIME.test(name)))
   const pickedNote = Object.entries(picks).some(([key, pick]) => key.startsWith('session:') && pick === NOTE_ONLY)
   // These read like sessions even when none fits as typed, so they ask as well.
   const first = NUMBER_FIRST.exec(before)?.[1]
@@ -286,13 +288,13 @@ function readWho(before: string, hasNote: boolean, { self, sessions, picks = {} 
       const pick = picks[`session:${name}`] || undefined
       const picked = sessions.filter(s => s.id === pick)
       const found = picked.length ? picked : find(pick ?? name)
-      if (pick && !found.length) return { kind: 'refusal', text: `No session matches ${code(pick)}.`, isName: true }
+      if (pick && !found.length) return { kind: 'refusal', text: `No session matches ${code(pick)}.` }
       if (found.length !== 1 || !areNames) return sessionQuestion(`session:${name}`, pick ?? name, found, sessions, mayBeNote)
       if (!chosen.some(s => s.id === found[0]!.id)) chosen.push(found[0]!)
     }
     return chosen.length ? chosen : [self]
   }
-  return { mayBeNote, pickedNote, noneFits, likeNames, areAllNames, isNote: pickedNote || (!areNames && noneFits && !likeNames), choose }
+  return { mayBeNote, pickedNote, noneFits, allFit, likeNames, areAllNames, isNote: pickedNote || (!areNames && noneFits && !likeNames), choose }
 }
 
 type Refusal = Extract<Reading, { kind: 'refusal' }>
@@ -300,7 +302,7 @@ type Refusal = Extract<Reading, { kind: 'refusal' }>
 /** The section called `name`, or a refusal when the sidebar has none. */
 function sectionFor(name: string, sections: Section[]): Section | Refusal {
   const known = ASIDE.find(aside => same(aside, name))!
-  return sectionCalled(known, sections) ?? { kind: 'refusal', text: `The sidebar has no section called ${code(known)}.`, isName: true }
+  return sectionCalled(known, sections) ?? { kind: 'refusal', text: `The sidebar has no section called ${code(known)}.` }
 }
 
 /** Whether the last name in `text` is a full title: a session may be called `Look in Soon`. */
@@ -324,12 +326,10 @@ function readMove(text: string, request: Request): Reading | undefined {
   return 'kind' in into ? into : { kind: 'move', sessions, into }
 }
 
-/** Whether words are only sessions, named in full, and maybe a section. No words are too. */
-function areOnlyNames(words: string, request: Request) {
+/** Whether words are only sessions, named in full, and maybe a section. No words are too. `allFit`: part of a title will do. */
+function areOnlyNames(words: string, request: Request, how: 'areAllNames' | 'allFit' = 'areAllNames') {
   const section = hasFour(request) && IN_SECTION.exec(words)
-  return (
-    readWho(words, false, request).areAllNames || (!!section && readWho(words.slice(0, section.index).trim(), false, request).areAllNames)
-  )
+  return readWho(words, false, request)[how] || (!!section && readWho(words.slice(0, section.index).trim(), false, request)[how])
 }
 
 type Split = {
@@ -391,7 +391,7 @@ function split(text: string, request: Request, read: typeof readWhen): Split {
 }
 
 /** Half a time would set the wrong one, so it never becomes a note or a name. `words` are in front of `time`, at the end of `left`. */
-function refuseHalfTime(words: string, time: string, left: string, mayBeNote: boolean): Refusal | undefined {
+function refuseHalfTime(words: string, time: string, left: string, mayBeNote: boolean, now: number): Refusal | undefined {
   const isLength = LENGTH.test(time)
   const isHalf = SPAN.test(time)
     ? /\sor$/i.test(words)
@@ -399,7 +399,9 @@ function refuseHalfTime(words: string, time: string, left: string, mayBeNote: bo
       (LEANS_ON_TIME.test(words) && BARE_TIME.test(time)) ||
       // `1,5 hours` is one time, and `fix issue 42, 5 minutes` isn't.
       (isLength && (LEANS_ON_LENGTH.test(words) || (/\d$/.test(words) && left.endsWith(`,${time}`)))) ||
-      (/(?:^|\s)(?:mid|middle|end)$/i.test(words) && /^next\s/i.test(time))
+      (/(?:^|\s)(?:mid|middle|end)$/i.test(words) && /^next\s/i.test(time)) ||
+      // v10.5.0 sets a plain time after it: `past tomorrow`.
+      (/(?:^|\s)past$/i.test(words) && !readPlainWhen(time, now))
   if (!isHalf) return undefined
   return {
     kind: 'refusal',
@@ -485,7 +487,7 @@ function readWith(read: typeof readWhen, request: Request): Reading {
   // `235 until the build is green or Friday`: no question about names helps.
   const fitsNone = !waiting && /(?:^|[\s,])(?:until|till)\s.*\sor$/is.test(words)
   if (who.noneFits && !pickedNote && !QUOTED.test(before)) {
-    const refused = waiting ? refuseInFront(words, time, right, mayBeNote, request) : refuseHalfTime(words, time, left.trim(), mayBeNote)
+    const refused = waiting ? refuseInFront(words, time, right, mayBeNote, request) : refuseHalfTime(words, time, left.trim(), mayBeNote, request.now)
     if (refused) return fitsNone ? theFour : refused
   }
 
@@ -537,6 +539,21 @@ function readWith(read: typeof readWhen, request: Request): Reading {
   return { kind: 'ready', at: ending.when.at, actions, stuck, ...(into && { into }), ...(until && { until }) }
 }
 
+/** Whether a time stands right before the first colon that has one, with nothing but sessions in front: `235 tonight: run it tomorrow`. */
+function hasTimeInFront(request: Request) {
+  const text = request.text.trim()
+  const { left, right } = split(text, request, readWhen)
+  const ending = right ? timeAtEnd(left, request, readWhen) : undefined
+  if (!ending || !areOnlyNames(ending.before, request, 'allFit')) return false
+  // In `Tonight: deploy tomorrow`, a session may be called `Tonight: deploy`.
+  const from = left.length - left.slice(ending.before.length).trimStart().length
+  return !request.sessions.some(({ title }) => {
+    const name = title.trim().toLowerCase()
+    const at = text.toLowerCase().lastIndexOf(name, from)
+    return at >= 0 && at + name.length >= left.trimEnd().length
+  })
+}
+
 /** Reads what was typed. An everyday time may stand in a note, so what plain times set or move by themselves stays as it was. */
 export function readRequest(request: Request): Reading {
   let hasEveryday = false
@@ -545,7 +562,7 @@ export function readRequest(request: Request): Reading {
     if (when && !readPlainWhen(text, now)) hasEveryday = true
     return when
   }, request)
-  if (!hasEveryday) return reading
+  if (!hasEveryday || hasTimeInFront(request)) return reading
   const plain = readWith(readPlainWhen, request)
   return plain.kind === 'refusal' || plain.kind === 'question' ? reading : plain
 }
