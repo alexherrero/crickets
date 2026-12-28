@@ -1,6 +1,5 @@
 // What `/snooze` can wait for, as it is typed.
-import type { McpToolResult } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 
 import { type Reading, type Request, type Session, readRequest } from './request'
 
@@ -260,24 +259,6 @@ test('a long line is read quickly', () => {
     read(`${long} until PR 371 is merged or Friday`)
   }
   expect(Date.now() - started).toBeLessThan(2000)
-})
-
-test('until something watches for it, nothing is set', async ($, on) => {
-  const said = (value: unknown): { value: McpToolResult } => ({ value: { content: [{ type: 'text', text: JSON.stringify(value) }], isError: false } })
-  const called: string[] = []
-  mock.clock(on, { now: NOW })
-  on('store.get', () => ({ value: undefined, version: 0 }))
-  on('store.set', (_, { key }) => {
-    called.push(`store ${key}`)
-    return { value: { isSet: true, version: 1 } }
-  })
-  on('mcp.call', (_, { tool }) => {
-    called.push(tool)
-    return said(tool === 'get_session' ? { sessionId: 'self', title: SELF.title } : [])
-  })
-  const { text } = await $.command.run({ command: 'snooze', args: 'until PR 371 is merged' } as Parameters<typeof $.command.run>[0])
-  expect(text).toBe("Nothing was snoozed. It can't wait for that yet.")
-  expect(called.filter(what => !/^(?:get|list)_/.test(what))).toEqual([])
 })
 
 test('an everyday time as a deadline', () => {

@@ -10,6 +10,8 @@ import { words } from './text'
 export type Address = { number: number; repo?: string }
 /** Why GitHub or the app couldn't be asked, in words for the person. */
 export type Problem = { problem: string }
+/** The one problem in which GitHub was never asked. */
+export const NO_GH = "The `gh` command didn't start. It has to be installed on this Mac."
 
 /** One thing someone else did. `who` is left out for an account that is gone, or a name that doesn't look like one. */
 export type Did = { at: number; who?: string; what: What; count: number; url: string }
@@ -98,7 +100,7 @@ export async function askGitHub($: EngineInterface, { number, repo }: Address, s
     // Without this, a folder from another host would be looked up on github.com, where its name is someone else's.
     ran = await $.process.run(argv, { env: { GH_HOST: 'github.com' }, timeoutMs: 20_000 })
   } catch (error) {
-    return { problem: /tim(?:ed? ?out|eout)|still running/i.test(words(error)) ? 'GitHub took too long to answer.' : "The `gh` command didn't start. It has to be installed on this Mac." }
+    return { problem: /tim(?:ed? ?out|eout)|still running/i.test(words(error)) ? 'GitHub took too long to answer.' : NO_GH }
   }
   try {
     const answer = JSON.parse(ran.stdout || 'null')

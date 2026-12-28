@@ -111,6 +111,6 @@ test('a session that worked and stopped has finished, whatever its state', () =>
   expect(finished({ isArchived: true }, true)).toBe('happened: This session was archived.')
   expect(finished({ isArchived: true, ...later }, false)).toBe('happened: This session was archived.')
   expect(finished({ state: 'something new', isArchived: true }, true)).toBe('happened: This session was archived.')
-  expect(finished({ isArchived: true }, false)).toBe("can't tell: This session was archived, so it won't work again.")
+  expect(finished({ isArchived: true }, false)).toBe("stuck: This session was archived, so it won't work again.")
   expect(hasFinished({ problem: 'Gone.' }, 'NAS', { since: SINCE, wasWorking: true })).toEqual({ is: "can't tell", why: 'Gone.' })
 })

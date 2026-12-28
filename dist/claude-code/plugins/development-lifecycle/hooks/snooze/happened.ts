@@ -107,5 +107,5 @@ export function hasFinished(now: Activity | Problem, name: string, { since, wasW
   const end = ENDS[now.state ?? ''] ?? (now.isArchived ? 'was archived' : undefined)
   if (!end) return { is: "can't tell", why: `The app doesn't say what ${name} is doing.` }
   if (wasWorking || now.activeAt > since) return { is: 'happened', why: `${said} ${end}.` }
-  return now.isArchived ? { is: "can't tell", why: `${said} was archived, so it won't work again.` } : { is: 'not yet', why: `${said} hasn't worked since.` }
+  return now.isArchived ? { is: 'stuck', why: `${said} was archived, so it won't work again.` } : { is: 'not yet', why: `${said} hasn't worked since.` }
 }
