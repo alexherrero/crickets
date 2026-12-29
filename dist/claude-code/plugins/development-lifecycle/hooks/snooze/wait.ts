@@ -42,7 +42,8 @@ export async function firstLook($: EngineInterface, until: Until<Session>, resti
     const { id, title } = until.session
     const now = await doing($, id, id === resting)
     const wait: Wait = { what: until.what, id, title, wasWorking: 'state' in now && now.state === 'working', since }
-    const outcome = hasFinished(now, nameOf(wait), wait)
+    // The app may count the command that is being typed just now.
+    const outcome = hasFinished(now, nameOf(wait), wait, id === resting ? 0 : undefined)
     return outcome.is === 'not yet' ? { wait, outcome } : { no: outcome.why }
   }
   const address = until.pr === 'own' ? await ownPull($) : until.pr

@@ -707,6 +707,28 @@ for (const reason of ['answer', 'aborted', 'error']) {
   })
 }
 
+test('typed in the idle chat it waits for, and the app counts that just as the plugin looks: it is set all the same', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  await start($)
+  w.meanwhile.get_session = () => void (w.sessions.nas!.lastActivityAt = new Date(clock.now() + 1).toISOString())
+  expect(await nas.types('235 until this session finishes: go')).toContain(RESTS)
+})
+
+test("a session that can't note its own turns still checks everything else", async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  chat($, w, clock, 'nas').shows('idle')
+  await untilNas(w)
+  await snooze(w, ['b'])
+  w.refuse['set watch:nas'] = 'Try again.'
+  await start($)
+  Object.assign(w.github['octo/tools#371']!, MERGED)
+  await clock.advance(3 * MINUTE)
+  expect(said(w)).toEqual([['b', 'Your snooze is over. PR 371 was merged.']])
+})
+
 test('someone types a command in the session that others wait for, and leaves its question open: that is no work', async ($, on) => {
   const w = world()
   const clock = w.under(on, 'nas')

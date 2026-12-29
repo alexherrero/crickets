@@ -81,8 +81,8 @@ async function finish($: EngineInterface, over: Over[]) {
 
 /** Does every check that is due. Returns the snoozes that are over. */
 async function look($: EngineInterface, self: Checker): Promise<Over[]> {
-  // At every look, in case the app refused it when it happened.
-  await tellWork($, self)
+  // At every look, in case it failed when it happened. If it fails again, the checks go on without it.
+  await tellWork($, self).catch(() => undefined)
   const at = await $.clock.now()
   const due: Due[] = []
   for (const key of await $.store.keys()) {
