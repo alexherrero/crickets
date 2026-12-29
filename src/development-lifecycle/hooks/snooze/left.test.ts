@@ -96,7 +96,7 @@ test('the app takes 3 seconds: the hour counts from when the turn stopped', asyn
 
 test("a note that can't be read, or from a clock that was set back, is dropped like any other", async ($, on) => {
   const { clock, left, store } = app(on)
-  for (const odd of [{}, true, 'x', { since: 'soon' }, { since: null }, { since: NOW + 10_000 }]) {
+  for (const odd of [{}, true, 'x', { since: 'soon' }, { since: null }, { since: { toString: 1 } }, { since: NOW + 10_000 }]) {
     store.set('left:me', odd)
     await stop($, [])
     await clock.settle()

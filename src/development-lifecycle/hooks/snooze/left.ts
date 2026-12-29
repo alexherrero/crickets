@@ -15,6 +15,11 @@ const PATIENCE = 5000
 /** `since`: when it stopped. `isMarkOld`: a question from an earlier turn was still marked on its row. */
 type Left = { since: number; isMarkOld: boolean }
 const keyOf = (id: string) => `left:${id}`
+/** When it was written. A damaged one has no time, and NaN is neither before nor after anything. */
+function sinceOf(left: unknown) {
+  const since = (left as Partial<Left> | undefined)?.since
+  return typeof since === 'number' ? since : NaN
+}
 
 /** Notes that something still runs. The end of this session's turn waits for it: after that, another session may look. `hasAsked`: it asked you something in this turn. */
 export async function noteLeft($: EngineInterface, hasAsked: boolean) {
@@ -37,7 +42,8 @@ export function forgetLeft($: EngineInterface, at: number, [wait, ...waits]: num
 async function drop($: EngineInterface, at: number) {
   const key = keyOf((await ownMark($)).id)
   const { value, version } = await $.store.get(key, { isVersioned: true })
-  const isNewer = !!value && (value as Left).since > at && (value as Left).since <= (await $.clock.now())
+  const since = sinceOf(value)
+  const isNewer = since > at && since <= (await $.clock.now())
   // Another new one may come in between.
   if (value && !isNewer) await $.store.delete(key, { ifVersion: version })
 }
@@ -49,9 +55,9 @@ export async function doing($: EngineInterface, id: string): Promise<Activity | 
   const left = (await $.store.get(keyOf(id))) as Left | undefined
   const isNews = now.state === 'failed' || (now.state === 'needs_input' && !left?.isMarkOld)
   if (!left || isNews || !(await isOpen($, id))) return now
-  const age = (await $.clock.now()) - left.since
+  const age = (await $.clock.now()) - sinceOf(left)
   // It can't be read, or the clock was set back: then it says nothing.
-  if (typeof left.since !== 'number' || age < 0) return now
+  if (!(age >= 0)) return now
   // What still runs may count as activity in the app, but the session did nothing since.
   return { ...now, state: age < MOST ? 'working' : 'idle', activeAt: left.since, hasLeft: true }
 }
