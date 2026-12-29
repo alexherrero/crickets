@@ -52,8 +52,8 @@ Each primitive links to the source that implements it. The commands and the thre
 | [`/plan`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/commands/plan.md) | command | Turn a brief into `PLAN.md` with per-step verification criteria, and open its tracker. No code. Its interview step is a `/spec` step: it runs `/spec` for the task (`--plan <plan>`; `--multi` when one spec covers several tasks) and takes the plan's success criterion from the spec's Done when and its out-of-scope from Not doing. Each step carries `**Anchor:**` (the spec's path), `**Profile:**` (`build`, `create` or `both`) and `**Size:**` (`small`, `medium` or `large`) after `**What**`; a step with none of them is a legacy step: build, medium, anchored to the plan. |
 | [`/work`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/commands/work.md) | command | Work the plan's steps autonomously, single-threaded, safety-gated per step, keeping its tracker current. Reads each step's Anchor, Profile and Size and runs its loop by following `/build-it --spec <Anchor> --size <Size>` or `/create-it` (it points at them; it does not copy them). In `per-step` review (the default) the direction check runs before any code, inside the safety pre-check, for medium and large steps: a finding that says the approach is wrong is a stop trigger, and a detail inside an approach that stands is corrected and rechecked without a stop. The loop's free checks are the step's gates, run once; the review passes follow once green. The step's done-report (`loop_record.py report`) is pasted into `progress.md` under its completion line. |
 | [`/coordinate`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/commands/coordinate.md) | command | Run a whole approved plan from one session. It normally starts by itself, when you approve a plan with two or more steps in the desktop app; typing it still works. It runs a child session per step, side by side where no file or result is shared. The coordinator checks each result against the source, records it as the plan's only writer, archives the child and starts the next. Children never open a question dialog: a child that needs a decision ends its turn with a `Needs a decision` section, and the coordinator answers it or collects it for you. It can accept the fixes from a step's last review round after reading them and running their tests; the closing report lists each one. Claude Code only; needs the desktop app's session tools, and points to `/work` without them. See [Run a whole plan from one session](Run-A-Whole-Plan). |
-| [`/snooze`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/hooks/snooze/hook.md) | command | Set sessions aside until later: `/snooze [sessions] <time>[: what to do]`. With no names it's the session you're in, and other words before the time are its note: `/snooze wait for the build in 2 hours`. `/snooze overnight` comes back at 8 in the morning. `/snooze 235 and 214 until 8am: check the overnight run` gives both sessions that note at 8, and they start on it. `/snooze Friday: move to House` moves the session to that sidebar section. With [a section named Now](#now-soon-later-and-whenever), it also puts sessions in Soon, Later or Whenever until then. Without a note or a move, the session only shows as unread. The reply names each session and the exact time, and it asks when it can't tell which session you mean. Each `/snooze` makes one one-time task, whose run archives itself when all went well and stays open with the reason when something failed. The app has to be open and the Mac awake; if not, it happens as soon as they are. No model runs, unless a session gets a note or something failed and has to be reported. Claude desktop app only: elsewhere it says so and sets nothing. |
-| [`/snoozes`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/hooks/snooze/panel.tsx) | command | Open a panel beside the chat with every snooze, soonest first: the time, the sessions, what will happen and your note. "Do it now" and "Cancel" on each. One that failed stays with its reasons until you press "Clear", which also archives its run. Claude desktop app only. |
+| [`/snooze`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/hooks/snooze/hook.md) | command | Set sessions aside until later: `/snooze [sessions] <time>[: what to do]`. With no names it's the session you're in, and other words before the time are its note: `/snooze wait for the build in 2 hours`. `/snooze overnight` comes back at 8 in the morning. `/snooze 235 and 214 until 8am: check the overnight run` gives both sessions that note at 8, and they start on it. `/snooze Friday: move to House` moves the session to that sidebar section. It can also wait [until something happens](#snooze-until-something-happens), such as a merge. With [a section named Now](#now-soon-later-and-whenever), it also puts sessions in Soon, Later or Whenever until then. Without a note or a move, the session only shows as unread. The reply names each session and the exact time, and it asks when it can't tell which session you mean. Each `/snooze` makes one one-time task, whose run archives itself when all went well and stays open with the reason when something failed. The app has to be open and the Mac awake; if not, it happens as soon as they are. No model runs, unless a session gets a note or something failed and has to be reported. Claude desktop app only: elsewhere it says so and sets nothing. |
+| [`/snoozes`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/hooks/snooze/panel.tsx) | command | Open a panel beside the chat with every snooze, soonest first: the time, the sessions, what will happen and your note. "Do it now" and "Cancel" on each. One that waits for something shows its deadline and its last check, and stays listed for a day after it came back. One that failed stays with its reasons until you press "Clear", which also archives its run. Claude desktop app only. |
 | [`/release`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/commands/release.md) | command | Pre-merge gate — the plan's status is done, gates green, run to completion under the recoverability gate. Its recoverability gate is an 80-word summary: recoverable actions are announced and proceed, unrecoverable ones stop and confirm, and the full doctrine is `developer-safety`'s `recoverability` skill. It does not wait on docs or post to a project board; when the release closes an arc, it runs the coalescence checklist before tagging. |
 | [`/bugfix`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/commands/bugfix.md) | command | Defect pipeline — Report → Analyze → Fix → Verify. Used instead of plan-plus-work. Verify runs `/build-it --check` on the fix. |
 | [`/spec`](https://github.com/alexherrero/crickets/blob/main/src/development-lifecycle/commands/spec.md) | command | Write the anchor a task is graded against, one file per task: Goal, Done when, Rules (each with its source), Not doing, Open questions; a create-profile spec adds a Reference folder and a 5–10 line Likeness list. Asks at most 5 batched questions, only when the brief is ambiguous; one operator approval. `/plan` sends a task with no spec here, with `--plan <plan>`. Helper: `scripts/spec_doc.py` (`place`, `check`, `render`). |
@@ -90,6 +90,50 @@ A session starts work when you write in it, a timer or another session wakes it,
 - **A move to Soon, Later or Whenever with a note** ends in Now, because the note starts the session.
 - **After a note,** write `in Soon` with a capital. In small letters it is part of the note: `/snooze get back in soon in 2 hours`.
 - **The reply** says where each session went, or why it stayed. No model is involved in any move.
+
+### Snooze until something happens
+
+Type what you're waiting for in place of a time. The session comes back within 5 minutes of it happening, is told what happened, and then gets your note. Without a note it shows as unread.
+
+| You type | The session comes back when |
+|---|---|
+| `/snooze until PR 371 is ready to merge` | GitHub says it can merge, and every check has finished without failing. A draft, a missing approval or a conflict means not ready |
+| `/snooze until PR 371 is merged` | It's merged, or closed without merging |
+| `/snooze until PR 371 has news` | Someone else comments, reviews or pushes. Bots and your own account don't count |
+| `/snooze until NAS finishes` | The session called NAS stops working, because it's done, it failed or it needs you |
+
+The rest of the line works as it does with a time: `/snooze NAS in Soon until PR 371 is merged or Friday: start the install`.
+
+- **Which pull request:** `PR 371` is in the repository of the session you're typing in. For another one, use its link or `owner/repo#371`. `the PR` is this session's own.
+- **Deadline:** add `or Friday`, or any other time. Without one it's 7 days. Then the session comes back and is told that it hasn't happened yet.
+- **Stuck:** a pull request you want ready brings the session back early when a check failed, there's a conflict, a reviewer asked for changes, it's behind its base branch or it was closed. While Auto-fix is on for it, a failed check or a conflict doesn't count, because the app is already on it.
+- **Nothing is set** when it has already happened, the pull request doesn't exist or GitHub can't be read. The reply says which.
+- **A session that isn't working** when you snooze is waited for until the next time it works and stops.
+- **A session that left something running**, such as a long test run, hasn't finished yet. It has when it next stops with nothing running. After an hour it counts as finished anyway, and the message says that something still runs. If it failed or needs you, that counts straight away. A session on an older version of the plugin has finished when its turn ends.
+- **What has to be running:** the app, with the Mac awake and at least one session running. Your running sessions take turns checking: a pull request every 2 minutes, a session every minute. If none is running, the deadline still brings the session back.
+- **GitHub:** it needs the `gh` command, signed in. It only reads, and never fetches the text of a comment, so what other people wrote can't reach a session as if you had said it. No model runs while it waits.
+- **A wake-up approves nothing.** A session told that a pull request is ready follows the merge rules it already had.
+
+### Everyday times for a snooze
+
+| You type | It comes back |
+|---|---|
+| `overnight`, `in the morning` | 8am |
+| `after lunch` | 1pm |
+| `this afternoon`, `tomorrow afternoon` | 3pm |
+| `end of day` | 5pm today |
+| `this evening`, `tomorrow evening` | 6pm |
+| `tonight`, `tomorrow night` | 8pm |
+| `midnight` | The next midnight |
+| `later today` | In 3 hours, if that's still today |
+| `an hour`, `in half an hour`, `in a few minutes`, `in 1 hour and 30 minutes`, `in 2 weeks` | After that long |
+| `next week` | 8am on the Monday after this week |
+| `next Friday` | 8am on that day of next week, with weeks starting on Monday |
+| `this weekend` | 8am on Saturday |
+| `next month` | 8am on the 1st |
+| `January 5th`, `1/5`, `the 5th` | 8am that day |
+
+An hour you type wins, as in `tonight at 9pm`. The reply always names the day and the hour. If that hour has gone, nothing is set. When `/snooze` can't use a line, it repeats it, so you can correct it.
 
 ### Configuration
 

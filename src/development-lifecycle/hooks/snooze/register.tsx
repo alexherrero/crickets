@@ -1,13 +1,19 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import { NoApp, archiveThisSession, isUntouchedRun, otherSessions, sections, thisSession } from './app'
+import { type Checker, keepChecking, runOut } from './check'
+import { forgetLeft, noteLeft } from './left'
 import { PANEL, drawPanel, openPanel } from './panel'
 import { NOTE_ONLY, type Reading, type Request, type Session, STAND_IN, namesSection, readRequest, sectionCalled } from './request'
-import { type Snooze, type Task, carryOut, clearSpentTasks, setSnooze, snoozeIn, whenOf, willDo } from './snooze'
+import { type Snooze, type Task, cancel, clearSpentTasks, setSnooze, snoozeIn, willDo } from './snooze'
 import { type Placed, goesTo, isSorted, setAside, sortSelf } from './sort'
 import { block, code, words } from './text'
+import { firstLook, goalOf, startWatching } from './wait'
+import { whenOf } from './when'
 
 const NOTHING_SET = 'Nothing was snoozed.'
+/** How much of a refused line is repeated, in letters. */
+const MOST_TYPED = 200
 /** The app's question dialog holds this many choices, and adds "Other" itself. */
 const MOST_CHOICES = 4
 /** Offered beside a choice that would be the only one: the dialog takes two or more. */
@@ -103,6 +109,13 @@ function thenDoes(task: Task, { session }: Placed, { sections }: Request): strin
   return `${toNow ? 'moves to `Now` and ' : ''}${willDo(task, code)}`
 }
 
+/** The end of a refusal: what was typed. The session's own record of the line is blank. A long one keeps both its ends. */
+function typedAs(text: string) {
+  const typed = [...text.trim()]
+  if (typed.length > MOST_TYPED) typed.splice(MOST_TYPED / 2, typed.length - MOST_TYPED, ' … ')
+  return typed.length ? `\n\nYou typed: ${code(typed.join(''))}` : ''
+}
+
 async function snooze($: EngineInterface, text: string): Promise<string> {
   try {
     const understood = await understand($, text)
@@ -118,29 +131,42 @@ async function snooze($: EngineInterface, text: string): Promise<string> {
         ...placed.map(p => `- ${code(p.session.title)}: ${p.said}`),
       ].join('\n')
     }
-    if (reading.kind === 'refusal') return `${NOTHING_SET} ${reading.text}`
+    if (reading.kind === 'refusal') return `${NOTHING_SET} ${reading.text}${typedAs(text)}`
     const leftOut = reading.stuck.map(({ session, why }) => {
       const still = reading.kind === 'ready' && reading.actions.some(a => a.session.id === session.id)
       return `- ${code(session.title)}: ${still ? 'not moved' : 'left out'}, because ${why}.`
     })
     if (reading.kind === 'nothing') return [NOTHING_SET, ...leftOut].join('\n')
+    const first = reading.until && (await firstLook($, reading.until))
+    if (first && 'no' in first) return `${NOTHING_SET} ${first.no}${typedAs(text)}`
     const files = unread === undefined && !!sectionCalled('Now', request.sections)
-    const { snooze: set, mayAsk } = await setSnooze($, reading.at, reading.actions, files)
+    const { snooze: set, mayAsk } = await setSnooze($, reading.at, reading.actions, files, first?.wait)
     const lines: string[] = []
     for (const [i, task] of set.tasks.entries()) {
       const placed = files ? await place(reading.actions[i]!.session) : undefined
       lines.push(`- ${code(task.title)}: ${placed ? `${placed.said} Then it ${thenDoes(task, placed, request)}.` : willDo(task, code)}`)
     }
+    if (first) {
+      // Only now: nobody may bring a session back before it was moved away.
+      await startWatching($, set.id, first.wait, first.outcome).catch(async error => {
+        await cancel($, set.id)
+        throw error
+      })
+    }
     const note = set.tasks.find(t => t.note)?.note
+    const wait = set.until
     return [
-      `Snoozed until ${whenOf(set.at)}:`,
+      wait ? `Snoozed until ${goalOf(wait)}, or until ${whenOf(set.at)} at the latest:` : `Snoozed until ${whenOf(set.at)}:`,
       ...lines,
+      ...(wait?.what === 'finishes' && !wait.wasWorking ? [`- ${code(wait.title)} isn't working right now, so this waits for the next time it works and stops.`] : []),
       ...leftOut,
       ...(unread !== undefined ? [`- Nothing was moved, because the sidebar could not be read: ${code(unread)}`] : []),
       ...(note ? [`- Your note: ${code(note)}`] : []),
       '',
-      'The app has to be open and the Mac awake then. If not, it happens as soon as they are.',
-      ...(mayAsk ? ['It may also stop to ask you something first. To prevent that, change its mode under Scheduled in the app.'] : []),
+      wait
+        ? `A running session checks this every ${wait.what === 'finishes' ? 'minute' : '2 minutes'}. The app has to be open, the Mac awake and a session running. If not, it happens as soon as they are.`
+        : 'The app has to be open and the Mac awake then. If not, it happens as soon as they are.',
+      ...(mayAsk ? [`${wait ? 'At the deadline, it' : 'It'} may also stop to ask you something first. To prevent that, change its mode under Scheduled in the app.`] : []),
     ].join('\n')
   } catch (error) {
     if (error instanceof NoApp) return `/snooze works in the Claude desktop app. ${NOTHING_SET}`
@@ -159,18 +185,27 @@ const reportOn = (snooze: Snooze) => {
 }
 
 /** Ends a run that did its work, once its prompt has settled. */
-async function finishRun($: EngineInterface, id: string) {
+async function finishRun($: EngineInterface, id: string, self: Checker) {
+  await self.busy
   await $.clock.sleep(5000)
   await clearSpentTasks($, id).catch(() => undefined)
   await archiveThisSession($)
 }
 
 export const register: Register = on => {
+  const self: Checker = { restsUntil: 0, busy: Promise.resolve() }
+  /** Whether this turn has put a question to you, in the box the app shows under it. */
+  let hasAsked = false
+
   on('session.start', async ($, e, next) => {
+    // After the app was closed, this is the first chance anyone gets.
+    keepChecking($, self)
+    // What it left running went with its old process.
+    forgetLeft($, await $.clock.now())
     await $.command.register({
       name: 'snooze',
-      description: 'Set sessions aside until a time you choose',
-      argumentHint: '[sessions, or a note] [in Soon] <time>[: note, or move to <section>]',
+      description: 'Set sessions aside until a time, or until something happens',
+      argumentHint: '[sessions, or a note] [in Soon] <time, or until PR 371 is merged>[: note, or move to <section>]',
       immediate: true,
     })
     await $.command.register({ name: 'snoozes', description: 'Show what is snoozed, and when it comes back', immediate: true })
@@ -186,7 +221,26 @@ export const register: Register = on => {
   // Any turn counts: typed, a timer, another session's message, a finished background job.
   on('turn.start', ($, e, next) => {
     // The turn doesn't wait for this, and a refusal is nobody's problem.
-    if (e.agentId === undefined) void sortSelf($).catch(() => undefined)
+    if (e.agentId === undefined) {
+      hasAsked = false
+      void sortSelf($).catch(() => undefined)
+    }
+    return next(e)
+  })
+
+  on('tool.call', { tool: 'mcp__ccd_turn__wrap_up' }, ($, e, next) => {
+    if (e.agentId === undefined) hasAsked = !!e.ask
+    return next(e)
+  })
+  on('classic.Stop', async ($, e, next) => {
+    if (e.agent_id !== undefined) return next(e)
+    if (e.background_tasks?.length) await noteLeft($, hasAsked)
+    else forgetLeft($, await $.clock.now())
+    return next(e)
+  })
+  on('turn.complete', async ($, e, next) => {
+    // One that was interrupted or failed isn't told what still runs.
+    if (e.agentId === undefined && e.reason !== 'answer') forgetLeft($, await $.clock.now())
     return next(e)
   })
 
@@ -195,7 +249,7 @@ export const register: Register = on => {
     if (!id) return next(e)
     let report: string | undefined
     try {
-      const ended = await carryOut($, id)
+      const ended = await runOut($, id, self)
       if (ended === 'missing') report = 'This snooze did not run: its record is gone.'
       else if (ended !== 'taken' && ended.state === 'failed') report = reportOn(ended)
     } catch (error) {
@@ -203,7 +257,7 @@ export const register: Register = on => {
     }
     if (report) return next({ ...e, context: [...(e.context ?? []), block(report)] })
     // The app may close first: then the run just stays in the sidebar.
-    void finishRun($, id).catch(() => undefined)
+    void finishRun($, id, self).catch(() => undefined)
     return { drop: 'The snooze is done.' }
   })
 }

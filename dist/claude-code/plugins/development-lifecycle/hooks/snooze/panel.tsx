@@ -3,8 +3,11 @@
 import type { Elements, EngineInterface, RenderElement } from 'claude-code'
 
 import { NoApp } from './app'
-import { type Listed, cancel, clear, doNow, listSnoozes, whenOf, willDo } from './snooze'
+import type { Outcome } from './happened'
+import { type Listed, cancel, clear, doNow, listSnoozes, willDo } from './snooze'
 import { code, words } from './text'
+import { goalOf } from './wait'
+import { whenOf } from './when'
 
 export const PANEL = 'snoozes'
 const REFRESH_MS = 10_000
@@ -16,6 +19,16 @@ const SAYS: Partial<Record<Listed['now'], string>> = {
   failed: "It didn't do everything.",
   'broke off': 'It stopped part-way, so some of this may not have happened.',
 }
+
+const ENDED: Record<Outcome['is'], string> = {
+  happened: 'It happened',
+  stuck: 'It got stuck',
+  'not yet': 'It ran out of time',
+  "can't tell": 'It ran out of time',
+}
+
+/** The panel draws text as it is, so the marks that keep it that way in the chat would show. */
+const unmarked = (text: string) => text.replaceAll('`', '')
 
 let rows: Listed[] | undefined
 let timer: { cancel: () => void } | undefined
@@ -72,17 +85,26 @@ export async function drawPanel($: EngineInterface, { Box, Text, Button }: Pick<
   return (
     <Box flexDirection="column" gap={1} padding={1}>
       {listed.length === 0 && <Text dimColor>Nothing is snoozed. Type /snooze and a time to set a session aside.</Text>}
-      {listed.map(({ snooze: { id, at, tasks }, now }) => {
+      {listed.map(({ snooze: { id, at, tasks, until, came, changedAt = 0 }, now, seen }) => {
         const note = tasks.find(t => t.note)?.note
         const mayRun = now === 'waiting' || now === 'off the schedule'
         const mayClear = now === 'failed' || now === 'broke off'
+        const isOver = now === 'failed' || now === 'came back'
+        const says = until && now === 'off the schedule' ? "Its deadline isn't on the app's schedule any more, so only a check can bring it back." : SAYS[now]
         return (
           <Box key={id} flexDirection="column" gap={1} padding={1} borderStyle="round">
-            <Text bold>{whenOf(at)}</Text>
-            {SAYS[now] && <Text color={now === 'running' ? undefined : RED}>{SAYS[now]}</Text>}
+            <Text bold>{until ? `Until ${unmarked(goalOf(until))}` : whenOf(at)}</Text>
+            {says && <Text color={now === 'running' ? undefined : RED}>{says}</Text>}
+            {until && mayRun && (
+              <Box flexDirection="column">
+                <Text>{`Deadline: ${whenOf(at)}`}</Text>
+                <Text color={seen?.is === "can't tell" ? RED : undefined}>{seen ? `Last check, ${whenOf(seen.at)}: ${unmarked(seen.why)}` : 'Not checked yet.'}</Text>
+              </Box>
+            )}
+            {came && <Text>{`${now === 'came back' ? `Came back on ${whenOf(changedAt)}. ` : ''}${ENDED[came.is]}: ${unmarked(came.why)}`}</Text>}
             <Box flexDirection="column">
               {tasks.map(task => (
-                <Text key={task.id}>{`${task.title}: ${task.failed ?? (now === 'failed' ? 'done as asked' : willDo(task))}`}</Text>
+                <Text key={task.id}>{`${task.title}: ${task.failed ?? (isOver ? 'done as asked' : willDo(task))}`}</Text>
               ))}
             </Box>
             {note && <Text dimColor>{`Your note: ${note}`}</Text>}
