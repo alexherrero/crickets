@@ -24,8 +24,9 @@ export async function noteLeft($: EngineInterface, hasAsked: boolean) {
 /** Drops this session's note, unless it's from after `at`. */
 export async function forgetLeft($: EngineInterface, at: number) {
   const key = keyOf((await ownMark($)).id)
-  const left = (await $.store.get(key)) as Left | undefined
-  if (left && left.since <= at) await $.store.delete(key)
+  const { value, version } = await $.store.get(key, { isVersioned: true })
+  // A new one may come in between.
+  if (value && (value as Left).since <= at) await $.store.delete(key, { ifVersion: version })
 }
 
 /** What a session is doing now. With something it left running, it's at work for up to an hour, whatever its mark says. */

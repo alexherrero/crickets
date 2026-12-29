@@ -5,7 +5,7 @@ import type { EngineInterface, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { type Checker, checkDue, runOut } from './check'
-import { noteLeft } from './left'
+import { forgetLeft, noteLeft } from './left'
 import { type Snooze, cancel, doNow, setSnooze } from './snooze'
 import { firstLook, startWatching } from './wait'
 
@@ -580,6 +580,27 @@ for (const [what, now, says] of [
     expect(said(w)).toEqual([['a', `Your snooze is over. ${says}`]])
   })
 }
+
+test("the app doesn't say whether NAS is still open: with a command noted it stays away, for up to an hour", async () => {
+  for (const broken of [true, false]) {
+    const w = world()
+    if (broken) w.refuse.list_sessions = 'Try again.'
+    else delete w.sessions.nas!.live
+    await stops(w, 'unread')
+    await untilNas(w)
+    expect([broken, await watchers(w, 55), seen(w)]).toEqual([broken, undefined, `\`NAS\` stopped, but ${RUNS}.`])
+    expect([broken, (await watchers(w, 10))! < 6]).toEqual([broken, true])
+  }
+})
+
+test('an old note is dropped just as a new one is written: the new one stays', async () => {
+  const w = world()
+  await noteLeft(w.as('nas'), false)
+  const old = w.now()
+  w.pass(5000)
+  await forgetLeft(w.as('nas', async what => void (what === 'get left:nas, done' && (await noteLeft(w.as('nas'), false)))), old)
+  expect(w.get('left:nas')).toEqual({ since: old + 5000, isMarkOld: false })
+})
 
 test('a session that notes nothing, on an older version, is judged by its mark alone', async () => {
   for (const [mark, comes] of [['unread', true], ['working', false]] as const) {

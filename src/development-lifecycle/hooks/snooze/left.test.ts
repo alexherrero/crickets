@@ -13,7 +13,7 @@ function app(on: On, row: Row = {}) {
   const self: Row = { sessionId: 'me', title: 'Write the plan', state: 'working', isRunning: true, ...row }
   const clock = mock.clock(on, { now: NOW })
   const store = new Map<string, unknown>()
-  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.get', (_, e) => ({ value: store.get(e.key), ...(e.isVersioned && { version: 1 }) }) as never)
   on('store.set', (_, e) => (store.set(e.key, e.value), { value: { isSet: true, version: 1 } }) as never)
   on('store.delete', (_, e) => ({ value: { isDeleted: store.delete(e.key), version: 0 } }) as never)
   on('store.keys', () => ({ value: [...store.keys()] }))
@@ -117,6 +117,18 @@ test('a session that starts again drops the note of its old process, but not one
   await stop($, [SHELL])
   await clock.advance(5000)
   expect(left()).toEqual({ since: clock.now() - 5000, isMarkOld: false })
+})
+
+test("the app's tools aren't there yet when a session starts again: the old note goes a little later", async ($, on) => {
+  const { app: it, clock, left } = app(on)
+  await stop($, [SHELL])
+  it.isGone = true
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.advance(20_000)
+  expect(!!left()).toBe(true)
+  it.isGone = false
+  await clock.advance(45_000)
+  expect(left()).toBe(undefined)
 })
 
 for (const [what, isOld, does] of [

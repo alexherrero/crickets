@@ -87,10 +87,10 @@ export async function ownMark($: EngineInterface): Promise<{ id: string; needsYo
   return { id, needsYou: state === 'needs_input' }
 }
 
-/** Whether the app still runs a session. A list leaves out the session that asks for it. */
+/** Whether the app still runs a session. In doubt it does. A list leaves out the session that asks for it. */
 export async function isOpen($: EngineInterface, id: string): Promise<boolean> {
-  const row = (await list($)).find(r => r.sessionId === id)
-  return !row || !!row.live
+  const rows = await list($).catch((): Row[] => [])
+  return rows.find(r => r.sessionId === id)?.live !== false
 }
 
 /** The mark on a session's row, left out when the app can't say, and when it last did something. `hasLeft`: something it started still runs. */

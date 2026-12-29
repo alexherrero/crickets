@@ -200,9 +200,9 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // After the app was closed, this is the first chance anyone gets.
     keepChecking($, self)
-    // What it left running went with its old process. The app's tools need a moment.
+    // What it left running went with its old process. The app's tools need a moment, and sometimes more.
     const at = await $.clock.now()
-    $.clock.after(3000, () => void forgetLeft($, at).catch(() => undefined))
+    for (const wait of [3000, 15_000, 60_000]) $.clock.after(wait, () => void forgetLeft($, at).catch(() => undefined))
     await $.command.register({
       name: 'snooze',
       description: 'Set sessions aside until a time, or until something happens',
