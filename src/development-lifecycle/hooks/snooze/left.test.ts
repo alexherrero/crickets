@@ -19,8 +19,9 @@ function app(on: On, row: Row = {}) {
   on('store.keys', () => ({ value: [...store.keys()] }))
   const heard: string[] = []
   /** What the app does before it answers. */
-  const app = { answers: async () => {}, isGone: false }
+  const app = { answers: async () => {}, isGone: false, calls: 0 }
   on('mcp.call', async (_, { tool }) => {
+    app.calls++
     await app.answers()
     if (app.isGone) throw new Error('No such server.')
     return { value: { content: [{ type: 'text', text: JSON.stringify(tool === 'get_session' ? self : []) }], isError: false } }
@@ -105,31 +106,40 @@ test("a helper's own turns change nothing", async ($, on) => {
 })
 
 test('a session that starts again drops the note of its old process, but not one it has written since', async ($, on) => {
-  const { clock, left } = app(on)
+  const { app: it, clock, left } = app(on)
   const start = () => $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await stop($, [SHELL])
   await clock.advance(60_000)
   await start()
-  await clock.advance(5000)
+  await clock.settle()
   expect(left()).toBe(undefined)
+  // The app isn't ready for it at first, and by its next try there's a new note.
+  it.isGone = true
   await start()
   await clock.advance(1000)
+  it.isGone = false
   await stop($, [SHELL])
   await clock.advance(5000)
   expect(left()).toEqual({ since: clock.now() - 5000, isMarkOld: false })
 })
 
-test("the app's tools aren't there yet when a session starts again: the old note goes a little later", async ($, on) => {
-  const { app: it, clock, left } = app(on)
-  await stop($, [SHELL])
-  it.isGone = true
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await clock.advance(20_000)
-  expect(!!left()).toBe(true)
-  it.isGone = false
-  await clock.advance(45_000)
-  expect(left()).toBe(undefined)
-})
+for (const [what, ends] of [
+  ['a session starts again', $ => $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })],
+  ['a turn ends with nothing running', $ => stop($, [])],
+  ['a turn is interrupted', $ => over($, 'aborted')],
+] as [string, ($: any) => Promise<unknown>][]) {
+  test(`the app doesn't answer when ${what}: the old note goes a little later`, async ($, on) => {
+    const { app: it, clock, left } = app(on)
+    await stop($, [SHELL])
+    it.isGone = true
+    await ends($)
+    await clock.advance(20_000)
+    expect(!!left()).toBe(true)
+    it.isGone = false
+    await clock.advance(60_000)
+    expect(left()).toBe(undefined)
+  })
+}
 
 for (const [what, isOld, does] of [
   ['asked nothing', true, async () => {}],
@@ -155,6 +165,10 @@ test("without the app's tools, as in a terminal, the turn ends all the same and 
   await stop($, [SHELL])
   await stop($, [])
   await over($, 'aborted')
-  await clock.settle()
+  await clock.advance(100_000)
   expect([heard, [...store.keys()]]).toEqual([['stopped', 'stopped'], []])
+  // It doesn't keep trying.
+  const { calls } = it
+  await clock.advance(600_000)
+  expect(it.calls).toBe(calls)
 })

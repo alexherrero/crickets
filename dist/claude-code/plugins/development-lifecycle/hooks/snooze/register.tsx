@@ -200,9 +200,8 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // After the app was closed, this is the first chance anyone gets.
     keepChecking($, self)
-    // What it left running went with its old process. The app's tools need a moment, and sometimes more.
-    const at = await $.clock.now()
-    for (const wait of [3000, 15_000, 60_000]) $.clock.after(wait, () => void forgetLeft($, at).catch(() => undefined))
+    // What it left running went with its old process.
+    forgetLeft($, await $.clock.now())
     await $.command.register({
       name: 'snooze',
       description: 'Set sessions aside until a time, or until something happens',
@@ -237,12 +236,12 @@ export const register: Register = on => {
     if (e.agent_id !== undefined) return next(e)
     // The turn waits for a note: once it's over, another session may look.
     if (e.background_tasks?.length) await noteLeft($, hasAsked).catch(() => undefined)
-    else void forgetLeft($, await $.clock.now()).catch(() => undefined)
+    else forgetLeft($, await $.clock.now())
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {
     // One that was interrupted or failed isn't told what still runs.
-    if (e.agentId === undefined && e.reason !== 'answer') void forgetLeft($, await $.clock.now()).catch(() => undefined)
+    if (e.agentId === undefined && e.reason !== 'answer') forgetLeft($, await $.clock.now())
     return next(e)
   })
 

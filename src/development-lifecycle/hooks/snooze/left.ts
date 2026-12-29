@@ -21,20 +21,25 @@ export async function noteLeft($: EngineInterface, hasAsked: boolean) {
   await $.store.set(keyOf(id), { since: await $.clock.now(), isMarkOld: needsYou && !hasAsked } satisfies Left)
 }
 
-/** Drops this session's note, unless it's from after `at`. */
-export async function forgetLeft($: EngineInterface, at: number) {
+/** Drops this session's note, unless it's from after `at`. Nobody waits for it, and if the app can't answer yet, it tries again after each of `waits`. */
+export function forgetLeft($: EngineInterface, at: number, [wait, ...waits]: number[] = [3000, 15_000, 60_000]) {
+  void drop($, at).catch(() => wait && $.clock.after(wait, () => forgetLeft($, at, waits)))
+}
+
+async function drop($: EngineInterface, at: number) {
   const key = keyOf((await ownMark($)).id)
   const { value, version } = await $.store.get(key, { isVersioned: true })
   // A new one may come in between.
   if (value && (value as Left).since <= at) await $.store.delete(key, { ifVersion: version })
 }
 
-/** What a session is doing now. With something it left running, it's at work for up to an hour, whatever its mark says. */
+/** What a session is doing now. With something it left running, it's at work for up to an hour, unless it failed or needs you. */
 export async function doing($: EngineInterface, id: string): Promise<Activity | Problem> {
   const now = await activity($, id)
   if ('problem' in now || now.isInTurn || now.isArchived) return now
   const left = (await $.store.get(keyOf(id))) as Left | undefined
-  if (!left || (now.state === 'needs_input' && !left.isMarkOld) || !(await isOpen($, id))) return now
+  const isNews = now.state === 'failed' || (now.state === 'needs_input' && !left?.isMarkOld)
+  if (!left || isNews || !(await isOpen($, id))) return now
   const isOver = (await $.clock.now()) - left.since >= MOST
   return { ...now, state: isOver ? 'idle' : 'working', hasLeft: true }
 }

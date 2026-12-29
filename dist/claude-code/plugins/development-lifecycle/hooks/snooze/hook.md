@@ -40,7 +40,7 @@ It only looks for another session when you name one. Words before the time that 
 
 It comes back within 5 minutes of it happening, while the app is open, the Mac is awake and at least one session is running. Pull requests need the `gh` command, signed in to GitHub.
 
-A session that stops while a command or helper it started still runs hasn't finished yet. It has when it next stops with nothing running, or after an hour. If it needs you, that counts straight away.
+A session that stops while a command or helper it started still runs hasn't finished yet. It has when it next stops with nothing running, or after an hour. If it failed or needs you, that counts straight away.
 
 ## Now, Soon, Later and Whenever
 

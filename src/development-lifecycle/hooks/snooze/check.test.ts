@@ -568,9 +568,10 @@ test("an old question's mark on a session that left a command running: it counts
 
 for (const [what, now, says] of [
   ['is closed', { live: false }, '`NAS` finished.'],
+  ['failed', { state: 'failed' }, '`NAS` failed.'],
   ['is archived', { live: false, isArchived: true, state: undefined }, '`NAS` was archived.'],
 ] as const) {
-  test(`NAS ${what} with a command noted: that counts for nothing, and it comes back within 5 minutes`, async () => {
+  test(`NAS ${what} with a command noted: it comes back within 5 minutes`, async () => {
     const w = world()
     await untilNas(w)
     await stops(w, 'unread')
@@ -598,7 +599,8 @@ test('an old note is dropped just as a new one is written: the new one stays', a
   await noteLeft(w.as('nas'), false)
   const old = w.now()
   w.pass(5000)
-  await forgetLeft(w.as('nas', async what => void (what === 'get left:nas, done' && (await noteLeft(w.as('nas'), false)))), old)
+  forgetLeft(w.as('nas', async what => void (what === 'get left:nas, done' && (await noteLeft(w.as('nas'), false)))), old)
+  await settle()
   expect(w.get('left:nas')).toEqual({ since: old + 5000, isMarkOld: false })
 })
 
