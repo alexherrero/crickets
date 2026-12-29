@@ -163,8 +163,9 @@ def run(argv: Sequence[str], cwd: Optional[Path] = None, stdin: Optional[str] = 
         done = subprocess.run(list(argv), cwd=str(cwd) if cwd else None, env=env, capture_output=True,
                               timeout=timeout, **feed)
         # Read as bytes: Python's text mode would make a lone carriage return a new line.
+        # Windows can put a second one before a line's end, so all of those go.
         return subprocess.CompletedProcess(done.args, done.returncode, *(
-            raw.decode("utf-8", "replace").replace("\r\n", "\n") for raw in (done.stdout, done.stderr)))
+            re.sub(r"\r+\n", "\n", raw.decode("utf-8", "replace")) for raw in (done.stdout, done.stderr)))
     except FileNotFoundError:
         raise CouncilError(f"{argv[0]} isn't installed")
     except subprocess.TimeoutExpired:

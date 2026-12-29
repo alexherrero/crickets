@@ -718,8 +718,15 @@ class RangeAndFileTests(World):
         self.assertIn("old = open(path).read()", (self.notes / council.MATERIAL).read_text(encoding="utf-8"))
 
     def test_a_diff_files_findings_are_held_to_the_diff(self):
+        diff = DIFF.replace("@@ -1,5 +1,6 @@", "@@ -100,5 +100,6 @@")
+        # The last is how Windows prints a diff that was saved with its own line ends.
+        for end in ("\n", "\r\n", "\r\r\n"):
+            with self.subTest(end=end):
+                self.hold_to_the_diff(diff.replace("\n", end))
+
+    def hold_to_the_diff(self, diff: str):
         patch = self.top / "change.diff"
-        patch.write_text(DIFF.replace("@@ -1,5 +1,6 @@", "@@ -100,5 +100,6 @@"), encoding="utf-8")
+        patch.write_bytes(diff.encode("utf-8"))
         self.note.write_text(str(patch) + "\n", encoding="utf-8")
         self.must(0, "prepare")
         answer = ("Don't merge.\n\nThe read at `src/sync.py`, line 104, needs a lock.\n\n"
