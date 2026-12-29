@@ -16,8 +16,6 @@ const NOTHING_SET = 'Nothing was snoozed.'
 const MOST_TYPED = 200
 /** The app's question dialog holds this many choices, and adds "Other" itself. */
 const MOST_CHOICES = 4
-/** How long the end of a turn waits for the app, at most. */
-const PATIENCE_MS = 5000
 /** Offered beside a choice that would be the only one: the dialog takes two or more. */
 const STOP = { id: undefined, label: 'Snooze nothing' }
 
@@ -236,8 +234,7 @@ export const register: Register = on => {
   })
   on('classic.Stop', async ($, e, next) => {
     if (e.agent_id !== undefined) return next(e)
-    // The turn waits for a note: once it's over, another session may look.
-    if (e.background_tasks?.length) await Promise.race([noteLeft($, hasAsked).catch(() => undefined), $.clock.sleep(PATIENCE_MS)])
+    if (e.background_tasks?.length) await noteLeft($, hasAsked)
     else forgetLeft($, await $.clock.now())
     return next(e)
   })

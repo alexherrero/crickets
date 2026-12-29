@@ -490,11 +490,13 @@ test('a question in the middle of a turn: it comes back within 5 minutes, even i
 // A session that stops with something it started still running.
 
 const RUNS = 'a command or helper it started is still running'
+/** NAS notes that something still runs. The app answers it at once, so its patience never runs out. */
+const notes = (w: World, hasAsked = false) => noteLeft({ ...w.as('nas'), clock: { now: async () => w.now(), sleep: () => CLOSED_THERE } } as unknown as EngineInterface, hasAsked)
 /** One turn of NAS ends, with something it started still running. `mark`: what the app shows after it. */
 async function stops(w: World, mark: string, { hasAsked = false, before = 'working' } = {}) {
   const nas = w.sessions.nas!
   Object.assign(nas, { isRunning: true, state: before, lastActivityAt: new Date(w.now()).toISOString() })
-  await noteLeft(w.as('nas'), hasAsked)
+  await notes(w, hasAsked)
   Object.assign(nas, { isRunning: false, state: mark })
 }
 /** Another session checks for so many minutes, or until someone comes back. Returns the minute that took. */
@@ -594,23 +596,23 @@ test("the app doesn't say whether NAS is still open: with a command noted it sta
   }
 })
 
-test("a note that can't be read, or from a clock that was set back: it never holds longer than the hour allows", async () => {
-  for (const [odd, most] of [[{}, 2], [true, 2], ['x', 2], [{ since: 'soon' }, 2], [{ since: NOW + 30 * MINUTE }, 95], [{ since: NOW + 30 * DAY }, 2]] as const) {
-    const w = world()
-    await untilNas(w)
-    await stops(w, 'working')
-    await w.as('nas').store.set('left:nas', odd)
-    const took = await watchers(w, 100)
-    expect([odd, took !== undefined && took <= most]).toEqual([odd, true])
-  }
+test("a note that can't be read, or from a clock that was set back, says nothing: the mark alone counts", async () => {
+  for (const odd of [{}, true, 'x', { since: 'soon' }, { since: NOW + 30 * MINUTE }, { since: NOW + 30 * DAY }])
+    for (const [mark, comes] of [['unread', true], ['working', false]] as const) {
+      const w = world()
+      await untilNas(w)
+      Object.assign(w.sessions.nas!, { isRunning: false, state: mark })
+      await w.as('nas').store.set('left:nas', odd)
+      expect([odd, mark, (await watchers(w, 10)) !== undefined, seen(w)]).toEqual([odd, mark, comes, comes ? '`NAS` finished.' : '`NAS` is still working.'])
+    }
 })
 
 test('an old note is dropped just as a new one is written: the new one stays', async () => {
   const w = world()
-  await noteLeft(w.as('nas'), false)
+  await notes(w)
   const old = w.now()
   w.pass(5000)
-  forgetLeft(w.as('nas', async what => void (what === 'get left:nas, done' && (await noteLeft(w.as('nas'), false)))), old)
+  forgetLeft(w.as('nas', async what => void (what === 'get left:nas, done' && (await notes(w)))), old)
   await settle()
   expect(w.get('left:nas')).toEqual({ since: old + 5000, isMarkOld: false })
 })

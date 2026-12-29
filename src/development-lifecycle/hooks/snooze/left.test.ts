@@ -68,20 +68,35 @@ test('the note is there before the turn is over', async ($, on) => {
   expect([heard, left()]).toEqual([['stopped'], { since: NOW, isMarkOld: false }])
 })
 
-test('the app never answers: the turn is over after 5 seconds', async ($, on) => {
-  const { app: it, clock, heard } = app(on)
-  it.answers = () => new Promise(() => {})
+test('the app answers too late: the turn is over after 5 seconds, and nothing is noted any more', async ($, on) => {
+  const { app: it, clock, heard, store } = app(on)
+  let answer = () => {}
+  it.answers = () => new Promise(resolve => (answer = resolve))
   const stopped = stop($, [SHELL])
   await clock.advance(4900)
   expect(heard).toEqual([])
   await clock.advance(100)
   await stopped
   expect(heard).toEqual(['stopped'])
+  answer()
+  await clock.settle()
+  expect([...store.keys()]).toEqual([])
 })
 
-test("a note that can't be read is dropped like any other", async ($, on) => {
+test('the app takes 3 seconds: the hour counts from when the turn stopped', async ($, on) => {
+  const { app: it, clock, left } = app(on)
+  let answer = () => {}
+  it.answers = () => new Promise(resolve => (answer = resolve))
+  const stopped = stop($, [SHELL])
+  await clock.advance(3000)
+  answer()
+  await stopped
+  expect(left()).toEqual({ since: NOW, isMarkOld: false })
+})
+
+test("a note that can't be read, or from a clock that was set back, is dropped like any other", async ($, on) => {
   const { clock, left, store } = app(on)
-  for (const odd of [{}, true, 'x', { since: 'soon' }, { since: null }]) {
+  for (const odd of [{}, true, 'x', { since: 'soon' }, { since: null }, { since: NOW + 10_000 }]) {
     store.set('left:me', odd)
     await stop($, [])
     await clock.settle()
