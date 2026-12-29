@@ -510,7 +510,7 @@ async function watchers(w: World, minutes: number, by = 'x') {
     if (w.notes.length) return i / 4
   }
 }
-const untilNas = (w: World) => snooze(w, ['a'], { what: 'finishes', session: { id: 'nas', title: 'NAS' } })
+const untilNas = (w: World, id = 'a') => snooze(w, [id], { what: 'finishes', session: { id: 'nas', title: 'NAS' } })
 const said = (w: World) => w.notes.map(n => [n.to, n.text.split('\n')[0]])
 const seen = (w: World) => (w.get('watch:nas') as Row).saw[w.snoozes()[0]!.id].why
 
@@ -915,26 +915,72 @@ test('a turn ends, and a command is typed before anyone checks: that turn counts
   expect(said(w)).toEqual([['a', NAS_STOPPED], ['b', NAS_STOPPED]])
 })
 
-for (const [what, mark, rests] of [
-  ['works', 'working', false],
-  ['has a question open in the middle of a turn', 'needs_input', true],
-] as const) {
-  test(`typed in the chat it waits for while that ${what}: it comes back when the turn ends`, async ($, on) => {
-    const w = world()
-    const clock = w.under(on, 'nas')
-    const nas = chat($, w, clock, 'nas')
-    await start($)
-    await nas.asks()
-    nas.shows(mark)
-    expect((await run($, '235 until this session finishes: go')).includes(RESTS)).toBe(rests)
-    nas.shows('working')
-    await clock.advance(10 * MINUTE)
-    expect(said(w)).toEqual([])
-    await nas.ends()
-    await clock.advance(2 * MINUTE)
-    expect(said(w)).toEqual([['a', NAS_STOPPED]])
-  })
-}
+test('typed in the chat it waits for while that works: it comes back when the turn ends', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  await start($)
+  await nas.asks()
+  expect(await run($, '235 until this session finishes: go')).not.toContain(RESTS)
+  await clock.advance(10 * MINUTE)
+  expect(said(w)).toEqual([])
+  await nas.ends()
+  await clock.advance(2 * MINUTE)
+  expect(said(w)).toEqual([['a', NAS_STOPPED]])
+})
+
+test('typed in the chat it waits for while that has a question open in the middle of a turn: it comes back at once, as that chat needs an answer', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  await start($)
+  await nas.asks()
+  // Its row keeps the mark while the command runs.
+  Object.assign(nas.shows('needs_input'), { isRunning: true })
+  await run($, '235 until this session finishes: go')
+  await clock.advance(124)
+  nas.shows('needs_input')
+  await clock.advance(2 * MINUTE)
+  expect(said(w)).toEqual([['a', 'Your snooze is over. `NAS` needs you.']])
+})
+
+test('two wait for NAS, one of them only since its first question in a turn: the second question brings that one back', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  nas.shows('idle')
+  await start($)
+  await nas.types('235 until this session finishes: go')
+  await clock.advance(MINUTE)
+  await nas.asks()
+  nas.shows('needs_input')
+  await clock.advance(SECOND)
+  w.pass(clock.now() - w.now())
+  await untilNas(w, 'b')
+  await clock.advance(5 * MINUTE)
+  expect(said(w)).toEqual([['a', 'Your snooze is over. `NAS` needs you.']])
+  nas.shows('working')
+  await clock.advance(MINUTE)
+  nas.shows('needs_input')
+  await clock.advance(2 * MINUTE)
+  expect(said(w)[1]).toEqual(['b', 'Your snooze is over. `NAS` needs you.'])
+})
+
+test('NAS was closed, is woken for a turn, and closed again in the middle of it: that turn still counts once it is open again', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  nas.shows('idle')
+  await untilNas(w)
+  await clock.advance(SECOND)
+  await nas.asks()
+  await clock.settle()
+  nas.shows('idle')
+  // What its next process writes at its first look.
+  await checkDue(w.as('nas'), fresh())
+  await watchers(w, 3)
+  expect(said(w)).toEqual([['a', NAS_STOPPED]])
+})
 
 test('typed in the chat it waits for while a command it left still runs there: that is work, as for anyone else', async ($, on) => {
   const w = world()

@@ -60,15 +60,16 @@ export function noteTurn($: EngineInterface, self: Checker, isInTurn: boolean, a
   void tellWork($, self).catch(() => undefined)
 }
 
-/** Notes for whoever waits for this session when it last started or ended a turn, or 0 for "not since you wait". From then on, what is only typed here is no work. */
+/** Notes for whoever waits for this session when it last started or ended a turn, or 0 for "not since you wait", and whether one is open. From then on, what is only typed here between turns is no work. */
 async function tellWork($: EngineInterface, self: Checker) {
   // Nobody waits for any session: then the app isn't even asked which one this is.
   if (!(await $.store.keys()).some(key => key.startsWith(WATCH) && !isPull(key))) return
   self.id ??= (await thisSession($)).id
+  const { isInTurn } = self
   await changeWatch($, WATCH + self.id, watch => {
-    // In a turn that was open before anyone waited, the app's time counts until it ends: only that shows a second question.
-    if (!watch || (self.isInTurn && watch.workedAt === undefined)) return undefined
-    return self.workedAt > (watch.workedAt ?? -1) ? { ...watch, workedAt: self.workedAt } : undefined
+    // What it noted before it was closed and opened again still holds.
+    const workedAt = Math.max(self.workedAt, watch?.workedAt ?? 0)
+    return watch && (watch.workedAt !== workedAt || watch.isInTurn !== isInTurn) ? { ...watch, workedAt, isInTurn } : undefined
   })
 }
 
@@ -124,7 +125,7 @@ async function check($: EngineInterface, { key, watch, version }: Due, { at, by 
   const pull = first && first.until.what !== 'finishes' ? await askGitHub($, first.until, Math.min(...waiting.map(s => s.until.since))) : undefined
   const saw: Watch['saw'] = {}
   for (const { id, until } of waiting) {
-    const came = await howItStands($, until, pull, watch.workedAt)
+    const came = await howItStands($, until, pull, watch.isInTurn ? undefined : watch.workedAt)
     saw[id] = { ...came, at }
     if (came.is === 'happened' || came.is === 'stuck') over.push({ id, came })
   }

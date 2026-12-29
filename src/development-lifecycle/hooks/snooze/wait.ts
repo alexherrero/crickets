@@ -70,6 +70,8 @@ export type Watch = {
   saw: Record<string, Seen>
   /** When a session last started or ended a turn, as it says itself. 0: none since someone waits. Left out while it says nothing, as on an older version. */
   workedAt?: number
+  /** Whether it is in a turn, as it says itself. Until that ends, the app's time counts: only that shows a second question. */
+  isInTurn?: boolean
 }
 
 export const WATCH = 'watch:'
