@@ -554,7 +554,7 @@ class AnswerCheck(unittest.TestCase):
         (self.home / "council-answer.md").write_text(LONG, encoding="utf-8")
         for command in (checked + " # don't stop", checked + "\necho done", f"python3 /p/council.py check < '{notes}/council.txt'",
                         checked.replace(" check ", " show a.py 1-5 ") + " > /dev/null && " + checked,
-                        "python3 /p/council.py check < " + notes.replace(" ", "\\ ") + "/council.txt",
+                        "python3 /p/council.py check < " + notes.replace("\\", "/").replace(" ", "\\ ") + "/council.txt",
                         "python3 /p/council.py check < ~/council.txt", "python3 /p/council.py check <home/council.txt;ls"):
             with self.subTest(command):
                 self.assertNotEqual(self.council(LONG, command=command), "")
