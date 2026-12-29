@@ -49,8 +49,8 @@ async function drop($: EngineInterface, at: number) {
 }
 
 /** What a session is doing now. With something it left running, it's at work for up to an hour, unless it failed or needs you. */
-export async function doing($: EngineInterface, id: string): Promise<Activity | Problem> {
-  const now = await activity($, id)
+export async function doing($: EngineInterface, id: string, isResting?: boolean): Promise<Activity | Problem> {
+  const now = await activity($, id, isResting)
   if ('problem' in now || now.isInTurn || now.isArchived) return now
   const left = (await $.store.get(keyOf(id))) as Left | undefined
   const isNews = now.state === 'failed' || (now.state === 'needs_input' && !left?.isMarkOld)

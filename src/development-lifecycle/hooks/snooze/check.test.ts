@@ -161,6 +161,8 @@ function world({ pulls = {} as Record<string, Row>, names = NAMES, own = undefin
     on('ui.open', () => ({ value: { isPlaced: true } }))
     on('ui.panes', () => ({ value: [{ id: 'snoozes', title: 'Snoozes', isShown: true, isFocused: false, isPlaced: true }] }))
     on('session.start', (_, e) => ({ cwd: e.cwd }))
+    on('turn.start', (_, e) => ({ turnId: e.turnId }))
+    on('turn.complete', (_, e) => ({ text: e.answer }))
     on('settings.read', () => ({ value: {} }))
     on('mcp.call', async (_, { tool, args }) => {
       await meanwhile[tool]?.()
@@ -190,7 +192,7 @@ function world({ pulls = {} as Record<string, Row>, names = NAMES, own = undefin
 type World = ReturnType<typeof world>
 /** What a session that the app has closed waits for. */
 const CLOSED_THERE = new Promise<never>(() => {})
-const fresh = (): Checker => ({ restsUntil: 0, busy: Promise.resolve() })
+const fresh = (): Checker => ({ restsUntil: 0, busy: Promise.resolve(), isInTurn: false, workedAt: 0 })
 /** Lets everything that can still go on, go on. */
 const settle = async () => {
   for (let i = 0; i < 200; i++) await Promise.resolve()
@@ -657,6 +659,271 @@ test('a snooze set while a command runs: that session is at work, unless it stop
     await stops(w, mark)
     expect([mark, (await watchers(w, 70))! >= 60]).toEqual([mark, true])
   }
+})
+
+/** A person in one session's chat. The app shows it at work for whatever they send, a command too. */
+function chat($: any, w: World, clock: { now: () => number; advance: (ms: number) => Promise<unknown> }, id: string) {
+  const shows = (state: string) => Object.assign(w.sessions[id]!, { state, isRunning: state === 'working', lastActivityAt: new Date(clock.now()).toISOString() })
+  return {
+    shows,
+    /** Types a command while nothing else runs. */
+    types: async (args: string, command = 'snooze'): Promise<string> => {
+      shows('working')
+      const { text } = await $.command.run({ command, args })
+      await clock.advance(124)
+      shows('idle')
+      return text
+    },
+    asks: async () => {
+      shows('working')
+      await $.turn.start({ text: 'Carry on.', turnId: 't' })
+      await clock.advance(20 * SECOND)
+    },
+    ends: async (reason = 'answer') => {
+      await $.turn.complete({ answer: '', durationMs: 1, isAborted: reason === 'aborted', turnId: 't', reason })
+      shows('idle')
+    },
+  }
+}
+const RESTS = "isn't working right now"
+const NAS_STOPPED = 'Your snooze is over. `NAS` stopped.'
+
+for (const reason of ['answer', 'aborted', 'error']) {
+  test(`typed in the idle chat it waits for: only a turn there ends it, also one that ends with "${reason}"`, async ($, on) => {
+    const w = world()
+    const clock = w.under(on, 'nas')
+    const nas = chat($, w, clock, 'nas')
+    await start($)
+    expect(await nas.types('235 until this session finishes: go')).toContain(RESTS)
+    await clock.advance(10 * MINUTE)
+    await nas.types('', 'snoozes')
+    await clock.advance(10 * MINUTE)
+    expect(said(w)).toEqual([])
+    await nas.asks()
+    await nas.types('', 'snoozes')
+    await nas.ends(reason)
+    await clock.advance(2 * MINUTE)
+    expect(said(w)).toEqual([['a', NAS_STOPPED]])
+  })
+}
+
+test('someone types a command in the session that others wait for, and leaves its question open: that is no work', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  nas.shows('idle')
+  await start($)
+  await untilNas(w)
+  await clock.advance(MINUTE)
+  let answer = () => {}
+  w.meanwhile.list_sections = () => {
+    delete w.meanwhile.list_sections
+    return new Promise<void>(done => (answer = done))
+  }
+  const typed = run($, 'Taxes tomorrow')
+  await clock.settle()
+  nas.shows('needs_input')
+  await clock.advance(10 * MINUTE)
+  expect(said(w)).toEqual([])
+  answer()
+  expect(await typed).toContain('`Taxes`: ')
+  nas.shows('idle')
+  await clock.advance(10 * MINUTE)
+  expect(said(w)).toEqual([])
+})
+
+test('a turn there that stops halfway for a question: it comes back straight away', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  await start($)
+  await nas.types('235 until this session finishes: go')
+  await clock.advance(3 * MINUTE)
+  await nas.asks()
+  nas.shows('needs_input')
+  await clock.advance(2 * MINUTE)
+  expect(said(w)).toEqual([['a', 'Your snooze is over. `NAS` needs you.']])
+})
+
+test('set while NAS waits for an answer in the middle of a turn: its next question in that same turn counts', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  await start($)
+  await nas.asks()
+  nas.shows('needs_input')
+  w.pass(clock.now() - w.now())
+  await untilNas(w)
+  await clock.advance(5 * MINUTE)
+  expect(said(w)).toEqual([])
+  nas.shows('working')
+  await clock.advance(20 * SECOND)
+  nas.shows('needs_input')
+  await clock.advance(2 * MINUTE)
+  expect(said(w)).toEqual([['a', 'Your snooze is over. `NAS` needs you.']])
+})
+
+test('typed in a chat that asked something at the end of its last turn, with a command left running: that is no work either', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  await start($)
+  await stops(w, 'needs_input', { hasAsked: true })
+  await clock.advance(MINUTE)
+  // Its row keeps the mark while the command runs.
+  Object.assign(w.sessions.nas!, { isRunning: true, lastActivityAt: new Date(clock.now()).toISOString() })
+  expect(await run($, '235 until this session finishes: go')).toContain(RESTS)
+  await clock.advance(124)
+  Object.assign(w.sessions.nas!, { isRunning: false, lastActivityAt: new Date(clock.now()).toISOString() })
+  await clock.advance(10 * MINUTE)
+  expect(said(w)).toEqual([])
+})
+
+test("NAS was closed, and is woken for a short turn before the app's tools are there: that turn counts all the same", async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  nas.shows('idle')
+  await untilNas(w)
+  // It said so before it was closed.
+  await w.as('nas').store.set('watch:nas', { ...(w.get('watch:nas') as Row), workedAt: 0 })
+  w.refuse.get_session = 'Try again.'
+  await start($)
+  await nas.asks()
+  await nas.ends()
+  await clock.advance(MINUTE)
+  delete w.refuse.get_session
+  await clock.advance(4 * MINUTE)
+  expect(said(w)).toEqual([['a', NAS_STOPPED]])
+})
+
+test('NAS worked, and was closed and opened again before anyone checked: that turn still counts', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  chat($, w, clock, 'nas').shows('idle')
+  await untilNas(w)
+  await w.as('nas').store.set('watch:nas', { ...(w.get('watch:nas') as Row), workedAt: NOW + SECOND })
+  await start($)
+  await clock.advance(2 * MINUTE)
+  expect(said(w)).toEqual([['a', NAS_STOPPED]])
+})
+
+test('a turn that comes and goes while another session checks: that check keeps the note about it', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  await start($)
+  await nas.types('235 until this session finishes: go')
+  await clock.advance(70 * SECOND)
+  let goOn = () => {}
+  const held = new Promise<void>(done => (goOn = done))
+  w.pass(clock.now() + MINUTE - w.now())
+  const checked = checkDue(w.as('x', async what => (what === 'set watch:nas, done' ? held : undefined)), fresh())
+  await clock.settle()
+  expect((w.get('watch:nas') as Row).by).toBe('x')
+  await nas.asks()
+  await nas.ends()
+  await clock.settle()
+  goOn()
+  await checked
+  expect((w.get('watch:nas') as Row).workedAt).toBe(clock.now())
+  await clock.advance(5 * MINUTE)
+  expect(said(w)).toEqual([['a', NAS_STOPPED]])
+})
+
+test("a helper's turn is none of the session's own", async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  const helper = async () => {
+    await $.turn.start({ text: 'Look.', turnId: 'h', agentId: 'h1' })
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'h', reason: 'answer', agentId: 'h1' })
+  }
+  await start($)
+  await nas.asks()
+  await helper()
+  // The session's own turn is still open.
+  expect(await run($, '235 until this session finishes: go')).not.toContain(RESTS)
+  await nas.ends()
+  await clock.advance(2 * MINUTE)
+  expect(await nas.types('214 until this session finishes: go')).toContain(RESTS)
+  await helper()
+  await clock.advance(10 * MINUTE)
+  expect(said(w)).toEqual([['a', NAS_STOPPED]])
+})
+
+test('a session that nobody waits for notes nothing, and what it noted goes when nobody does any more', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  await start($)
+  await nas.asks()
+  await nas.ends()
+  const before = clock.now()
+  await clock.advance(MINUTE)
+  expect(w.watched()).toEqual([])
+  await nas.types('235 until this session finishes: go')
+  await clock.advance(MINUTE)
+  expect((w.get('watch:nas') as Row).workedAt).toBe(before)
+  // It notes this one at once, as the app may close it any moment.
+  await nas.asks()
+  await nas.ends()
+  await clock.settle()
+  expect((w.get('watch:nas') as Row).workedAt).toBe(clock.now())
+  await clock.advance(5 * MINUTE)
+  expect([said(w), w.watched()]).toEqual([[['a', NAS_STOPPED]], []])
+})
+
+test('a turn ends, and a command is typed before anyone checks: that turn counts, but not for a snooze set after it', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  nas.shows('idle')
+  await start($)
+  await nas.types('235 until this session finishes: go')
+  await clock.advance(5 * MINUTE)
+  await nas.asks()
+  await nas.ends()
+  await clock.advance(SECOND)
+  expect(await nas.types('214 until this session finishes: go')).toContain(RESTS)
+  await clock.advance(10 * MINUTE)
+  expect(said(w)).toEqual([['a', NAS_STOPPED]])
+  await nas.asks()
+  await nas.ends()
+  await clock.advance(2 * MINUTE)
+  expect(said(w)).toEqual([['a', NAS_STOPPED], ['b', NAS_STOPPED]])
+})
+
+for (const [what, mark, rests] of [
+  ['works', 'working', false],
+  ['has a question open in the middle of a turn', 'needs_input', true],
+] as const) {
+  test(`typed in the chat it waits for while that ${what}: it comes back when the turn ends`, async ($, on) => {
+    const w = world()
+    const clock = w.under(on, 'nas')
+    const nas = chat($, w, clock, 'nas')
+    await start($)
+    await nas.asks()
+    nas.shows(mark)
+    expect((await run($, '235 until this session finishes: go')).includes(RESTS)).toBe(rests)
+    nas.shows('working')
+    await clock.advance(10 * MINUTE)
+    expect(said(w)).toEqual([])
+    await nas.ends()
+    await clock.advance(2 * MINUTE)
+    expect(said(w)).toEqual([['a', NAS_STOPPED]])
+  })
+}
+
+test('typed in the chat it waits for while a command it left still runs there: that is work, as for anyone else', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  await start($)
+  await stops(w, 'unread')
+  expect(await chat($, w, clock, 'nas').types('235 until this session finishes: go')).not.toContain(RESTS)
+  await clock.advance(50 * MINUTE)
+  expect([said(w), seen(w)]).toEqual([[], `\`NAS\` stopped, but ${RUNS}.`])
+  await clock.advance(12 * MINUTE)
+  expect(said(w)).toEqual([['a', `Your snooze is over. \`NAS\` stopped over an hour ago, but ${RUNS}.`]])
 })
 
 test('a session archived before it worked again is stuck, and one that worked first has stopped', async ($, on) => {

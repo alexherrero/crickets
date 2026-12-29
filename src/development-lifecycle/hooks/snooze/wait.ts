@@ -22,10 +22,10 @@ const nameOf = (wait: Wait) => (wait.what === 'finishes' ? code(wait.title) : `P
 /** What has to happen, as it's said after "until". */
 export const goalOf = (wait: Wait) => `${nameOf(wait)}${wait.what === 'finishes' ? '' : ` in ${code(wait.repo)}`} ${GOALS[wait.what]}`
 
-/** How it stands now. `pull`: GitHub's answer, for a pull request. */
-export async function howItStands($: EngineInterface, wait: Wait, pull?: Pull | Problem): Promise<Outcome> {
+/** How it stands now. `pull`: GitHub's answer, for a pull request. `workedAt`: what a session says itself. */
+export async function howItStands($: EngineInterface, wait: Wait, pull?: Pull | Problem, workedAt?: number): Promise<Outcome> {
   const name = nameOf(wait)
-  if (wait.what === 'finishes') return hasFinished(await doing($, wait.id), name, wait)
+  if (wait.what === 'finishes') return hasFinished(await doing($, wait.id), name, wait, workedAt)
   if (wait.what === 'merged') return isMerged(pull!, name)
   if (wait.what === 'news') return hasNews(pull!, name, wait)
   const now = await $.clock.now()
@@ -35,12 +35,12 @@ export async function howItStands($: EngineInterface, wait: Wait, pull?: Pull | 
   return isReady(pull!, name, now, await isAutoFixOn($, pull!))
 }
 
-/** Looks at what someone wants to wait for. `no`: why there's nothing to wait for, or no way to tell. */
-export async function firstLook($: EngineInterface, until: Until<Session>): Promise<{ wait: Wait; outcome: Outcome } | { no: string }> {
+/** Looks at what someone wants to wait for. `no`: why there's nothing to wait for, or no way to tell. `resting`: the session this is typed in, if it's in no turn. */
+export async function firstLook($: EngineInterface, until: Until<Session>, resting?: string): Promise<{ wait: Wait; outcome: Outcome } | { no: string }> {
   const since = await $.clock.now()
   if (until.what === 'finishes') {
     const { id, title } = until.session
-    const now = await doing($, id)
+    const now = await doing($, id, id === resting)
     const wait: Wait = { what: until.what, id, title, wasWorking: 'state' in now && now.state === 'working', since }
     const outcome = hasFinished(now, nameOf(wait), wait)
     return outcome.is === 'not yet' ? { wait, outcome } : { no: outcome.why }
@@ -67,6 +67,8 @@ export type Watch = {
   by?: string
   /** Every snooze that waits for it, by id. Those that are over stay until all are. */
   saw: Record<string, Seen>
+  /** When a session last started or ended a turn, as it says itself. 0: none since someone waits. Left out while it says nothing, as on an older version. */
+  workedAt?: number
 }
 
 export const WATCH = 'watch:'

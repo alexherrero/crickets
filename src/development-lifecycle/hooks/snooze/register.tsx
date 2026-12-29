@@ -1,7 +1,7 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import { NoApp, archiveThisSession, isUntouchedRun, otherSessions, sections, thisSession } from './app'
-import { type Checker, keepChecking, runOut } from './check'
+import { type Checker, keepChecking, noteTurn, runOut } from './check'
 import { forgetLeft, noteLeft } from './left'
 import { PANEL, drawPanel, openPanel } from './panel'
 import { NOTE_ONLY, type Reading, type Request, type Session, STAND_IN, namesSection, readRequest, sectionCalled } from './request'
@@ -116,7 +116,7 @@ function typedAs(text: string) {
   return typed.length ? `\n\nYou typed: ${code(typed.join(''))}` : ''
 }
 
-async function snooze($: EngineInterface, text: string): Promise<string> {
+async function snooze($: EngineInterface, text: string, self: Checker): Promise<string> {
   try {
     const understood = await understand($, text)
     if (!understood) return NOTHING_SET
@@ -137,7 +137,7 @@ async function snooze($: EngineInterface, text: string): Promise<string> {
       return `- ${code(session.title)}: ${still ? 'not moved' : 'left out'}, because ${why}.`
     })
     if (reading.kind === 'nothing') return [NOTHING_SET, ...leftOut].join('\n')
-    const first = reading.until && (await firstLook($, reading.until))
+    const first = reading.until && (await firstLook($, reading.until, self.isInTurn ? undefined : request.self.id))
     if (first && 'no' in first) return `${NOTHING_SET} ${first.no}${typedAs(text)}`
     const files = unread === undefined && !!sectionCalled('Now', request.sections)
     const { snooze: set, mayAsk } = await setSnooze($, reading.at, reading.actions, files, first?.wait)
@@ -193,10 +193,9 @@ async function finishRun($: EngineInterface, id: string, self: Checker) {
 }
 
 export const register: Register = on => {
-  const self: Checker = { restsUntil: 0, busy: Promise.resolve() }
+  const self: Checker = { restsUntil: 0, busy: Promise.resolve(), isInTurn: false, workedAt: 0 }
   /** Whether this turn has put a question to you, in the box the app shows under it. */
   let hasAsked = false
-
   on('session.start', async ($, e, next) => {
     // After the app was closed, this is the first chance anyone gets.
     keepChecking($, self)
@@ -213,16 +212,17 @@ export const register: Register = on => {
   })
 
   // The answer is for the person: no model reads it, now or later.
-  on('command.run', { command: 'snooze' }, async ($, e) => ({ text: await snooze($, e.args), isTextDisplayOnly: true }))
+  on('command.run', { command: 'snooze' }, async ($, e) => ({ text: await snooze($, e.args, self), isTextDisplayOnly: true }))
 
   on('command.run', { command: 'snoozes' }, async $ => ({ text: await openPanel($), isTextDisplayOnly: true }))
   on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => drawPanel($, $.ui.resolve(e)))
 
   // Any turn counts: typed, a timer, another session's message, a finished background job.
-  on('turn.start', ($, e, next) => {
+  on('turn.start', async ($, e, next) => {
     // The turn doesn't wait for this, and a refusal is nobody's problem.
     if (e.agentId === undefined) {
       hasAsked = false
+      noteTurn($, self, true, await $.clock.now())
       void sortSelf($).catch(() => undefined)
     }
     return next(e)
@@ -239,8 +239,12 @@ export const register: Register = on => {
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {
-    // One that was interrupted or failed isn't told what still runs.
-    if (e.agentId === undefined && e.reason !== 'answer') forgetLeft($, await $.clock.now())
+    if (e.agentId === undefined) {
+      const now = await $.clock.now()
+      noteTurn($, self, false, now)
+      // One that was interrupted or failed isn't told what still runs.
+      if (e.reason !== 'answer') forgetLeft($, now)
+    }
     return next(e)
   })
 
