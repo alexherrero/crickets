@@ -12,7 +12,8 @@ release is, as ~/.local/share/agentm/current in a scratch HOME, and then:
     run against, so it passes;
   - otherwise the bridge must accept it, and the suites that run against a
     real agentm (REAL_SUITES) run with it. Each skips where it finds no agentm,
-    which here would mean it tested nothing, so such a skip fails.
+    which here would mean it tested nothing, so such a skip fails. The github-watch
+suite also needs agentm's `agentmwatch`: CI builds it and names it in $AGENTMWATCH.
 
 Every run also checks the refusal against a fixture agentm one version below
 the minimum, so the job cannot pass on a bridge that has stopped refusing.
@@ -42,6 +43,7 @@ REAL_SUITES = (
     "test_plan_tracker",
     "test_stage_plan",
     "test_project_homes",
+    "test_github_watch",
 )
 
 

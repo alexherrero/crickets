@@ -79,6 +79,7 @@ class TestBootstrapSmoke(unittest.TestCase):
         env["CRICKETS_SOURCE"] = str(repo)  # skip the network fetch — use this checkout
         env.pop("CLAUDE_CONFIG_DIR", None)
         env.pop("XDG_STATE_HOME", None)
+        env.pop("AGENTM_HOME", None)
         # Stub dir first, then a minimal real PATH for python3/git/bash the
         # script itself needs — deliberately NOT the real claude/agy location.
         env["PATH"] = f"{self.bin}:/usr/bin:/bin"
@@ -116,6 +117,33 @@ class TestBootstrapSmoke(unittest.TestCase):
             self.assertTrue(any(f"{p}@crickets --scope user" in ln for ln in claude_installs), lines)
             self.assertTrue(any(f"antigravity/plugins/{p}" in ln for ln in agy_installs), lines)
         self.assertTrue(any(ln.startswith("claude plugin marketplace add") for ln in lines), lines)
+
+    def _agentm(self, version: str) -> None:
+        root = self.home / ".local/share/agentm/current"
+        (root / "scripts").mkdir(parents=True)
+        (root / "scripts/harness_memory.py").write_text("", encoding="utf-8")
+        (root / "VERSION").write_text(f"{version}\nabc\n", encoding="utf-8")
+
+    def _installs_and_says(self, why: str) -> None:
+        """Every plugin installs as before, and the watcher's one line says why it's off."""
+        _write_stub(self.bin / "claude", self.log)
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        installs = [ln for ln in self._log_lines() if ln.startswith("claude plugin install ")]
+        self.assertEqual(len(installs), len(self.plugins))
+        self.assertIn(f"The GitHub watcher is off: {why}", result.stdout)
+        self.assertIn("`/build-it --check --council`", result.stdout)
+
+    def test_without_agentm_it_installs_and_says_the_watcher_is_off(self) -> None:
+        self._installs_and_says("it is part of AgentM, which isn't installed.")
+
+    def test_with_an_agentm_too_old_it_installs_and_says_the_watcher_is_off(self) -> None:
+        self._agentm("10.35.1")
+        self._installs_and_says("it came with AgentM 10.36.0, and this machine has 10.35.1.")
+
+    def test_with_only_antigravity_it_says_nothing_of_a_claude_watcher(self) -> None:
+        _write_stub(self.bin / "agy", self.log)
+        self.assertNotIn("GitHub watcher", self._run().stdout)
 
     def test_agy_installs_development_lifecycle_before_everything_requiring_it(self) -> None:
         """`agy` resolves no cross-plugin deps, so bootstrap must order the loop.

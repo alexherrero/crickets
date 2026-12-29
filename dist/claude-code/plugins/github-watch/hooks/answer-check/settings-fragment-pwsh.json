@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh -NoProfile -File .claude/hooks/answer-check.ps1",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*council.py*)",
+            "command": "pwsh -NoProfile -File .claude/hooks/answer-check.ps1",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

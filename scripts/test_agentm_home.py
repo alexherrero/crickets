@@ -28,7 +28,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 CANONICAL = ROOT / "src" / "development-lifecycle" / "scripts" / "agentm_home.py"
 COPIES = ("conventions", "design", "development-lifecycle", "diagnostics",
-          "github-projects", "obsidian-vault", "privacy", "research", "tokens", "wiki")
+          "github-projects", "github-watch", "obsidian-vault", "privacy", "research", "tokens", "wiki")
 
 def _bash_works() -> bool:
     """True when `bash` runs. On a Windows runner `bash` can be System32's WSL

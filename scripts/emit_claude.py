@@ -26,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from generate import HostEmitter, dump_json, write_utf8  # noqa: E402  (registered by generate._load_emitters)
-from src_model import HOOK_CODE, Group, Primitive, bundle_ignore, copy_group_scripts, copy_group_templates, copy_group_reference, enhances_to_json, render_primitive_text  # noqa: E402
+from src_model import HOOK_CODE, Group, Primitive, bundle_ignore, copy_group_scripts, copy_group_templates, copy_group_reference, copy_group_watch_list, enhances_to_json, render_primitive_text  # noqa: E402
 
 HOST = "claude-code"
 
@@ -112,6 +112,7 @@ class ClaudeEmitter(HostEmitter):
         copy_group_scripts(group, plugin_dir)
         copy_group_templates(group, plugin_dir)
         copy_group_reference(group, plugin_dir)
+        copy_group_watch_list(group, plugin_dir)
 
         entry = {
             "name": group.slug,

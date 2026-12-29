@@ -419,6 +419,8 @@ class GraderTests(World):
             self.assertIn(f"\n{label}\n", said)
             self.assertIn(label, EVALUATOR.read_text(encoding="utf-8"))
         self.assertIn(str(self.notes / council.ANSWER), said)
+        self.assertRegex(said, r"(?m)^\d\. Someone smart who has never seen this code could follow the answer: short sentences, "
+                               r"everyday words, .* a term they would have to look up is explained\.$")
         for theirs in (REAL_SAYS, FALSE_SAYS, "nothing held", "no eval", council.FINDINGS, "adversarial"):
             self.assertNotIn(theirs, said)
         self.assertIn("1 passed, 1 failed)", said)
@@ -598,6 +600,16 @@ class ReadOnlySessionTests(World):
         self.assertEqual(before, everything())
         self.assertEqual({p.name for p in self.notes.iterdir()},
                          {"council.txt", council.MATERIAL, council.STATE, council.PROOF, council.FINDINGS, council.ANSWER})
+
+    def test_bash_runs_none_of_it(self):
+        # The guard lets a session put bash in front of the script as well.
+        (self.cwd / "change").touch()
+        (self.cwd / "--council").write_text("mine", encoding="utf-8")
+        for shell in ("bash", "sh"):
+            done = subprocess.run([shell, str(COUNCIL), "prepare"], stdin=subprocess.DEVNULL, cwd=str(self.cwd),
+                                  env=self.env, capture_output=True, text=True)
+            self.assertEqual((done.returncode, done.stdout, done.stderr), (2, "", ""))
+        self.assertEqual((self.cwd / "--council").read_text(encoding="utf-8"), "mine")
 
     def test_a_link_left_in_the_notes_isnt_followed(self):
         kept = self.top / "kept.txt"

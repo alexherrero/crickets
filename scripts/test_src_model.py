@@ -40,7 +40,7 @@ class TestSrcModel(unittest.TestCase):
         # alone, ahead of task 4's group.yaml + primitives.
         self.assertEqual(set(by),
                          {"code-review", "conventions", "design", "developer-safety",
-                          "development-lifecycle", "diagnostics", "github-projects",
+                          "development-lifecycle", "diagnostics", "github-projects", "github-watch",
                           "maintenance", "obsidian-vault", "privacy", "research",
                           "tokens", "wiki"})
         # obsidian-vault (V5-2): the re-homed `vault` storage backend lands as a
@@ -399,6 +399,18 @@ class TestBundleIgnore(unittest.TestCase):
             src_model.copy_group_reference(group, plugin_dir)
             self.assertFalse((plugin_dir / "reference" / ".harness").exists())
             self.assertTrue((plugin_dir / "reference" / "real.md").exists())
+
+    def test_a_watch_list_goes_to_the_top_of_the_plugin_and_only_when_there_is_one(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            group = self._fixture_group(root)
+            plugin_dir = root / "dist" / "fixture"
+            plugin_dir.mkdir(parents=True)
+            src_model.copy_group_watch_list(group, plugin_dir)
+            self.assertEqual(list(plugin_dir.iterdir()), [])
+            (root / "fixture" / "watch.yaml").write_bytes(b"format: 1\n")
+            src_model.copy_group_watch_list(group, plugin_dir)
+            self.assertEqual((plugin_dir / "watch.yaml").read_bytes(), b"format: 1\n")
 
 
 class TestReferenceShape(unittest.TestCase):

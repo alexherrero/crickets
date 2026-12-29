@@ -154,6 +154,26 @@
     },
     {
       "capabilities": [
+        "event-list"
+      ],
+      "category": "Coding",
+      "name": "github-watch",
+      "policy": {
+        "authentication": "ON_INSTALL",
+        "installation": "AVAILABLE"
+      },
+      "requires": [
+        "code-review",
+        "development-lifecycle",
+        "maintenance"
+      ],
+      "source": {
+        "path": "./dist/antigravity/plugins/github-watch",
+        "source": "local"
+      }
+    },
+    {
+      "capabilities": [
         "github-ci",
         "ci-repair",
         "maintenance"

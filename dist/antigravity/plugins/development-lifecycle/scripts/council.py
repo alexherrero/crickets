@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"exit" "2"  # for bash, which would run the words below as commands; Python skips it
 """council.py — the code half of `/build-it --check <change> --council`.
 
     council.py prepare < NOTE               what the three reviewers are given, and who may run
@@ -37,8 +38,6 @@ operator can do, so the review isn't finished; 4 this session may not see that c
 Needs gh (for a pull request), git and the code-review plugin. No AgentM, no vault.
 Standard library only.
 """
-from __future__ import annotations
-
 import argparse
 import functools
 import hashlib
@@ -791,7 +790,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError, OSError):
             pass
-    parser = argparse.ArgumentParser(prog="council.py", description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(prog="council.py", description="The code half of /build-it --check <change> --council.")
     verbs = parser.add_subparsers(dest="verb", required=True)
     for name in ("prepare", "outside", "check"):
         verbs.add_parser(name)

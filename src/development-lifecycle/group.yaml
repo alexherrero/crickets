@@ -912,7 +912,9 @@ standalone: true
 # changes.
 # 2.18.0 = closing a plan updates the project's pages first: plan_tracker.py close exits 4 in a
 # vault project until --pages says what was updated, and a new pages verb lists them.
-version: 2.18.0
+# 2.18.1 = a council's answer with a set length keeps every true problem, one short line each
+# after the worst (task 123); build-it 0.5.1.
+version: 2.18.1
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

@@ -246,7 +246,7 @@ class TestClaudeEmitter(unittest.TestCase):
         mk = json.loads((self.cdist / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
         self.assertEqual({p["name"] for p in mk["plugins"]},
                          {"code-review", "conventions", "design", "developer-safety",
-                          "development-lifecycle", "diagnostics", "github-projects",
+                          "development-lifecycle", "diagnostics", "github-projects", "github-watch",
                           "maintenance", "obsidian-vault", "privacy", "research",
                           "tokens", "wiki"})
         for p in mk["plugins"]:
