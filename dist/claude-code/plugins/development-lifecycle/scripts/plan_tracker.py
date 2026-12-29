@@ -13,7 +13,8 @@ parses or edits tracker text; what it knows of a tracker comes from
     plan_tracker.py status --plan PATH --tracker PATH
     plan_tracker.py open   --plan PATH --tracker PATH [--issue N] [--root DIR]
     plan_tracker.py step   --plan PATH --tracker PATH --state TEXT --next TEXT [--root DIR]
-    plan_tracker.py close  --plan PATH --tracker PATH --outcome TEXT
+    plan_tracker.py pages  --plan PATH --tracker PATH
+    plan_tracker.py close  --plan PATH --tracker PATH --outcome TEXT --pages TEXT
                            [--state TEXT] [--next TEXT] [--root DIR]
 
 `--plan` and `--tracker` are the first and third fields `resolve_plan.py`
@@ -31,11 +32,21 @@ composes a path.
 and `close` never touch the plan file. agentm's own readers take the tracker
 first since agentm task 172.
 
+**A close says what became of the project's pages.** `pages` lists the ones a
+finished task can make untrue: the project's `charter.md`, its `blueprint.md`
+and what is under its `docs/`. `close` stops with exit 4, changing nothing,
+without `--pages`: the line that says which were updated or why none needed it.
+It keeps that line at the end of the Outcome. A project with no pages of its
+own still says so, because what it changed may have a page under `systems/`. Nothing asked for this before 2026-12-29, and the pages people
+open first fell weeks behind the work. A plan outside a vault project closes
+without the line.
+
 Exit codes:
     0 — done, or nothing to do
     1 — refused: a final tracker, or a transition tracker.py refused
     2 — a usage or I/O error
     3 — carry on without a tracker; the reason is on stderr
+    4 — not closed yet: read the project's pages, then close with --pages
 
 Standard library only.
 """
@@ -52,6 +63,7 @@ from pathlib import Path
 REFUSED = 1
 USAGE = 2
 NO_TRACKER = 3
+PAGES_FIRST = 4
 
 _HERE = Path(__file__).resolve().parent
 _FINAL = ("done", "dropped")
@@ -300,13 +312,62 @@ def step(plan: Path, tracker: str, *, state: str, next_steps: str,
     return (0, out.strip())
 
 
+def _project_dir(tracker: "str | os.PathLike") -> "Path | None":
+    """The vault project a task's tracker sits in, or None."""
+    task = Path(tracker).parent
+    if not str(tracker) or task.parent.name != "tasks":
+        return None
+    return task.parent.parent
+
+
+def project_pages(tracker: "str | os.PathLike") -> "list[Path]":
+    """The pages of the vault project a task's tracker sits in that say how the
+    project stands or works, or [] for a tracker that is in no project."""
+    project = _project_dir(tracker)
+    if project is None:
+        return []
+    docs = project / "docs"
+    found = [project / "charter.md", project / "blueprint.md"]
+    found += sorted(docs.rglob("*.md")) if docs.is_dir() else []
+    return [p for p in found if p.is_file()
+            and not any(part.startswith(".") for part in p.relative_to(project).parts)]
+
+
+def _page_lines(pages: "list[Path]") -> str:
+    out = []
+    for page in pages:
+        try:
+            updated = _frontmatter_value(page.read_text(encoding="utf-8", errors="replace"), "updated")
+        except OSError:
+            updated = None
+        out.append(f"{page}\t{f'updated {updated}' if updated else 'no date'}")
+    return "\n".join(out)
+
+
+def _pages_first(tracker: Path) -> "tuple[int, str]":
+    listed = _page_lines(project_pages(tracker))
+    return (PAGES_FIRST, "not closed yet: bring the project's pages up to date first. Read the charter, any "
+                         "other page below that covers what this plan changed, and the `systems/` page of "
+                         "anything it changed. Correct what is no longer true and set that page's `updated` "
+                         "to today; leave alone a page the plan didn't touch. Report a mismatch with a goal, "
+                         "the scope or an operator's ruling, and don't rewrite it. Then close again with "
+                         '--pages "<which you updated, or why none needed it>".\n'
+                         + (listed or "This project has no charter, blueprint or docs/ page of its own."))
+
+
 def close(plan: Path, tracker: str, *, outcome: str, state: "str | None" = None,
-          next_steps: "str | None" = None, root=None) -> "tuple[int, str]":
+          next_steps: "str | None" = None, root=None,
+          pages: "str | None" = None) -> "tuple[int, str]":
     """Close the tracker at `done` with its Outcome. `queued` and `parked` pass
-    through `active` first; a tracker already `done` is left as it is."""
+    through `active` first; a tracker already `done` is left as it is. In a
+    vault project nothing changes until `pages` says what became of its pages."""
     if not tracker:
         return (NO_TRACKER, "agentm named no tracker for this plan; progress records the close")
     path = Path(tracker)
+    said = " ".join((pages or "").split())
+    unsaid = not said and _project_dir(path) is not None
+    if unsaid and not path.exists():
+        return _pages_first(path)
     if not path.exists():
         code, message = open_tracker(plan, tracker, root=root)
         if code != 0:
@@ -319,6 +380,11 @@ def close(plan: Path, tracker: str, *, outcome: str, state: "str | None" = None,
         return (0, f"already done: {path}")
     if current == "dropped":
         return (REFUSED, f"the tracker at {path} was dropped; it is not closed as done")
+    if unsaid:
+        return _pages_first(path)
+    # A blank Outcome goes through as it is, for tracker.py to refuse.
+    if said and outcome.strip():
+        outcome = f"{outcome.rstrip()}\n\nPages: {said}"
     if current in ("queued", "parked"):
         code, _out, err = _run(["transition", str(path), "--to", "active"])
         if code != 0:
@@ -353,12 +419,15 @@ def _build_parser() -> argparse.ArgumentParser:
     sp = verb("open", "open the tracker at queued")
     sp.add_argument("--issue", type=int, default=None)
     sp.add_argument("--root", default=None, help="project root holding .harness/project.json")
+    verb("pages", "list the project's pages a finished task can make untrue")
     sp = verb("step", "record a step: State, Next, and the move to active")
     sp.add_argument("--state", required=True)
     sp.add_argument("--next", dest="next_steps", required=True)
     sp.add_argument("--root", default=None)
     sp = verb("close", "close the tracker at done with its Outcome")
     sp.add_argument("--outcome", required=True)
+    sp.add_argument("--pages", default=None,
+                    help="which of the project's pages you updated, or why none needed it")
     sp.add_argument("--state", default=None)
     sp.add_argument("--next", dest="next_steps", default=None)
     sp.add_argument("--root", default=None)
@@ -385,6 +454,11 @@ def main(argv: "list[str] | None" = None) -> int:
             status, source = plan_status(plan, args.tracker)
             print(f"{status}\t{source}")
             return 0
+        if args.verb == "pages":
+            listed = _page_lines(project_pages(args.tracker))
+            if listed:
+                print(listed)
+            return 0
         if args.verb == "open":
             code, message = open_tracker(plan, args.tracker, issue=args.issue, root=args.root)
         elif args.verb == "step":
@@ -392,7 +466,7 @@ def main(argv: "list[str] | None" = None) -> int:
                                  next_steps=args.next_steps, root=args.root)
         else:
             code, message = close(plan, args.tracker, outcome=args.outcome, state=args.state,
-                                  next_steps=args.next_steps, root=args.root)
+                                  next_steps=args.next_steps, root=args.root, pages=args.pages)
     except OSError as exc:
         print(f"[plan_tracker] {exc}", file=sys.stderr)
         return USAGE

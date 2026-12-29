@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`/build-it --check --council` has three reviewers look at one change** (`development-lifecycle` 2.17.0; task 123). They are Gemini, the bug reviewer and the security reviewer. Each works alone and never sees what another found. Your session then checks every finding against the code, drops the ones it can't show to be true, and writes one answer in plain words, which the `evaluator` grades. If a reviewer didn't run, the answer says which one and why. Gemini never sees a private repository that isn't yours. Nothing is posted and none of the change's code is run. It works without AgentM. Without `--council`, `/build-it` works as before.
 
+### Changed
+
+- **Closing a plan now updates the project's pages** (`development-lifecycle` 2.18.0). Before `/work` or `/coordinate` closes a plan, it reads the project's charter and any blueprint, `docs/` or system page that covers what the plan changed, and corrects what is no longer true. `plan_tracker.py close` changes nothing in a vault project until it is told which pages were updated, or why none needed it, and keeps that line in the tracker's Outcome. Nothing asked for this before, so these pages fell weeks behind the work.
+
 ### Fixed
 
 - **Code can't hide from the reviewers behind a stray carriage return** (`code-review` 3.1.1; task 123). A line in someone's code could pass for the start of a generated file, so the code after it was left out of the review. This affected every review that uses `review_material.py`, not only the council.

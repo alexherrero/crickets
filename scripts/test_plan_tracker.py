@@ -417,9 +417,10 @@ class TestClose(_Vault, unittest.TestCase):
         plan, tracker = self.layouts["task"]
         self.seed(tracker, "active")
         self.assertEqual(pt.close(plan, str(tracker), outcome="The brief prints.",
-                                  root=self.repo)[0], 0)
+                                  pages="none needed it", root=self.repo)[0], 0)
         t = self.tracker(tracker)
-        self.assertEqual((t["status"], t["sections"]["Outcome"]), ("done", "The brief prints."))
+        self.assertEqual((t["status"], t["sections"]["Outcome"]),
+                         ("done", "The brief prints.\n\nPages: none needed it"))
         self.assertEqual(plan.read_text(encoding="utf-8"), BULLET_PLAN)
 
     def test_a_queued_tracker_passes_through_active(self):
@@ -444,6 +445,84 @@ class TestClose(_Vault, unittest.TestCase):
         plan, tracker = self.layouts["task"]
         self.seed(tracker, "dropped", outcome="withdrawn")
         self.assertEqual(pt.close(plan, str(tracker), outcome="o", root=self.repo)[0], 1)
+
+
+class TestClosePages(_Vault, unittest.TestCase):
+    """A close in a vault project says what became of the project's pages."""
+
+    def setUp(self):
+        super().setUp()
+        self.plan, self.path = self.layouts["task"]
+        self.project = self.path.parent.parent.parent
+        self.page("charter.md", "updated: 2026-11-04")
+        self.page("blueprint.md", 'updated: "2026-09-25"')
+        self.page("docs/conventions.md", "kind: reference")
+        self.page("docs/.trash/old.md", "updated: 2026-01-01")
+        self.page("research/notes.md", "updated: 2026-01-01")
+        self.seed(self.path, "active")
+
+    def page(self, rel, head):
+        path = self.project / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"---\n{head}\n---\n\nBody.\n", encoding="utf-8")
+
+    def cli(self, verb, *extra):
+        return self.main(verb, "--plan", str(self.plan), "--tracker", str(self.path), *extra)
+
+    def test_pages_lists_the_charter_the_blueprint_and_the_docs(self):
+        self.assertEqual(self.cli("pages"), (0, "".join(
+            f"{self.project / rel}\t{when}\n" for rel, when in (
+                ("charter.md", "updated 2026-11-04"), ("blueprint.md", "updated 2026-09-25"),
+                (Path("docs") / "conventions.md", "no date"))), ""))
+
+    def test_a_close_that_says_nothing_of_them_is_refused_and_names_them(self):
+        for extra in ((), ("--pages", "  ")):
+            with self.subTest(extra=extra):
+                code, out, err = self.cli("close", "--outcome", "o", *extra)
+                self.assertEqual((code, out), (4, ""))
+                self.assertIn("--pages", err)
+                self.assertIn("Correct what is no longer true and set that page's `updated`", err)
+                self.assertIn("don't rewrite it", err)
+                self.assertIn(str(self.project / "charter.md"), err)
+        self.assertEqual(self.tracker(self.path)["status"], "active")
+        self.assertNotIn("transition", self.verbs())
+
+    def test_the_line_is_kept_at_the_end_of_the_outcome(self):
+        self.assertEqual(self.cli("close", "--outcome", "It shipped.\n",
+                                  "--pages", "charter updated;\n blueprint still holds")[0], 0)
+        t = self.tracker(self.path)
+        self.assertEqual((t["status"], t["sections"]["Outcome"]),
+                         ("done", "It shipped.\n\nPages: charter updated; blueprint still holds"))
+
+    def test_a_missing_tracker_is_not_opened_by_a_close_that_stops(self):
+        self.path.unlink()
+        self.assertEqual(self.cli("close", "--outcome", "o")[0], 4)
+        self.assertFalse(self.path.exists())
+        self.assertEqual(self.calls(), [])
+
+    def test_a_project_with_no_pages_of_its_own_still_says_so(self):
+        for rel in ("charter.md", "blueprint.md", "docs/conventions.md"):
+            (self.project / rel).unlink()
+        code, _out, err = self.cli("close", "--outcome", "o")
+        self.assertEqual(code, 4)
+        self.assertIn("no charter, blueprint or docs/ page of its own", err)
+        self.assertEqual(self.cli("close", "--outcome", "o", "--pages", "the NAS system page")[0], 0)
+
+    def test_the_line_never_stands_in_for_a_blank_outcome(self):
+        self.assertEqual(self.cli("close", "--outcome", " ", "--pages", "charter updated")[0], 0)
+        self.assertEqual(self.calls()[-1][-1], " ", "tracker.py gets the blank as it is, to refuse")
+
+    def test_a_done_tracker_closes_again_without_the_line(self):
+        self.seed(self.path, "done", outcome="shipped")
+        self.assertEqual(self.cli("close", "--outcome", "again")[0], 0)
+
+    def test_a_plan_in_no_vault_project_needs_no_line(self):
+        plan, tracker = self.layouts["flat"]
+        self.seed(tracker, "active")
+        self.assertEqual(self.main("pages", "--plan", str(plan), "--tracker", str(tracker)), (0, "", ""))
+        self.assertEqual(self.main("pages", "--plan", str(plan), "--tracker", ""), (0, "", ""))
+        self.assertEqual(pt.close(plan, str(tracker), outcome="o", root=self.repo)[0], 0)
+        self.assertEqual(self.tracker(tracker)["sections"]["Outcome"], "o")
 
 
 class TestCLI(_Vault, unittest.TestCase):
@@ -594,11 +673,14 @@ class TestRealTracker(unittest.TestCase):
         self.assertEqual((stepped["status"], stepped["sections"]["State"]),
                          ("active", "The resolver prints three fields."))
 
+        self.assertEqual(pt.close(self.plan, str(self.tracker), outcome="", pages="none needed it",
+                                  root=self.repo)[0], 1)
+        self.assertEqual(self.show()["status"], "active")
         self.assertEqual(pt.close(self.plan, str(self.tracker), outcome="The brief prints.",
-                                  root=self.repo)[0], 0)
+                                  pages="none needed it", root=self.repo)[0], 0)
         closed = self.show()
         self.assertEqual((closed["status"], closed["sections"]["Outcome"]),
-                         ("done", "The brief prints."))
+                         ("done", "The brief prints.\n\nPages: none needed it"))
         self.assertEqual(pt._bridge.run_tracker(["check", str(self.tracker)])[0], 0)
         self.assertEqual(self.plan.read_text(encoding="utf-8"), BULLET_PLAN)
 

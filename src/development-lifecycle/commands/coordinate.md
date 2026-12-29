@@ -74,7 +74,7 @@ Start each step that is ready in its own session, with its own worktree when it 
 - **How to run it:** `/work --name <task> step N`, or `/work step N` for a plan with no task name; for a release, the repo's own release steps.
 - **The child's rules**, word for word:
 
-  > A coordinator runs this plan. Work only this step, in your own worktree if you write code. Don't edit the plan, its tracker or its progress log. Never use a question dialog. Take your own recommendation on a routine choice and list it with your reason. If you need a decision, end your turn with a section headed `Needs a decision`: the question, the options, your recommendation, and what is blocked. If you open a pull request, turn on Auto-fix where the host has it, arm auto-merge, and stay with it until it has merged. If it falls behind, rebase; never merge the base branch back, and never pass `--delete-branch`. Follow the repo's own `AGENTS.md`. End with a report: what shipped, with links; what you checked; what you did not check; the choices you made, with your reasons; what is left.
+  > A coordinator runs this plan. Work only this step, in your own worktree if you write code. Don't edit the plan, its tracker or its progress log, or the project's pages; report any made untrue. Never use a question dialog. Take your own recommendation on a routine choice and list it with your reason. If you need a decision, end your turn with a section headed `Needs a decision`: the question, the options, your recommendation, and what is blocked. If you open a pull request, turn on Auto-fix where the host has it, arm auto-merge, and stay with it until it has merged. If it falls behind, rebase; never merge the base branch back, and never pass `--delete-branch`. Follow the repo's own `AGENTS.md`. End with a report: what shipped, with links; what you checked; what you did not check; the choices you made, with your reasons; what is left.
 - **Tags:** whether this child is the repo's tag writer. Every other child is told not to tag or release.
 
 **The app's limits:** 5 children working at once, and 10 starts for each message from the operator. A start works on a turn the operator began, and on a "children finished" wake-up that follows one, or that follows another such wake-up. The app refuses it on a turn any other automated event began. Count before you start. With 5 working, the next step waits for one to finish. With 10 starts used, offer the next steps as cards and say that any message from the operator allows 10 more.
@@ -113,7 +113,7 @@ Collect what is left into **one message**: for each, the question, the options, 
 
 ### 7. Close
 
-When every step is `[x]`, run the plan's own overall verification. Then close the tracker (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_tracker.py" close --plan <plan> --tracker <tracker> --outcome "<recap>"`), add the closing entry to the progress log, and give one report:
+When every step is `[x]`, run the plan's own overall verification. Then close the tracker (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_tracker.py" close --plan <plan> --tracker <tracker> --outcome "<recap>"`). On exit 4, do as it says first. Add the closing entry to the progress log, and give one report:
 
 - each step, with its pull request or release
 - what you checked yourself, and what nobody checked

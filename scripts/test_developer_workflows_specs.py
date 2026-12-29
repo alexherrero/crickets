@@ -158,6 +158,14 @@ class TestWorkSpec(_NamedPlanWriterContract, unittest.TestCase):
         self.assertIn('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_tracker.py" close', state)
         self.assertIn('/work — completed step N: "<title>"', state)
 
+    def test_step_7_updates_the_projects_pages_before_it_closes(self):
+        state = self._section("### 7. Update state", "### 7b.")
+        listed = state.index('scripts/plan_tracker.py" pages --plan')
+        closed = state.index('scripts/plan_tracker.py" close --plan')
+        self.assertLess(listed, closed)
+        self.assertIn('--pages "<which pages you updated, or why none needed it>"', state[closed:])
+        self.assertIn("**Exit 4** (`close` only)", state)
+
     def test_the_archive_rule_keeps_a_flat_tracker_and_never_moves_a_task(self):
         # Only a repo-local plan archives, and its tracker stays beside it; a
         # task never moves (crickets task 101, ruling 8). Plan 105 step 1 moved
