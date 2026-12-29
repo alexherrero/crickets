@@ -902,7 +902,10 @@ standalone: true
 # loop_record.py accept. It is recorded as the coordinator's, never the operator's, and refused for
 # an unfixed finding, the direction check, the security pass, the done-check and a finding marked
 # --security-finding.
-version: 2.15.0
+# 2.16.0 = /snooze can wait for something to happen (task 122): a pull request that is ready,
+# merged or has news, or another session that finishes. Running sessions take turns checking,
+# with no model. It also reads everyday times, and a refusal repeats what was typed.
+version: 2.16.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
@@ -910,7 +913,7 @@ adds:
   - "/spec and /plan: write down what done looks like, then build a plan with a check for every step."
   - "/work: works through the plan one step at a time, stops when a step is risky or unclear, and opens a pull request."
   - "/coordinate: runs a whole approved plan from one session of the Claude desktop app, with a session for each step. It asks only for real decisions and ends with one report."
-  - "/snooze and /snoozes: set sessions of the Claude desktop app aside until a time you choose. Each one comes back with your note, moves to another section, or shows as unread. A panel lists them all."
+  - "/snooze and /snoozes: set sessions of the Claude desktop app aside until a time you choose, or until something happens: a pull request is ready to merge, merged or has news, or another session finishes. Each one comes back with your note, moves to another section, or shows as unread. A panel lists them all."
   - "If your sidebar has a section named Now, sessions go there by themselves when they start work. /snooze can put them in Soon, Later or Whenever until then."
   - "/build-it and /create-it: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec."
   - "/release, /bugfix, /setup and /open: ship a finished plan, fix a reported bug, set up a repo, and find a project by name."

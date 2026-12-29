@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`/snooze` can wait for something to happen** (`development-lifecycle` 2.16.0; task 122). Until now it could only wait for a time. Type `/snooze until PR 371 is ready to merge`, `/snooze until PR 371 is merged` or `/snooze until PR 371 has news`, or `/snooze until NAS finishes` for another session. The session comes back within 5 minutes of it happening, is told what happened and then gets your note. Add `or Friday` for a deadline; without one it's 7 days. If a pull request you want ready gets stuck, the session comes back early with the reason. If it has already happened or GitHub can't be read, nothing is set and the reply says why. No model runs while it waits. Your running sessions do the checking, so the app has to be open, the Mac awake and at least one session running. Pull requests need the `gh` command, signed in to GitHub. It only reads there, and never fetches the text of a comment.
+- **`/snooze` understands everyday times** (`development-lifecycle` 2.16.0; task 122). `tonight`, `this afternoon`, `end of day`, `after lunch`, `in half an hour`, `an hour`, `next week`, `next Friday`, `this weekend`, `January 5th` and `the 5th` used to be refused. The reply names the day and the hour it picked. `next Friday` is the Friday of next week, with weeks starting on Monday.
+
+### Changed
+
+- **`/snoozes` shows what a snooze waits for** (`development-lifecycle` 2.16.0; task 122). You see its deadline and its last check, with the reason if GitHub couldn't be read. One that came back stays listed for a day, with what brought it back.
+- **When `/snooze` can't use a line, it repeats it** (`development-lifecycle` 2.16.0; task 122). You can see what was missed and correct it, instead of typing it again.
+
 ## [v10.5.0] — 2026-12-25 — Minor: sessions go to Now when they start work
 
 Your sidebar in the Claude desktop app can now keep itself sorted by when each session needs you. Make four sections: Now, Soon, Later and Whenever. A session goes to Now by itself when it starts work, and `/snooze` puts it in one of the others until you want it back. Also, a plan you approve now starts its own coordinated run, and that run waits for you less often. A session that was already open when you update may need a restart to pick this up.
