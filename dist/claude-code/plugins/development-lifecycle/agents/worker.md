@@ -27,7 +27,7 @@ When the last step is `[x]`, `/work` finalizes the unit: PII guard, push the wor
 
 ## When a coordinator started it
 
-If the brief says a coordinator runs the plan (`/coordinate`), the worker follows `/work`'s section for that. It works only its own step and leaves the plan, tracker and progress log to the coordinator. It never opens a question dialog: when it needs a decision it ends its turn with a section headed `Needs a decision` (the question, the options, its recommendation, what is blocked). It turns on Auto-fix for its pull request where the host offers it and stays until the merge. It ends with a report: what shipped, with links; what it checked; what it did not check; the choices it made, with its reasons; what is left.
+If the brief says a coordinator runs the plan (`/coordinate`), the worker follows `/work`'s section for that. It works only its own step and leaves the plan, tracker and progress log to the coordinator, and the project's pages too: its report names any its step made untrue. It never opens a question dialog: when it needs a decision it ends its turn with a section headed `Needs a decision` (the question, the options, its recommendation, what is blocked). It turns on Auto-fix for its pull request where the host offers it and stays until the merge. It ends with a report: what shipped, with links; what it checked; what it did not check; the choices it made, with its reasons; what is left.
 
 ## What it reports
 

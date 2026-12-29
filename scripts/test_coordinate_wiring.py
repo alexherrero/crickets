@@ -137,6 +137,11 @@ class ContractTests(unittest.TestCase):
         self.assertIn("**every last-round fix you accepted,** with its commits, saying that the operator hasn't read it",
                       close)
 
+    def test_the_coordinator_updates_the_projects_pages_before_it_closes(self):
+        close = _section(self.text, "### 7. Close")
+        # plan_tracker.py's own message carries the instruction (test_plan_tracker.py).
+        self.assertIn("On exit 4, do as it says first.", close)
+
     def test_it_stays_short(self):
         # The operator asked for clear rules over long explanation, so a model follows them all.
         # 1,700 until the coordinator could accept last-round fixes (task 121).
@@ -209,6 +214,8 @@ class ChildRulesTests(unittest.TestCase):
             "its four parts": r"the question, the options, (?:your|its) recommendation, and what is blocked"
                               r"|the question, the options, its recommendation, what is blocked",
             "hands off the plan": r"plan, (?:its )?tracker (?:or its|and) progress log",
+            "hands off the project's pages": r"the project's pages",
+            "names the pages it made untrue": r"report(?:, with| names)? any\b.{0,60}made untrue",
             "Auto-fix where the host has it": r"Auto-fix\b.{0,60}where the host (?:has|offers) it",
             "stays until merged": r"until (?:it has merged|the merge)",
             "a report": r"[Ee]nds? with a report",

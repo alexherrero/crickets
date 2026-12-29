@@ -47,7 +47,7 @@ A tracker is a plan's living head: its status, what is true now, the next steps,
 |---|---|
 | `/plan` | opens it at `queued` (`plan_tracker.py open`), in the task under `--name` and `--stage`, or beside a repo-local plan |
 | `/plan --activate` | moves a queued task's tracker from `queued` to `active` |
-| `/work` | marks the start (`step`, which opens a missing tracker and moves it to `active`), rewrites State and Next after each step, records a safety stop's trigger, and writes the Outcome at close (`close`) |
+| `/work` | marks the start (`step`, which opens a missing tracker and moves it to `active`), rewrites State and Next after each step, records a safety stop's trigger, lists the project's charter, blueprint and `docs/` pages at the end (`pages`), and writes the Outcome at close (`close`), which in a vault project exits 4 and changes nothing until `--pages` says which of them were updated or why none needed it |
 | `/release` | requires the status to be `done` |
 | `/bugfix` | reads the status, and asks before writing into a plan that is `queued`, `active` or `parked` |
 

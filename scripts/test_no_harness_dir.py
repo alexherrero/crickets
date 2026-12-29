@@ -119,7 +119,8 @@ class Writers(unittest.TestCase):
             r = self.run_py(sp, scripts / "stage_plan.py", ["activate", "043-probe", *root])
             self.assertEqual(r.returncode, 0, r.stderr)
             for argv in (["step", *pair, "--state", "s", "--next", "n", "--root", str(sp.repo)],
-                         ["close", *pair, "--outcome", "o", "--root", str(sp.repo)]):
+                         ["close", *pair, "--outcome", "o", "--pages", "none needed it",
+                          "--root", str(sp.repo)]):
                 r = self.run_py(sp, scripts / "plan_tracker.py", argv)
                 self.assertEqual(r.returncode, 0, r.stderr)
             status = self.run_py(sp, scripts / "plan_tracker.py", ["status", *pair])

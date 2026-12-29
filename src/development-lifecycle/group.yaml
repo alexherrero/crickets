@@ -910,7 +910,9 @@ standalone: true
 # own, the session judges what they found, and the evaluator grades its answer. New
 # scripts/council.py; build-it 0.4.0 -> 0.5.0, evaluator 0.2.3 -> 0.3.0. Without --council nothing
 # changes.
-version: 2.17.0
+# 2.18.0 = closing a plan updates the project's pages first: plan_tracker.py close exits 4 in a
+# vault project until --pages says what was updated, and a new pages verb lists them.
+version: 2.18.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
