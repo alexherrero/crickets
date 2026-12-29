@@ -468,9 +468,17 @@ def design_rules(text: str, name: str) -> Tuple[List[str], List[Tuple[str, str]]
 
 # ------------------------------------------------------------- the artifact
 
+def _output(argv: Sequence[str], cwd: Optional[Path], env: Optional[Dict[str, str]] = None) -> "subprocess.CompletedProcess[str]":
+    """Run a command and read what it prints as bytes. Python's text mode turns a lone
+    carriage return into a new line, so a line of someone's code could pass for the
+    header of a generated file, and the code after it would never reach a reviewer."""
+    done = subprocess.run(list(argv), cwd=str(cwd) if cwd else None, env=env, capture_output=True)
+    return subprocess.CompletedProcess(done.args, done.returncode, *(
+        raw.decode("utf-8", "replace").replace("\r\n", "\n") for raw in (done.stdout, done.stderr)))
+
+
 def _run(argv: Sequence[str], cwd: Optional[Path]) -> str:
-    proc = subprocess.run(list(argv), cwd=str(cwd) if cwd else None,
-                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    proc = _output(argv, cwd)
     if proc.returncode != 0:
         raise ValueError(f"`{' '.join(argv)}` failed (exit {proc.returncode}): {proc.stderr.strip()[:300]}")
     return proc.stdout
@@ -503,9 +511,7 @@ def _embedded_repo_block(path: str, repo_root: Path) -> str:
                                encoding="utf-8", errors="replace")
         if added.returncode != 0:
             return ""
-        proc = subprocess.run([*_GIT_DIFF, "--cached", "HEAD", "--", path], cwd=str(repo_root),
-                              env=env, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace")
+        proc = _output([*_GIT_DIFF, "--cached", "HEAD", "--", path], repo_root, env)
         return proc.stdout if proc.returncode == 0 else ""
 
 
@@ -523,9 +529,7 @@ def artifact_from_worktree(repo_root: Path) -> str:
             parts.append(_embedded_repo_block(path.rstrip("/"), repo_root))
             continue
         # --no-index exits 1 when the two sides differ, which a new file always does.
-        proc = subprocess.run([*_GIT_DIFF, "--no-index", "--", "/dev/null", path],
-                              cwd=str(repo_root), capture_output=True, text=True,
-                              encoding="utf-8", errors="replace")
+        proc = _output([*_GIT_DIFF, "--no-index", "--", "/dev/null", path], repo_root)
         if proc.returncode not in (0, 1):
             raise ValueError(f"`git diff --no-index /dev/null {path}` failed (exit {proc.returncode}): "
                              f"{proc.stderr.strip()[:300]}")

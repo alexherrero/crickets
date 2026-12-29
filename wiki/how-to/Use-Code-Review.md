@@ -34,6 +34,16 @@
 
 5. Fix the real findings yourself, then run `/build-it --check` again on the new range.
 
+## Ask three reviewers at once
+
+For a pull request where a missed bug would cost you, add `--council`:
+
+```text
+/build-it --check 123 --council
+```
+
+Gemini, the bug reviewer and the security reviewer each look at the change alone. Your session checks what they found against the code and shows you one answer in plain words. If one of them couldn't run, the answer says which and why. Gemini never sees a private repository that isn't yours. Nothing is posted.
+
 ## Cross-review privacy note
 
 The second-opinion reviewer sends the review material (the diff, what the change should do, and the rules) to **Gemini, through `agy`, so it goes to Google**:

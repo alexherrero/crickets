@@ -906,7 +906,11 @@ standalone: true
 # merged or has news, or another session that finishes, with a command it left running counted
 # in for up to an hour. Running sessions take turns checking,
 # with no model. It also reads everyday times, and a refusal repeats what was typed.
-version: 2.16.0
+# 2.17.0 = /build-it --check --council (task 123): three reviewers look at one change on their
+# own, the session judges what they found, and the evaluator grades its answer. New
+# scripts/council.py; build-it 0.4.0 -> 0.5.0, evaluator 0.2.3 -> 0.3.0. Without --council nothing
+# changes.
+version: 2.17.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
