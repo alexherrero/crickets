@@ -71,7 +71,12 @@ export const sectionCalled = (name: string, sections: Section[]) => sections.fin
 const hasFour = ({ sections }: Request) => !!sectionCalled('Now', sections)
 
 const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+function same(a: string, b: string) {
+  const [one, other] = [a.trim(), b.trim()]
+  // In lowercase a text is at most twice as long, so a very long one is told apart without a closer look.
+  if (one.length > 2 * other.length || other.length > 2 * one.length) return false
+  return one.toLowerCase() === other.toLowerCase()
+}
 const holds = (text: string, words: string[]) => {
   const all = new Set(wordsOf(text))
   return words.length > 0 && words.every(word => all.has(word))
