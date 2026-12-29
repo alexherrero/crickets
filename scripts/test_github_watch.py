@@ -655,7 +655,7 @@ class AgentmsOwnCheck(unittest.TestCase):
             old = json.dumps({"vault_path": str(vault)})
             config.write_text(old, encoding="utf-8")
             code = (f"import sys; sys.path.insert(0, {str(CHECK.parent)!r}); import answer_check; "
-                    f"answer_check.unclear({GOOD!r}); import harness_memory; print(harness_memory.memory_root())")
+                    f"answer_check.unclear({GOOD!r}); import harness_memory; print(harness_memory._read_config_vault_path())")
             r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
                                env=clean_env(Path(home), AGENTM_HOME=str(real_agentm()),
                                              AGENTM_INSTALL_PREFIX=str(config.parent)))
