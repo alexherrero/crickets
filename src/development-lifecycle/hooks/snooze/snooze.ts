@@ -6,7 +6,7 @@ import type { Outcome } from './happened'
 import type { Action, Section } from './request'
 import { bringBack, takeTo } from './sort'
 import { words } from './text'
-import { type Wait, goalOf } from './wait'
+import { type Seen, type Wait, type Watch, goalOf, watchOf } from './wait'
 import { whenOf } from './when'
 
 /** What one session does when the time comes. Neither: it shows as unread. */
@@ -238,19 +238,28 @@ export async function clear($: EngineInterface, id: string) {
 /** A line of the panel. */
 export type Listed = {
   snooze: Snooze
-  /** `broke off`: it started, and never got to the end. */
-  now: 'waiting' | 'off the schedule' | 'running' | 'failed' | 'broke off'
+  /** `broke off`: it started, and never got to the end. `came back`: what it waited for is over. */
+  now: 'waiting' | 'off the schedule' | 'running' | 'failed' | 'broke off' | 'came back'
+  /** The last check of what it waits for. Left out until it's watched. */
+  seen?: Seen
 }
 
-/** Every snooze that waits, runs or failed, soonest first. */
+const DAY = 24 * 60 * 60_000
+/** Someone who presses "Do it now" knows that it came back, and then `came` is left out. */
+const cameBack = ({ state, came, changedAt = 0 }: Snooze, now: number) => state === 'done' && !!came && now - changedAt < DAY
+
+/** Every snooze that waits, runs or failed, soonest first. After those, the ones that came back in the last day. */
 export async function listSnoozes($: EngineInterface): Promise<Listed[]> {
   const listed: Listed[] = []
   const now = await $.clock.now()
   for (const name of await $.store.keys()) {
     const snooze = name.startsWith(PREFIX) ? ((await $.store.get(name)) as Snooze | undefined) : undefined
     if (!snooze) continue
+    const { id, until, state } = snooze
     if (brokeOff(snooze, now)) listed.push({ snooze, now: 'broke off' })
-    else if (snooze.state === 'waiting' || snooze.state === 'running' || snooze.state === 'failed') listed.push({ snooze, now: snooze.state })
+    else if (cameBack(snooze, now)) listed.push({ snooze, now: 'came back' })
+    else if (state === 'waiting' || state === 'running' || state === 'failed')
+      listed.push({ snooze, now: state, seen: until && ((await $.store.get(watchOf(until))) as Watch | undefined)?.saw[id] })
   }
   // Read after the records, since a new snooze's record is there before its task.
   const tasks = await scheduledTasks($).catch(error => {
@@ -261,5 +270,5 @@ export async function listSnoozes($: EngineInterface): Promise<Listed[]> {
   const isOn = ({ id }: Snooze) => !tasks || tasks.some(t => t.taskId === taskId(id) && (t.enabled || isStarting(t.lastRunAt)))
   return listed
     .map(row => (row.now === 'waiting' && !isOn(row.snooze) ? { ...row, now: 'off the schedule' as const } : row))
-    .sort((a, b) => a.snooze.at - b.snooze.at)
+    .sort((a, b) => Number(a.now === 'came back') - Number(b.now === 'came back') || a.snooze.at - b.snooze.at)
 }

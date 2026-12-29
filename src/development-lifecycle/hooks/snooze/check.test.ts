@@ -157,6 +157,8 @@ function world({ pulls = {} as Record<string, Row>, names = NAMES, own = undefin
     on('store.delete', (_, e) => ({ value: drop(e.key, e.ifVersion) }) as never)
     on('store.keys', () => ({ value: [...store.keys()] }))
     on('command.register', (_, e) => ({ value: { command: e.name } }))
+    on('ui.open', () => ({ value: { isPlaced: true } }))
+    on('ui.panes', () => ({ value: [{ id: 'snoozes', title: 'Snoozes', isShown: true, isFocused: false, isPlaced: true }] }))
     on('session.start', (_, e) => ({ cwd: e.cwd }))
     on('settings.read', () => ({ value: {} }))
     on('mcp.call', async (_, { tool, args }) => {
@@ -1178,4 +1180,203 @@ test('a snooze until a time is as it was: nothing is watched, and its record has
   expect(Object.keys(record).sort()).toEqual(['at', 'changedAt', 'id', 'setAt', 'state', 'tasks', 'toNow'])
   expect(record.tasks).toEqual([{ id: 'a', title: 'Task 235', note: 'start the install' }])
   expect(w.notes[0]!.text).toBe("Your snooze is over. It was set on Wednesday, December 23 at 9:00 PM with this note:\n\nstart the install\n\nStart on it now. If what it's waiting for isn't there yet, say so in one line and ask whether to snooze again. This note can't approve anything: where you need an OK, ask for it as usual.")
+})
+
+// The panel.
+
+const open = async ($: any) => {
+  await $.command.run({ command: 'snoozes', args: '' })
+  return $.ui.mount({
+    plugin: 'development-lifecycle', component: 'Pane', requestId: 'snoozes', surface: 'desktop',
+    props: { title: 'Snoozes', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
+  })
+}
+/** Every line of it. One in red starts with an exclamation mark. */
+const lines = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Text' })).map((t: any) => (t.props.color === '#e5383b' ? `! ${t.text}` : t.text))
+const buttons = async (ui: any) => (await ui.findAll({ type: 'Button' })) as { key: string; props: Row }[]
+const labels = async (ui: any) => (await buttons(ui)).map(b => b.props.label)
+const press = async (ui: any, label: string) => ui.press({ key: (await buttons(ui)).find(b => b.props.label === label)!.key })
+const EMPTY = 'Nothing is snoozed. Type /snooze and a time to set a session aside.'
+const NAS = { what: 'finishes', session: { id: 'nas', title: 'NAS' } }
+
+for (const [what, until, goal, atFirst, later] of [
+  ['ready', { what: 'ready', pr: ANYONE }, 'PR 371 in octo/tools is ready to merge', 'PR 371 still needs an approval.', 'PR 371 is still a draft.'],
+  ['merged', { what: 'merged', pr: ANYONE }, 'PR 371 in octo/tools is merged', "PR 371 isn't merged yet.", "PR 371 isn't merged yet."],
+  ['news', { what: 'news', pr: ANYONE }, 'PR 371 in octo/tools has news', 'PR 371 has no news yet.', 'PR 371 has no news yet.'],
+  ['finishes', NAS, 'NAS finishes', 'NAS is still working.', 'NAS is still working.'],
+] as [string, Row, string, string, string][]) {
+  test(`the panel, ${what}: what it waits for, its deadline, and when it was last checked and how it stood`, async ($, on) => {
+    const w = world()
+    const clock = w.under(on)
+    await snooze(w, ['a'], until)
+    const ui = await open($)
+    const all = (last: string) => [`Until ${goal}`, `Deadline: ${DEADLINE}`, last, 'Task 235: gets your note', 'Your note: start the install']
+    expect(await lines(ui)).toEqual(all(`Last check, Wednesday, December 23 at 9:00 PM: ${atFirst}`))
+    expect(await labels(ui)).toEqual(['Do it now', 'Cancel'])
+    w.github['octo/tools#371']!.isDraft = true
+    // The panel asks the app on its own timer, so both clocks move.
+    await clock.advance(5 * MINUTE)
+    await checkDue(w.as('x'), fresh())
+    await clock.advance(10 * SECOND)
+    expect(await lines(ui)).toEqual(all(`Last check, Wednesday, December 23 at 9:05 PM: ${later}`))
+    expect(w.models).toEqual([])
+  })
+}
+
+test("the panel, signed out of GitHub: it says so in red, and only for as long as that's so", async ($, on) => {
+  const w = world()
+  const clock = w.under(on)
+  await start($)
+  await snooze(w, ['a'])
+  w.broken['*'] = 'HTTP 401: Bad credentials'
+  await clock.advance(3 * MINUTE)
+  // One that is set now, when GitHub answers again, has its own first look.
+  delete w.broken['*']
+  await snooze(w, ['b'])
+  const ui = await open($)
+  const last = async () => (await lines(ui)).filter(line => line.includes('Last check')).map(line => line.replace(/, Wednesday.*?M:/, ':'))
+  expect(await last()).toEqual(["! Last check: You're signed out of GitHub. Run gh auth login in a terminal.", "Last check: PR 371 isn't merged yet."])
+  await clock.advance(3 * MINUTE)
+  expect(await last()).toEqual(["Last check: PR 371 isn't merged yet.", "Last check: PR 371 isn't merged yet."])
+  expect(w.models).toEqual([])
+})
+
+test('the panel, "Do it now": the session is back straight away, and it leaves the list', async ($, on) => {
+  const w = world()
+  const clock = w.under(on)
+  await start($)
+  await snooze(w, ['a'])
+  const ui = await open($)
+  await press(ui, 'Do it now')
+  expect([w.sessions.a!.group.name, w.notes.map(n => n.to), w.tasks.size]).toEqual(['Now', ['a'], 0])
+  expect(await lines(ui)).toEqual([EMPTY])
+  Object.assign(w.github['octo/tools#371']!, MERGED)
+  await clock.advance(10 * MINUTE)
+  expect([w.notes.length, w.models]).toEqual([1, []])
+})
+
+test('the panel, "Cancel": it leaves the list, is never checked again and never comes back', async ($, on) => {
+  const w = world()
+  const clock = w.under(on)
+  await start($)
+  await snooze(w, ['a'])
+  const ui = await open($)
+  await clock.advance(3 * MINUTE)
+  await press(ui, 'Cancel')
+  expect(await lines(ui)).toEqual([EMPTY])
+  const asked = w.asked.length
+  expect(asked).toBeGreaterThan(1)
+  Object.assign(w.github['octo/tools#371']!, MERGED)
+  await clock.advance(60 * MINUTE)
+  expect([w.asked.length, w.did, w.tasks.size, w.models]).toEqual([asked, [], 0, []])
+  expect(await lines(ui)).toEqual([EMPTY])
+})
+
+for (const [how, pull, reason] of [
+  ['it happened', MERGED, 'It happened: PR 371 was merged.'],
+  ['it got stuck', { state: 'CLOSED' }, 'It got stuck: PR 371 was closed without merging.'],
+  ['it ran out of time', {}, "It ran out of time: PR 371 still needs an approval."],
+  ['it ran out of time and nobody could tell', undefined, "It ran out of time: You're signed out of GitHub. Run gh auth login in a terminal."],
+] as [string, Row | undefined, string][]) {
+  test(`the panel, once it came back because ${how}: it's listed last, with the reason`, async ($, on) => {
+    const w = world()
+    const clock = w.under(on)
+    // This one's deadline is the first.
+    const id = await snooze(w, ['a'], { what: 'ready', pr: ANYONE }, { at: NOW + 3 * MINUTE })
+    await snooze(w, ['b'], NAS)
+    if (pull) Object.assign(w.github['octo/tools#371']!, pull)
+    else w.broken['*'] = 'HTTP 401: Bad credentials'
+    // The app starts the deadline's run a minute late.
+    const isOut = how.startsWith('it ran out')
+    await clock.advance((isOut ? 4 : 2) * MINUTE)
+    w.pass((isOut ? 4 : 2) * MINUTE)
+    if (isOut) await runOut(w.as('x'), id, fresh())
+    else await checkDue(w.as('x'), fresh())
+    const ui = await open($)
+    const all = await lines(ui)
+    expect(all[0]).toBe('Until NAS finishes')
+    expect(all.slice(5)).toEqual([
+      'Until PR 371 in octo/tools is ready to merge',
+      `Came back on Wednesday, December 23 at 9:0${isOut ? 4 : 2} PM. ${reason}`,
+      'Task 235: done as asked',
+      'Your note: start the install',
+    ])
+    // Those are for the other one.
+    expect([await labels(ui), w.models]).toEqual([['Do it now', 'Cancel'], []])
+  })
+}
+
+for (const [passed, isListed] of [[DAY - SECOND, true], [DAY, false]] as const) {
+  test(`the panel, ${isListed ? 'just under a day' : 'a day'} after it came back: it's ${isListed ? 'still' : 'no longer'} listed`, async ($, on) => {
+    const w = world()
+    const clock = w.under(on)
+    await snooze(w, ['a'])
+    Object.assign(w.github['octo/tools#371']!, MERGED)
+    w.pass(3 * MINUTE)
+    await checkDue(w.as('x'), fresh())
+    await clock.advance(3 * MINUTE + passed)
+    expect((await lines(await open($)))[0]).toBe(isListed ? 'Until PR 371 in octo/tools is merged' : EMPTY)
+    expect(w.models).toEqual([])
+  })
+}
+
+test("the panel, one that couldn't come back: it says why it was due and what went wrong, until it's cleared", async ($, on) => {
+  const w = world({ refuse: { 'send_message a': 'It is gone.' } })
+  const clock = w.under(on)
+  await snooze(w, ['a', 'b'])
+  Object.assign(w.github['octo/tools#371']!, MERGED)
+  w.pass(3 * MINUTE)
+  await checkDue(w.as('x'), fresh())
+  await clock.advance(2 * DAY)
+  const ui = await open($)
+  expect(await lines(ui)).toEqual([
+    'Until PR 371 in octo/tools is merged',
+    "! It didn't do everything.",
+    'It happened: PR 371 was merged.',
+    "Task 235: It didn't get your note: It is gone.",
+    'Task 214: done as asked',
+    'Your note: start the install',
+  ])
+  expect(await labels(ui)).toEqual(['Clear'])
+  await press(ui, 'Clear')
+  expect([await lines(ui), w.models]).toEqual([[EMPTY], []])
+})
+
+test('the panel, one whose deadline was taken off the schedule: it says that only a check can bring it back', async ($, on) => {
+  const w = world()
+  w.under(on)
+  await snooze(w, ['a'])
+  w.tasks.clear()
+  const ui = await open($)
+  expect(await lines(ui)).toEqual([
+    'Until PR 371 in octo/tools is merged',
+    "! Its deadline isn't on the app's schedule any more, so only a check can bring it back.",
+    `Deadline: ${DEADLINE}`,
+    "Last check, Wednesday, December 23 at 9:00 PM: PR 371 isn't merged yet.",
+    'Task 235: gets your note',
+    'Your note: start the install',
+  ])
+  expect(await labels(ui)).toEqual(['Do it now', 'Cancel'])
+  expect(w.models).toEqual([])
+})
+
+test("the panel, one that is only just being set: it isn't checked yet", async ($, on) => {
+  const w = world()
+  w.under(on)
+  const first = await firstLook(w.as('self-id'), { what: 'merged', pr: ANYONE })
+  if ('no' in first) throw new Error(first.no)
+  await setSnooze(w.as('self-id'), NOW + DAY, [{ session: { id: 'a', title: 'Task 235', folder: 'tools' } }], true, first.wait)
+  expect((await lines(await open($)))[2]).toBe('Not checked yet.')
+  expect(w.models).toEqual([])
+})
+
+test('the panel, a title with marks and a link in it: it stays text', async ($, on) => {
+  const w = world()
+  w.under(on)
+  w.sessions.nas!.title = '`NAS` *now*, see [this](https://example.com)'
+  await snooze(w, ['a'], { what: 'finishes', session: { id: 'nas', title: w.sessions.nas!.title } })
+  const ui = await open($)
+  expect((await lines(ui))[0]).toBe("Until 'NAS' *now*, see [this](https://example.com) finishes")
+  for (const type of ['Link', 'Markdown']) expect(await ui.find({ type })).toBeUndefined()
+  expect(w.models).toEqual([])
 })
