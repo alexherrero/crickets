@@ -635,8 +635,14 @@ test('a snooze set while a command runs: that session is at work, unless it stop
     w.sessions.nas!.live = live
     await untilNas(w)
     expect([ago, live, mark, (w.snoozes()[0]!.until as Row).wasWorking]).toEqual([ago, live, mark, wasWorking])
-    // One that wasn't at work has to work first.
+    // One that wasn't at work has to work first. A sign of what still runs is none of that.
+    w.pass(MINUTE)
+    if (live) w.sessions.nas!.lastActivityAt = new Date(w.now()).toISOString()
     expect([ago, live, mark, (await watchers(w, 10)) !== undefined]).toEqual([ago, live, mark, wasWorking])
+    if (wasWorking || !live) continue
+    // It takes a turn and stops, with the command still running: that's an hour from then.
+    await stops(w, mark)
+    expect([mark, (await watchers(w, 70))! >= 60]).toEqual([mark, true])
   }
 })
 
