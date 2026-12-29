@@ -163,7 +163,7 @@ async function snooze($: EngineInterface, text: string): Promise<string> {
       ...(note ? [`- Your note: ${code(note)}`] : []),
       '',
       wait
-        ? 'A running session checks this every 2 minutes. The app has to be open, the Mac awake and a session running. If not, it happens as soon as they are.'
+        ? `A running session checks this every ${wait.what === 'finishes' ? 'minute' : '2 minutes'}. The app has to be open, the Mac awake and a session running. If not, it happens as soon as they are.`
         : 'The app has to be open and the Mac awake then. If not, it happens as soon as they are.',
       ...(mayAsk ? [`${wait ? 'At the deadline, it' : 'It'} may also stop to ask you something first. To prevent that, change its mode under Scheduled in the app.`] : []),
     ].join('\n')

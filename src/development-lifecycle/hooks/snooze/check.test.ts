@@ -237,7 +237,7 @@ for (const [typed, goal, pulls] of [
         `Snoozed until ${goal}, or until ${DEADLINE} at the latest:`,
         '- `Write the snooze command`: went to `Later`. Then it moves to `Now` and shows as unread.',
         '',
-        'A running session checks this every 2 minutes. The app has to be open, the Mac awake and a session running. If not, it happens as soon as they are.',
+        `A running session checks this every ${typed === 'NAS finishes' ? 'minute' : '2 minutes'}. The app has to be open, the Mac awake and a session running. If not, it happens as soon as they are.`,
         'At the deadline, it may also stop to ask you something first. To prevent that, change its mode under Scheduled in the app.',
       ].join('\n'),
     )
@@ -426,6 +426,62 @@ test('with Auto-fix on, a failed check or a conflict is waited out, and a review
   Object.assign(pr, OPEN, FAILED, CHANGES)
   await clock.advance(3 * MINUTE)
   expect(w.notes[0]!.text).toContain('Your snooze is over early. PR 371 is stuck: a reviewer asked for changes.')
+})
+
+test("a session back at work with its old question's mark on: it can be waited for, and only comes back when it stops", async ($, on) => {
+  const w = world()
+  const clock = w.under(on)
+  const nas = w.sessions.nas!
+  // A long command: the app sees a sign of it every minute.
+  const works = async (minutes: number) => {
+    for (let i = 0; i < minutes; i++) {
+      nas.lastActivityAt = new Date(clock.now()).toISOString()
+      await clock.advance(MINUTE)
+    }
+  }
+  Object.assign(nas, { state: 'needs_input', isRunning: true, lastActivityAt: new Date(NOW).toISOString() })
+  await start($)
+  expect(await run($, '235 until NAS finishes')).not.toContain("isn't working")
+  await works(20)
+  expect(w.did).toEqual(['a to Later'])
+  nas.isRunning = false
+  await clock.advance(2 * MINUTE)
+  expect([w.did, w.snoozes()[0]!.came?.why]).toEqual([['a to Later', 'a to Now', 'a unread'], '`NAS` needs you.'])
+})
+
+test('a question in the middle of a turn: it comes back within 5 minutes, even if the session that checks is closed', async () => {
+  const closed = [0, 0]
+  for (const lost of [0, 1])
+    for (let offset = 0; offset < 2 * 60; offset += 5) {
+      const w = world()
+      const nas = w.sessions.nas!
+      nas.isRunning = true
+      await snooze(w, ['a'], { what: 'finishes', session: { id: 'nas', title: 'NAS' } })
+      let asked = Infinity
+      let sets = 0
+      let isClosed = false
+      // Each check writes twice: that it's on it, and what it saw.
+      const closes = (what: string) => what === 'set watch:nas, done' && w.now() >= asked && sets++ === 2 * lost && (isClosed = true)
+      const sessions = [w.as('x', what => (closes(what) ? CLOSED_THERE : Promise.resolve())), w.as('y')].map($ => ({ $, self: fresh() }))
+      for (let second = 1; second < 900 && !w.notes.length; second++) {
+        w.pass(SECOND)
+        const isAsking = second >= 180 + offset
+        if (!isAsking && second % 60 === 0) nas.lastActivityAt = new Date(w.now()).toISOString()
+        if (isAsking && asked === Infinity) {
+          asked = w.now()
+          Object.assign(nas, { state: 'needs_input', lastActivityAt: new Date(asked).toISOString() })
+        }
+        if (second % 15) continue
+        for (const { $, self } of isClosed ? sessions.slice(1) : sessions) {
+          void checkDue($, self)
+          await settle()
+        }
+      }
+      expect([lost, offset, w.now() - asked <= 5 * MINUTE, w.notes.map(n => n.text.split('\n')[0])]).toEqual([lost, offset, true, ['Your snooze is over. `NAS` needs you.']])
+      // The first check may already have told that it's a question.
+      closed[lost]! += +isClosed
+    }
+  expect([closed[0], closed[1]! > 5]).toEqual([24, true])
 })
 
 test('a session archived before it worked again is stuck, and one that worked first has stopped', async ($, on) => {
@@ -652,6 +708,35 @@ test('the session that checks is closed, wherever it was: another one brings eve
   // It went through a whole check that way.
   expect(last).toBeGreaterThan(60)
 })
+
+for (const isChecking of [false, true]) {
+  test(`the Mac slept for hours${isChecking ? ', from the middle of a check' : ''}, and the network takes a minute: it comes back within 5 minutes of waking`, async () => {
+    const w = world()
+    await snooze(w, ['a'])
+    w.pass(2 * MINUTE)
+    let wake = () => {}
+    const asleep = new Promise<void>(done => (wake = done))
+    // The only one running.
+    const [$, self] = [w.as('x', what => (isChecking && what === 'gh' ? asleep : Promise.resolve())), fresh()]
+    if (isChecking) void checkDue($, self)
+    await settle()
+    // No timer runs until it wakes.
+    Object.assign(w.github['octo/tools#371']!, MERGED)
+    w.pass(8 * 60 * MINUTE)
+    w.broken['*'] = 'error connecting to api.github.com'
+    const woke = w.now()
+    wake()
+    await settle()
+    for (let second = 1; second <= 600; second++) {
+      w.pass(SECOND)
+      if (second === 60) delete w.broken['*']
+      if (second % 15 === 0) await checkDue($, self)
+      if (w.notes.length) break
+    }
+    expect(w.notes.map(n => [n.to, n.text.split('\n')[0]])).toEqual([['a', 'Your snooze is over. PR 371 was merged.']])
+    expect(w.now() - woke).toBeLessThan(5 * MINUTE)
+  })
+}
 
 test('a check while the deadline runs: it comes back once', async () => {
   for (let step = 0; step < 60; step++) {
@@ -980,10 +1065,10 @@ test("a session that can't start `gh` leaves it to the next one, and what it saw
   w.broken.x = new Error('spawn gh ENOENT')
   w.pass(2 * MINUTE)
   const left = () => w.get('watch:octo/tools#371')
-  w.pass(-MINUTE)
+  w.pass(-30 * SECOND)
   await snooze(w, ['b'], { what: 'finishes', session: { id: 'nas', title: 'NAS' } })
   w.sessions.nas!.state = 'idle'
-  w.pass(MINUTE)
+  w.pass(30 * SECOND)
   await checkDue(w.as('x'), bad)
   expect([left().at, left().saw[id].why]).toEqual([NOW, "The `gh` command didn't start. It has to be installed on this Mac."])
   // It keeps out of the way for a while, but still checks sessions.

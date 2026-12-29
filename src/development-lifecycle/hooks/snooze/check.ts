@@ -12,11 +12,13 @@ import { type Snooze, carryOut, doNow, isWaiting, readSnooze, wasLeft } from './
 import { WATCH, type Wait, type Watch, changeWatch, howItStands, watchOf } from './wait'
 import { whenOf } from './when'
 
-/** The least time between two checks of one thing. */
+/** The least time between two checks of one pull request. */
 const EVERY = 2 * 60_000
+/** And of one session: it can take a check more to tell that it has a question open, and that costs GitHub nothing. */
+const EVERY_SESSION = 60_000
 /** How often each session looks whether a check is due. With one claim lost, that's 4 and a half minutes at most. */
 const LOOK_MS = 15_000
-/** How often the deadline's run looks for another session's answer, a second apart. A hook may wait 10 seconds in all. */
+/** How often the deadline's run looks for another session's answer, a second apart. A hook's own pauses may take 10 seconds in all; waiting for GitHub isn't one. */
 const LOOKS = 4
 
 /** What one session remembers. It may be closed at any moment, so nothing depends on it. */
@@ -55,10 +57,11 @@ async function look($: EngineInterface, self: Checker): Promise<Over[]> {
   const at = await $.clock.now()
   const due: Due[] = []
   for (const key of await $.store.keys()) {
-    if (!key.startsWith(WATCH) || (key.includes('#') && at < self.restsUntil)) continue
+    const isPull = key.includes('#')
+    if (!key.startsWith(WATCH) || (isPull && at < self.restsUntil)) continue
     const { value, version } = await $.store.get(key, { isVersioned: true })
     const watch = value as Watch | undefined
-    if (watch && at - watch.at >= EVERY) due.push({ key, watch, version })
+    if (watch && at - watch.at >= (isPull ? EVERY : EVERY_SESSION)) due.push({ key, watch, version })
   }
   if (!due.length) return []
   // A session in a terminal shares the store, but can't bring anyone back. This throws there.

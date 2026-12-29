@@ -234,7 +234,7 @@ function theApp(answers: Record<string, unknown>) {
     const found = answers[key]
     return { content: [{ type: 'text', text: found === undefined ? 'No such session.' : JSON.stringify(found) }], isError: found === undefined }
   }
-  return { $: { mcp: { call } } as unknown as EngineInterface, called }
+  return { $: { mcp: { call }, clock: { now: async () => SINCE + 600_000 } } as unknown as EngineInterface, called }
 }
 
 test('what a session is doing', async () => {
@@ -246,6 +246,21 @@ test('what a session is doing', async () => {
   const b = await activity($, 'b')
   expect('isArchived' in b && [b.state, b.isArchived, Number.isNaN(b.activeAt)]).toEqual([undefined, true, true])
   expect(await activity($, 'gone')).toEqual({ problem: "The app can't say what that session is doing: No such session." })
+})
+
+test("a session with a question's mark is still at work if it did something in the last minute and a half", async () => {
+  const doing = async (more: Row) => {
+    const now = await activity(theApp({ 'get_session a': { sessionId: 'a', state: 'needs_input', isRunning: true, lastActivityAt: at(9), ...more } }).$, 'a')
+    return 'state' in now && now.state
+  }
+  expect(await doing({})).toBe('working')
+  expect(await doing({ lastActivityAt: at(8.51) })).toBe('working')
+  // Its question is open: nothing moves until it's answered.
+  expect(await doing({ lastActivityAt: at(8.5) })).toBe('needs_input')
+  expect(await doing({ lastActivityAt: undefined })).toBe('needs_input')
+  // It asked at the end of its turn.
+  expect(await doing({ isRunning: false })).toBe('needs_input')
+  expect(await doing({ state: 'unread' })).toBe('unread')
 })
 
 for (const [name, status, want] of [

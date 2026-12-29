@@ -28,6 +28,8 @@ type Row = {
   title?: string
   cwd?: string
   state?: string
+  /** It's in the middle of a turn. */
+  isRunning?: boolean
   nestedUnder?: string
   sideChat?: boolean
   /** Left out while the app doesn't know yet. */
@@ -77,11 +79,18 @@ export async function otherSessions($: EngineInterface): Promise<Session[]> {
 /** The mark on a session's row, left out when the app can't say, and when it last did something. */
 export type Activity = { state?: string; activeAt: number; isArchived: boolean }
 
+/** How long a session at work goes without a sign of it, at most. In a long command, the app sees one every minute. */
+const QUIET_MS = 90_000
+
 /** What a session is doing now. */
 export async function activity($: EngineInterface, id: string): Promise<Activity | Problem> {
   try {
-    const { state, lastActivityAt, isArchived } = await session($, id)
-    return { state, activeAt: Date.parse(lastActivityAt ?? ''), isArchived: !!isArchived }
+    const { state, isRunning, lastActivityAt, isArchived } = await session($, id)
+    const activeAt = Date.parse(lastActivityAt ?? '')
+    // A question at the end of a turn keeps its mark until someone writes, even when a finished background job has
+    // the session at work again. While a question is open in the middle of a turn, there's no sign of work.
+    const isAtWork = state === 'needs_input' && isRunning && (await $.clock.now()) - activeAt < QUIET_MS
+    return { state: isAtWork ? 'working' : state, activeAt, isArchived: !!isArchived }
   } catch (error) {
     return { problem: `The app can't say what that session is doing: ${words(error)}` }
   }
