@@ -5,6 +5,7 @@ import type { EngineInterface, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { type Checker, checkDue, runOut } from './check'
+import { noteLeft } from './left'
 import { type Snooze, cancel, doNow, setSnooze } from './snooze'
 import { firstLook, startWatching } from './wait'
 
@@ -47,7 +48,7 @@ function world({ pulls = {} as Record<string, Row>, names = NAMES, own = undefin
   const sessions: Record<string, Row> = {}
   for (const [id, title, more] of [
     ['self-id', 'Write the snooze command', { state: 'working' }], ['a', 'Task 235', {}], ['b', 'Task 214', {}], ['nas', 'NAS', { state: 'working' }], ['x', 'Backup', {}], ['y', 'Garden', {}], ['z', 'Taxes', {}],
-  ] as const) sessions[id] = { sessionId: id, title, cwd: '/code/tools', state: 'idle', lastActivityAt: new Date(NOW - DAY).toISOString(), group: null, ...more }
+  ] as const) sessions[id] = { sessionId: id, title, cwd: '/code/tools', state: 'idle', live: true, lastActivityAt: new Date(NOW - DAY).toISOString(), group: null, ...more }
   const github: Record<string, Row> = JSON.parse(JSON.stringify({ 'octo/tools#371': OPEN, ...pulls }))
   const store = new Map<string, { value: string; version: number }>()
   const tasks = new Map<string, Row>()
@@ -184,7 +185,7 @@ function world({ pulls = {} as Record<string, Row>, names = NAMES, own = undefin
   }
   const snoozes = (): Snooze[] => [...store].filter(([key]) => key.startsWith('snooze:')).map(([, { value }]) => JSON.parse(value))
   const watched = () => [...store.keys()].filter(key => key.startsWith('watch:'))
-  return { sessions, github, asked, did, notes, models, broken, meanwhile, tasks, as, under, snoozes, watched, refuse, get, pass: (ms: number) => void (now += ms), now: () => now }
+  return { sessions, github, asked, did, notes, models, broken, meanwhile, tasks, as, under, snoozes, watched, refuse, get, drop, pass: (ms: number) => void (now += ms), now: () => now }
 }
 type World = ReturnType<typeof world>
 /** What a session that the app has closed waits for. */
@@ -484,6 +485,136 @@ test('a question in the middle of a turn: it comes back within 5 minutes, even i
       closed[lost]! += +isClosed
     }
   expect([closed[0], closed[1]! > 5]).toEqual([24, true])
+})
+
+// A session that stops with something it started still running.
+
+const RUNS = 'a command or helper it started is still running'
+/** One turn of NAS ends, with something it started still running. `mark`: what the app shows after it. */
+async function stops(w: World, mark: string, { hasAsked = false, before = 'working' } = {}) {
+  const nas = w.sessions.nas!
+  Object.assign(nas, { isRunning: true, state: before, lastActivityAt: new Date(w.now()).toISOString() })
+  await noteLeft(w.as('nas'), hasAsked)
+  Object.assign(nas, { isRunning: false, state: mark })
+}
+/** Another session checks for so many minutes, or until someone comes back. Returns the minute that took. */
+async function watchers(w: World, minutes: number, by = 'x') {
+  const [$, self] = [w.as(by), fresh()]
+  for (let i = 1; i <= minutes * 4; i++) {
+    w.pass(15 * SECOND)
+    await checkDue($, self)
+    if (w.notes.length) return i / 4
+  }
+}
+const untilNas = (w: World) => snooze(w, ['a'], { what: 'finishes', session: { id: 'nas', title: 'NAS' } })
+const said = (w: World) => w.notes.map(n => [n.to, n.text.split('\n')[0]])
+const seen = (w: World) => (w.get('watch:nas') as Row).saw[w.snoozes()[0]!.id].why
+
+for (const mark of ['working', 'unread', 'idle']) {
+  test(`NAS stops while a command runs, and the app shows it as ${mark}: it stays away until NAS stops with nothing running`, async ($, on) => {
+    const w = world()
+    const clock = w.under(on)
+    const nas = w.sessions.nas!
+    await start($)
+    expect(await run($, '235 until NAS finishes')).not.toContain("isn't working")
+    await clock.advance(7 * MINUTE)
+    await stops(w, mark)
+    await clock.advance(50 * MINUTE)
+    expect([w.did, seen(w)]).toEqual([['a to Later'], `\`NAS\` stopped, but ${RUNS}.`])
+    // The command is over, and the turn it starts takes a while to come. Then NAS works on what it said.
+    await clock.advance(3 * MINUTE)
+    Object.assign(nas, { isRunning: true, state: 'working' })
+    await clock.advance(30 * MINUTE)
+    expect([w.did, seen(w)]).toEqual([['a to Later'], '`NAS` is still working.'])
+    // Its own plugin drops the note as it stops.
+    w.drop('left:nas')
+    Object.assign(nas, { isRunning: false, state: 'unread' })
+    await clock.advance(2 * MINUTE)
+    expect([w.did, w.snoozes()[0]!.came?.why]).toEqual([['a to Later', 'a to Now', 'a unread'], '`NAS` finished.'])
+  })
+
+  test(`NAS leaves a command that never ends, and the app shows it as ${mark}: it comes back after an hour, and is told why`, async () => {
+    const w = world()
+    await untilNas(w)
+    await stops(w, mark)
+    expect(await watchers(w, 40)).toBe(undefined)
+    // Another turn, and the hour starts again.
+    await stops(w, mark)
+    const took = (await watchers(w, 70))!
+    expect([took >= 60, took < 65, said(w)]).toEqual([true, true, [['a', `Your snooze is over. \`NAS\` stopped over an hour ago, but ${RUNS}.`]]])
+  })
+}
+
+test('with a command left running, NAS needs you: it comes back straight away', async () => {
+  // It asked in the box under its turn, which shows at once. Or in its last words, and the mark comes after.
+  for (const [before, hasAsked] of [['needs_input', true], ['working', false], ['working', true]] as const) {
+    const w = world()
+    await untilNas(w)
+    await stops(w, 'needs_input', { before, hasAsked })
+    const took = await watchers(w, 10)
+    expect([before, hasAsked, took! < 2, said(w)]).toEqual([before, hasAsked, true, [['a', 'Your snooze is over. `NAS` needs you.']]])
+  }
+})
+
+test("an old question's mark on a session that left a command running: it counts as working, for up to an hour", async () => {
+  const w = world()
+  w.sessions.nas!.isRunning = true
+  await untilNas(w)
+  await stops(w, 'needs_input', { before: 'needs_input' })
+  expect(await watchers(w, 55)).toBe(undefined)
+  expect((await watchers(w, 10))! < 6).toBe(true)
+  expect(said(w)).toEqual([['a', `Your snooze is over. \`NAS\` stopped over an hour ago, but ${RUNS}.`]])
+})
+
+for (const [what, now, says] of [
+  ['is closed', { live: false }, '`NAS` finished.'],
+  ['is archived', { live: false, isArchived: true, state: undefined }, '`NAS` was archived.'],
+] as const) {
+  test(`NAS ${what} with a command noted: that counts for nothing, and it comes back within 5 minutes`, async () => {
+    const w = world()
+    await untilNas(w)
+    await stops(w, 'unread')
+    expect(await watchers(w, 10)).toBe(undefined)
+    Object.assign(w.sessions.nas!, now)
+    expect((await watchers(w, 5))! < 2).toBe(true)
+    expect(said(w)).toEqual([['a', `Your snooze is over. ${says}`]])
+  })
+}
+
+test('a session that notes nothing, on an older version, is judged by its mark alone', async () => {
+  for (const [mark, comes] of [['unread', true], ['working', false]] as const) {
+    const w = world()
+    await untilNas(w)
+    Object.assign(w.sessions.nas!, { isRunning: false, state: mark })
+    expect([mark, (await watchers(w, 90)) !== undefined]).toEqual([mark, comes])
+  }
+})
+
+test('the session that is waited for checks too: it stays away, although its own list leaves that session out', async () => {
+  const w = world()
+  await untilNas(w)
+  await stops(w, 'unread')
+  expect(await watchers(w, 30, 'nas')).toBe(undefined)
+  expect(seen(w)).toBe(`\`NAS\` stopped, but ${RUNS}.`)
+})
+
+test('a snooze set while a command runs: that session is at work, unless it stopped over an hour ago or was closed', async () => {
+  for (const [ago, live, mark, wasWorking] of [
+    [59, true, 'unread', true],
+    [60, true, 'unread', false],
+    // The app may show it at work for as long as the command runs.
+    [60, true, 'working', false],
+    [5, false, 'unread', false],
+  ] as const) {
+    const w = world()
+    await stops(w, mark)
+    w.pass(ago * MINUTE)
+    w.sessions.nas!.live = live
+    await untilNas(w)
+    expect([ago, live, mark, (w.snoozes()[0]!.until as Row).wasWorking]).toEqual([ago, live, mark, wasWorking])
+    // One that wasn't at work has to work first.
+    expect([ago, live, mark, (await watchers(w, 10)) !== undefined]).toEqual([ago, live, mark, wasWorking])
+  }
 })
 
 test('a session archived before it worked again is stuck, and one that worked first has stopped', async ($, on) => {
@@ -914,7 +1045,7 @@ test('checked by someone else while it was set: a deadline soon after still know
 test('the app is asked once what a session is doing, so the reply and the record say the same', async () => {
   const w = world()
   const asked: string[] = []
-  await firstLook(w.as('self-id', async what => void asked.push(what)), { what: 'finishes', session: { id: 'nas', title: 'NAS', folder: 'tools' } })
+  await firstLook(w.as('self-id', async what => void (what.startsWith('get left:') || asked.push(what))), { what: 'finishes', session: { id: 'nas', title: 'NAS', folder: 'tools' } })
   expect(asked).toEqual(['get_session', 'get_session, done'])
 })
 

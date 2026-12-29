@@ -98,13 +98,15 @@ export function hasNews(pull: Pull | Problem, pr: string, { since, head }: { sin
   }
 }
 
+const LEFT = 'a command or helper it started is still running'
+
 /** Whether a session has worked and stopped again. `wasWorking`: it was working at `since`. `name`: how to call it. */
 export function hasFinished(now: Activity | Problem, name: string, { since, wasWorking }: { since: number; wasWorking: boolean }): Outcome {
   if ('problem' in now) return { is: "can't tell", why: now.problem }
   const said = capital(name)
-  if (now.state === 'working') return { is: 'not yet', why: `${said} is still working.` }
+  if (now.state === 'working') return { is: 'not yet', why: `${said} ${now.hasLeft ? `stopped, but ${LEFT}` : 'is still working'}.` }
   const ENDS: Record<string, string> = { unread: 'finished', failed: 'failed', needs_input: 'needs you', idle: 'stopped' }
-  const end = ENDS[now.state ?? ''] ?? (now.isArchived ? 'was archived' : undefined)
+  const end = now.hasLeft ? `stopped over an hour ago, but ${LEFT}` : (ENDS[now.state ?? ''] ?? (now.isArchived ? 'was archived' : undefined))
   if (!end) return { is: "can't tell", why: `The app doesn't say what ${name} is doing.` }
   if (wasWorking || now.activeAt > since) return { is: 'happened', why: `${said} ${end}.` }
   return now.isArchived ? { is: 'stuck', why: `${said} was archived, so it won't work again.` } : { is: 'not yet', why: `${said} hasn't worked since.` }

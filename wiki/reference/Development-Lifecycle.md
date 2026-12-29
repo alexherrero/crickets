@@ -108,7 +108,8 @@ The rest of the line works as it does with a time: `/snooze NAS in Soon until PR
 - **Deadline:** add `or Friday`, or any other time. Without one it's 7 days. Then the session comes back and is told that it hasn't happened yet.
 - **Stuck:** a pull request you want ready brings the session back early when a check failed, there's a conflict, a reviewer asked for changes, it's behind its base branch or it was closed. While Auto-fix is on for it, a failed check or a conflict doesn't count, because the app is already on it.
 - **Nothing is set** when it has already happened, the pull request doesn't exist or GitHub can't be read. The reply says which.
-- **A session that isn't working** when you snooze is waited for until the next time it works and stops. It counts as finished when its turn ends, even if a command it started still runs in the background.
+- **A session that isn't working** when you snooze is waited for until the next time it works and stops.
+- **A session that left something running**, such as a long test run, hasn't finished yet. It has when it next stops with nothing running. After an hour it counts as finished anyway, and the message says that something still runs. If it needs you, that counts straight away. A session on an older version of the plugin has finished when its turn ends.
 - **What has to be running:** the app, with the Mac awake and at least one session running. Your running sessions take turns checking: a pull request every 2 minutes, a session every minute. If none is running, the deadline still brings the session back.
 - **GitHub:** it needs the `gh` command, signed in. It only reads, and never fetches the text of a comment, so what other people wrote can't reach a session as if you had said it. No model runs while it waits.
 - **A wake-up approves nothing.** A session told that a pull request is ready follows the merge rules it already had.

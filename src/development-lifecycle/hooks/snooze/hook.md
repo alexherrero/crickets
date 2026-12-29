@@ -38,7 +38,9 @@ It only looks for another session when you name one. Words before the time that 
 - **Nothing is set** when it has already happened, the pull request doesn't exist or GitHub can't be read. The reply says which.
 - **What the session is told:** what happened, with a link, and then your note. It never gets the text of what other people wrote. Without a note it only shows as unread.
 
-It comes back within 5 minutes of it happening, while the app is open, the Mac is awake and at least one session is running. Pull requests need the `gh` command, signed in to GitHub. A session has finished when its turn ends, even if a command it started still runs in the background.
+It comes back within 5 minutes of it happening, while the app is open, the Mac is awake and at least one session is running. Pull requests need the `gh` command, signed in to GitHub.
+
+A session that stops while a command or helper it started still runs hasn't finished yet. It has when it next stops with nothing running, or after an hour. If it needs you, that counts straight away.
 
 ## Now, Soon, Later and Whenever
 
@@ -63,6 +65,7 @@ A session in any other section, such as House, stays there and still wakes, unle
 - `wait.ts` looks at what you want to wait for before anything is set, and keeps it in the snooze's record.
 - `check.ts` does the checking. Every running session looks every 15 seconds whether a check is due. They share the plugin's store, so one does it and the rest skip it: a pull request at most every 2 minutes, a session at most every minute. If the app closes that session, the next one takes over.
 - `github.ts` is the only file that runs `gh`. One request covers all three questions about a pull request, and it never asks for the text of a comment.
+- `left.ts` keeps a note while a session has something it started still running. The session writes it as its turn ends. The note says since when, and nothing about what runs.
 - `happened.ts` decides whether it has happened. When it can't tell, it hasn't.
 - `sort.ts` moves sessions between Now, Soon, Later and Whenever: to Now when one starts work or its snooze ends, and out of it when you snooze it.
 - `panel.tsx` draws the panel, and reads the records and the schedule again every 10 seconds while it's open.

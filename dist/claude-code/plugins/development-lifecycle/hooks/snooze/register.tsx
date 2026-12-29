@@ -2,6 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { NoApp, archiveThisSession, isUntouchedRun, otherSessions, sections, thisSession } from './app'
 import { type Checker, keepChecking, runOut } from './check'
+import { forgetLeft, noteLeft } from './left'
 import { PANEL, drawPanel, openPanel } from './panel'
 import { NOTE_ONLY, type Reading, type Request, type Session, STAND_IN, namesSection, readRequest, sectionCalled } from './request'
 import { type Snooze, type Task, cancel, clearSpentTasks, setSnooze, snoozeIn, willDo } from './snooze'
@@ -193,10 +194,15 @@ async function finishRun($: EngineInterface, id: string, self: Checker) {
 
 export const register: Register = on => {
   const self: Checker = { restsUntil: 0, busy: Promise.resolve() }
+  /** Whether this turn has put a question to you, in the box the app shows under it. */
+  let hasAsked = false
 
   on('session.start', async ($, e, next) => {
     // After the app was closed, this is the first chance anyone gets.
     keepChecking($, self)
+    // What it left running went with its old process. The app's tools need a moment.
+    const at = await $.clock.now()
+    $.clock.after(3000, () => void forgetLeft($, at).catch(() => undefined))
     await $.command.register({
       name: 'snooze',
       description: 'Set sessions aside until a time, or until something happens',
@@ -216,7 +222,27 @@ export const register: Register = on => {
   // Any turn counts: typed, a timer, another session's message, a finished background job.
   on('turn.start', ($, e, next) => {
     // The turn doesn't wait for this, and a refusal is nobody's problem.
-    if (e.agentId === undefined) void sortSelf($).catch(() => undefined)
+    if (e.agentId === undefined) {
+      hasAsked = false
+      void sortSelf($).catch(() => undefined)
+    }
+    return next(e)
+  })
+
+  on('tool.call', { tool: 'mcp__ccd_turn__wrap_up' }, ($, e, next) => {
+    if (e.agentId === undefined) hasAsked = !!e.ask
+    return next(e)
+  })
+  on('classic.Stop', async ($, e, next) => {
+    if (e.agent_id !== undefined) return next(e)
+    // The turn waits for a note: once it's over, another session may look.
+    if (e.background_tasks?.length) await noteLeft($, hasAsked).catch(() => undefined)
+    else void forgetLeft($, await $.clock.now()).catch(() => undefined)
+    return next(e)
+  })
+  on('turn.complete', async ($, e, next) => {
+    // One that was interrupted or failed isn't told what still runs.
+    if (e.agentId === undefined && e.reason !== 'answer') void forgetLeft($, await $.clock.now()).catch(() => undefined)
     return next(e)
   })
 

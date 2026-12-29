@@ -1,0 +1,39 @@
+// A session that stops while a command or helper it started still runs hasn't
+// finished. The app doesn't always show that, but the session itself is told when
+// its turn ends. So it leaves a note for whoever waits for it: that something
+// runs and since when, and nothing about what.
+import type { EngineInterface } from 'claude-code'
+
+import { type Activity, activity, isOpen, ownMark } from './app'
+import type { Problem } from './github'
+
+/** How long that can keep a session from being finished. */
+const MOST = 60 * 60_000
+
+/** `since`: when it stopped. `isMarkOld`: a question from an earlier turn was still marked on its row. */
+type Left = { since: number; isMarkOld: boolean }
+const keyOf = (id: string) => `left:${id}`
+
+/** Notes, at the end of this session's turn, that something still runs. `hasAsked`: it asked you something in this turn. */
+export async function noteLeft($: EngineInterface, hasAsked: boolean) {
+  const { id, needsYou } = await ownMark($)
+  // The turn still runs, so a mark that's there already is about an earlier one.
+  await $.store.set(keyOf(id), { since: await $.clock.now(), isMarkOld: needsYou && !hasAsked } satisfies Left)
+}
+
+/** Drops this session's note, unless it's from after `at`. */
+export async function forgetLeft($: EngineInterface, at: number) {
+  const key = keyOf((await ownMark($)).id)
+  const left = (await $.store.get(key)) as Left | undefined
+  if (left && left.since <= at) await $.store.delete(key)
+}
+
+/** What a session is doing now. With something it left running, it's at work for up to an hour, whatever its mark says. */
+export async function doing($: EngineInterface, id: string): Promise<Activity | Problem> {
+  const now = await activity($, id)
+  if ('problem' in now || now.isInTurn || now.isArchived) return now
+  const left = (await $.store.get(keyOf(id))) as Left | undefined
+  if (!left || (now.state === 'needs_input' && !left.isMarkOld) || !(await isOpen($, id))) return now
+  const isOver = (await $.clock.now()) - left.since >= MOST
+  return { ...now, state: isOver ? 'idle' : 'working', hasLeft: true }
+}

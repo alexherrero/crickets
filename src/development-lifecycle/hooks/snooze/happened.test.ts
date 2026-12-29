@@ -93,7 +93,7 @@ test('merged, or closed without merging', () => {
 
 test('a session that worked and stopped has finished, whatever its state', () => {
   const finished = (now: Partial<Activity>, wasWorking: boolean) => {
-    const { is, why } = hasFinished({ activeAt: SINCE - 1, isArchived: false, ...now }, 'this session', { since: SINCE, wasWorking })
+    const { is, why } = hasFinished({ activeAt: SINCE - 1, isInTurn: false, isArchived: false, ...now }, 'this session', { since: SINCE, wasWorking })
     return `${is}: ${why}`
   }
   const later = { activeAt: SINCE + 1 }
@@ -112,5 +112,11 @@ test('a session that worked and stopped has finished, whatever its state', () =>
   expect(finished({ isArchived: true, ...later }, false)).toBe('happened: This session was archived.')
   expect(finished({ state: 'something new', isArchived: true }, true)).toBe('happened: This session was archived.')
   expect(finished({ isArchived: true }, false)).toBe("stuck: This session was archived, so it won't work again.")
+  // With something it left running, it says so while it waits and when it's over.
+  const LEFT = 'a command or helper it started is still running'
+  expect(finished({ state: 'working', hasLeft: true }, true)).toBe(`not yet: This session stopped, but ${LEFT}.`)
+  expect(finished({ state: 'idle', hasLeft: true }, true)).toBe(`happened: This session stopped over an hour ago, but ${LEFT}.`)
+  expect(finished({ state: 'idle', hasLeft: true, ...later }, false)).toBe(`happened: This session stopped over an hour ago, but ${LEFT}.`)
+  expect(finished({ state: 'idle', hasLeft: true }, false)).toBe("not yet: This session hasn't worked since.")
   expect(hasFinished({ problem: 'Gone.' }, 'NAS', { since: SINCE, wasWorking: true })).toEqual({ is: "can't tell", why: 'Gone.' })
 })

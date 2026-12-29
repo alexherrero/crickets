@@ -3,9 +3,10 @@
 // that check the same thing share one key in the plugin's store.
 import type { EngineInterface } from 'claude-code'
 
-import { activity, isAutoFixOn, ownPull } from './app'
+import { isAutoFixOn, ownPull } from './app'
 import { type Problem, type Pull, askGitHub } from './github'
 import { type Outcome, hasFinished, hasNews, isMerged, isReady } from './happened'
+import { doing } from './left'
 import type { Session } from './request'
 import { code } from './text'
 import type { Until } from './until'
@@ -24,7 +25,7 @@ export const goalOf = (wait: Wait) => `${nameOf(wait)}${wait.what === 'finishes'
 /** How it stands now. `pull`: GitHub's answer, for a pull request. */
 export async function howItStands($: EngineInterface, wait: Wait, pull?: Pull | Problem): Promise<Outcome> {
   const name = nameOf(wait)
-  if (wait.what === 'finishes') return hasFinished(await activity($, wait.id), name, wait)
+  if (wait.what === 'finishes') return hasFinished(await doing($, wait.id), name, wait)
   if (wait.what === 'merged') return isMerged(pull!, name)
   if (wait.what === 'news') return hasNews(pull!, name, wait)
   const now = await $.clock.now()
@@ -39,7 +40,7 @@ export async function firstLook($: EngineInterface, until: Until<Session>): Prom
   const since = await $.clock.now()
   if (until.what === 'finishes') {
     const { id, title } = until.session
-    const now = await activity($, id)
+    const now = await doing($, id)
     const wait: Wait = { what: until.what, id, title, wasWorking: 'state' in now && now.state === 'working', since }
     const outcome = hasFinished(now, nameOf(wait), wait)
     return outcome.is === 'not yet' ? { wait, outcome } : { no: outcome.why }

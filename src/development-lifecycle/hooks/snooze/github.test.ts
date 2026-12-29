@@ -242,7 +242,7 @@ test('what a session is doing', async () => {
     'get_session a': { sessionId: 'a', state: 'unread', lastActivityAt: at(5), isArchived: false },
     'get_session b': { sessionId: 'b', isArchived: true },
   })
-  expect(await activity($, 'a')).toEqual({ state: 'unread', activeAt: SINCE + 300_000, isArchived: false })
+  expect(await activity($, 'a')).toEqual({ state: 'unread', activeAt: SINCE + 300_000, isInTurn: false, isArchived: false })
   const b = await activity($, 'b')
   expect('isArchived' in b && [b.state, b.isArchived, Number.isNaN(b.activeAt)]).toEqual([undefined, true, true])
   expect(await activity($, 'gone')).toEqual({ problem: "The app can't say what that session is doing: No such session." })

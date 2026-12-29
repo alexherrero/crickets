@@ -30,6 +30,8 @@ type Row = {
   state?: string
   /** It's in the middle of a turn. */
   isRunning?: boolean
+  /** The app has its process. Only in a list. */
+  live?: boolean
   nestedUnder?: string
   sideChat?: boolean
   /** Left out while the app doesn't know yet. */
@@ -70,14 +72,29 @@ export async function thisSession($: EngineInterface): Promise<Session> {
   return sessionBy($, 'self')
 }
 
-/** The open sessions other than this one, most recent first. */
-export async function otherSessions($: EngineInterface): Promise<Session[]> {
-  const rows: Row[] = JSON.parse(await call($, 'ccd_session_mgmt', 'list_sessions', { limit: 1000 }))
-  return rows.map(asSession)
+async function list($: EngineInterface): Promise<Row[]> {
+  return JSON.parse(await call($, 'ccd_session_mgmt', 'list_sessions', { limit: 1000 }))
 }
 
-/** The mark on a session's row, left out when the app can't say, and when it last did something. */
-export type Activity = { state?: string; activeAt: number; isArchived: boolean }
+/** The open sessions other than this one, most recent first. */
+export async function otherSessions($: EngineInterface): Promise<Session[]> {
+  return (await list($)).map(asSession)
+}
+
+/** This session's id, and whether its row says that it needs you. */
+export async function ownMark($: EngineInterface): Promise<{ id: string; needsYou: boolean }> {
+  const { sessionId: id, state } = await session($, 'self')
+  return { id, needsYou: state === 'needs_input' }
+}
+
+/** Whether the app still runs a session. A list leaves out the session that asks for it. */
+export async function isOpen($: EngineInterface, id: string): Promise<boolean> {
+  const row = (await list($)).find(r => r.sessionId === id)
+  return !row || !!row.live
+}
+
+/** The mark on a session's row, left out when the app can't say, and when it last did something. `hasLeft`: something it started still runs. */
+export type Activity = { state?: string; activeAt: number; isInTurn: boolean; isArchived: boolean; hasLeft?: boolean }
 
 /** How long a session at work goes without a sign of it, at most. In a long command, the app sees one every minute. */
 const QUIET_MS = 90_000
@@ -90,7 +107,7 @@ export async function activity($: EngineInterface, id: string): Promise<Activity
     // A question at the end of a turn keeps its mark until someone writes, even when a finished background job has
     // the session at work again. While a question is open in the middle of a turn, there's no sign of work.
     const isAtWork = state === 'needs_input' && isRunning && (await $.clock.now()) - activeAt < QUIET_MS
-    return { state: isAtWork ? 'working' : state, activeAt, isArchived: !!isArchived }
+    return { state: isAtWork ? 'working' : state, activeAt, isInTurn: !!isRunning, isArchived: !!isArchived }
   } catch (error) {
     return { problem: `The app can't say what that session is doing: ${words(error)}` }
   }
