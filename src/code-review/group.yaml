@@ -175,7 +175,10 @@ description: "Its reviewers assume your change has a bug and go looking for it. 
 # used them. The other plugins keep their copies (crickets task 115).
 # 3.1.0 = the default tier asks for Helium at High, then Neon at High; it was Neon at Medium. On ten past changes with 54 known
 # defects Helium caught 15 and Neon 10, with more findings not worth acting on. The high tier stays on Neon (agentm task 235).
-version: 3.1.0
+# 3.1.1 = review_material.py reads what git and gh print as bytes. A lone carriage return in
+# someone's code could pass for the header of a generated file, and the code after it was left
+# out of what every reviewer reads (task 123).
+version: 3.1.1
 category: Coding
 requires: []
 standalone: true

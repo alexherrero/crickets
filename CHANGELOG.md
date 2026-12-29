@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`/build-it --check --council` has three reviewers look at one change** (`development-lifecycle` 2.17.0; task 123). They are Gemini, the bug reviewer and the security reviewer. Each works alone and never sees what another found. Your session then checks every finding against the code, drops the ones it can't show to be true, and writes one answer in plain words, which the `evaluator` grades. If a reviewer didn't run, the answer says which one and why. Gemini never sees a private repository that isn't yours. Nothing is posted and none of the change's code is run. It works without AgentM. Without `--council`, `/build-it` works as before.
+
+### Fixed
+
+- **Code can't hide from the reviewers behind a stray carriage return** (`code-review` 3.1.1; task 123). A line in someone's code could pass for the start of a generated file, so the code after it was left out of the review. This affected every review that uses `review_material.py`, not only the council.
+
 ## [v10.6.0] — 2026-12-29 — Minor: snooze a session until something happens
 
 `/snooze` can now wait for something to happen, not only for a time: a pull request that is ready to merge, is merged or has news, or another session that finishes. It also understands everyday times such as `tonight` and `in half an hour`. Like all of `/snooze`, this needs the Claude desktop app. A session that was already open picks this up once the app reloads its plugins, which it does after an update. If one doesn't, restart it.

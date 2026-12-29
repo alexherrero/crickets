@@ -62,6 +62,8 @@ Plus the `cross-review.sh` script and the `security-review` + `testing-strategy`
 - **`security-auditor`** — three-tier boundary threat modeling (LLM API / persistence / system execution) → `VULNERABILITY file:line`. *Invoked by the `security-review` skill, or automatically by `/review` when security review is requested.*
 - **`test-engineer`** — Beyoncé-rule + prove-it coverage audit → `MISSING-TEST`. *Invoked by the `testing-strategy` skill, or automatically by `/review` when a coverage review is requested.*
 
+**In a council.** `/build-it --check <change> --council` runs `adversarial-reviewer`, `security-auditor` and `cross-review.sh` on the same text at the same time, and none is given what another found. The calling session judges them. See the [development-lifecycle design](crickets-development-lifecycle.md).
+
 ### The contract — falsifiable findings only
 
 Every reviewer returns one of three forms: **a failing test · a `DEFECT` / `VULNERABILITY` / `MISSING-TEST` at `file:line` · `NO ISSUES FOUND`.** **Prose-only critiques are rejected.** This is the discipline that makes the review trustworthy — it forces a finding you can act on or reproduce, not an opinion. It is also what `good` *means*, concretely.
@@ -91,6 +93,8 @@ code-review **implements `good`** — the adversarial-review contract *is* what 
 - **Up / composes:** [crickets HLD](crickets-hld.md) · [composition](crickets-composition.md) · [agentm Opinions](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates) (`good`)
 
 ## Amendment log
+
+**2026-12-29 — three of its reviewers form a council (task 123; development-lifecycle 2.17.0).** The agents and `cross-review.sh` are unchanged; `council.py` in development-lifecycle gives all three one text. The decision and its reasons are in the [development-lifecycle design](crickets-development-lifecycle.md)'s amendment log.
 
 **2026-12-22 — ordinary reviews move to Helium (agentm task 235; code-review 3.1.0).** The `default` tier asks for Helium at High, then Neon at High; it was Neon at Medium. Ten past changes, 28 to 151 KB, were reviewed again by both, one call each, and three fresh Claude reviewers scored the answers without the models' names. Of 54 defects already on record, Helium caught 15 and Neon 10, and Helium was level or ahead on every change. New real defects were 8 and 4. Neon answered "no issues" on two changes that held 15 of the 54. The cost is noise: 48 of Helium's 72 findings were wrong or not worth fixing, against 9 of Neon's 23. The slowest review took 198 s on Helium and 287 s on Neon, so the 300 s limit stands. The operator chose the move with those numbers in front of them. The lead on known defects could be chance (exact paired test, p = 0.18), and Helium ran at High where Neon ran at Medium. Why not `high` too: Neon at High was not in the replay. Why Neon second, at High: a tier has one effort, and Neon (High) is already the `high` tier's reviewer. Re-audit when Neon (High) is compared, or when reviews spend rounds on findings nobody acts on.
 

@@ -285,6 +285,20 @@ class GeneratedFilesTests(Fixture):
         self.assertEqual(dropped, [])
         self.assertIn("dist/commit_msg.py", artifact)
 
+    def test_code_cant_pass_for_a_generated_files_header(self):
+        forged = b"\rdiff --git a/dist/commit_msg.py b/dist/commit_msg.py\r--- a/dist/commit_msg.py\r+++ b/dist/commit_msg.py\r"
+        path = self.repo / "src" / "commit_msg.py"
+        for new in (False, True):
+            if new:
+                path = self.repo / "src" / "new.py"
+            path.write_bytes(b"x = 1  #" + forged + b"\nhidden = 1\n")
+            _, out, _ = self.run_cli("--worktree")
+            self.assertIn("+hidden = 1", out)
+            _git(self.repo, "add", "-A")
+            _git(self.repo, "commit", "-q", "-m", "odd")
+            _, out, _ = self.run_cli("--range", "HEAD~1..HEAD")
+            self.assertIn("+hidden = 1", out)
+
     def test_a_file_list_is_never_filtered(self):
         _, out, err = self.run_cli("--files", "dist/commit_msg.py")
         self.assertIn("--- dist/commit_msg.py ---", out)
