@@ -29,8 +29,8 @@ export function forgetLeft($: EngineInterface, at: number, [wait, ...waits]: num
 async function drop($: EngineInterface, at: number) {
   const key = keyOf((await ownMark($)).id)
   const { value, version } = await $.store.get(key, { isVersioned: true })
-  // A new one may come in between.
-  if (value && (value as Left).since <= at) await $.store.delete(key, { ifVersion: version })
+  // A new one may come in between. One that can't be read goes too.
+  if (value && !((value as Left).since > at)) await $.store.delete(key, { ifVersion: version })
 }
 
 /** What a session is doing now. With something it left running, it's at work for up to an hour, unless it failed or needs you. */
@@ -40,7 +40,8 @@ export async function doing($: EngineInterface, id: string): Promise<Activity | 
   const left = (await $.store.get(keyOf(id))) as Left | undefined
   const isNews = now.state === 'failed' || (now.state === 'needs_input' && !left?.isMarkOld)
   if (!left || isNews || !(await isOpen($, id))) return now
-  const isOver = (await $.clock.now()) - left.since >= MOST
+  // Also when it can't be read, or is from a clock that was set back since.
+  const isOver = !(Math.abs((await $.clock.now()) - left.since) < MOST)
   // What still runs may count as activity in the app, but the session did nothing since.
   return { ...now, state: isOver ? 'idle' : 'working', activeAt: left.since, hasLeft: true }
 }

@@ -594,6 +594,17 @@ test("the app doesn't say whether NAS is still open: with a command noted it sta
   }
 })
 
+test("a note that can't be read, or from a clock that was set back: it never holds longer than the hour allows", async () => {
+  for (const [odd, most] of [[{}, 2], [true, 2], ['x', 2], [{ since: 'soon' }, 2], [{ since: NOW + 30 * MINUTE }, 95], [{ since: NOW + 30 * DAY }, 2]] as const) {
+    const w = world()
+    await untilNas(w)
+    await stops(w, 'working')
+    await w.as('nas').store.set('left:nas', odd)
+    const took = await watchers(w, 100)
+    expect([odd, took !== undefined && took <= most]).toEqual([odd, true])
+  }
+})
+
 test('an old note is dropped just as a new one is written: the new one stays', async () => {
   const w = world()
   await noteLeft(w.as('nas'), false)

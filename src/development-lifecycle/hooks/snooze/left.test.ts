@@ -68,6 +68,27 @@ test('the note is there before the turn is over', async ($, on) => {
   expect([heard, left()]).toEqual([['stopped'], { since: NOW, isMarkOld: false }])
 })
 
+test('the app never answers: the turn is over after 5 seconds', async ($, on) => {
+  const { app: it, clock, heard } = app(on)
+  it.answers = () => new Promise(() => {})
+  const stopped = stop($, [SHELL])
+  await clock.advance(4900)
+  expect(heard).toEqual([])
+  await clock.advance(100)
+  await stopped
+  expect(heard).toEqual(['stopped'])
+})
+
+test("a note that can't be read is dropped like any other", async ($, on) => {
+  const { clock, left, store } = app(on)
+  for (const odd of [{}, true, 'x', { since: 'soon' }, { since: null }]) {
+    store.set('left:me', odd)
+    await stop($, [])
+    await clock.settle()
+    expect([odd, left()]).toEqual([odd, undefined])
+  }
+})
+
 test('the next turn ends with nothing running: the note goes, and the turn waits for nobody', async ($, on) => {
   const { app: it, clock, heard, left } = app(on)
   for (const tasks of [[], undefined]) {
