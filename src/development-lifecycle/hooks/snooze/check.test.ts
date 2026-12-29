@@ -154,7 +154,10 @@ function world({ pulls = {} as Record<string, Row>, names = NAMES, own = undefin
   const under = (on: On, id = 'self-id') => {
     const clock = mock.clock(on, { now })
     on('store.get', (_, e) => ({ value: undefined, ...(e.isVersioned ? get(e.key, true) : { value: get(e.key) }) }) as never)
-    on('store.set', (_, e) => (refuse[`set ${e.key}`] ? { deny: refuse[`set ${e.key}`] } : { value: set(e.key, e.value, e.ifVersion) }) as never)
+    on('store.set', async (_, e) => {
+      await meanwhile[`set ${e.key}`]?.()
+      return (refuse[`set ${e.key}`] ? { deny: refuse[`set ${e.key}`] } : { value: set(e.key, e.value, e.ifVersion) }) as never
+    })
     on('store.delete', (_, e) => ({ value: drop(e.key, e.ifVersion) }) as never)
     on('store.keys', () => ({ value: [...store.keys()] }))
     on('command.register', (_, e) => ({ value: { command: e.name } }))
@@ -850,6 +853,27 @@ test('a turn that comes and goes while another session checks: that check keeps 
   expect((w.get('watch:nas') as Row).workedAt).toBe(clock.now())
   await clock.advance(5 * MINUTE)
   expect(said(w)).toEqual([['a', NAS_STOPPED]])
+})
+
+test('a turn ends while the note about its start is still being written: the record says that none is open', async ($, on) => {
+  const w = world()
+  const clock = w.under(on, 'nas')
+  const nas = chat($, w, clock, 'nas')
+  await start($)
+  await nas.types('235 until this session finishes: go')
+  await clock.advance(MINUTE)
+  // The second note is in the record just before the first one gets there, so that one has to start over.
+  let isFirst = true
+  w.meanwhile['set watch:nas'] = async () => {
+    if (!isFirst) return
+    isFirst = false
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer' })
+    for (let i = 0; i < 500 && (w.get('watch:nas') as Row).workedAt !== clock.now(); i++) await Promise.resolve()
+    expect((w.get('watch:nas') as Row).workedAt).toBe(clock.now())
+  }
+  await $.turn.start({ text: 'Carry on.', turnId: 't' })
+  await clock.settle()
+  expect([isFirst, (w.get('watch:nas') as Row).isInTurn]).toEqual([false, false])
 })
 
 test("a helper's turn is none of the session's own", async ($, on) => {

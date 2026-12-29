@@ -65,8 +65,9 @@ async function tellWork($: EngineInterface, self: Checker) {
   // Nobody waits for any session: then the app isn't even asked which one this is.
   if (!(await $.store.keys()).some(key => key.startsWith(WATCH) && !isPull(key))) return
   self.id ??= (await thisSession($)).id
-  const { isInTurn } = self
   await changeWatch($, WATCH + self.id, watch => {
+    // As it is by now: this may be a second try, after its turn has ended.
+    const { isInTurn } = self
     // What it noted before it was closed and opened again still holds.
     const workedAt = Math.max(self.workedAt, watch?.workedAt ?? 0)
     return watch && (watch.workedAt !== workedAt || watch.isInTurn !== isInTurn) ? { ...watch, workedAt, isInTurn } : undefined
