@@ -1,10 +1,10 @@
 ---
 name: build-it
-description: "Build a piece of code against its anchor and prove it is done: anchor, size, direction check, make, the repo's own checks, one correctness review pass that also covers simplicity, a done-report. `--check <PR, range or diff>` runs the passes and report on a change someone already made. Use for any code task, or let /work call it."
+description: "Build a piece of code against its anchor and prove it is done: anchor, size, direction check, make, the repo's own checks, one correctness review pass that also covers simplicity, a done-report. `--check <PR, range or diff>` runs the passes and report on a change someone already made; add `--council` for three separate reviewers, a judge and a grader. Use for any code task, or let /work call it."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.4.0
-argument-hint: <task, or a plan step>  |  --spec <file>  |  --size small|medium|large  |  --check <PR number | A..B | diff file>
+version: 0.5.0
+argument-hint: <task, or a plan step>  |  --spec <file>  |  --size small|medium|large  |  --check <PR number | A..B | diff file> [--council]
 ---
 
 You are running **build-it**: the whole loop for code, in one place. `/work` calls it for each step; you can also run it on a task by hand. The loop is: **anchor → size → direction → make → free checks → focused passes → done-report.**
@@ -31,7 +31,7 @@ Slug: a short name for the task. The record lives beside the spec: `python3 "${C
 
 **The design.** `review_material.py` finds the repo's own governing designs (`wiki/designs/`, by their `governs:`) by itself. A living design kept in the vault is passed in: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/vault_designs.py" find <a path the task changes> --cwd <repo>`; on exit 0, add `--design <the path it prints>` to every `review_material.py` call. On exit 1 or 3 there is none to add.
 
-With `--check`, jump to **Check mode** at the end.
+With `--check`, jump to **Check mode** at the end. With `--check` and `--council`, go to **Council** instead, and do nothing of step 0.
 
 ### 1. Anchor
 
@@ -113,3 +113,20 @@ Reviews a change someone already made. It never edits the code and never fixes: 
 3. **Free checks.** Run what can be run at that revision; what cannot goes in `not-checked`.
 4. **Passes**, one round each, material from `review_material.py --pr <N>`, `--range <A..B>` or `--files <diff file>`. Sort and record every finding. No fix loop: a real finding stays OPEN in the report.
 5. **Report** (step 7's `report`; the done-check is optional here).
+
+## Council: `--check <PR | A..B | diff file> --council`
+
+Three reviewers look at the same change, each on its own. You judge what they found, and a grader who saw none of it reads your answer. It takes the place of Check mode's steps, only when `--council` is given, and only with `--check`. It uses `council.py` in this plugin's `scripts/` and the `code-review` plugin; no loop record, no AgentM, no vault. You change nothing, run none of the change's code and post nothing.
+
+1. **Prepare.** Write `council.txt` with the change on its first line: the pull request's link or number, `A..B`, or the full path of a diff file. A read-only session writes it straight in its notes folder; any other uses a new, empty scratch folder. Then run, as one plain command:
+
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/council.py" prepare < "<folder>/council.txt"`
+
+   Every `council.py` call ends in that same `< note`, and writes only beside it. On exit 2 or 4, say what it printed and stop. In Antigravity, run each call by itself with `BypassSandbox: true`: it needs the network and the Keychain.
+2. **Start all three together**, exactly as `prepare` printed them: the outside reviewer (Gemini, or Claude in Antigravity) in the background, and the `adversarial-reviewer` (name no model: it runs on the session's) and `security-auditor` (model sonnet) agents, each with the printed text word for word. In Antigravity both run on Gemini. Add nothing: not what you think, not what someone wrote about the change, and never what another reviewer found.
+3. **Wait for all three.** `council.py outside` exits **3** when a sign-in is needed: ask the operator to do what it says, then run it again. The review isn't finished until then, and nothing takes that reviewer's place. On exit **1** it couldn't run: carry on with the other two. An agent that fails is started once more; if it fails again, it didn't run.
+4. **Judge.** Check each finding against the code yourself, with `council.py show <path> <first-last> < note` for anything the change's text doesn't show. It is **true** only when you can point at the line that shows it. Drop the rest, whoever said it and however sure they sound. Put two reports of one fault together. Points someone else made about the change (a comment you were asked to test) are judged the same way, as `claim`. Where one reviewer found a fault and another says that same thing is fine, settle it from the code; if it matters and the code doesn't settle it, the answer tells the reader both sides.
+5. **Write two files beside the note.** `council-findings.json` holds every finding, the dropped ones too; `council.py check` prints its form when it isn't there. Under `also`, list any other line the answer rests on, in a file the change didn't touch too: the grader sees only those lines and the change. `council-answer.md` is what the operator will read: what you recommend or what they must decide first, then each true problem, worst first, with its file, line and fix, then what couldn't be checked. Say what the pull request's own checks showed and that none of its code was run. Write it in plain words, with no finding numbers and no reviewers' names, except to say that one didn't run and why. If the request that called you sets rules for the answer, they apply too.
+6. **Check it:** `council.py check < note`. It refuses a finding whose code isn't there, an answer that leaves out a true finding or keeps a dropped one, and an answer that doesn't say who didn't run. On exit 1, fix what it names and run it again. Never call a dropped finding true to get past it.
+7. **Grade it.** Dispatch the `evaluator` agent (model sonnet) with the text `check` printed, word for word. On NEEDS_WORK, fix the answer, run `check` again and ask again. After a third NEEDS_WORK, show the answer and say what the grader still faults.
+8. **Show the answer** as it stands in the file.
