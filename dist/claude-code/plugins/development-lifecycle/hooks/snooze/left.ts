@@ -51,7 +51,7 @@ export async function doing($: EngineInterface, id: string): Promise<Activity | 
   if (!left || isNews || !(await isOpen($, id))) return now
   const age = (await $.clock.now()) - left.since
   // It can't be read, or the clock was set back: then it says nothing.
-  if (!(age >= 0)) return now
+  if (typeof left.since !== 'number' || age < 0) return now
   // What still runs may count as activity in the app, but the session did nothing since.
   return { ...now, state: age < MOST ? 'working' : 'idle', activeAt: left.since, hasLeft: true }
 }

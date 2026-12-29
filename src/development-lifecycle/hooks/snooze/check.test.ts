@@ -597,7 +597,7 @@ test("the app doesn't say whether NAS is still open: with a command noted it sta
 })
 
 test("a note that can't be read, or from a clock that was set back, says nothing: the mark alone counts", async () => {
-  for (const odd of [{}, true, 'x', { since: 'soon' }, { since: NOW + 30 * MINUTE }, { since: NOW + 30 * DAY }])
+  for (const odd of [{}, true, 'x', { since: 'soon' }, { since: null }, { since: [] }, { since: NOW + 30 * MINUTE }, { since: NOW + 30 * DAY }])
     for (const [mark, comes] of [['unread', true], ['working', false]] as const) {
       const w = world()
       await untilNas(w)
