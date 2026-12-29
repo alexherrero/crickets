@@ -42,7 +42,7 @@ It comes back within 5 minutes of it happening, while the app is open, the Mac i
 
 A session that stops while a command or helper it started still runs hasn't finished yet. It has when it next stops with nothing running, or after an hour. If it failed or needs you, that counts straight away.
 
-A session that isn't working yet is waited for until the next time it works and stops. A command you only type there doesn't count as work.
+A session that isn't working yet is waited for until the next time it works and stops. A command you only type there doesn't count as work, unless the session is waiting for your answer in the middle of a turn. Then the snooze comes back early and says that it needs you.
 
 ## Now, Soon, Later and Whenever
 
@@ -64,7 +64,7 @@ A session in any other section, such as House, stays there and still wakes, unle
 - `register.tsx` answers the command and takes the wake-up run's prompt before a model reads it.
 - `request.ts`, `when.ts` and `until.ts` read what was typed. They are plain functions and change nothing.
 - `snooze.ts` keeps one record per snooze in the plugin's store, sets one one-time task on the app's schedule, and does the work when that task runs.
-- `wait.ts` looks at what you want to wait for before anything is set, and keeps it in the snooze's record. A session that others wait for notes there when it starts and ends a turn, because the app can't tell a turn from a typed command.
+- `wait.ts` looks at what you want to wait for before anything is set, and keeps it in the snooze's record. A session that others wait for notes there when it starts and ends a turn, because the app can't tell a turn from a typed command. While a turn is open the app's activity time counts, as only that shows a second question.
 - `check.ts` does the checking. Every running session looks every 15 seconds whether a check is due. They share the plugin's store, so one does it and the rest skip it: a pull request at most every 2 minutes, a session at most every minute. If the app closes that session, the next one takes over.
 - `github.ts` is the only file that runs `gh`. One request covers all three questions about a pull request, and it never asks for the text of a comment.
 - `left.ts` keeps a note while a session has something it started still running. The session writes it as its turn ends. The note says since when, and nothing about what runs.

@@ -1215,13 +1215,17 @@ test('the session that checks is closed, wherever it was: another one brings eve
     w.pass(2 * MINUTE)
     let steps = 0
     let isClosed = false
-    void checkDue(w.as('x', async what => {
+    let close = () => {}
+    const closed = new Promise<void>(done => (close = done))
+    const checked = checkDue(w.as('x', async what => {
       last = Math.max(last, steps)
       if (steps++ >= step) {
         isClosed = true
+        close()
         return CLOSED_THERE
       }
     }), fresh())
+    await Promise.race([checked, closed])
     await settle()
     if (!isClosed) break
     const closedAt = w.now()
@@ -1240,7 +1244,7 @@ test('the session that checks is closed, wherever it was: another one brings eve
     expect([step, w.did]).toEqual([step, did])
   }
   // It went through a whole check that way.
-  expect(last).toBeGreaterThan(60)
+  expect(last).toBeGreaterThan(80)
 })
 
 for (const isChecking of [false, true]) {
@@ -1693,9 +1697,9 @@ test('a snooze until a time is as it was: nothing is watched, and its record has
   const w = world()
   const clock = w.under(on)
   await start($)
-  expect(await run($, '235 until Friday: start the install')).toBe(
+  expect(await run($, '235 until tomorrow: start the install')).toBe(
     [
-      'Snoozed until Friday, December 25 at 8:00 AM:',
+      'Snoozed until Thursday, December 24 at 8:00 AM:',
       '- `Task 235`: went to `Later`. Then it moves to `Now` and gets your note.',
       '- Your note: `start the install`',
       '',
@@ -1703,7 +1707,7 @@ test('a snooze until a time is as it was: nothing is watched, and its record has
       'It may also stop to ask you something first. To prevent that, change its mode under Scheduled in the app.',
     ].join('\n'),
   )
-  await clock.advance(35 * 60 * MINUTE)
+  await clock.advance(11 * 60 * MINUTE)
   const woken = wakeUp($, ([...w.tasks.values()] as [Row])[0].prompt)
   await clock.settle()
   await woken

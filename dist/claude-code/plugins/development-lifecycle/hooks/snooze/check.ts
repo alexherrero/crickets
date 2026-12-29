@@ -61,9 +61,9 @@ export function noteTurn($: EngineInterface, self: Checker, isInTurn: boolean, a
 }
 
 /** Notes for whoever waits for this session when it last started or ended a turn, or 0 for "not since you wait", and whether one is open. From then on, what is only typed here between turns is no work. */
-async function tellWork($: EngineInterface, self: Checker) {
+async function tellWork($: EngineInterface, self: Checker, keys?: string[]) {
   // Nobody waits for any session: then the app isn't even asked which one this is.
-  if (!(await $.store.keys()).some(key => key.startsWith(WATCH) && !isPull(key))) return
+  if (!(keys ?? (await $.store.keys())).some(key => key.startsWith(WATCH) && !isPull(key))) return
   self.id ??= (await thisSession($)).id
   await changeWatch($, WATCH + self.id, watch => {
     // As it is by now: this may be a second try, after its turn has ended.
@@ -83,11 +83,12 @@ async function finish($: EngineInterface, over: Over[]) {
 
 /** Does every check that is due. Returns the snoozes that are over. */
 async function look($: EngineInterface, self: Checker): Promise<Over[]> {
+  const keys = await $.store.keys()
   // At every look, in case it failed when it happened. If it fails again, the checks go on without it.
-  await tellWork($, self).catch(() => undefined)
+  await tellWork($, self, keys).catch(() => undefined)
   const at = await $.clock.now()
   const due: Due[] = []
-  for (const key of await $.store.keys()) {
+  for (const key of keys) {
     if (!key.startsWith(WATCH) || (isPull(key) && at < self.restsUntil)) continue
     const { value, version } = await $.store.get(key, { isVersioned: true })
     const watch = value as Watch | undefined
