@@ -18,6 +18,7 @@ stdlib only -- no pytest.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -567,10 +568,13 @@ class InstallGlobalTests(_IsolatedGit):
         self.assertTrue(self.hooks_dir.is_dir(), "deleted a directory core.hooksPath still names")
 
     def test_rebase_overhead_is_bounded(self):
+        # What a hook costs is the processes it starts, so this counts them in
+        # git's own trace. Seconds would also measure how busy the machine is.
+        commits = 25
         repo = self.new_repo()
         self.git("commit", "-q", "-m", "base", cwd=repo)
         self.git("checkout", "-q", "-b", "feat", cwd=repo)
-        for i in range(25):
+        for i in range(commits):
             (repo / f"f{i}").write_text(f"{i}\n", encoding="utf-8")
             self.git("add", f"f{i}", cwd=repo)
             self.git("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", f"c{i}", cwd=repo)
@@ -580,16 +584,26 @@ class InstallGlobalTests(_IsolatedGit):
         self.git("commit", "-q", "-m", "main", cwd=repo)
         self.git("branch", "save", "feat", cwd=repo)
 
-        def timed() -> float:
+        def rebase() -> tuple[list[str], list[str]]:
+            """The hooks git ran, and every git command that started."""
             self.git("checkout", "-q", "-B", "feat", "save", cwd=repo)
-            start = time.monotonic()
-            self.git("rebase", "-q", "main", "feat", cwd=repo)
-            return time.monotonic() - start
+            trace = self.root / "trace.json"
+            trace.unlink(missing_ok=True)
+            self.env["GIT_TRACE2_EVENT"] = str(trace)
+            # Only git is on the PATH: a hook that needs anything else says so.
+            result = self.git_without_lfs("rebase", "-q", "main", "feat", cwd=repo)
+            del self.env["GIT_TRACE2_EVENT"]
+            self.assertEqual((result.returncode, result.stderr), (0, ""))
+            events = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()]
+            return ([e["hook_name"] for e in events if e.get("child_class") == "hook"],
+                    [" ".join(e["argv"][1:]) for e in events if e["event"] == "start"])
 
-        base = timed()
+        _, without_hooks = rebase()
         self.install()
-        with_hooks = timed()
-        self.assertLess(with_hooks, max(1.0, 3 * base), f"{base:.2f}s -> {with_hooks:.2f}s")
+        hooks, with_hooks = rebase()
+        self.assertEqual(hooks.count("prepare-commit-msg"), commits)
+        self.assertLess(len(hooks), 3 * commits, "git ran more than two hooks a commit")
+        self.assertEqual(with_hooks, without_hooks, "a hook started git")
 
     def test_hook_name_lists_match_across_twins(self):
         sh = _INSTALL.read_text(encoding="utf-8")
