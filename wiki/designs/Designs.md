@@ -32,6 +32,7 @@ Each capability is its own plugin with its own design, standing apart from the a
 | [Wiki](crickets-wiki) | Keeping the docs true to the code, in your house voice | Final |
 | [Research](crickets-research) | Bringing in what the agent hasn't seen — codebase search, web lookups, scheduled learning | Planned |
 | [GitHub projects](crickets-github-projects) | Mirroring your plans and progress onto a GitHub board, one way | Final |
+| [GitHub watch](crickets-github-watch) | The six GitHub events that start or wake a session, their prompts, and the check on each answer | Final |
 | [Reporting](crickets-reporting) | The operator-facing digest of what autonomous work did | Planned |
 | [Maintenance](crickets-maintenance) | Keeping a shipped codebase healthy: dependency repair, security patches, tech-debt tracking | Final |
 | [Diagnostics](crickets-diagnostics) | Analyzing failures and suggesting what went wrong; it diagnoses, it doesn't fix | Planned |

@@ -7,7 +7,7 @@ Crickets is a set of plugins for Claude Code and Antigravity: commands, skills, 
 - **Every project, with one install.** Your host's plugin manager makes a plugin available everywhere. Nothing is copied into each project.
 - **Both hosts, from one source.** Each plugin is written once and built for Claude Code and for Antigravity. Where a host can't run a part, [Compatibility](Compatibility) says so.
 - **Opinions you can read.** Every plugin is Markdown and a little Python. You can read what it tells your agent before you install it, and every change shows up as a diff.
-- **Small and deliberate.** Thirteen plugins, each doing one job. A plugin earns its place by being used.
+- **Small and deliberate.** Fourteen plugins, each doing one job. A plugin earns its place by being used.
 
 ## What it isn't for
 

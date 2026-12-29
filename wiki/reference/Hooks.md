@@ -14,6 +14,7 @@ A **hook** is a script that runs at a fixed point in a session: when it starts, 
 | `harness-context-session-start` | `development-lifecycle` | when a session starts | points the agent at the project's plan and progress log, so it reads the plan first | both |
 | `conflict-merger-session-start` | `obsidian-vault` | when a session starts | lists sync-conflict copies in your vault, such as `note (conflicted copy).md` | both |
 | `session-cost-capture` | `tokens` | at the end of each turn | records the session's token cost on this machine | Claude Code |
+| `answer-check` | `github-watch` | at the end of each turn, and after a council's answer passes its check | sends an answer that is too long or opens in jargon back once, only in a session that AgentM's watcher gave a prompt | Claude Code |
 
 On Antigravity, each hook runs through a small adapter that translates between the two hosts. [Compatibility](Compatibility) shows which hooks run on each host.
 

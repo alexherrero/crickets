@@ -41,6 +41,7 @@ Every plugin works fully on Claude Code. On Antigravity:
 | `privacy` | ✅ Supported | — |
 | `design` | ✅ Supported | — |
 | `github-projects` | ✅ Supported | — |
+| `github-watch` | ❌ Claude Code only | AgentM's watcher reads lists from Claude Code's plugins, and its GitHub events open in Claude |
 | `obsidian-vault` | ✅ Supported | — |
 | `conventions` | ✅ Supported | — |
 | `diagnostics` | ✅ Supported | — |
@@ -57,6 +58,7 @@ Every plugin works fully on Claude Code. On Antigravity:
 | `harness-context-session-start` | `development-lifecycle` | ✅ | ✅ |
 | `conflict-merger-session-start` | `obsidian-vault` | ✅ | ✅ |
 | `session-cost-capture` | `tokens` | ✅ | ❌ |
+| `answer-check` | `github-watch` | ✅ | ❌ |
 
 [Hooks](Hooks) says what each one does.
 

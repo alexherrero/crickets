@@ -7,6 +7,7 @@
 - [Development Lifecycle](Development-Lifecycle)
 - [Code Review](Code-Review)
 - [GitHub Projects](GitHub-Projects)
+- [GitHub Watch](GitHub-Watch)
 
 **General**
 - [Hooks](Hooks)

@@ -12,6 +12,7 @@
   - [Privacy](Privacy)
   - [Design](Design)
   - [GitHub Projects](GitHub-Projects)
+  - [GitHub Watch](GitHub-Watch)
   - Diagnostics · Research
   - [Obsidian Vault](Obsidian-Vault-Backend)
   - [Conventions](Conventions)

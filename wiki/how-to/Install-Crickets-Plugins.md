@@ -10,7 +10,7 @@ Crickets installs from its `stable` branch, which only ever holds a released ver
 
 **1. Choose your plugins.** The [plugin table](Home#plugins) says what each plugin adds and whether it works alone. [What AgentM adds](What-AgentM-Adds) says what each one does with AgentM and without it. Then pick how to install:
 
-- **Everything, on both hosts.** The one-line installer in step 2 installs all thirteen plugins on whichever of Claude Code and Antigravity you have. On Antigravity this is the only way: the installer always installs every plugin.
+- **Everything, on both hosts.** The one-line installer in step 2 installs all fourteen plugins on whichever of Claude Code and Antigravity you have. On Antigravity this is the only way: the installer always installs every plugin.
 - **Only some, on Claude Code.** Add crickets as a marketplace and install each plugin by name. Claude Code also installs any plugin it requires, such as Development Lifecycle:
 
   ```bash
@@ -46,7 +46,7 @@ On Claude Code this removes the `crickets` marketplace and adds it back at that 
 crickets-update --check
 ```
 
-It changes nothing. It prints one line per host, such as `claude-code: 13 plugins, commit 13e836d5e8e5`, and exits 1 if the hosts disagree, a plugin is missing on one of them, or a version doesn't match the release. A Claude Code plugin that didn't change in a release can show an older commit; the check counts it as current. `claude plugin list` and `agy plugin list` show the same plugins.
+It changes nothing. It prints one line per host, such as `claude-code: 14 plugins, commit 13e836d5e8e5`, and exits 1 if the hosts disagree, a plugin is missing on one of them, or a version doesn't match the release. A Claude Code plugin that didn't change in a release can show an older commit; the check counts it as current. `claude plugin list` and `agy plugin list` show the same plugins.
 
 A few parts work only on Claude Code. [Compatibility](Compatibility) lists them.
 

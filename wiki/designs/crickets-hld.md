@@ -25,6 +25,7 @@ children:
   - crickets-developer-safety.md
   - crickets-wiki.md
   - crickets-github-projects.md
+  - crickets-github-watch.md
   - crickets-maintenance.md
   - crickets-conventions.md
   - crickets-obsidian-vault.md
@@ -105,6 +106,7 @@ The mechanics live in sub-designs, so this HLD stays high-level.
 | developer-safety | the recoverability gate |
 | wiki | docs upkeep |
 | github-projects | board-sync — vault → board, ≥4 levels deep, a per-commit comment trail; the write path is driven by the Planner (TPM) persona |
+| github-watch | the six GitHub events that start or wake a session through AgentM's watcher, their prompts, and the check on each answer |
 | maintenance | keep the shipped codebase healthy — dependency repair + currency, CVE, tech-debt, + a tentative `content-refresh` (renamed from `github-ci`) |
 | conventions | the base-standards shell — 8 domains: testing · releasing · ci · code-quality · agentic-engineering · reliability · coding · documentation (the `documentation` domain owns the Diátaxis structure `wiki` enforces) |
 | obsidian-vault | the storage backend |

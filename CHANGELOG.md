@@ -10,10 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`/build-it --check --council` has three reviewers look at one change** (`development-lifecycle` 2.17.0; task 123). They are Gemini, the bug reviewer and the security reviewer. Each works alone and never sees what another found. Your session then checks every finding against the code, drops the ones it can't show to be true, and writes one answer in plain words, which the `evaluator` grades. If a reviewer didn't run, the answer says which one and why. Gemini never sees a private repository that isn't yours. Nothing is posted and none of the change's code is run. It works without AgentM. Without `--council`, `/build-it` works as before.
+- **`github-watch`: a Claude session is ready when something on GitHub needs you** (`github-watch` 0.1.0; task 123). This new plugin lists six things to look for: Dependabot PRs that fail, Dependabot PRs that wait for you, a failed workflow, a pull request from someone else, a request for your review or a tag, and a comment or review on a pull request of yours. Each has a fixed prompt. AgentM's event watcher does the looking, every 30 minutes, and starts at most 3 new sessions a day. The sessions never merge, and never post a review or a reply: they give you a draft. Before you see an answer, a hook checks its length and its first sentence, and sends it back once if it is too long or opens in jargon. **Nothing starts until you switch the watcher on.** It needs AgentM 10.36.0 or later, a Mac and the Claude desktop app. Without AgentM, or with an older one, crickets installs as before and the installer says the watcher is off and why. [GitHub Watch](https://github.com/alexherrero/crickets/wiki/GitHub-Watch) has the details.
 
 ### Changed
 
 - **Closing a plan now updates the project's pages** (`development-lifecycle` 2.18.0). Before `/work` or `/coordinate` closes a plan, it reads the project's charter and any blueprint, `docs/` or system page that covers what the plan changed, and corrects what is no longer true. `plan_tracker.py close` changes nothing in a vault project until it is told which pages were updated, or why none needed it, and keeps that line in the tracker's Outcome. Nothing asked for this before, so these pages fell weeks behind the work.
+- **A council's answer with a set length keeps every true problem** (`development-lifecycle` 2.18.1; task 123). The worst ones get a sentence or two, and each of the others one short line.
+- **`council.py` does nothing when `bash` runs it** (`development-lifecycle` 2.18.1; task 123). AgentM's watcher lets a read-only session put `bash` in front of the script, and `bash` then ran words of its description as commands.
 
 ### Fixed
 
