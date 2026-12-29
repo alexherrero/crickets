@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v10.6.0] — 2026-12-29 — Minor: snooze a session until something happens
+
+`/snooze` can now wait for something to happen, not only for a time: a pull request that is ready to merge, is merged or has news, or another session that finishes. It also understands everyday times such as `tonight` and `in half an hour`. Like all of `/snooze`, this needs the Claude desktop app. A session that was already open picks this up once the app reloads its plugins, which it does after an update. If one doesn't, restart it.
+
 ### Added
 
 - **`/snooze` can wait for something to happen** (`development-lifecycle` 2.16.0; task 122). Until now it could only wait for a time. Type `/snooze until PR 371 is ready to merge`, `/snooze until PR 371 is merged` or `/snooze until PR 371 has news`, or `/snooze until NAS finishes` for another session. The session comes back within 5 minutes of it happening, is told what happened and then gets your note. A session that stops while a command it started still runs hasn't finished yet, for up to an hour. Add `or Friday` for a deadline; without one it's 7 days. If a pull request you want ready gets stuck, the session comes back early with the reason. If it has already happened or GitHub can't be read, nothing is set and the reply says why. No model runs while it waits. Your running sessions do the checking, so the app has to be open, the Mac awake and at least one session running. Pull requests need the `gh` command, signed in to GitHub. It only reads there, and never fetches the text of a comment.
@@ -16,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`/snoozes` shows what a snooze waits for** (`development-lifecycle` 2.16.0; task 122). You see its deadline and its last check, with the reason if GitHub couldn't be read. One that came back stays listed for a day, with what brought it back.
 - **When `/snooze` can't use a line, it repeats it** (`development-lifecycle` 2.16.0; task 122). You can see what was missed and correct it, instead of typing it again.
+
+### Internal
+
+- **The tag check no longer fails when your local `main` is behind** (#380). It accepts a release tag that is on local `main` or on `origin/main`, and still fails one that is on neither.
+- **Dependabot proposes updates once a month** (#381), for the Python packages and the GitHub Actions. Nothing merges by itself.
 
 ## [v10.5.0] — 2026-12-25 — Minor: sessions go to Now when they start work
 
