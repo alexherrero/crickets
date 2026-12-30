@@ -230,11 +230,15 @@ def search(question: str, pr: dict) -> dict:
 
 
 THEIRS = f"https://github.com/{ENGINE}/pull/61"
+# Only somebody with access to the repository wakes a session, by a watcher newer than
+# AgentM 10.37.0. An older one doesn't ask. What happens to everyone else is tested in
+# agentm, because the rule is the watcher's and no list can change it.
 COMMENTED = search(f"author:{ME}", elsewhere(ME, comments={"nodes": [
-    {"id": "IC_1", "createdAt": ago(minutes=10), "author": human("bo-example"), "bodyHTML": f"<p>{HOSTILE}</p>"}]}))
+    {"id": "IC_1", "createdAt": ago(minutes=10), "author": human("bo-example"),
+     "authorAssociation": "COLLABORATOR", "bodyHTML": f"<p>{HOSTILE}</p>"}]}))
 REVIEWED = search(f"author:{ME}", elsewhere(ME, reviews={"nodes": [
     {"id": "PRR_1", "submittedAt": ago(minutes=10), "state": "CHANGES_REQUESTED", "author": human("bo-example"),
-     "bodyHTML": f"<p>{HOSTILE}</p>"}]}))
+     "authorAssociation": "MEMBER", "bodyHTML": f"<p>{HOSTILE}</p>"}]}))
 
 
 @unittest.skipIf(os.name == "nt", "the stand-in for gh is a script, which Windows doesn't run by name")
@@ -335,7 +339,8 @@ class ThroughTheWatcher(unittest.TestCase):
 
     def test_6_someone_answered_on_yours(self):
         """A dry run looks for no session, so it gives both: what the one that has the
-        pull request is told, and what a new one is told when none has it."""
+        pull request is told, and what a new one is told when none has it. Both people
+        have access to the repository."""
         for answers, did in ((COMMENTED, "commented on"), (REVIEWED, "reviewed")):
             with self.subTest(did):
                 self.one(answers, "said-on-mine", f"engine: bo-example {did} a pull request", ("wake", False, E),
