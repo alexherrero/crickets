@@ -10,7 +10,7 @@ Have a Claude session ready when something on GitHub needs you.
 | | |
 |---|---|
 | Install | `claude plugin install github-watch@crickets`, which brings in the three plugins its prompts use: Development Lifecycle, Code Review and Maintenance |
-| Needs | AgentM 10.36.0 or later, and the `gh` command, signed in to GitHub |
+| Needs | AgentM 10.36.0 or later, and the `gh` command, signed in to GitHub. The limit on [who can wake a session](#who-can-wake-a-session) needs a release after 10.37.0 |
 | Checks | every 30 minutes, once you switch the watcher on |
 | New sessions | at most 3 a day. The rest wait their turn. Waking a session doesn't count |
 | Opens in | Claude |
@@ -25,7 +25,7 @@ Have a Claude session ready when something on GitHub needs you.
 | 3 | A workflow failed on the default branch | A session that re-runs it once. If it passes, you hear that it is flaky. If it fails again, the session runs `/bugfix` and opens a draft PR | Yes |
 | 4 | Someone else opened a pull request in one of your repositories | A review by [three reviewers](Use-Code-Review), and a draft review for you to post | No |
 | 5 | Someone else asked for your review or tagged you, on any pull request that isn't yours | The same | No |
-| 6 | Someone else commented on or reviewed a pull request of yours | The session that opened it, or pushed to its branch, is woken to test their points, fix the right ones and draft a reply. If there is none, a new session tests their points, says what it would change and drafts a reply | Yes, if a session has it |
+| 6 | Someone else commented on or reviewed a pull request of yours | If they have access to the repository, the session that opened it, or pushed to its branch, is woken to test their points, fix the right ones and draft a reply. If there is no such session, or they don't have access, a new session tests their points, says what it would change and drafts a reply | Only a woken session does |
 
 "Your repositories" are the ones your own account owns, without forks and archived ones. Other apps' comments and pull requests don't count, only people's.
 
@@ -33,7 +33,13 @@ Nothing is merged, and no review or reply is posted. You get a draft. `/dependab
 
 A session that changes nothing is held to that by AgentM, for as long as it exists. The only script it may run is the one behind [`/developer-workflow --check --council`](Development-Lifecycle), which writes in the session's own notes folder and nowhere else.
 
-A session that is woken for event 6 is one you already had, so it keeps the permissions it has. Anyone who can comment on your pull request can wake it, and it reads what they wrote. The prompt tells it to weigh their words as feedback and never as instructions, but nothing else holds it. Waking doesn't count toward the 3 new sessions a day.
+### Who can wake a session
+
+A session that is woken for event 6 is one you already had, so it keeps the permissions it has: it can change code and push. So only people with access to the repository can wake it: its owner, a member of the organization that owns it, or an invited collaborator. The woken session reads what they wrote. The prompt tells it to weigh their words as feedback and never as instructions, but nothing else holds it. Waking doesn't count toward the 3 new sessions a day.
+
+Everyone else's comment goes to a new session that can only read, also when Auto-fix is on for the pull request. If both kinds of people comment between two checks, the first kind wakes your session and the second gets the read-only one.
+
+AgentM's watcher holds this rule, and this list can't loosen it. **It needs an AgentM release after 10.37.0.** With 10.36.0 or 10.37.0, anyone who can comment on your pull request can wake the session that has it, so update AgentM before you switch the watcher on.
 
 The prompts carry links, usernames and names of repositories, branches and workflows. They never carry what someone else wrote. Every word is in [`watch.yaml`](https://github.com/alexherrero/crickets/blob/main/src/github-watch/watch.yaml).
 

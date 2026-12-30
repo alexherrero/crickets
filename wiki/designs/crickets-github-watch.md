@@ -34,6 +34,10 @@ The work is split in two, and each half stays in its own repository. **AgentM ow
 
 The prompts and the writing rules are the operator's, approved word for word. `test_github_watch.py` writes them out again and compares. It also gives AgentM's real program saved GitHub answers for each event, with hostile text in them, and compares the finished prompt. So a change to the list or to how the watcher fills it in is caught here.
 
+### Who may wake a session
+
+Event 6 is the only one that wakes a session, and a woken session can change code and push. Only people with access to the repository may wake one. Everyone else's comment gets the read-only prompt. The rule is AgentM's and not this list's, so that no list can loosen it, and AgentM tests it. The list keeps its two prompts as they were.
+
 ### What a read-only session may run
 
 The list names one script, `council.py`. A session chooses a script's arguments, so a script belongs in the list only when no argument can make it change something. No argument of `council.py` names a place to write. It writes beside its own note only, and runs none of the change's code. The watcher also lets a session put `bash` in front of a listed script, so `council.py` exits at once there. `cross-review.sh` must never be listed: an environment variable names the command it runs.
@@ -58,7 +62,7 @@ crickets installs as it always did. The installer ends with the line from `watch
 ## Dependencies
 
 - **`development-lifecycle`, `code-review`, `maintenance`** (hard): the prompts call `/developer-workflow --check --council`, `/bugfix` and `/dependabot-fixer`.
-- **AgentM 10.36.0** (hard, for watching): `agentmwatch`, its list format and its read-only hook.
+- **AgentM 10.36.0** (hard, for watching): `agentmwatch`, its list format and its read-only hook. The limit on who may wake a session needs a release after 10.37.0. With an older one, anyone who can comment can.
 - **AgentM's `plain_check.py`** (soft): without it, only the length is checked.
 
 ## Risks
@@ -74,5 +78,7 @@ crickets installs as it always did. The installer ends with the line from `watch
 - [Code review](crickets-code-review), for the council
 
 ## Amendment log
+
+**2026-12-30 — only people with access may wake a session (task 123, step 11).** Anyone could wake the session that has a pull request by commenting on it. AgentM's watcher now goes by how GitHub says the person stands to the repository. Here only the saved answers in the tests and the pages changed. *Why not a setting in the list:* a list could then switch it off. *Why `watch_status.py` doesn't ask for the newer AgentM:* the watcher still works with 10.36.0, and the page says what is missing. *Re-audit trigger:* a second event that wakes a session.
 
 **2026-12-29 — first version (github-watch 0.1.0, task 123).** The list, the answer check and the status line. *Why a plugin of its own and not part of `development-lifecycle`:* a list can start sessions by itself, so it should be something you install or remove on its own, and its prompts need three plugins that `development-lifecycle` doesn't. *Why a hook and not a second script in the list:* a script in the list is one more thing a read-only session may run, and only a prompt could tell it to. *Why the watcher's status comes from the installer:* a plugin has no install step of its own that could print it. *Re-audit trigger:* AgentM reads lists from Antigravity, a second list needs the same answer check, or the format moves past 1.
