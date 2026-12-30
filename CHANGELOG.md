@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v10.7.0] — 2026-12-29 — Minor: watch GitHub, and three reviewers for one change
 
-Crickets can now tell AgentM's event watcher what to look for on GitHub, such as a failed workflow or a request for your review, and what a Claude session should do about it. **The watcher stays off until you switch it on**, so this update starts nothing by itself. `/build-it --check` can also ask three reviewers about one change, and closing a plan now updates the project's pages first. A session that was already open keeps the old plugins until it restarts.
+Crickets can now tell AgentM's event watcher what to look for on GitHub, such as a failed workflow or a request for your review, and what a Claude session should do about it. **The watcher stays off until you switch it on**, so this update starts nothing by itself. `/build-it --check` can also ask three reviewers about one change, and closing a plan now updates the project's pages first. Two problems with `/snooze` are fixed. A session that was already open keeps the old plugins until it restarts.
 
 Two AgentM releases go with this one. [AgentM v10.36.0](https://github.com/alexherrero/agentm/releases/tag/v10.36.0) is the first with the watcher. [AgentM v10.37.0](https://github.com/alexherrero/agentm/releases/tag/v10.37.0) lists the project pages that have fallen behind in the morning note.
 
