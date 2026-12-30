@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v10.7.0] — 2026-12-29 — Minor: watch GitHub, and three reviewers for one change
+
+Crickets can now tell AgentM's event watcher what to look for on GitHub, such as a failed workflow or a request for your review, and what a Claude session should do about it. **The watcher stays off until you switch it on**, so this update starts nothing by itself. `/build-it --check` can also ask three reviewers about one change, and closing a plan now updates the project's pages first. Two problems with `/snooze` are fixed. A session that was already open keeps the old plugins until it restarts.
+
+Two AgentM releases go with this one. [AgentM v10.36.0](https://github.com/alexherrero/agentm/releases/tag/v10.36.0) is the first with the watcher. [AgentM v10.37.0](https://github.com/alexherrero/agentm/releases/tag/v10.37.0) lists the project pages that have fallen behind in the morning note.
+
 ### Added
 
 - **`/build-it --check --council` has three reviewers look at one change** (`development-lifecycle` 2.17.0; task 123). They are Gemini, the bug reviewer and the security reviewer. Each works alone and never sees what another found. Your session then checks every finding against the code, drops the ones it can't show to be true, and writes one answer in plain words, which the `evaluator` grades. If a reviewer didn't run, the answer says which one and why. Gemini never sees a private repository that isn't yours. Nothing is posted and none of the change's code is run. It works without AgentM. Without `--council`, `/build-it` works as before.
@@ -23,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Code can't hide from the reviewers behind a stray carriage return** (`code-review` 3.1.1; task 123). A line in someone's code could pass for the start of a generated file, so the code after it was left out of the review. This affected every review that uses `review_material.py`, not only the council.
 - **A snooze that waits for a session no longer ends because you typed a command there** (`development-lifecycle` 2.18.2; task 122). `/snooze until NAS finishes`, typed in the NAS session while it wasn't working, came back within minutes. The app counts a typed command as activity, and the snooze took that for work. Now the session itself notes when it starts and ends a turn, and between turns only that counts. One case is left: type a command in a session that is waiting for your answer in the middle of a turn, and the snooze still comes back early, saying that it needs you.
 - **A session can be snoozed again, and can have several snoozes at once** (`development-lifecycle` 2.18.2; task 122). A second `/snooze` for the same session could fail with "Choose a different title", even after the first was over. The app allows no two scheduled tasks with the same title, and a finished one stays on its list. Each snooze's task now has a title of its own.
+
+### Internal
+
+- **The test for slow git hooks no longer fails on a busy Mac** (#390). It counts what the hooks start during a rebase, not the seconds the rebase takes.
 
 ## [v10.6.0] — 2026-12-29 — Minor: snooze a session until something happens
 
