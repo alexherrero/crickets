@@ -720,7 +720,8 @@ class ModelTests(unittest.TestCase):
 
     def _run_list(self, models_body: str, env_extra: "dict | None" = None, prelude: str = ""):
         """A fake agy whose `agy models` runs `models_body` and whose review
-        call answers. Returns (result, the calls it got, in order)."""
+        call answers. Returns (result, the calls it got, in order). A `%s` in
+        `prelude` is the file those calls are logged in."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         bin_dir = Path(tmp.name)
@@ -730,7 +731,7 @@ class ModelTests(unittest.TestCase):
             f'if [ "$1" = models ]; then\n{models_body}\nfi\n'
             'echo "NO ISSUES FOUND"\n'), models=None)
         if prelude:
-            result = _run_main_with("=== DIFF ===\nsome diff\n", prelude, path_prefix=bin_dir)
+            result = _run_main_with("=== DIFF ===\nsome diff\n", prelude % log, path_prefix=bin_dir)
         else:
             result = _run_cross_review("=== DIFF ===\nsome diff\n", path_prefix=bin_dir, env_extra=env_extra)
         return result, log.read_text(encoding="utf-8").splitlines()
@@ -747,8 +748,13 @@ class ModelTests(unittest.TestCase):
         self.assertIn("network is down", self._run_list("echo 'network is down' >&2; exit 4")[0].stderr)
 
     def test_a_list_that_hangs_is_stopped(self):
+        # The one second starts when the fake agy has logged its call. A busy
+        # machine can take longer than that to start it, and an agy stopped
+        # before it began logs nothing.
         started = time.monotonic()
-        result, calls = self._run_list("exec sleep 12", prelude="MODELS_TIMEOUT_SECS=1")
+        result, calls = self._run_list("exec sleep 12", prelude=(
+            'MODELS_TIMEOUT_SECS=1\n'
+            'sleep() { until [ -s "%s" ]; do command sleep 0.1; done; command sleep "$@"; }'))
         self.assertLess(time.monotonic() - started, 10)
         self.assertIn("agy models did not answer in 1s, so Gemini Helium (High) or Gemini Neon (High) could not be looked up",
                       _degraded_line(self, result, 1))
