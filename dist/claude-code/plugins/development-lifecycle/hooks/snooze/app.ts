@@ -99,15 +99,16 @@ export type Activity = { state?: string; activeAt: number; isInTurn: boolean; is
 /** How long a session at work goes without a sign of it, at most. In a long command, the app sees one every minute. */
 const QUIET_MS = 90_000
 
-/** What a session is doing now. */
-export async function activity($: EngineInterface, id: string): Promise<Activity | Problem> {
+/** What a session is doing now. `isResting`: it's in no turn, and at work in the app only for a command that was typed there. */
+export async function activity($: EngineInterface, id: string, isResting = false): Promise<Activity | Problem> {
   try {
-    const { state, isRunning, lastActivityAt, isArchived } = await session($, id)
+    const { state, lastActivityAt, isArchived, ...row } = await session($, id)
+    const isRunning = !!row.isRunning && !isResting
     const activeAt = Date.parse(lastActivityAt ?? '')
     // A question at the end of a turn keeps its mark until someone writes, even when a finished background job has
     // the session at work again. While a question is open in the middle of a turn, there's no sign of work.
     const isAtWork = state === 'needs_input' && isRunning && (await $.clock.now()) - activeAt < QUIET_MS
-    return { state: isAtWork ? 'working' : state, activeAt, isInTurn: !!isRunning, isArchived: !!isArchived }
+    return { state: isAtWork ? 'working' : isResting && state === 'working' ? 'idle' : state, activeAt, isInTurn: isRunning, isArchived: !!isArchived }
   } catch (error) {
     return { problem: `The app can't say what that session is doing: ${words(error)}` }
   }

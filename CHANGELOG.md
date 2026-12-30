@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Code can't hide from the reviewers behind a stray carriage return** (`code-review` 3.1.1; task 123). A line in someone's code could pass for the start of a generated file, so the code after it was left out of the review. This affected every review that uses `review_material.py`, not only the council.
+- **A snooze that waits for a session no longer ends because you typed a command there** (`development-lifecycle` 2.18.2; task 122). `/snooze until NAS finishes`, typed in the NAS session while it wasn't working, came back within minutes. The app counts a typed command as activity, and the snooze took that for work. Now the session itself notes when it starts and ends a turn, and between turns only that counts. One case is left: type a command in a session that is waiting for your answer in the middle of a turn, and the snooze still comes back early, saying that it needs you.
+- **A session can be snoozed again, and can have several snoozes at once** (`development-lifecycle` 2.18.2; task 122). A second `/snooze` for the same session could fail with "Choose a different title", even after the first was over. The app allows no two scheduled tasks with the same title, and a finished one stays on its list. Each snooze's task now has a title of its own.
 
 ## [v10.6.0] — 2026-12-29 — Minor: snooze a session until something happens
 

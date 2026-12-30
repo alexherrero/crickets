@@ -29,7 +29,7 @@ function app(on: On, { names = ['House', ...FOUR], refuse = {} as Record<string,
   const rows = SESSIONS.map(row => ({ ...row }))
   /** Moves, notes, unread marks and scheduled tasks, in order. */
   const did: string[] = []
-  const tasks: { taskId: string; prompt: string; fireAt: string }[] = []
+  const tasks: { taskId: string; title: string; prompt: string; fireAt: string }[] = []
   const models: string[] = []
   const clock = mock.clock(on, { now: NOW })
   mock.store(on)
@@ -62,6 +62,7 @@ function app(on: On, { names = ['House', ...FOUR], refuse = {} as Record<string,
     if (tool === 'list_sections') return said(names.map(name => ({ id: id(name), kind: 'manual', name })))
     if (tool === 'list_scheduled_tasks') return said(tasks.map(({ taskId }) => ({ taskId, enabled: true })))
     if (tool === 'create_scheduled_task') {
+      if (tasks.some(t => t.title === args.title)) return said('Choose a different title.', true)
       tasks.push(args as (typeof tasks)[number])
       did.push('task')
       return said('Set.')

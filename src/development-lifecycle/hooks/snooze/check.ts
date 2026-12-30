@@ -27,6 +27,12 @@ export type Checker = {
   restsUntil: number
   /** Its checks, and bringing back what they found. */
   busy: Promise<unknown>
+  /** Whether a turn of its own is open. */
+  isInTurn: boolean
+  /** When it last started or ended one. 0: not since its process started. */
+  workedAt: number
+  /** Its id, once it has asked. */
+  id?: string
 }
 
 const alsoBusy = (self: Checker, work: Promise<void>) => {
@@ -45,6 +51,29 @@ export async function checkDue($: EngineInterface, self: Checker) {
   await finish($, await look($, self))
 }
 
+/** Whether a key is about a pull request, and not a session. */
+const isPull = (key: string) => key.includes('#')
+
+/** A turn of its own starts or ends. The turn doesn't wait for the note about that. */
+export function noteTurn($: EngineInterface, self: Checker, isInTurn: boolean, at: number) {
+  Object.assign(self, { isInTurn, workedAt: at })
+  void tellWork($, self).catch(() => undefined)
+}
+
+/** Notes for whoever waits for this session when it last started or ended a turn, or 0 for "not since you wait", and whether one is open. From then on, what is only typed here between turns is no work. */
+async function tellWork($: EngineInterface, self: Checker, keys?: string[]) {
+  // Nobody waits for any session: then the app isn't even asked which one this is.
+  if (!(keys ?? (await $.store.keys())).some(key => key.startsWith(WATCH) && !isPull(key))) return
+  self.id ??= (await thisSession($)).id
+  await changeWatch($, WATCH + self.id, watch => {
+    // As it is by now: this may be a second try, after its turn has ended.
+    const { isInTurn } = self
+    // What it noted before it was closed and opened again still holds.
+    const workedAt = Math.max(self.workedAt, watch?.workedAt ?? 0)
+    return watch && (watch.workedAt !== workedAt || watch.isInTurn !== isInTurn) ? { ...watch, workedAt, isInTurn } : undefined
+  })
+}
+
 type Over = Pick<Snooze, 'id' | 'came'>
 
 async function finish($: EngineInterface, over: Over[]) {
@@ -54,14 +83,16 @@ async function finish($: EngineInterface, over: Over[]) {
 
 /** Does every check that is due. Returns the snoozes that are over. */
 async function look($: EngineInterface, self: Checker): Promise<Over[]> {
+  const keys = await $.store.keys()
+  // At every look, in case it failed when it happened. If it fails again, the checks go on without it.
+  await tellWork($, self, keys).catch(() => undefined)
   const at = await $.clock.now()
   const due: Due[] = []
-  for (const key of await $.store.keys()) {
-    const isPull = key.includes('#')
-    if (!key.startsWith(WATCH) || (isPull && at < self.restsUntil)) continue
+  for (const key of keys) {
+    if (!key.startsWith(WATCH) || (isPull(key) && at < self.restsUntil)) continue
     const { value, version } = await $.store.get(key, { isVersioned: true })
     const watch = value as Watch | undefined
-    if (watch && at - watch.at >= (isPull ? EVERY : EVERY_SESSION)) due.push({ key, watch, version })
+    if (watch && at - watch.at >= (isPull(key) ? EVERY : EVERY_SESSION)) due.push({ key, watch, version })
   }
   if (!due.length) return []
   // A session in a terminal shares the store, but can't bring anyone back. This throws there.
@@ -96,7 +127,7 @@ async function check($: EngineInterface, { key, watch, version }: Due, { at, by 
   const pull = first && first.until.what !== 'finishes' ? await askGitHub($, first.until, Math.min(...waiting.map(s => s.until.since))) : undefined
   const saw: Watch['saw'] = {}
   for (const { id, until } of waiting) {
-    const came = await howItStands($, until, pull)
+    const came = await howItStands($, until, pull, watch.isInTurn ? undefined : watch.workedAt)
     saw[id] = { ...came, at }
     if (came.is === 'happened' || came.is === 'stuck') over.push({ id, came })
   }
@@ -104,7 +135,7 @@ async function check($: EngineInterface, { key, watch, version }: Due, { at, by 
   const isUnasked = !!pull && 'problem' in pull && pull.problem === NO_GH
   if (isUnasked) self.restsUntil = at + EVERY
   // Not if another session has claimed it since.
-  await changeWatch($, key, now => (now?.at === at && now.by === by ? { at: isUnasked ? watch.at : at, by, saw: { ...now.saw, ...saw } } : undefined))
+  await changeWatch($, key, now => (now?.at === at && now.by === by ? { ...now, at: isUnasked ? watch.at : at, saw: { ...now.saw, ...saw } } : undefined))
   return over
 }
 

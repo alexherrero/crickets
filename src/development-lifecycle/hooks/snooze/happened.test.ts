@@ -112,6 +112,9 @@ test('a session that worked and stopped has finished, whatever its state', () =>
   expect(finished({ isArchived: true, ...later }, false)).toBe('happened: This session was archived.')
   expect(finished({ state: 'something new', isArchived: true }, true)).toBe('happened: This session was archived.')
   expect(finished({ isArchived: true }, false)).toBe("stuck: This session was archived, so it won't work again.")
+  // What it says of its own turns comes before what the app counts as activity.
+  const says = (workedAt: number, wasWorking = false) => hasFinished({ state: 'idle', isInTurn: false, isArchived: false, ...later }, 'this session', { since: SINCE, wasWorking }, workedAt).is
+  expect([says(0), says(SINCE), says(SINCE + 1), says(0, true)]).toEqual(['not yet', 'not yet', 'happened', 'happened'])
   // With something it left running, it says so while it waits and when it's over.
   const LEFT = 'a command or helper it started is still running'
   expect(finished({ state: 'working', hasLeft: true }, true)).toBe(`not yet: This session stopped, but ${LEFT}.`)
