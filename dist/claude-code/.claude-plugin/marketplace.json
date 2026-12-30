@@ -15,13 +15,13 @@
       "enhances": [
         {
           "capability": "review",
-          "effect": "/build-it and /work run their review passes with these reviewers.",
+          "effect": "/developer-workflow and /work run their review passes with these reviewers.",
           "group": "development-lifecycle"
         }
       ],
       "name": "code-review",
       "source": "./plugins/code-review",
-      "version": "3.1.1"
+      "version": "3.1.2"
     },
     {
       "capabilities": [
@@ -34,7 +34,7 @@
       "description": "This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions: never skip a failing test, bump versions when shipping, and run full checks before committing. Antigravity loads a rule when it applies. On Claude Code they are pages to read, and the release skill links to two of them.",
       "name": "conventions",
       "source": "./plugins/conventions",
-      "version": "1.1.1"
+      "version": "1.1.2"
     },
     {
       "capabilities": [
@@ -77,10 +77,10 @@
         "bugfix",
         "documentation"
       ],
-      "description": "Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /build-it and /create-it run the same loop on a single task.",
+      "description": "Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /developer-workflow and /creative-workflow run the same loop on a single task.",
       "name": "development-lifecycle",
       "source": "./plugins/development-lifecycle",
-      "version": "2.18.2"
+      "version": "2.19.0"
     },
     {
       "capabilities": [
@@ -125,7 +125,7 @@
       "description": "Have a Claude session ready when something on GitHub needs you. It names six events, such as a failed workflow or a pull request from someone else, and the exact prompt a session gets for each. AgentM's watcher does the looking, and it stays off until you switch it on.",
       "name": "github-watch",
       "source": "./plugins/github-watch",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "capabilities": [
@@ -181,7 +181,7 @@
       "description": "See what a Claude Code session costs. /token-audit breaks a session down by message, five-hour window and cache usage. A status-line meter shows the running cost as you work. /handoff saves an expensive session's results so the next steps can start in fresh, cheaper sessions.",
       "name": "tokens",
       "source": "./plugins/tokens",
-      "version": "0.13.1"
+      "version": "0.13.2"
     },
     {
       "capabilities": [

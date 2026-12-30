@@ -54,7 +54,7 @@ try {
     $progress = Join-Path $cwd '.harness/progress.md'
 
     if ((Test-Path -LiteralPath $plan -PathType Leaf) -and (Test-Path -LiteralPath $progress -PathType Leaf)) {
-        Write-Output "[developer-workflows] This project uses the phase-gated loop. Its state:"
+        Write-Output "[development-lifecycle] This project uses the phase-gated loop. Its state:"
         Write-Output "  PLAN.md:     $plan"
         Write-Output "  progress.md: $progress"
         Write-Output "Read PLAN.md before answering plan-status questions or running /work or /release."
@@ -71,7 +71,7 @@ try {
             Where-Object { (Get-Content -LiteralPath $_.FullName -TotalCount 20 -ErrorAction SilentlyContinue) -match '^status:\s*launched' } |
             Select-Object -First 4
         if ($designs) {
-            Write-Output "[developer-workflows] Governing designs (launched) - /plan resolves the governing one:"
+            Write-Output "[development-lifecycle] Governing designs (launched) - /plan resolves the governing one:"
             foreach ($d in $designs) { Write-Output ("  design: " + $d.FullName) }
         }
     }
@@ -86,7 +86,7 @@ try {
         if ($vaultDesignsPy -and $pyCmd -and (Test-Path -LiteralPath $vaultDesignsPy -PathType Leaf)) {
             $vaultDesigns = & $pyCmd.Source $vaultDesignsPy list --cwd $cwd --limit 4 --timeout 3 2>$null
             if ($LASTEXITCODE -eq 0 -and $vaultDesigns) {
-                Write-Output "[developer-workflows] Living designs (vault) - /plan resolves the governing one:"
+                Write-Output "[development-lifecycle] Living designs (vault) - /plan resolves the governing one:"
                 foreach ($d in @($vaultDesigns)) { if ($d) { Write-Output ("  design: " + $d) } }
             }
         }
@@ -106,7 +106,7 @@ try {
         }
 
         if ($advisorModel) {
-            Write-Output "[developer-workflows] Advisor available: $advisorModel (escalate ad hoc - advisory only, never auto-switches)"
+            Write-Output "[development-lifecycle] Advisor available: $advisorModel (escalate ad hoc - advisory only, never auto-switches)"
         }
     } catch { }
 } catch { }

@@ -51,7 +51,7 @@ Plugins connect in two ways:
 
 - **Requires** means installed together. Six plugins require Development Lifecycle. Claude Code installs it with any of them, and the one-command installer installs every plugin on both hosts.
 - **Adds to** means a plugin does more when another one is installed, and works without it:
-  - Code Review gives its reviewers to `/build-it` and `/work`, which build a change and work through a plan.
+  - Code Review gives its reviewers to `/developer-workflow` and `/work`, which build a change and work through a plan.
   - Developer Safety guards every step `/work` and `/release` take. `/release` cuts a release. You can stop a session by creating a stop file, unfinished work is saved when a session ends, and a force push asks first.
   - Wiki is where Development Lifecycle sends you for docs. `/work` and `/release` point to `wiki-author`, which updates a page when you ask. `/wiki-watch` catches the wiki up on a schedule.
   - Diagnostics records each failure that Maintenance's `dependabot-fixer` meets while it repairs a dependency-update pull request.

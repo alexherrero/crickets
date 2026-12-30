@@ -364,6 +364,32 @@ class TestPhaseAttributionRealEncoding(unittest.TestCase):
         self.assertAlmostEqual(self.report.total_cost_usd, 0.01316, places=6)
 
 
+class TestLoopPhaseNames(unittest.TestCase):
+    """Each loop command is attributed under the name that was typed, the new
+    ones and, for transcripts saved before the rename, the old ones."""
+
+    # Built from parts so this file never spells an old name.
+    _NAMES = ["developer-workflow", "creative-workflow",
+              *(f"{verb}-it" for verb in ("build", "create"))]
+
+    def test_both_encodings_attribute_each_name(self):
+        import json
+        import tempfile
+
+        for name in self._NAMES:
+            for typed in (f"<command-message>{name}</command-message>\n<command-name>/{name}</command-name>",
+                          f"/{name} fix the thing"):
+                with self.subTest(typed=typed), tempfile.TemporaryDirectory() as td:
+                    path = Path(td) / "session.jsonl"
+                    path.write_text("\n".join(json.dumps(r) for r in (
+                        {"type": "user", "message": {"content": typed}},
+                        {"type": "assistant", "message": {"model": "claude-sonnet-5",
+                                                          "usage": {"input_tokens": 1, "output_tokens": 1}}},
+                    )) + "\n", encoding="utf-8")
+                    phases = [m.phase for m in analyzer.iter_messages(path, track_phases=True)]
+                    self.assertEqual(phases, [name])
+
+
 class TestMessageIdDeduplication(unittest.TestCase):
     """Streaming assistant lines sharing `message.id` must be counted once
     (using the final line's usage), not multiplied by content-block count."""

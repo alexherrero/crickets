@@ -6,7 +6,7 @@
 > **Time:** ~10 minutes.
 > **Prereqs:** macOS or Linux; Python 3; `git`, set up to make commits; Claude Code (`claude`) on your PATH.
 
-You'll install the plugins, commit a function that breaks its own promise, and run `/build-it --check` on it. By the end you'll know what a crickets review returns and what it leaves to you.
+You'll install the plugins, commit a function that breaks its own promise, and run `/developer-workflow --check` on it. By the end you'll know what a crickets review returns and what it leaves to you.
 
 ## Step 1 — Install crickets
 
@@ -22,7 +22,7 @@ It installs all fourteen plugins into Claude Code, and into Antigravity too if `
 claude plugin list
 ```
 
-You should see `development-lifecycle@crickets` and `code-review@crickets`, each enabled. `/build-it` comes from the first; the reviewer it calls comes from the second.
+You should see `development-lifecycle@crickets` and `code-review@crickets`, each enabled. `/developer-workflow` comes from the first; the reviewer it calls comes from the second.
 
 ## Step 2 — Commit a bug in a scratch repo
 
@@ -53,7 +53,7 @@ claude
 In the session, review the last commit:
 
 ```
-/build-it --check HEAD~1..HEAD --size medium
+/developer-workflow --check HEAD~1..HEAD --size medium
 ```
 
 `--check` reviews a change that already exists. `--size medium` makes sure the review pass runs: a change judged small gets none. With no spec in the repo, the commit message is the promise the change is held to, and the report says so.
@@ -90,7 +90,7 @@ git commit -q -m "Fix last_n to return the last n items; add a test"
 Start `claude` again and review both commits:
 
 ```
-/build-it --check HEAD~2..HEAD --size medium
+/developer-workflow --check HEAD~2..HEAD --size medium
 ```
 
 With the code fixed and the edge cases tested, expect no real finding. If the reviewer names a case you missed, add it and review again: catching that is its job.
@@ -107,7 +107,7 @@ The plugins stay installed. To remove crickets, see [Install crickets plugins](I
 
 ## What you learned
 
-- **`/build-it --check` reviews a change that already exists:** a pull request number, a commit range (`A..B`) or a diff file. It reports and never fixes.
+- **`/developer-workflow --check` reviews a change that already exists:** a pull request number, a commit range (`A..B`) or a diff file. It reports and never fixes.
 - **The reviewer assumes there is a bug.** It answers with a failing test, a defect at a file and line, or "no issues found" ([why that matters](Why-Adversarial-Review)).
 - **The size picks the passes:** `small` runs none; `medium` and `large` run a correctness pass that also looks for needless complexity. `--size` overrides the guess.
 - **A second model can review too.** When `agy` is installed, the pass goes to a different model; when it can't, the report says the review was the same model's.

@@ -554,7 +554,7 @@ class TestAntigravityEmitter(unittest.TestCase):
         self.assertIn("> **Model:** keep the session's model.\n",
                       (lifecycle / "skills" / "plan" / "SKILL.md").read_text(encoding="utf-8"))
         self.assertIn("> **Model:** keep the session's model. The reviewers below pick their own models",
-                      (lifecycle / "skills" / "build-it" / "SKILL.md").read_text(encoding="utf-8"))
+                      (lifecycle / "skills" / "developer-workflow" / "SKILL.md").read_text(encoding="utf-8"))
 
     def test_the_evaluator_claims_no_limit_the_host_does_not_enforce(self):
         text = (self.agdist / "plugins" / "development-lifecycle" / "agents" / "evaluator.md").read_text(encoding="utf-8")

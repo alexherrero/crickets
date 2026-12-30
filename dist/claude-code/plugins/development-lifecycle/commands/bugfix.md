@@ -22,7 +22,7 @@ Invoking this phase **authorizes** finishing it. The stop-gate is **recoverabili
 
 - **Regression test is mandatory.** No test, no fix. If you can't write a failing test, you don't understand the bug yet — go back to Analyze.
 - **Root cause before fix.** Ask "why" at least three times — the first suspicious line is usually the symptom, not the cause. A design flaw dressed as a bug comes back: escalate it to `/plan`.
-- **`/build-it --check` on every bugfix.** Bugs are evidence of code you already got wrong once — fresh skeptical eyes matter more, not less.
+- **`/developer-workflow --check` on every bugfix.** Bugs are evidence of code you already got wrong once — fresh skeptical eyes matter more, not less.
 - **Minimal scope.** Fix the bug, not adjacent issues (they go on the backlog). "While I'm in here" turns a one-line fix into a regression. A loosened assertion is not a fix.
 - **`gh issue *` runs under the recoverability gate.** `gh issue create` / `comment` / `close` are recoverable (editable, reopenable) → **announce + proceed**, no preview-and-ask wait; the issue is still the bug's posterity record. Graceful-skip the whole issue track if `gh` is unavailable, the origin isn't GitHub, or the user opts out (then the resolved plan alone is the record; note the skip in `## Report`).
 - **Do not create tags.** Tag creation is reserved for `/release` — the sole tag writer that tags `main` HEAD after CI-green. Creating a tag during `/bugfix` would point to a branch tip, not a main commit, violating the tag-reachability guarantee and the concurrent-release serialization model.
@@ -66,7 +66,7 @@ Done when: the regression test passes, pre-existing tests still pass, determinis
 
 ### 4. Verify
 
-Run **`/build-it --check <the fix's commit range>`** on the fix (non-negotiable for bugs): its correctness pass reviews the change from a fresh context and reports; it never fixes. Confirm: the regression test is committed and **actually exercises the root cause** (not just the symptom); the original reproduction steps from `## Report` now produce the expected behavior. Docs are not part of the fix: when it reveals a durable gotcha, run `wiki-author` to record it.
+Run **`/developer-workflow --check <the fix's commit range>`** on the fix (non-negotiable for bugs): its correctness pass reviews the change from a fresh context and reports; it never fixes. Confirm: the regression test is committed and **actually exercises the root cause** (not just the symptom); the original reproduction steps from `## Report` now produce the expected behavior. Docs are not part of the fix: when it reveals a durable gotcha, run `wiki-author` to record it.
 
 Post a Verify summary to the issue, then run `gh issue close --reason completed` with a one-line note referencing the fix SHA (recoverable — a closed issue reopens; announce + proceed). The closed issue is the bug's record; nothing is posted to a project board. Append to the resolved `progress.md`:
 
@@ -81,7 +81,7 @@ Bug fixed: "<one-line summary>"
 - Root cause: <file:line> — <one-sentence why>
 - Fix: <one sentence, not the diff>
 - Regression test: <path>, fails without the fix, passes with it
-- /build-it --check outcome: <clean | N findings addressed>
+- /developer-workflow --check outcome: <clean | N findings addressed>
 - Original reproduction (from Report) no longer reproduces
 Next: `/release` if this was the only thing in flight, else `/work` or `/plan` for what's next.
 ```

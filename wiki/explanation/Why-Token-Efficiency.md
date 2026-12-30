@@ -4,7 +4,7 @@ Crickets is built so you can code with an agent all day on a smaller Claude plan
 
 ## The habits
 
-- **The right model for each step.** Each command opens with the model it recommends. `/plan`, `/spec` and `/design` recommend Opus, because a wrong call there costs the most later. `/work` and `/bugfix` recommend `opusplan`, where Opus plans and Sonnet does the long stretch of work. `/build-it` and `/create-it` recommend Sonnet for the making. Switch any time with `/model`.
+- **The right model for each step.** Each command opens with the model it recommends. `/plan`, `/spec` and `/design` recommend Opus, because a wrong call there costs the most later. `/work` and `/bugfix` recommend `opusplan`, where Opus plans and Sonnet does the long stretch of work. `/developer-workflow` and `/creative-workflow` recommend Sonnet for the making. Switch any time with `/model`.
 - **Quiet between steps.** The `terse` output style keeps the agent from narrating between tool calls, which costs tokens and tells you little. The report at the end of a task stays in full. It's off until you pick it as your output style in Claude Code's settings.
 - **Small edits, not whole files.** A rule has the agent change a file with `Edit`, which sends only the changed lines, instead of `Write`, which sends the whole file again. Output costs about five times as much as input, so this adds up.
 - **Clear, don't compact, between phases.** Your plan and progress are saved on disk, so a fresh session can pick up from them. `/clear` starts fresh. `/compact` writes a summary of the old conversation, which costs tokens to make and again on every later turn.

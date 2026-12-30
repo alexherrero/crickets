@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`/build-it` is now `/developer-workflow`, and `/create-it` is now `/creative-workflow`** (`development-lifecycle` 2.19.0; task 124). Both work as before. The old names still work for one release: each says the new name in one line, then runs it. `/work`, the other commands, the wiki and `github-watch`'s prompts use the new names. `/token-audit` counts the new names and still reads old transcripts. A new check, `check-old-loop-names`, fails when a file uses an old name.
+- **The session-start lines say `[development-lifecycle]`** (`development-lifecycle` 2.19.0; task 124), not the plugin's old name.
+
 ## [v10.7.0] — 2026-12-29 — Minor: watch GitHub, and three reviewers for one change
 
 Crickets can now tell AgentM's event watcher what to look for on GitHub, such as a failed workflow or a request for your review, and what a Claude session should do about it. **The watcher stays off until you switch it on**, so this update starts nothing by itself. `/build-it --check` can also ask three reviewers about one change, and closing a plan now updates the project's pages first. Two problems with `/snooze` are fixed. A session that was already open keeps the old plugins until it restarts.

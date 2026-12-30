@@ -131,10 +131,12 @@ def _adds_lines(group: Group) -> list[str]:
 
 
 def _inside_lines(group: Group, host: str) -> list[str]:
-    """The plugin's own primitives on this host, by kind, names only."""
+    """The plugin's own primitives on this host, by kind, names only. A
+    deprecated one, such as a renamed command's pointer, isn't listed."""
     lines: list[str] = []
     for kind, heading in _KIND_HEADINGS:
-        found = [p.name for p in group.primitives if p.kind == kind and p.supports(host)]
+        found = [p.name for p in group.primitives
+                 if p.kind == kind and p.supports(host) and not p.frontmatter.get("deprecated")]
         if found:
             prefix = "/" if kind == "command" else ""
             lines.append(f"- **{heading}:** " + ", ".join(f"`{prefix}{n}`" for n in found))

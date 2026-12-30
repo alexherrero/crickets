@@ -124,7 +124,7 @@ class TestDesignHooksRetired(unittest.TestCase):
 
 class TestRetiredReviewCommands(unittest.TestCase):
     """Plan 104 step 6: /doubt, crickets' /code-review, /simplify and the
-    test-engineer agent retired into /build-it's passes."""
+    test-engineer agent retired into /developer-workflow's passes."""
 
     _LENS = "a behaviour change with no test that would catch its regression"
 
@@ -148,11 +148,11 @@ class TestRetiredReviewCommands(unittest.TestCase):
         self.assertIn("missing tests (" + self._LENS + ")",
                       (cr / "agents" / "adversarial-reviewer.md").read_text(encoding="utf-8"))
         self.assertIn("In the correctness pass, " + self._LENS + " is a real finding",
-                      _read("build-it.md"))
+                      _read("developer-workflow.md"))
 
     def test_security_auditor_stays_the_conditional_pass(self):
         self.assertTrue((_ROOT / "src" / "code-review" / "agents" / "security-auditor.md").exists())
-        self.assertIn("The `security` pass is a dispatch of the `security-auditor` agent", _read("build-it.md"))
+        self.assertIn("The `security` pass is a dispatch of the `security-auditor` agent", _read("developer-workflow.md"))
 
 
 if __name__ == "__main__":

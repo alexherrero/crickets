@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 "exit" "2"  # for bash, which would run the words below as commands; Python skips it
-"""council.py — the code half of `/build-it --check <change> --council`.
+"""council.py — the code half of `/developer-workflow --check <change> --council`.
 
     council.py prepare < NOTE               what the three reviewers are given, and who may run
     council.py outside < NOTE               the review by the other model (Gemini; Claude in Antigravity)
@@ -66,7 +66,7 @@ REVIEWERS = ("outside", "adversarial", "security")
 ABSENT = {"outside": "{model} didn't review this", "adversarial": "The bug reviewer didn't run",
           "security": "The security reviewer didn't run"}
 CONTRACT_CHARS = 20000
-LARGE_LINES, LARGE_FILES = 300, 8  # where /build-it calls a change large, which gets the high tier
+LARGE_LINES, LARGE_FILES = 300, 8  # where /developer-workflow calls a change large, which gets the high tier
 
 _REPO = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+"
 _PR_LINK = re.compile(rf"^(?:https://github\.com/)?({_REPO})(?:/pull/|#)(\d+)(?:[/?#].*)?$")
@@ -790,7 +790,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError, OSError):
             pass
-    parser = argparse.ArgumentParser(prog="council.py", description="The code half of /build-it --check <change> --council.")
+    parser = argparse.ArgumentParser(prog="council.py", description="The code half of /developer-workflow --check <change> --council.")
     verbs = parser.add_subparsers(dest="verb", required=True)
     for name in ("prepare", "outside", "check"):
         verbs.add_parser(name)

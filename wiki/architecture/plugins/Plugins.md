@@ -6,7 +6,7 @@ crickets ships 14 plugins. Install the ones you want: each one says what it adds
 
 [AgentM](https://github.com/alexherrero/agentm) is a separate memory engine for coding agents: it keeps plans and notes between sessions. A memory vault is the folder of markdown notes where AgentM keeps that memory. A GitHub project board is the planning board GitHub offers beside a repo.
 
-Seven plugins need Development Lifecycle installed. Development Lifecycle needs AgentM: /plan, /work, /coordinate, /setup, /release and /bugfix keep plans through AgentM and stop without it. /build-it and /create-it work on their own. A plugin that needs Development Lifecycle needs AgentM itself only where its own list below says so.
+Seven plugins need Development Lifecycle installed. Development Lifecycle needs AgentM: /plan, /work, /coordinate, /setup, /release and /bugfix keep plans through AgentM and stop without it. /developer-workflow and /creative-workflow work on their own. A plugin that needs Development Lifecycle needs AgentM itself only where its own list below says so.
 
 ## What's here
 
@@ -43,7 +43,7 @@ Its reviewers assume your change has a bug and go looking for it. Each one answe
 
 **Adds to other plugins when both are installed:**
 
-- Development Lifecycle: /build-it and /work run their review passes with these reviewers.
+- Development Lifecycle: /developer-workflow and /work run their review passes with these reviewers.
 
 ## Conventions
 
@@ -105,7 +105,7 @@ Guard rails that protect every agent session. A stop file halts the agent. Unfin
 
 `development-lifecycle` · [More about Development Lifecycle](Development-Lifecycle)
 
-Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /build-it and /create-it run the same loop on a single task.
+Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /developer-workflow and /creative-workflow run the same loop on a single task.
 
 **What it adds:**
 
@@ -114,7 +114,7 @@ Build software step by step with an agent. Write a spec and turn it into a plan 
 - /coordinate: runs a whole approved plan from one session of the Claude desktop app, with a session for each step. It asks only for real decisions and ends with one report.
 - /snooze and /snoozes: set sessions of the Claude desktop app aside until a time you choose, or until something happens: a pull request is ready to merge, merged or has news, or another session finishes. Each one comes back with your note, moves to another section, or shows as unread. A panel lists them all.
 - If your sidebar has a section named Now, sessions go there by themselves when they start work. /snooze can put them in Soon, Later or Whenever until then.
-- /build-it and /create-it: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec.
+- /developer-workflow and /creative-workflow: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec.
 - /release, /bugfix, /setup and /open: ship a finished plan, fix a reported bug, set up a repo, and find a project by name.
 - Three agents: explorer searches the code, evaluator grades a step against its checks, and worker runs a plan in its own copy of the repo.
 - A session-start hook tells the agent where the plan lives. A short-answers output style is there if you want it.
@@ -122,7 +122,7 @@ Build software step by step with an agent. Write a spec and turn it into a plan 
 
 **Needs:**
 
-- AgentM. /plan, /work, /coordinate, /setup, /release and /bugfix keep plans through AgentM and stop without it. /build-it and /create-it work on their own.
+- AgentM. /plan, /work, /coordinate, /setup, /release and /bugfix keep plans through AgentM and stop without it. /developer-workflow and /creative-workflow work on their own.
 
 ## Diagnostics
 

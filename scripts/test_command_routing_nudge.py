@@ -47,7 +47,7 @@ _PHASE_COMMANDS = ("plan", "design", "spec", "work", "bugfix")
 class TestCommandRoutingNudgeMatchesTable(unittest.TestCase):
     def _nudge_text(self, command: str) -> str:
         # design lives in the design plugin; /spec moved back to
-        # development-lifecycle with the build-it/create-it loop (plan 103),
+        # development-lifecycle with the developer-workflow/creative-workflow loop (plan 103),
         # and /interview-me is gone (/spec asks its own five questions).
         base = _DESIGN_COMMANDS if command == "design" else _COMMANDS
         return (base / f"{command}.md").read_text(encoding="utf-8")

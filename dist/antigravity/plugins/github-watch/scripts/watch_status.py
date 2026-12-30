@@ -24,7 +24,7 @@ import agentm_home  # noqa: E402
 # The first AgentM with the watcher in it.
 MIN_WATCHER = "10.36.0"
 PAGE = "https://github.com/alexherrero/crickets/wiki/GitHub-Watch"
-REST = "The rest of crickets works without it, and so does `/build-it --check --council`."
+REST = "The rest of crickets works without it, and so does `/developer-workflow --check --council`."
 
 
 def switched_on() -> bool:

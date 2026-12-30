@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""asset_checks.py — the free checks for create-it: measure a PNG or WAV and compare it to its reference.
+"""asset_checks.py — the free checks for creative-workflow: measure a PNG or WAV and compare it to its reference.
 
     asset_checks.py check MADE [--reference REF] [--grid COLSxROWS | --frame-size WxH]
                     [--out-dir DIR] [--length-tolerance 0.05] [--level-tolerance-db 3] [--json]

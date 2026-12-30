@@ -10,7 +10,7 @@ Locks the load-bearing facts:
     stating the recommended model (not just any mention of a model name):
     - work, bugfix     → opusplan nudge (named explicitly, not a flat Opus pin)
     - plan, design, spec → Opus nudge, by family name with no version
-    - build-it, create-it → Sonnet nudge, the same way
+    - developer-workflow, creative-workflow → Sonnet nudge, the same way
 
 `generate.py check` separately proves `dist/` mirrors the source.
 
@@ -53,8 +53,8 @@ _COMMAND_ROUTING = {
     "design": "Opus",
     "spec": "Opus",
     # The making in both loops is Sonnet's.
-    "build-it": "Sonnet",
-    "create-it": "Sonnet",
+    "developer-workflow": "Sonnet",
+    "creative-workflow": "Sonnet",
 }
 
 

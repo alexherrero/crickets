@@ -10,7 +10,7 @@ Steps for getting one thing done with crickets. To look up a command or setting,
 | [Your first ten minutes](First-Ten-Minutes) | Install crickets, plant a bug, and watch a review catch it. |
 | [Install crickets](Install-Crickets-Plugins) | Choose plugins, install, update, go back a release, uninstall. |
 | [Run the development loop](Run-The-Development-Loop) | Take a change from a brief to a release with `/plan`, `/work` and `/release`. |
-| [Review a change](Use-Code-Review) | Review a pull request, a commit range or a diff file with `/build-it --check`. |
+| [Review a change](Use-Code-Review) | Review a pull request, a commit range or a diff file with `/developer-workflow --check`. |
 | [Turn on the status-line meter](Wire-The-Status-Line) | Show context use and session cost under the prompt. |
 
 ## Keep a wiki

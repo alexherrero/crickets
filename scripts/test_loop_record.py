@@ -138,7 +138,7 @@ class SecurityPassTests(unittest.TestCase):
         self.assertIsNone(e["tier"])
 
     def test_security_does_not_attach_to_create_only_work(self):
-        # Its trigger sits inside the build correctness pass; create-it has none.
+        # Its trigger sits inside the build correctness pass; creative-workflow has none.
         self.assertNotIn("security", names(lr.passes_for("create", "large", security=True)))
 
 
@@ -549,7 +549,7 @@ _GOLDEN = _HERE / "fixtures" / "loop_record"
 
 
 def build_record():
-    """A large build-it run: two rounds of correctness, one of simplicity, a tradeoff kept."""
+    """A large developer-workflow run: two rounds of correctness, one of simplicity, a tradeoff kept."""
     rec = legacy_large_record()
     lr.add_requirement(rec, "`parse()` returns an empty list for empty input", "met",
                        "tests/test_parser.py::test_empty_input passes (gate output on disk)")
@@ -569,7 +569,7 @@ def build_record():
 
 
 def create_record():
-    """A create-it run on prose: likeness and voice ran, craft never did."""
+    """A creative-workflow run on prose: likeness and voice ran, craft never did."""
     rec = lr.new_record("create", "large", prose=True)
     lr.add_requirement(rec, "the sprite sheet has 8 walk frames", "met",
                        "assets/walk.png is 8 frames wide at 32 px (asset check output)")
@@ -997,7 +997,7 @@ class ReportInputTests(unittest.TestCase):
         with self.assertRaises(lr.RecordError):
             lr.add_requirement(self.build, "it works", "partly", "saw it")
 
-    def test_pairs_and_playtest_belong_to_create_it(self):
+    def test_pairs_and_playtest_belong_to_creative_workflow(self):
         with self.assertRaises(lr.RecordError):
             lr.add_pair(self.build, "ref.png", "made.png")
         with self.assertRaises(lr.RecordError):
@@ -1228,15 +1228,15 @@ class CommandWiringTests(unittest.TestCase):
     def text(self, name):
         return (_ROOT / "src" / "development-lifecycle" / "commands" / name).read_text(encoding="utf-8")
 
-    def test_build_and_create_it_place_the_record_with_path_and_never_in_scratch(self):
-        for name in ("build-it.md", "create-it.md"):
+    def test_build_and_creative_workflow_place_the_record_with_path_and_never_in_scratch(self):
+        for name in ("developer-workflow.md", "creative-workflow.md"):
             t = self.text(name)
             self.assertIn("loop_record.py path --slug", t, name)
             self.assertIn("Never keep the record in the scratch folder", t, name)
             self.assertIn("loop_record.py cross-review --record <record>", t, name)
 
-    def test_build_it_records_the_degraded_reason_for_the_direction_check_too(self):
-        t = self.text("build-it.md")
+    def test_developer_workflow_records_the_degraded_reason_for_the_direction_check_too(self):
+        t = self.text("developer-workflow.md")
         self.assertIn("--pass direction --ran cross-model", t)
         self.assertIn("--ran self-review --reason", t)
 

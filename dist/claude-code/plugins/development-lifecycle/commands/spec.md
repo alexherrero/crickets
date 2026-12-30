@@ -1,6 +1,6 @@
 ---
 name: spec
-description: "Write the anchor a task is graded against: Goal, Done when, Rules (each with its source), Not doing, Open questions; create-it adds a reference folder and a likeness list. Run by /plan, /build-it and /create-it; you approve it once. Use when starting any task that has no spec yet."
+description: "Write the anchor a task is graded against: Goal, Done when, Rules (each with its source), Not doing, Open questions; creative-workflow adds a reference folder and a likeness list. Run by /plan, /developer-workflow and /creative-workflow; you approve it once. Use when starting any task that has no spec yet."
 kind: command
 supported_hosts: [claude-code, antigravity]
 version: 0.2.1
@@ -52,6 +52,6 @@ When this task decides something the living design does not yet say, propose one
 
 ### 6. One approval
 
-Show the spec and ask once: **Approve / Revise**. That approval is the anchor approval: `/work`, `/build-it` and `/create-it` do not ask again unless Done when changes. Then hand back to the caller (`/plan` links the spec in the step; `/build-it` and `/create-it` carry on).
+Show the spec and ask once: **Approve / Revise**. That approval is the anchor approval: `/work`, `/developer-workflow` and `/creative-workflow` do not ask again unless Done when changes. Then hand back to the caller (`/plan` links the spec in the step; `/developer-workflow` and `/creative-workflow` carry on).
 
 `--check <file>` runs step 4's check on an existing spec and reports the lines; it writes nothing.

@@ -12,7 +12,7 @@
       "enhances": [
         {
           "capability": "review",
-          "effect": "/build-it and /work run their review passes with these reviewers.",
+          "effect": "/developer-workflow and /work run their review passes with these reviewers.",
           "group": "development-lifecycle"
         }
       ],

@@ -77,7 +77,7 @@ If a `.harness/progress.md` exists, append: `cross-model review — <outcome>` (
 - **Do not modify the script's output** — enforcing the contract is the script's job, not yours.
 - **Do not fix anything** — critic, not implementer.
 - **Do not see the implementer's reasoning** — fresh context only.
-- **Do not run if deterministic gates are red** — the caller (`/build-it`'s passes) gates this upstream.
+- **Do not run if deterministic gates are red** — the caller (`/developer-workflow`'s passes) gates this upstream.
 
 ## Privacy
 

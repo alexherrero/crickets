@@ -17,7 +17,7 @@ On a plan's first `/work` run, with the operator's durable `isolation.mode: work
 ## What it does
 
 - Runs **`/work`** autonomously through the bound plan's steps — the full list, single-threaded, with the per-step safety pre-check gating each step (stop and ask only on an unrecoverable, ambiguous, scope-drifting or unverifiable step).
-- Runs each step's build-it / create-it loop, gates green before every `[x]`; one step, one commit; keeps the plan's tracker and progress log current.
+- Runs each step's developer-workflow / creative-workflow loop, gates green before every `[x]`; one step, one commit; keeps the plan's tracker and progress log current.
 - Never fans out parallel implementers — single-threaded execution is the load-bearing safety constraint.
 
 ## How it closes the loop

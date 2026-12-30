@@ -11,6 +11,8 @@
 # vault-content tests (test_voice_kernel, run un-isolated against the real
 # vault; skips itself when none resolves, so it is a no-op in CI) ·
 # generate drift ·
+# old-loop-names (no file uses the two loop commands' old names, outside the
+# changelog, past design entries, version notes and the two pointers) ·
 # dist-references (every emitted plugin's relative links + ${CLAUDE_PLUGIN_ROOT}
 # paths resolve inside the emitted tree; grandfathers known pre-existing gaps) ·
 # agy plugin shape (the Antigravity plugins have the shape `agy` loads: skills
@@ -83,6 +85,7 @@ run "no-dangling-name" python3 scripts/check-no-dangling-name.py
 run "no-duplicate-diagnosis" python3 scripts/check-no-duplicate-diagnosis.py
 run "no-harness-paths" python3 scripts/check-no-harness-paths.py
 run "no-clone-path"  python3 scripts/check-no-clone-path.py
+run "old-loop-names" python3 scripts/check-old-loop-names.py
 run "conventions conformance" python3 scripts/check_conventions_conformance.py
 # AGENTM_INSTALL_PREFIX + MEMORY_ROOT (+ its deprecated alias MEMORY_VAULT_PATH,
 # which every reader falls back to): isolate the suite from this MACHINE's own

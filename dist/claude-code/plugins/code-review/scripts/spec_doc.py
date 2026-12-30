@@ -17,7 +17,7 @@ A spec is one markdown file with these sections, in this order:
     ## Reference           create / both only: the reference folder
     ## Likeness list       create / both only: 5 to 10 lines
 
-`/spec` writes it; `/plan`, `/build-it` and `/create-it` read it. The judgment
+`/spec` writes it; `/plan`, `/developer-workflow` and `/creative-workflow` read it. The judgment
 (what the goal is, which rules apply, what to ask the operator) is the command's.
 Everything a script can settle lives here: where the file goes, whether the
 shape is complete, and the round trip between text and fields.

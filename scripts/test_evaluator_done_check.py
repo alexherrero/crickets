@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the evaluator agent's done-check contract (build-it / create-it loop, step 6).
+"""Tests for the evaluator agent's done-check contract (developer-workflow / creative-workflow loop, step 6).
 
 The done-check grades a task against its anchor and the loop record. It is a bounded read
 against a written list, so the agent is pinned to a Sonnet model; it stays read-only; and

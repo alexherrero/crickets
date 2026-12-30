@@ -7,19 +7,19 @@ Code Review gives your agent a skeptical second pair of eyes on any change. It d
 
 ### Diagram
 
-![How code-review plugs into development-lifecycle — its adversarial reviewers run /build-it's review passes (and /build-it --check)](diagrams/code-review-composition.svg)
+![How code-review plugs into development-lifecycle — its adversarial reviewers run /developer-workflow's review passes (and /developer-workflow --check)](diagrams/code-review-composition.svg)
 
 ### How it works
 
 It reviews a diff or a PR adversarially. A reviewer reads the change. It assumes the change contains a bug. When Gemini is available, a second reviewer does the same from a different model. The two reviewers do not share one model's blind spots. Each reviewer returns an actionable result. It returns a failing test, a `DEFECT: file:line`, or `NO ISSUES FOUND`. It never returns loose prose.
 
-When you install `development-lifecycle`, these reviewers run `/build-it`'s review passes: in each `/work` step's loop, and in `/build-it --check <PR number | A..B | diff file>` on a change someone already made. The correctness pass also flags missing and unproven tests: a behaviour change with no test that would catch its regression, a claim no test would fail on, a regression test never shown to fail on the pre-fix code, or an assertion too generic to name the behaviour. `security-auditor` is the extra pass when a change touches auth, secrets, shell execution or network input. The plugin ships no commands of its own.
+When you install `development-lifecycle`, these reviewers run `/developer-workflow`'s review passes: in each `/work` step's loop, and in `/developer-workflow --check <PR number | A..B | diff file>` on a change someone already made. The correctness pass also flags missing and unproven tests: a behaviour change with no test that would catch its regression, a claim no test would fail on, a regression test never shown to fail on the pre-fix code, or an assertion too generic to name the behaviour. `security-auditor` is the extra pass when a change touches auth, secrets, shell execution or network input. The plugin ships no commands of its own.
 
 ### Composition
 
 | Direction | Plugin | How |
 |---|---|---|
-| Enhances (soft) | [Development Lifecycle](Development-Lifecycle) | Its reviewers and `cross-review.sh` run `/build-it`'s review passes — only when both are installed. |
+| Enhances (soft) | [Development Lifecycle](Development-Lifecycle) | Its reviewers and `cross-review.sh` run `/developer-workflow`'s review passes — only when both are installed. |
 | Enhanced by (soft) | — | None. |
 | Requires (hard) | — | None. Code Review is fully standalone. |
 | Required by (hard) | [GitHub Watch](GitHub-Watch) | Its prompts ask for the council's three reviewers. |
@@ -43,7 +43,7 @@ Each primitive links to the source that implements it.
 | [`adversarial-reviewer`](https://github.com/alexherrero/crickets/blob/main/src/code-review/agents/adversarial-reviewer.md) | sub-agent | Assume-bugs critic; returns a failing test or a `DEFECT`. Its checklist includes missing tests (a behaviour change with no test that would catch its regression) and unproven tests (a claim no test would fail on, a regression test never shown to fail on the pre-fix code, an assertion too generic to name the behaviour). |
 | [`adversarial-reviewer-cross`](https://github.com/alexherrero/crickets/blob/main/src/code-review/agents/adversarial-reviewer-cross.md) | sub-agent | The same, cross-model via Gemini; degrades visibly — a `CROSS-REVIEW-DEGRADED: <reason>` line, never a silent same-model swap, whenever `cross-review.sh` cannot return a review (an unknown `--tier` or argument exits 2 first, with no marker): `agy` missing or failing, its print timeout running out, material over the size ceiling, or a reply that breaks the output contract twice. |
 | [`cross-review-unsandboxed`](https://github.com/alexherrero/crickets/blob/main/src/code-review/rules/cross-review-unsandboxed.md) | rule (Antigravity) | Directs Antigravity agents to write review material in the sandbox and run `cross-review.sh` standalone with `BypassSandbox: true`. |
-| [`security-auditor`](https://github.com/alexherrero/crickets/blob/main/src/code-review/agents/security-auditor.md) | sub-agent | Finds the unvalidated boundary crossing. `/build-it` runs it as the security pass when a change touches auth, secrets, shell execution or network input. |
+| [`security-auditor`](https://github.com/alexherrero/crickets/blob/main/src/code-review/agents/security-auditor.md) | sub-agent | Finds the unvalidated boundary crossing. `/developer-workflow` runs it as the security pass when a change touches auth, secrets, shell execution or network input. |
 | [`cross-review.sh`](https://github.com/alexherrero/crickets/blob/main/src/code-review/scripts/cross-review.sh) | script | The cross-model review itself: material in, a failing test, a `DEFECT` or `NO ISSUES FOUND` out. Picks its model by tier (below). |
 | [`review_material.py`](https://github.com/alexherrero/crickets/blob/main/src/code-review/scripts/review_material.py) | script | Builds the text a reviewer sees: `ARTIFACT`, `CONTRACT`, `RULES`. Pipe it into `cross-review.sh`. |
 
@@ -92,7 +92,7 @@ When `agy` or the `claude` CLI is signed out, `cross-review.sh` exits 3 and prin
 CROSS-REVIEW-NEEDS-LOGIN: agy is signed out: run `agy` in a terminal and finish the sign-in it opens, then run the review again
 ```
 
-This is not a fallback. `/build-it` and `/create-it` stop, even in the middle of `/work`, quote the line and ask you to sign in, then run the same round again. The script reads the sign-in messages only from a call that gave no review:
+This is not a fallback. `/developer-workflow` and `/creative-workflow` stop, even in the middle of `/work`, quote the line and ask you to sign in, then run the same round again. The script reads the sign-in messages only from a call that gave no review:
 
 - **agy:** "Waiting for authentication", "authentication timed out" or "authentication failed or timed out". With no session, `agy -p` starts a browser sign-in and waits 60 s for it.
 - **claude CLI:** "Not logged in", "Please run /login", "Failed to authenticate", an expired OAuth session, or "Invalid API key". Sign in with `claude` in a terminal, then `/login`.

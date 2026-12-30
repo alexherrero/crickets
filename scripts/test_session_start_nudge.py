@@ -85,11 +85,26 @@ class _RealHook:
     def test_says_the_advisor_when_the_project_sets_one(self):
         (self.harness / "project.json").write_text('{"advisorModel": "opus"}', encoding="utf-8")
         out = self.run_hook()
-        self.assertEqual(out.count("[developer-workflows] Advisor available: opus"), 1, out)
+        self.assertEqual(out.count("[development-lifecycle] Advisor available: opus"), 1, out)
 
     def test_says_nothing_about_models_when_it_does_not(self):
         out = self.run_hook()
         self.assertNotIn("Advisor available", out)
+
+
+class TestSessionStartLabel(unittest.TestCase):
+    """Both twins print the plugin's name on each of the four lines that had
+    the old label. Read from the source, so it holds where pwsh is missing."""
+
+    def test_both_twins_label_every_line(self):
+        for suffix, nudge in ((".sh", "$NUDGE"), (".ps1", "Advisor available")):
+            with self.subTest(suffix=suffix):
+                text = Path(str(_HOOK) + suffix).read_text(encoding="utf-8")
+                self.assertNotIn("[developer-workflows]", text)
+                for line in ("This project uses the phase-gated loop", "Governing designs (launched)",
+                             "Living designs (vault)", nudge):
+                    self.assertIn("[development-lifecycle] " + line, text)
+                self.assertEqual(text.count("[development-lifecycle] "), 4)
 
 
 @unittest.skipIf(sys.platform == "win32" or not shutil.which("bash"), "needs bash")

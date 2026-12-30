@@ -12,7 +12,7 @@ A named plan is a numbered task in your project's AgentM folder, `tasks/NNN-<nam
 
 2. **Work it.** In the Claude desktop app, a plan with two or more steps starts by itself once you've approved its spec: see [Run a whole plan from one session](Run-A-Whole-Plan). Otherwise run `/work --name <name>`. It works the steps in order, logs each one and keeps the tracker's State and Next current. The last step closes the tracker. Add `step N` to work one step: `/work --name <name> step 3`.
 
-3. **Release it.** Run `/release --name <name>` once the last step has landed. It checks the tracker says `done` first. Each step was reviewed while you worked it; to review the finished change again, run `/build-it --check <A..B>` on its commits.
+3. **Release it.** Run `/release --name <name>` once the last step has landed. It checks the tracker says `done` first. Each step was reviewed while you worked it; to review the finished change again, run `/developer-workflow --check <A..B>` on its commits.
 
 ## Write plans now, start them later
 
