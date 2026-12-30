@@ -20,7 +20,7 @@
   <a href="LICENSE-CONTENT"><img src="https://img.shields.io/badge/DOCS-CC--BY--4.0-f4efe6?labelColor=0a0a0a&style=for-the-badge" alt="Docs license: CC-BY-4.0"></a>
 </p>
 
-Crickets is thirteen plugins for Claude Code and Antigravity. Each one gives your agent one more kind of work it can do well: review a change, work through a plan, guard a session, catch personal data before a push, keep a wiki true to its code. One command installs them all, or you can pick the ones you want. Every plugin installs on both from the same source. A few parts run on Claude Code only, and the [plugin catalog](https://github.com/alexherrero/crickets/wiki/Plugins) says which.
+Crickets is fourteen plugins for Claude Code and Antigravity. Each one gives your agent one more kind of work it can do well: review a change, work through a plan, guard a session, catch personal data before a push, keep a wiki true to its code. One command installs them all, or you can pick the ones you want. Every plugin installs on both from the same source. A few parts run on Claude Code only, and the [plugin catalog](https://github.com/alexherrero/crickets/wiki/Plugins) says which.
 
 ## What does crickets add?
 
@@ -42,6 +42,7 @@ Five plugins work alone. Development Lifecycle works alone too, except the six c
 | [Development Lifecycle](https://github.com/alexherrero/crickets/wiki/Plugins#development-lifecycle) | Build software step by step with an agent. | Partly: `/plan`, `/work`, `/coordinate`, `/setup`, `/release` and `/bugfix` need AgentM |
 | [Diagnostics](https://github.com/alexherrero/crickets/wiki/Plugins#diagnostics) | Diagnose a failure the same way every time. | No: needs Development Lifecycle, AgentM and a memory vault |
 | [GitHub Projects](https://github.com/alexherrero/crickets/wiki/Plugins#github-projects) | Show a project's plans on a GitHub project board. | No: needs Development Lifecycle, a GitHub project board and AgentM |
+| [GitHub Watch](https://github.com/alexherrero/crickets/wiki/Plugins#github-watch) | Have a Claude session ready when something on GitHub needs you. | No: needs Code Review, Development Lifecycle, Maintenance and AgentM |
 | [Maintenance](https://github.com/alexherrero/crickets/wiki/Plugins#maintenance) | Repair dependency-update pull requests. | No: needs Development Lifecycle |
 | [Obsidian Vault](https://github.com/alexherrero/crickets/wiki/Plugins#obsidian-vault) | Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can read and edit yourself. | No: needs AgentM and a memory vault |
 | [Privacy](https://github.com/alexherrero/crickets/wiki/Plugins#privacy) | Catch personal information before it leaves your machine. | Yes |
@@ -52,7 +53,7 @@ Five plugins work alone. Development Lifecycle works alone too, except the six c
 
 ## Install
 
-One command installs all thirteen plugins into Claude Code, Antigravity or both, whichever it finds. It needs macOS or Linux, Python 3, git, and Claude Code or Antigravity. Windows support is [experimental](https://github.com/alexherrero/crickets/wiki/Compatibility).
+One command installs all fourteen plugins into Claude Code, Antigravity or both, whichever it finds. It needs macOS or Linux, Python 3, git, and Claude Code or Antigravity. Windows support is [experimental](https://github.com/alexherrero/crickets/wiki/Compatibility).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alexherrero/crickets/stable/bootstrap.sh | bash

@@ -99,13 +99,13 @@ class TestBuildClean(unittest.TestCase):
             # True for every host even with zero primitives yet.
             self.assertEqual(sorted(seen),
                              ["code-review", "conventions", "design", "developer-safety",
-                              "development-lifecycle", "diagnostics", "github-projects",
+                              "development-lifecycle", "diagnostics", "github-projects", "github-watch",
                               "maintenance", "obsidian-vault", "privacy", "research",
                               "tokens", "wiki"])
             mk = json.loads((dist / "claude-code" / "marketplace.json").read_text())
             self.assertEqual({e["name"] for e in mk["plugins"]},
                              {"code-review", "conventions", "design", "developer-safety",
-                              "development-lifecycle", "diagnostics", "github-projects",
+                              "development-lifecycle", "diagnostics", "github-projects", "github-watch",
                               "maintenance", "obsidian-vault", "privacy", "research",
                               "tokens", "wiki"})
 
@@ -148,7 +148,7 @@ class TestCheck(unittest.TestCase):
         # yet, so it's discovered here ahead of task 4's group.yaml + primitives.
         self.assertEqual(ds["plugins"],
                          ["code-review", "conventions", "design", "developer-safety",
-                          "development-lifecycle", "diagnostics", "github-projects",
+                          "development-lifecycle", "diagnostics", "github-projects", "github-watch",
                           "maintenance", "obsidian-vault", "privacy", "research",
                           "tokens", "wiki"])
 
@@ -186,7 +186,7 @@ class TestCheck(unittest.TestCase):
 
     # -- plugins that explain themselves: the catalog page and plugin READMEs --
     _ALL = ["code-review", "conventions", "design", "developer-safety",
-            "development-lifecycle", "diagnostics", "github-projects",
+            "development-lifecycle", "diagnostics", "github-projects", "github-watch",
             "maintenance", "obsidian-vault", "privacy", "research",
             "tokens", "wiki"]
 

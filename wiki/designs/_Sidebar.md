@@ -18,6 +18,7 @@
   - [developer-safety](crickets-developer-safety)
   - [wiki](crickets-wiki)
   - [github-projects](crickets-github-projects)
+  - [github-watch](crickets-github-watch)
   - [maintenance](crickets-maintenance)
   - [conventions](crickets-conventions)
   - [obsidian-vault](crickets-obsidian-vault)

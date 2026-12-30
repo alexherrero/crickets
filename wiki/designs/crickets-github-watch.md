@@ -1,0 +1,78 @@
+---
+title: github-watch — design
+status: launched
+kind: design
+scope: feature
+area: crickets/github-watch
+governs: [src/github-watch/]
+parent: crickets-hld.md
+seeded: 2026-12-29
+approved: 2026-12-29
+---
+
+# github-watch
+
+## Objective
+
+Have a session ready when something on GitHub needs the operator, with a prompt written once and approved, and an answer in plain words.
+
+## Overview
+
+The work is split in two, and each half stays in its own repository. **AgentM owns the watcher:** `agentmwatch` asks GitHub, remembers what it handled, starts and wakes sessions, and holds the read-only ones to reading. It knows nothing of crickets. **This plugin owns the list:** which six events matter, which prompt each one gets, and the writing rules at the end of every prompt.
+
+| Part | What it is |
+|---|---|
+| `watch.yaml` | The list, at the top of the installed plugin, where the watcher looks for it |
+| `hooks/answer-check/`, `scripts/answer_check.py` | The check on each answer's length and first sentence |
+| `scripts/watch_status.py` | One line that says whether the watcher can run here, and why not |
+
+[GitHub Watch](GitHub-Watch) has the six events and how to switch the watcher on.
+
+## Design
+
+### The words are fixed
+
+The prompts and the writing rules are the operator's, approved word for word. `test_github_watch.py` writes them out again and compares. It also gives AgentM's real program saved GitHub answers for each event, with hostile text in them, and compares the finished prompt. So a change to the list or to how the watcher fills it in is caught here.
+
+### What a read-only session may run
+
+The list names one script, `council.py`. A session chooses a script's arguments, so a script belongs in the list only when no argument can make it change something. No argument of `council.py` names a place to write. It writes beside its own note only, and runs none of the change's code. The watcher also lets a session put `bash` in front of a listed script, so `council.py` exits at once there. `cross-review.sh` must never be listed: an environment variable names the command it runs.
+
+### The answer check is a hook
+
+The prompts can't ask a session to check itself, because their words are fixed. A hook needs no words and no permission from the watcher. It runs outside the session, so it adds nothing to what a read-only session may run, and it writes nothing.
+
+- **It acts only after one of these prompts.** It looks for the writing rules in the saved conversation, in something said to the session and not in a file it read. Once the operator writes, the conversation is theirs.
+- **It asks once.** Claude Code saves what a hook said, with the hook's name. The check reads that back, so it keeps no record of its own.
+- **The council's answer is checked before it is graded.** The `evaluator` grades `council-answer.md`. A rewrite after that would undo the grade, so the hook also runs when `council.py check` passes. At the end of the turn, that same answer isn't sent back again. An answer written later, such as prompt E's after its fixes, gets its own look.
+- **It fails open.** Any error lets the answer through.
+
+### 300 words, and every true problem
+
+The rules ask for under 300 words, and `council.py check` refuses an answer that leaves out a true problem. Both hold by shortening each problem, not by dropping any: the worst get a sentence or two, the others one line each with file, line and fix. If that still runs over, the answer is shown long.
+
+### When AgentM is missing or too old
+
+crickets installs as it always did. The installer ends with the line from `watch_status.py`. Nothing else in crickets needs the watcher.
+
+## Dependencies
+
+- **`development-lifecycle`, `code-review`, `maintenance`** (hard): the prompts call `/build-it --check --council`, `/bugfix` and `/dependabot-fixer`.
+- **AgentM 10.36.0** (hard, for watching): `agentmwatch`, its list format and its read-only hook.
+- **AgentM's `plain_check.py`** (soft): without it, only the length is checked.
+
+## Risks
+
+- **Claude Code changes how it saves a conversation.** The check would stop finding its prompts, or its own earlier message, and go quiet or lean on `stop_hook_active`. It can't loop: Claude Code sets that after the first send-back.
+- **An answer can pass both checks and still be hard to follow.** They read its length and its first sentence only. The `evaluator` reads the whole of a council's answer.
+- **The list grows.** Each event costs sessions. The limit of 3 new ones a day is the guard.
+
+## References
+
+- AgentM's [event watcher reference](https://github.com/alexherrero/agentm/blob/main/wiki/internals/Event-Watcher.md) and [runner design](https://github.com/alexherrero/agentm/wiki/agentm-runner)
+- [Composition](crickets-composition), "The toolbox composes onto agentm": crickets may depend on AgentM, never the other way round
+- [Code review](crickets-code-review), for the council
+
+## Amendment log
+
+**2026-12-29 — first version (github-watch 0.1.0, task 123).** The list, the answer check and the status line. *Why a plugin of its own and not part of `development-lifecycle`:* a list can start sessions by itself, so it should be something you install or remove on its own, and its prompts need three plugins that `development-lifecycle` doesn't. *Why a hook and not a second script in the list:* a script in the list is one more thing a read-only session may run, and only a prompt could tell it to. *Why the watcher's status comes from the installer:* a plugin has no install step of its own that could print it. *Re-audit trigger:* AgentM reads lists from Antigravity, a second list needs the same answer check, or the format moves past 1.

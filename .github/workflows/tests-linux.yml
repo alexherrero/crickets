@@ -460,7 +460,15 @@ jobs:
           # A release package carries VERSION (version, then commit); a tag's tree does not.
           printf '%s\n%s\n' "${tag#v}" "$(git -C "$RUNNER_TEMP/agentm" rev-parse HEAD)" > "$RUNNER_TEMP/agentm/VERSION"
           echo "agentm latest release: $tag"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: ${{ runner.temp }}/agentm/daemon/go.mod
+          cache: false
+      - name: Its event watcher, which reads github-watch's list
+        run: cd "$RUNNER_TEMP/agentm/daemon" && go build -o "$RUNNER_TEMP/agentmwatch" ./cmd/agentmwatch
       - name: This crickets against it
+        env:
+          AGENTMWATCH: ${{ runner.temp }}/agentmwatch
         run: python3 scripts/mixed_version_test.py --agentm "$RUNNER_TEMP/agentm"
 
   obsidian-vault-conformance:

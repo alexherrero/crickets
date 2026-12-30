@@ -22,7 +22,7 @@ When you install `development-lifecycle`, these reviewers run `/build-it`'s revi
 | Enhances (soft) | [Development Lifecycle](Development-Lifecycle) | Its reviewers and `cross-review.sh` run `/build-it`'s review passes — only when both are installed. |
 | Enhanced by (soft) | — | None. |
 | Requires (hard) | — | None. Code Review is fully standalone. |
-| Required by (hard) | — | None. |
+| Required by (hard) | [GitHub Watch](GitHub-Watch) | Its prompts ask for the council's three reviewers. |
 
 ### Why not
 

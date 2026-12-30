@@ -14,6 +14,7 @@ Look up a command or a setting, or check what works on your host.
 | [Development Lifecycle](Development-Lifecycle) | The phase commands and their settings. |
 | [Code Review](Code-Review) | The reviewers and the second-model review. |
 | [GitHub Projects](GitHub-Projects) | The project-board commands and their fields. |
+| [GitHub Watch](GitHub-Watch) | The six GitHub events that start or wake a session, and why the watcher is off. |
 | [Evaluator](Evaluator) | The read-only grader that scores work against a rubric. |
 | [Wiki Watch Config](Wiki-Watch-Config) | How to configure the wiki watcher. |
 

@@ -451,6 +451,22 @@ def copy_group_reference(group: "Group", plugin_dir: Path) -> None:
             ignore=bundle_ignore())
 
 
+# A list for AgentM's event watcher, which looks for this name at the top of an
+# installed plugin (agentm `wiki/internals/Event-Watcher.md`).
+WATCH_LIST = "watch.yaml"
+
+
+def copy_group_watch_list(group: "Group", plugin_dir: Path) -> None:
+    """Copy a group's `watch.yaml` to the top of the emitted plugin, byte for byte.
+    No-op when the group has no manifest or no such file. Shared by both host
+    emitters."""
+    if group.manifest is None:
+        return
+    src_list = group.manifest.parent / WATCH_LIST
+    if src_list.is_file():
+        shutil.copyfile(src_list, plugin_dir / WATCH_LIST)
+
+
 def load_groups(src: Path) -> list[Group]:
     """Parse the `src/` tree into Group/Primitive model objects (no validation).
 

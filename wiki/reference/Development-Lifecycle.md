@@ -30,7 +30,7 @@ The whole loop runs on disk instead of in the conversation. The plan lives in fi
 | Enhances (soft) | — | None. Development Lifecycle is the base, not an enhancer. |
 | Enhanced by (soft) | [Code Review](Code-Review) · [Developer Safety](Developer-Safety) · [Wiki](Wiki) | Code Review's reviewers and `cross-review.sh` run `/build-it`'s review passes; Developer Safety adds its recoverability control across the loop; Wiki keeps the wiki current on request (`wiki-author`) or on a schedule (`wiki-watch`), and no phase command dispatches it — each only when installed alongside. |
 | Requires (hard) | — | None. Development Lifecycle is fully standalone (`requires: []`). |
-| Required by (hard) | [Conventions](Conventions) · [Design](Design) · `diagnostics` · [GitHub Projects](GitHub-Projects) · [Maintenance](Maintenance) · `research` | Each declares `requires: [development-lifecycle]` — they extend the phase loop and do not install without it. |
+| Required by (hard) | [Conventions](Conventions) · [Design](Design) · `diagnostics` · [GitHub Projects](GitHub-Projects) · [GitHub Watch](GitHub-Watch) · [Maintenance](Maintenance) · `research` | Each names `development-lifecycle` in its `requires:` — they extend the phase loop and do not install without it. |
 
 ### Why not
 

@@ -392,6 +392,14 @@ if [ -f "$SUGGEST" ] && [ -f "$MKT" ]; then
     python3 "$SUGGEST" "$MKT" $DEFAULT_SET 2>/dev/null || true
 fi
 
+# ── The GitHub watcher ──────────────────────────────────────────────────────
+# Its list is one of the plugins, and the program that reads it is AgentM's. Say
+# whether it can run here, and why not. It never stops an install.
+WATCHER="$DIST/claude-code/plugins/github-watch/scripts/watch_status.py"
+if command -v claude >/dev/null 2>&1 && [ -f "$WATCHER" ]; then
+    python3 "$WATCHER" 2>/dev/null || true
+fi
+
 # ── Same commit on every host? ──────────────────────────────────────────────
 if [ -f "$CHECKER" ]; then
     python3 "$CHECKER" report --dist "$DIST" --commit "$COMMIT" \

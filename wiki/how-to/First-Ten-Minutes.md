@@ -16,7 +16,7 @@ Run the installer:
 curl -fsSL https://raw.githubusercontent.com/alexherrero/crickets/stable/bootstrap.sh | bash
 ```
 
-It installs all thirteen plugins into Claude Code, and into Antigravity too if `agy`, Antigravity's command-line tool, is on your PATH. It takes under a minute. Check that the two plugins this guide uses are there:
+It installs all fourteen plugins into Claude Code, and into Antigravity too if `agy`, Antigravity's command-line tool, is on your PATH. It takes under a minute. Check that the two plugins this guide uses are there:
 
 ```bash
 claude plugin list
