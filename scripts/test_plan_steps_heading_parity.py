@@ -35,6 +35,7 @@ def _load(name: str, path: Path):
 
 task_isolation = _load("task_isolation", _SCRIPTS / "task_isolation.py")
 orient_render = _load("orient_render", _SCRIPTS / "orient_render.py")
+plan_tracker = _load("plan_tracker", _SCRIPTS / "plan_tracker.py")
 
 _PLAN = """---
 parent_design_doc: wiki/designs/crickets-development-lifecycle.md
@@ -135,6 +136,41 @@ class TestLoopTagsDoNotChangeWhatTheParsersRead(unittest.TestCase):
         read = lambda k: orient_render._task_checklist(self.texts[k])
         self.assertEqual(read("plain"), ["✅ The bridge", "⬜ The resolver", "⬜ The helper"])
         self.assertEqual(read("tagged"), read("plain"))
+
+
+# The optional Flags line a step may carry (plan.md), on the same tagged plan.
+_FLAGGED_PLAN = _TAGGED_PLAN.replace("- **Size:** medium\n", "- **Size:** medium\n- **Flags:** --clean-writer\n")
+
+
+class TestAFlagsLineDoesNotChangeWhatTheParsersRead(unittest.TestCase):
+    """Step status, isolation flags and the checklist read a flagged plan as one without."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="flags-line-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.texts, self.paths = {}, {}
+        for label, template in (("plain", _TAGGED_PLAN), ("flagged", _FLAGGED_PLAN)):
+            text = template.format(heading="## Steps")
+            path = self.tmp / label / "PLAN.md"
+            path.parent.mkdir()
+            path.write_text(text, encoding="utf-8")
+            self.texts[label], self.paths[label] = text, path
+
+    def same(self, read):
+        self.assertEqual(self.texts["flagged"].count("**Flags:**"), 3)
+        self.assertTrue(read("plain"))
+        self.assertEqual(read("flagged"), read("plain"))
+        return read("plain")
+
+    def test_step_status(self):
+        first = self.same(lambda k: plan_tracker.first_open_step(self.texts[k]))
+        self.assertEqual(first, ("2", "The resolver"))
+
+    def test_task_isolation_flags(self):
+        self.same(lambda k: task_isolation.parse_task_flags(self.paths[k]))
+
+    def test_orient_render_checklist(self):
+        self.same(lambda k: orient_render._task_checklist(self.texts[k]))
 
 
 if __name__ == "__main__":

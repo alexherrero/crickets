@@ -130,6 +130,13 @@ class WorkPointerTests(unittest.TestCase):
         for needle in ("review_material.py", "cross-review.sh", "open-round", "asset_checks.py", "prose_pass.py"):
             self.assertNotIn(needle, self.text, needle)
 
+    def test_a_steps_flags_are_passed_on_to_its_loop(self):
+        implement = self.text.split("### 4. Implement", 1)[1].split("### 5.", 1)[0]
+        self.assertIn("Hand them to its loop as written, to each loop for `both`", implement)
+        self.assertIn("Stop on a flag you don't know; the only one is `--clean-writer`", implement)
+        for command in (DEVELOPER_WORKFLOW, CREATIVE_WORKFLOW):
+            self.assertIn("--clean-writer", command.read_text(encoding="utf-8").split("---", 2)[1])
+
     def test_work_grew_by_under_300_words(self):
         grew = len(self.text.split()) - WORK_WORDS_BEFORE
         self.assertLess(grew, WORK_MAY_GROW_BY, "/work grew by %d words; the loop lives in /developer-workflow and /creative-workflow" % grew)

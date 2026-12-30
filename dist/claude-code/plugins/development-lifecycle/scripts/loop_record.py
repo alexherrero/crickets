@@ -4,7 +4,9 @@ what each round found, and when a pass stops.
 
     loop_record.py passes --profile build|create|both --size small|medium|large
                           [--security] [--prose] [--no-voice]
-    loop_record.py init       --record FILE  (same flags as `passes`, plus [--review per-step|per-plan])
+    loop_record.py init       --record FILE  (same flags as `passes`, plus [--review per-step|per-plan]
+                          [--clean-writer])
+    loop_record.py wrote      --record FILE --by writer|main-session [--model M] [--reason TEXT]
     loop_record.py open-round --record FILE --pass NAME
     loop_record.py add        --record FILE --pass NAME --class CLASS --line PATH:LINE --text TEXT
                           [--wrong-direction] [--security-finding]
@@ -98,6 +100,15 @@ acceptance: the operator's word wins.
 Doubt theater (`status`): two or more rounds that came back with findings while the whole
 record holds no `real` one. Reviews ran and none of it mattered.
 
+Who wrote the change (`wrote`, a list in the record, in order): `writer` is the clean writer
+sub-agent, `main-session` the session running the loop. `init` records `main-session` at once, and
+for `--clean-writer` on a small task it adds why. `init --clean-writer` at medium or large leaves
+the list empty, in either review mode: `wrote` fills it, and `ready` refuses the step until it is
+filled. The first `writer` entry needs no reason. A later entry, and any `main-session` entry
+`wrote` adds, needs one. A plan-level record wrote no change itself: its list holds only who made
+the fixes in that review. A record written before this field has none, and reads as "not
+recorded".
+
 Done-report (`report` prints it as markdown; it only reads the record):
     Requirements   each Done-when line, met or not met, with the evidence for it
     Reviews        each pass: tier, rounds, verdict, and every finding with its class,
@@ -162,6 +173,8 @@ READS_FIXES_OF = {
 }
 RECORD_VERSION = 1
 REQ_STATUSES = ("met", "not-met")
+WRITERS = ("writer", "main-session")
+SMALL_TASK_REASON = "a small task is always written in the main session"
 # What a finding reads as in the report until someone records what was done with it.
 DEFAULT_DISPOSITION = {
     "real": "OPEN",
@@ -233,7 +246,8 @@ def _entry(name: str, kind: str, tier: Optional[str], reviewer: str) -> Dict[str
 
 
 def new_record(profile: str, size: str, security: bool = False, prose: bool = False,
-               voice: bool = True, review: str = "per-step") -> Dict[str, Any]:
+               voice: bool = True, review: str = "per-step",
+               clean_writer: bool = False) -> Dict[str, Any]:
     entries = passes_for(profile, size, security, prose, voice, review)
     for e in entries:
         e["rounds"] = []
@@ -242,7 +256,11 @@ def new_record(profile: str, size: str, security: bool = False, prose: bool = Fa
            "security": bool(security), "prose": bool(prose), "voice": bool(voice),
            "review": review, "scope": "step", "created": now, "updated": now,
            "passes": entries, "requirements": [], "not_checked": [], "pairs": [], "playtest": [],
-           "cross_review": _rolled_up_cross_review(entries)}
+           "cross_review": _rolled_up_cross_review(entries), "wrote": []}
+    if not clean_writer:
+        rec["wrote"].append({"by": "main-session"})
+    elif size == "small":
+        rec["wrote"].append({"by": "main-session", "reason": SMALL_TASK_REASON})
     if review == "per-plan":
         rec["cross_review"] = {"ran": "none", "reason": PER_PLAN_REASON}
     return rec
@@ -273,7 +291,7 @@ def new_plan_record(profile: str, security: bool = False) -> Dict[str, Any]:
             "security": bool(security), "prose": False, "voice": False,
             "review": "per-plan", "scope": "plan", "created": now, "updated": now,
             "passes": entries, "requirements": [], "not_checked": [], "pairs": [], "playtest": [],
-            "cross_review": _rolled_up_cross_review(entries)}
+            "cross_review": _rolled_up_cross_review(entries), "wrote": []}
 
 
 def plan_shape_from_dir(folder: str) -> "tuple[str, bool]":
@@ -470,6 +488,34 @@ def add_not_checked(record: Dict[str, Any], text: str) -> None:
     record["not_checked"].append(text.strip())
 
 
+def add_wrote(record: Dict[str, Any], by: str, model: str = "", reason: str = "") -> None:
+    """Append who wrote the change. Every fallback and every change of writer says why."""
+    if by not in WRITERS:
+        raise RecordError("--by must be one of %s, not %r" % (", ".join(WRITERS), by))
+    reason = (reason or "").strip()
+    if not reason and (by == "main-session" or record.get("wrote")):
+        raise RecordError("say why with --reason: only the first writer entry needs none")
+    entry = {"by": by}
+    if (model or "").strip():
+        entry["model"] = model.strip()
+    if reason:
+        entry["reason"] = reason
+    record.setdefault("wrote", []).append(entry)
+
+
+def _written_by(record: Dict[str, Any]) -> str:
+    """The report's line on who wrote the change."""
+    if "wrote" not in record:
+        return "not recorded (this record predates the field)"
+    said = "; then ".join(
+        "%s%s%s" % (e["by"].replace("-", " "), (" (%s)" % e["model"]) if e.get("model") else "",
+                    (": %s" % e["reason"]) if e.get("reason") else "")
+        for e in record["wrote"])
+    if record.get("scope") == "plan":
+        return "each step's own record names its writer" + ((". Fixes in this review: %s" % said) if said else "")
+    return said or "nobody recorded yet"
+
+
 def _create_only(record: Dict[str, Any], what: str) -> None:
     if record["profile"] == "build":
         raise RecordError("%s belong to creative-workflow work; this record's profile is build" % what)
@@ -577,8 +623,11 @@ def stop_verdict(record: Dict[str, Any], name: str) -> str:
 
 
 def not_ready(record: Dict[str, Any]) -> str:
-    """Why the step may not be marked done, or "" when it may. A record with no done-check
-    (a small step, or per-plan review) has nothing to hold it."""
+    """Why the step may not be marked done, or "" when it may. A step record that asked for the
+    clean writer must say who wrote. Past that, a record with no done-check (a small step, or
+    per-plan review) has nothing to hold it."""
+    if record.get("scope", "step") == "step" and record.get("wrote") == []:
+        return "the clean writer was asked for and the record does not say who wrote: run `wrote`"
     for p in record["passes"]:
         if p["kind"] == "done-check":
             if not p["rounds"]:
@@ -640,6 +689,7 @@ def render_report(record: Dict[str, Any]) -> str:
                  ("decided by the operator: %s · " % ", ".join(decided)) if decided else "",
                  ("%s: %s · " % (ACCEPTED_BY, ", ".join(accepted))) if accepted else "",
                  "yes" if doubt_theater(record) else "no"),
+              "Written by: %s" % _written_by(record),
               "", "## Requirements", ""]
     if not reqs:
         lines.append("No requirements were recorded.")
@@ -729,6 +779,10 @@ def load(path: str) -> Dict[str, Any]:
     cr = rec.get("cross_review")
     if cr is not None and not (isinstance(cr, dict) and cr.get("ran") in RAN_VALUES):
         raise RecordError("the record %s has a cross_review that is not {ran, reason}" % path)
+    # Older records have no `wrote`; one that is there must be a list the report can read.
+    wrote = rec.get("wrote", [])
+    if not (isinstance(wrote, list) and all(isinstance(e, dict) and e.get("by") in WRITERS for e in wrote)):
+        raise RecordError("the record %s has a wrote that is not a list of {by, ...}" % path)
     return rec
 
 
@@ -771,6 +825,8 @@ def _build_parser() -> argparse.ArgumentParser:
     ini.add_argument("--scope", default="step", choices=("step", "plan"),
                      help="plan: the plan-level record of a per-plan review (needs --from-dir)")
     ini.add_argument("--from-dir", help="the task folder holding the step records (--scope plan)")
+    ini.add_argument("--clean-writer", action="store_true",
+                     help="a clean writer was asked for; at medium or large, say who wrote with `wrote`")
     for name, helptext in (("open-round", "open the pass's next round"),
                            ("add", "record a finding in the pass's latest round"),
                            ("stop", "should this pass stop?")):
@@ -806,6 +862,11 @@ def _build_parser() -> argparse.ArgumentParser:
     ds.add_argument("--finding", dest="index", required=True, type=int, help="1-based, within the round")
     ds.add_argument("--disposition", required=True)
     ds.add_argument("--operator-quote", help="the operator's own message, quoted; needed for a wrong direction")
+    wr = sub.add_parser("wrote", help="record who wrote the change: the clean writer or the main session")
+    wr.add_argument("--record", required=True)
+    wr.add_argument("--by", required=True, choices=WRITERS)
+    wr.add_argument("--model", default="", help="the model that wrote")
+    wr.add_argument("--reason", default="", help="why; needed for every entry but the first writer's")
     rq = sub.add_parser("requirement", help="record a Done-when line, met or not, with its evidence")
     rq.add_argument("--record", required=True)
     rq.add_argument("--text", required=True)
@@ -879,7 +940,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 save(args.record, new_plan_record(profile, security or args.security))
                 return 0
             save(args.record, new_record(args.profile, args.size, args.security, args.prose,
-                                         not args.no_voice, args.review))
+                                         not args.no_voice, args.review, args.clean_writer))
             return 0
         if args.cmd == "path":
             if bool(args.slug) == bool(args.plan_review):
@@ -925,6 +986,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 decide(rec, args.pass_name, args.decision, args.operator_quote)
             elif args.cmd == "accept":
                 accept(rec, args.pass_name, args.commits, args.read)
+            elif args.cmd == "wrote":
+                add_wrote(rec, args.by, args.model, args.reason)
             elif args.cmd == "requirement":
                 add_requirement(rec, args.text, args.status, args.evidence)
             elif args.cmd == "not-checked":

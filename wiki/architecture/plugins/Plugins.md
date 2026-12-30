@@ -116,7 +116,7 @@ Build software step by step with an agent. Write a spec and turn it into a plan 
 - If your sidebar has a section named Now, sessions go there by themselves when they start work. /snooze can put them in Soon, Later or Whenever until then.
 - /developer-workflow and /creative-workflow: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec.
 - /release, /bugfix, /setup and /open: ship a finished plan, fix a reported bug, set up a repo, and find a project by name.
-- Three agents: explorer searches the code, evaluator grades a step against its checks, and worker runs a plan in its own copy of the repo.
+- Four agents: explorer searches the code, evaluator grades a step against its checks, worker runs a plan in its own copy of the repo, and writer does one task's writing from a short brief.
 - A session-start hook tells the agent where the plan lives. A short-answers output style is there if you want it.
 - A rule tells the agent to edit files in place to save tokens. Like the output style, this is an opinion.
 

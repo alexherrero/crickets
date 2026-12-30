@@ -25,6 +25,8 @@ When the change is still fuzzy, start here. Both feed `/plan`:
 
 `/developer-workflow <task>` runs the whole loop for one piece of code: the spec, a size, a check of the approach, the code, the repo's own checks, review passes and a done-report. `/developer-workflow --check <PR, A..B or diff file>` reviews a change someone already made and never edits it ([Review a change](Use-Code-Review)). `/work` runs `/developer-workflow` for each code step, so you run it yourself for a one-off or a review. Details: [Development Lifecycle](Development-Lifecycle).
 
+To have the code written by a sub-agent that hasn't seen your conversation, add `--clean-writer`. Your session still judges the review findings. It works on `/creative-workflow` too, and a plan step can ask for it: see [the clean writer](Development-Lifecycle#the-clean-writer).
+
 ## Make and check art, sound, UI look or prose
 
 `/creative-workflow <what to make>` runs the same loop for work graded against something that already exists. Its spec has a `reference/` folder and a short list of what the result must match. It measures every PNG and WAV it makes, and its done-report shows each result beside its reference with a checklist for you to try. `/work` runs it for each create step. Details: [Development Lifecycle](Development-Lifecycle).

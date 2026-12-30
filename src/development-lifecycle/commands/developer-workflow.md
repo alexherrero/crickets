@@ -3,8 +3,8 @@ name: developer-workflow
 description: "Build a piece of code against its anchor and prove it is done: anchor, size, direction check, make, the repo's own checks, one correctness review pass that also covers simplicity, a done-report. `--check <PR, range or diff>` runs the passes and report on a change someone already made; add `--council` for three separate reviewers, a judge and a grader. Use for any code task, or let /work call it."
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.6.0
-argument-hint: <task, or a plan step>  |  --spec <file>  |  --size small|medium|large  |  --check <PR number | A..B | diff file> [--council]
+version: 0.7.0
+argument-hint: <task, or a plan step>  |  --spec <file>  |  --size small|medium|large  |  --clean-writer  |  --check <PR number | A..B | diff file> [--council]
 ---
 
 You are running **developer-workflow**: the whole loop for code, in one place. `/work` calls it for each step; you can also run it on a task by hand. The loop is: **anchor → size → direction → make → free checks → focused passes → done-report.**
@@ -31,6 +31,8 @@ Slug: a short name for the task. The record lives beside the spec: `python3 "${C
 
 **The design.** `review_material.py` finds the repo's own governing designs (`wiki/designs/`, by their `governs:`) by itself. A living design kept in the vault is passed in: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/vault_designs.py" find <a path the task changes> --cwd <repo>`; on exit 0, add `--design <the path it prints>` to every `review_material.py` call. On exit 1 or 3 there is none to add.
 
+**The clean writer.** With `--clean-writer`, read `${CLAUDE_PLUGIN_ROOT}/reference/clean-writer.md` and follow it: at medium and large, a `writer` sub-agent (model sonnet) does the Make step and every later fix, and you change none of the task's files until the loop ends. A small task is written here even with the flag. Without the flag, you write. `--check` ignores the flag: say so in one line.
+
 With `--check`, jump to **Check mode** at the end. With `--check` and `--council`, go to **Council** instead, and do nothing of step 0.
 
 ### 1. Anchor
@@ -41,7 +43,7 @@ The anchor is what the work is graded against. In order: `--spec <file>`; the sp
 
 Decide it and state it in one line, with the reason. **small**: a few lines in one place, no new behaviour (a typo, a rename, a config value). **medium**: one feature or fix across a few files. **large**: a new module, a changed contract, data or migration work, or roughly 300 changed lines or 8 files. `--size` overrides you. Then:
 
-`loop_record.py init --record <record> --profile build --size <size> [--security] [--review <mode>]`
+`loop_record.py init --record <record> --profile build --size <size> [--security] [--review <mode>] [--clean-writer]`
 
 Add `--security` when the task touches auth, secrets, shell execution or network input. `loop_record.py passes --profile build --size <size>` shows the order it will run: small runs no review at all; medium and large run the direction check, one correctness pass and the done-check.
 
@@ -60,13 +62,13 @@ Do not start making until the direction is settled. `loop_record.py stop --pass 
 
 ### 4. Make
 
-Build it. Stay inside the spec: its Not doing is a hard edge, and an Open question that blocks you is a stop, not a guess. Tests first when the repo works that way. If the change grows past the size you stated, say so and re-size before going on.
+Build it, or with `--clean-writer` have the writer build it. Stay inside the spec: its Not doing is a hard edge, and an Open question that blocks you is a stop, not a guess. Tests first when the repo works that way. If the change grows past the size you stated, say so and re-size before going on.
 
 When the diff exists, look at it once for security triggers. If it touches auth, secrets, shell execution or network input and the record has no security pass, `loop_record.py add-security --record <record>`.
 
 ### 5. Free checks
 
-Run the repo's own checks (the commands in `AGENTS.md`, `init.sh`, or the CI config): tests, linters, type checks, build. **They pass before any reviewer is called.** A reviewer's time is never spent on something a script would have caught. For each Done-when line in the spec, once you have seen it hold, record it with the evidence you saw (a test name, a command and its exit code, a line number):
+Run the repo's own checks (the commands in `AGENTS.md`, `init.sh`, or the CI config): tests, linters, type checks, build. **They pass before any reviewer is called.** With the clean writer, a failed check's full output goes back to it. A reviewer's time is never spent on something a script would have caught. For each Done-when line in the spec, once you have seen it hold, record it with the evidence you saw (a test name, a command and its exit code, a line number):
 
 `loop_record.py requirement --record <record> --text "<the Done-when line>" --status met --evidence "<what you saw>"`
 
@@ -85,7 +87,7 @@ For one pass, a round is:
 3. Run `cross-review.sh --tier <tier> --pass <name>` on `<scratch>/<name>.txt` (`< <scratch>/<name>.txt`). On Antigravity, run this standalone (resolved literal path, no pipes or chains) with `BypassSandbox: true` because the sandbox blocks Keychain and network auth. The answer is one or more findings, each a failing test or a `DEFECT file:line`, or `NO ISSUES FOUND`. Then say how the review ran: `loop_record.py cross-review --record <record> --pass <name> --ran cross-model --reviewed-by "<model>"` when the script's second model answered (its stderr says `reviewed by <model>`), or `--ran self-review --reason "<the CROSS-REVIEW-DEGRADED reason>"` when it printed `CROSS-REVIEW-DEGRADED:` (or the `adversarial-reviewer-cross` agent relayed it), or `--ran none --reason "..."` when no review ran at all.
 4. Sort every finding and record it with its cited line: `loop_record.py add --record <record> --pass <name> --class <class> --line <path:LINE> --text "<finding>"`. **real** is a defect you can show with a case that fails, or code the spec does not need that a smaller change would replace; **tradeoff** is a real cost the spec accepts (its Rules or Not doing say so); **misread** is a reviewer that misunderstood the code or the rule (check the line before saying so); **noise** is true and not worth acting on. A finding you cannot tie to a line is not recorded as real. Add `--security-finding` to a real one about security (auth, secrets, shell execution, network input): a coordinator may not accept its fix.
    In the correctness pass, a behaviour change with no test that would catch its regression is a real finding, whether or not the reviewer named it.
-5. Fix every real finding, re-run the free checks, and note what you did: `loop_record.py dispose ...`. A finding you did not fix gets no disposition: it reads OPEN, and it stops the loop.
+5. Fix every real finding (with the clean writer, send them back to it), re-run the free checks, and note what you did: `loop_record.py dispose ...`. A finding you did not fix gets no disposition: it reads OPEN, and it stops the loop.
 6. `loop_record.py stop --record <record> --pass <name>`: **done** moves to the next pass; **continue** opens another round; **carry-on** also moves to the next pass: round 3 found something, you fixed it, and that pass will read the fix. When no later pass will, round 3 reads **continue** and you run one more round. **escalate** (exit 3: a real finding still open at round 3, or a real finding in that extra round) stops everything and hands the operator the findings to decide. When they decide (accept the last fix, say, or go on without one), record it with `loop_record.py decide --record <record> --pass <name> --decision "<what they decided>" --operator-quote "<their message, quoted>"`; `decide` is refused without their quoted message, and you never close a round yourself: until they answer, the pass stays at `escalate`; the pass then reads `decided` and the done-check accepts it.
 
 **When a coordinator runs the plan** (your brief says so), it may accept the last round's fixes in the operator's place. When `stop` says `escalate`, commit the fixes with the free checks green and end your turn with `Needs a decision`: the pass, the record's path, each finding, and the commits that hold the fixes. Never run `loop_record.py accept` yourself: it is the coordinator's, and you never close your own round. Once the coordinator says it accepted them, `stop` reads `accepted` and you carry on. A finding you could not fix, a wrong direction, a security finding and a done-check at `escalate` still go to the operator. With no coordinator, the operator decides, as above.
@@ -100,7 +102,7 @@ If `loop_record.py status` flags doubt theater (two or more rounds brought findi
 
 ### 7. Done-report
 
-`loop_record.py report --record <record>` prints the report: requirements met or not with evidence, every finding with what was done about it, and a Not checked list. Then the done-check: dispatch the `evaluator` agent (it runs on model sonnet) with the changed files under `ARTIFACT:`, the spec under `ANCHOR:` and the record or the printed report under `RECORD:`. It grades PASS or NEEDS_WORK. **Record every verdict**, once it is back: `loop_record.py open-round --record <record> --pass done-check`, left empty for a PASS; for NEEDS_WORK, `add` each failed item as a real finding. Then fix what it names, `dispose` it, and ask again; the same rounds apply. A step whose done-check has no passing verdict cannot be marked done (`loop_record.py ready`).
+`loop_record.py report --record <record>` prints the report: requirements met or not with evidence, every finding with what was done about it, and a Not checked list. Then the done-check: dispatch the `evaluator` agent (it runs on model sonnet) with the changed files under `ARTIFACT:`, the spec under `ANCHOR:` and the record or the printed report under `RECORD:`. It grades PASS or NEEDS_WORK. **Record every verdict**, once it is back: `loop_record.py open-round --record <record> --pass done-check`, left empty for a PASS; for NEEDS_WORK, `add` each failed item as a real finding. Then fix what it names (or send it to the clean writer), `dispose` it, and ask again; the same rounds apply. A step whose done-check has no passing verdict cannot be marked done (`loop_record.py ready`).
 
 Print the report again, now with the done-check in it, and show it to the operator with the verdict. State plainly what was not checked. Never write "done" over a NOT MET requirement or an OPEN finding.
 
