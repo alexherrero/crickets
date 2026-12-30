@@ -932,6 +932,101 @@ class AcceptTests(unittest.TestCase):
             self.assertIn('"verdict": "accepted"', run("status")[1])
 
 
+class WroteTests(unittest.TestCase):
+    """Each record says who wrote the change."""
+
+    def test_without_the_flag_init_records_the_main_session_at_once(self):
+        for size in lr.SIZES:
+            rec = lr.new_record("build", size)
+            self.assertEqual(rec["wrote"], [{"by": "main-session"}])
+
+    def test_a_small_task_that_asked_is_recorded_as_the_main_sessions_with_why(self):
+        rec = lr.new_record("build", "small", clean_writer=True)
+        self.assertEqual(rec["wrote"], [{"by": "main-session", "reason": lr.SMALL_TASK_REASON}])
+        self.assertEqual(lr.not_ready(rec), "")
+        self.assertIn("Written by: main session: a small task is always written in the main session",
+                      lr.render_report(rec))
+
+    def test_a_record_that_asked_is_not_ready_until_it_says_who_wrote(self):
+        for review in lr.REVIEW_MODES:
+            for size in ("medium", "large"):
+                rec = lr.new_record("build", size, review=review, clean_writer=True)
+                for entry in rec["passes"]:
+                    if entry["kind"] == "done-check":
+                        lr.open_round(rec, entry["name"])
+                self.assertIn("who wrote", lr.not_ready(rec), (size, review))
+                self.assertIn("Written by: nobody recorded yet", lr.render_report(rec))
+                lr.add_wrote(rec, "writer", "sonnet")
+                self.assertEqual(lr.not_ready(rec), "", (size, review))
+                self.assertIn("Written by: writer (sonnet)", lr.render_report(rec))
+
+    def test_every_later_entry_and_every_fallback_needs_a_reason(self):
+        rec = lr.new_record("build", "large", clean_writer=True)
+        with self.assertRaises(lr.RecordError):
+            lr.add_wrote(rec, "main-session")
+        lr.add_wrote(rec, "writer")
+        for by in lr.WRITERS:
+            with self.assertRaises(lr.RecordError):
+                lr.add_wrote(rec, by, "sonnet", "  ")
+        lr.add_wrote(rec, "writer", "sonnet", "the first could not be resumed")
+        lr.add_wrote(rec, "main-session", reason="no writer could start")
+        self.assertIn("Written by: writer; then writer (sonnet): the first could not be resumed; "
+                      "then main session: no writer could start", lr.render_report(rec))
+        with self.assertRaises(lr.RecordError):
+            lr.add_wrote(rec, "worker", reason="x")
+
+    def test_an_older_record_loads_passes_ready_and_reports_not_recorded(self):
+        rec = lr.new_record("build", "medium")
+        del rec["wrote"]
+        lr.open_round(rec, "done-check")
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "loop.json")
+            lr.save(path, rec)
+            old = lr.load(path)
+        self.assertNotIn("wrote", old)
+        self.assertEqual(lr.not_ready(old), "")
+        self.assertIn("Written by: not recorded (this record predates the field)", lr.render_report(old))
+
+    def test_a_malformed_wrote_is_refused_with_a_message(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "loop.json")
+            for bad in (None, "writer", {"by": "writer"}, ["writer"], [{}], [{"by": "worker"}]):
+                rec = lr.new_record("build", "medium")
+                rec["wrote"] = bad
+                lr.save(path, rec)
+                err = io.StringIO()
+                with redirect_stdout(io.StringIO()), redirect_stderr(err):
+                    self.assertEqual(lr.main(["report", "--record", path]), 2, repr(bad))
+                self.assertIn("has a wrote that is not", err.getvalue())
+
+    def test_a_plan_record_points_at_the_step_records_and_lists_who_fixed(self):
+        rec = lr.new_plan_record("build")
+        self.assertEqual(lr.not_ready(rec), "")
+        self.assertIn("Written by: each step's own record names its writer\n", lr.render_report(rec))
+        lr.add_wrote(rec, "writer", "sonnet")
+        self.assertIn("Written by: each step's own record names its writer. Fixes in this review: writer (sonnet)",
+                      lr.render_report(rec))
+
+    def test_the_cli_takes_the_flag_and_the_verb(self):
+        def run(*argv):
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                return lr.main(list(argv)), out.getvalue(), err.getvalue()
+
+        with tempfile.TemporaryDirectory() as d:
+            rec = str(Path(d) / "loop-t.json")
+            self.assertEqual(run("init", "--record", rec, "--profile", "build", "--size", "medium",
+                                 "--review", "per-plan", "--clean-writer")[0], 0)
+            ready = ("ready", "--slug", "t", "--plan", str(Path(d) / "plan.md"))
+            self.assertEqual(run(*ready)[0], 1)
+            rc, _, err = run("wrote", "--record", rec, "--by", "main-session")
+            self.assertEqual(rc, 2)
+            self.assertIn("--reason", err)
+            self.assertEqual(run("wrote", "--record", rec, "--by", "writer", "--model", "sonnet")[0], 0)
+            self.assertEqual(run(*ready)[0], 0)
+            self.assertIn("Written by: writer (sonnet)", run("report", "--record", rec)[1])
+
+
 class RequirementReplaceTests(unittest.TestCase):
     def test_recording_a_line_again_replaces_its_entry(self):
         rec = lr.new_record("build", "medium")

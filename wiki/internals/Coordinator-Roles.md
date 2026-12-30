@@ -37,7 +37,7 @@ The autonomous executor runs as one `/work` **session per worktree** with full t
 - Checks gates before every `[x]`, makes one commit per task, and updates `PLAN-<slug>.md` and `progress-<slug>.md`.
 - Closes the loop at the final task: `finalize_unit.py` pushes the branch, opens a PR carrying the plan's close-out summary, and arms `gh pr merge --auto --squash`. The PR merges once required checks pass. `/work` then runs `ExitWorktree keep`, since the branch still has an open PR against it.
 
-It never runs parallel implementers. Single-threaded execution is the safety rule everything else depends on, and the per-task check sets the autonomy boundary.
+It never runs parallel implementers. Single-threaded execution is the safety rule everything else depends on, and the per-task check sets the autonomy boundary. When a step asks for [the clean writer](Development-Lifecycle#the-clean-writer), the `writer` agent does that step's writing in the worker's place. The two never write at once.
 
 Plans reach a worker through `/plan`. `/plan --name <slug>` authors a named plan. `/plan --stage <slug>` stages a queued task that `/work` ignores. `/plan --activate <slug>` promotes it. Running `/work` on an active plan hands it to a worktree when authorized by your instruction or `isolation.mode: worktree-per-plan` ([Developer safety design](crickets-developer-safety)).
 

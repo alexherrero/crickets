@@ -919,7 +919,10 @@ standalone: true
 # 2.19.0 = /build-it is now /developer-workflow and /create-it is now /creative-workflow
 # (task 124); the old names run them for one release. The session-start lines say
 # [development-lifecycle]. developer-workflow 0.6.0, creative-workflow 0.5.0.
-version: 2.19.0
+# 2.20.0 = --clean-writer (task 124): a new writer agent does a medium or large task's writing
+# from a short brief, and each loop record says who wrote. developer-workflow 0.7.0,
+# creative-workflow 0.6.0, plan 0.4.0, work 0.6.0, worker 0.5.0, writer 0.1.0.
+version: 2.20.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
@@ -931,7 +934,7 @@ adds:
   - "If your sidebar has a section named Now, sessions go there by themselves when they start work. /snooze can put them in Soon, Later or Whenever until then."
   - "/developer-workflow and /creative-workflow: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec."
   - "/release, /bugfix, /setup and /open: ship a finished plan, fix a reported bug, set up a repo, and find a project by name."
-  - "Three agents: explorer searches the code, evaluator grades a step against its checks, and worker runs a plan in its own copy of the repo."
+  - "Four agents: explorer searches the code, evaluator grades a step against its checks, worker runs a plan in its own copy of the repo, and writer does one task's writing from a short brief."
   - "A session-start hook tells the agent where the plan lives. A short-answers output style is there if you want it."
   - "A rule tells the agent to edit files in place to save tokens. Like the output style, this is an opinion."
 needs:

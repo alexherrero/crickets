@@ -140,6 +140,7 @@ If the step touches unfamiliar code, dispatch the `explorer` sub-agent for read-
 ### 4. Implement
 
 - **Run the step's loop.** Read the step's `**Anchor:**`, `**Profile:**` and `**Size:**`. `build` follows `/developer-workflow --spec <Anchor> --size <Size>`; `create` follows `/creative-workflow` the same way; `both` runs each for its own files. Do not copy them here: their steps are the loop. The direction check comes first, before any code (a `small` step has none). Making is this step's work, the loop's free checks are step 5's gates (run them once), and its review passes run once those are green. A step with none of the three tags is a legacy step: `build`, `medium`, anchored to the plan. Hand the loop the review mode (`--review <mode>`): in `per-plan` it runs no direction check and no review passes, only the free checks, and still writes its record.
+- **Pass on the step's Flags.** A step may carry `**Flags:**`. Hand them to its loop as written, to each loop for `both`. Stop on a flag you don't know; the only one is `--clean-writer`. When a clean writer is writing the step (the flag is on, the step is `medium` or `large`, and the app could start one), it does the step's writing in the implementer's place, tests included, and gate failures go to it: never two writing at once. In every other case, a small step and a fallback included, you write and fix as below.
 - Write code that satisfies the step's **What**. Write the tests that satisfy its **Verification** in the **same session** — tests-after is an anti-pattern; verification lands with the implementation.
 - Follow project conventions (formatters, naming, layout). If the step implies a deviation, flag it and ask.
 - **Leave `wiki/` alone** unless the step's **What** names the page (constraint 7).
@@ -153,7 +154,7 @@ Run in order, short-circuit on failure: **typecheck → lint → tests → build
 
 ### 6. Iterate on failures
 
-Feed the **full error output** into the next pass (don't summarize). Constraint 3 says when to fix the code, when to update the test, and when to stop.
+Feed the **full error output** into the next pass (don't summarize); when a clean writer is writing the step, send it there. Constraint 3 says when to fix the code, when to update the test, and when to stop.
 
 **Three failures on one step: stop and report.** Count consecutive red runs of the same gate on the same step; a green run resets the count. On the third, stop the session and print what failed (the full error output), what each attempt changed, and what you would try next. Never attempt a 4th pass, and never change the session's own model to push through; the operator decides what happens next.
 
@@ -182,7 +183,7 @@ When the step ran a loop at `medium` or `large`, paste its done-report (`loop_re
 Skip in `per-step`. When every step but the last is `[x]` and the last step's gates are green, review the whole plan once **before** marking the last step `[x]` or closing the tracker:
 
 1. `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/loop_record.py" init --scope plan --record <record> --from-dir <the plan's folder>`, where `<record>` is what `loop_record.py path --plan-review --plan <plan>` prints (add `--project-root <repo>` for a repo with no vault). It reads the step records for the profile and for `--security`, and lists the pass or passes to run: correctness at the high tier (it also covers simplicity), likeness for create work, security when any step asked.
-2. Run them as `/developer-workflow` step 6 runs a pass (rounds, `cross-review`, `add`, `dispose`, `stop`, `decide` only with the operator's quoted words, `CROSS-REVIEW-NEEDS-LOGIN` stops and asks), on material built the way `/developer-workflow` step 6 builds it, from the plan's whole diff (the range from the branch's base to HEAD), the plan or its spec as the anchor and `/developer-workflow`'s simplicity rule in the contract, at the high tier. A real finding is fixed in a new commit, then another round.
+2. Run them as `/developer-workflow` step 6 runs a pass (rounds, `cross-review`, `add`, `dispose`, `stop`, `decide` only with the operator's quoted words, `CROSS-REVIEW-NEEDS-LOGIN` stops and asks), on material built the way `/developer-workflow` step 6 builds it, from the plan's whole diff (the range from the branch's base to HEAD), the plan or its spec as the anchor and `/developer-workflow`'s simplicity rule in the contract, at the high tier. A real finding is fixed in a new commit, then another round. When any step of the plan used a clean writer, these fixes go to one too: follow `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/reference/clean-writer.md`, and you still make the commit.
 3. The last step is `[x]` only when `loop_record.py path --plan-review --plan <plan> --must-exist` passes and every pass reads `done`, `carry-on` or `decided`. Paste the plan record's report under the last step's progress line.
 
 ### 9. Commit

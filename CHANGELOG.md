@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`--clean-writer` has a new sub-agent do the writing** (`development-lifecycle` 2.20.0; task 124). On `/developer-workflow` and `/creative-workflow`, a `writer` agent that hasn't seen your conversation writes a medium or large task from a short brief: the spec, the checked approach, the files it may change, the repo's rules and the checks to run. Your session sorts the review findings and sends the real ones back to the same writer. A plan step can ask for it with a `Flags` line, and `/work` passes that on. Each loop record now says who wrote the change, and older records still read and report. A small task is still written in your session. Without the flag, both commands work as before.
+
 ### Changed
 
 - **`/build-it` is now `/developer-workflow`, and `/create-it` is now `/creative-workflow`** (`development-lifecycle` 2.19.0; task 124). Both work as before. The old names still work for one release: each says the new name in one line, then runs it. `/work`, the other commands, the wiki and `github-watch`'s prompts use the new names. `/token-audit` counts the new names and still reads old transcripts. A new check, `check-old-loop-names`, fails when a file uses an old name.

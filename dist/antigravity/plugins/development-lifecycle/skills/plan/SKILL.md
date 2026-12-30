@@ -108,6 +108,8 @@ parent_design_doc: <repo-relative path to the governing design — omit if green
 
 **Anchor, Profile and Size** tell `/work` how to run the step's loop (`/developer-workflow` or `/creative-workflow`). Anchor is the spec's path. Profile is `build` for code, `create` for art, sound, UI look or prose, `both` for a step that makes both. Size is your call: `small` (a few lines, no new behaviour), `medium` (one feature or fix), `large` (a new module, a changed contract, roughly 300 changed lines or 8 files). A step with none of the three is a legacy step: `/work` treats it as `build`, `medium`, anchored to the plan.
 
+**Flags** (optional). When the operator asks for the clean writer on a step, add `- **Flags:** --clean-writer` after that step's **Size**. Never add it unasked. `/work` passes the line on to the step's loop.
+
 **Review mode.** A plan may carry `review: per-plan` in its frontmatter to get one correctness review over its whole diff instead of per-step reviews; with no `review:` line `.harness/project.json` (`review.mode`) decides, else `per-step`. Add the line only when the operator or the brief names the mode.
 
 **No Status line.** The plan carries no `**Status:**` line: its status is its tracker's, which step 7b opens at `queued`. Each step keeps its own `- **Status:** [ ]` checkbox.
