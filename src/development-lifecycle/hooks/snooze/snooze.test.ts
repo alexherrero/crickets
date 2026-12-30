@@ -113,17 +113,20 @@ function app(
     await wait
     const id = (args.session_id ?? (args.session_ids as string[] | undefined)?.[0] ?? args.taskId) as string | undefined
     const toItself = tool === 'send_message' && id === SELF.sessionId ? "A session can't message itself." : undefined
-    const no = refuse[`${tool} ${id}`] ?? refuse[tool] ?? toItself
+    const tasks = calls
+      .filter(c => c.tool === 'create_scheduled_task')
+      .map(c => ({ taskId: c.args.taskId, title: c.args.title, enabled: true }))
+      .filter(t => !calls.some(c => c.tool === 'delete_scheduled_task' && c.args.taskId === t.taskId))
+    // No two tasks may share a title, and one that already ran keeps its own.
+    const holder = tool === 'create_scheduled_task' && [...schedule, ...tasks].find(t => t.title === args.title)
+    const isTaken = holder ? `A scheduled task is already listed as "${holder.title}". Choose a different title.` : undefined
+    const no = refuse[`${tool} ${id}`] ?? refuse[tool] ?? toItself ?? isTaken
     if (no) {
       refused.push({ tool, args })
       return said(no, true)
     }
     calls.push({ tool, args })
     const found = id === 'self' ? SELF : [SELF, ...OTHERS].find(row => row.sessionId === id)
-    const tasks = calls
-      .filter(c => c.tool === 'create_scheduled_task')
-      .map(c => ({ taskId: c.args.taskId, enabled: true }))
-      .filter(t => !calls.some(c => c.tool === 'delete_scheduled_task' && c.args.taskId === t.taskId))
     const text = { list_scheduled_tasks: [{ taskId: 'nightly', enabled: true }, ...schedule, ...tasks], get_session: found, list_sessions: OTHERS, list_sections: sections, create_scheduled_task: saved }[tool] ?? 'ok'
     return said(JSON.stringify(text))
   })
@@ -177,7 +180,7 @@ test('one task is set for all the sessions, and the reply says what will happen'
   expect(done().map(c => c.tool)).toEqual(['create_scheduled_task'])
   const task = taskOf(done())
   expect(new Date(task.fireAt).getTime()).toBe(NOW + 11 * HOUR)
-  expect(task.title).toBe('Snooze: Task 235, Task 214 -> done')
+  expect(task.title).toMatch(/^Snooze [a-z0-9]+: Task 235, Task 214 -> done$/)
   // What the sessions and the note say stays out of a prompt that a model could read.
   expect(task.prompt).not.toContain('235')
   expect(task.prompt).not.toContain('results')
@@ -339,6 +342,20 @@ test('old tasks are cleared one by one, but never the one of a snooze that faile
   }
   // The first can't be removed, the second failed and the last is the run's own.
   expect(done().filter(c => c.tool === 'delete_scheduled_task').map(c => c.args.taskId)).toEqual([ran[2]])
+})
+
+test('a session can have several snoozes, and be snoozed again after one is over', async ($, on) => {
+  const { done } = app(on)
+  expect(await run($, '235 in 2 hours')).toContain('Snoozed until')
+  expect(await run($, '235 overnight')).toContain('Snoozed until')
+  // The first one's time comes. Its task has run, and stays on the schedule.
+  await wakeUp($, taskOf(done()).prompt)
+  expect(done().filter(c => c.tool === 'delete_scheduled_task')).toEqual([])
+  expect(await run($, '235 in 2 hours')).toContain('Snoozed until')
+  const titles = done().filter(c => c.tool === 'create_scheduled_task').map(c => c.args.title)
+  expect(new Set(titles).size).toBe(3)
+  // However long the names are, what tells two titles apart comes before them.
+  for (const title of titles) expect(title).toMatch(/^Snooze [a-z0-9]+: Task 235$/)
 })
 
 test('a run whose snooze is gone says so', async ($, on) => {

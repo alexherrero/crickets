@@ -63,7 +63,7 @@ A session in any other section, such as House, stays there and still wakes, unle
 
 - `register.tsx` answers the command and takes the wake-up run's prompt before a model reads it.
 - `request.ts`, `when.ts` and `until.ts` read what was typed. They are plain functions and change nothing.
-- `snooze.ts` keeps one record per snooze in the plugin's store, sets one one-time task on the app's schedule, and does the work when that task runs.
+- `snooze.ts` keeps one record per snooze in the plugin's store, sets one one-time task on the app's schedule, and does the work when that task runs. Each task's title starts with its own short code, because the app allows no two tasks with the same title, not even when one has already run.
 - `wait.ts` looks at what you want to wait for before anything is set, and keeps it in the snooze's record. A session that others wait for notes there when it starts and ends a turn, because the app can't tell a turn from a typed command. While a turn is open the app's activity time counts, as only that shows a second question.
 - `check.ts` does the checking. Every running session looks every 15 seconds whether a check is due. They share the plugin's store, so one does it and the rest skip it: a pull request at most every 2 minutes, a session at most every minute. If the app closes that session, the next one takes over.
 - `github.ts` is the only file that runs `gh`. One request covers all three questions about a pull request, and it never asks for the text of a comment.

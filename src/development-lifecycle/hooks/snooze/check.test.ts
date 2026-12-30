@@ -65,7 +65,9 @@ function world({ pulls = {} as Record<string, Row>, names = NAMES, own = undefin
 
   const mcp = (by: string, tool: string, args: Row) => {
     const id = args.session_id === 'self' ? by : (args.session_id ?? args.session_ids?.[0])
-    const no = refuse[`${tool} ${id}`] ?? refuse[tool]
+    // No two tasks may share a title.
+    const isTaken = tool === 'create_scheduled_task' && [...tasks.values()].some(t => t.title === args.title)
+    const no = refuse[`${tool} ${id}`] ?? refuse[tool] ?? (isTaken ? 'Choose a different title.' : undefined)
     if (no) return { content: [{ type: 'text' as const, text: no }], isError: true }
     const row = sessions[id]
     if (id && !row) return { content: [{ type: 'text' as const, text: 'No such session.' }], isError: true }

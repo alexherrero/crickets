@@ -43,6 +43,11 @@ export type Snooze = {
 const PREFIX = 'snooze:'
 const key = (id: string) => PREFIX + id
 const taskId = (id: string) => `snooze-${id}`
+/**
+ * The app wants a title that no other task has, not even one that already ran. The
+ * end of the id sees to that, and stands first in case the app cuts off a long title.
+ */
+const taskTitle = ({ id, tasks }: Snooze) => `Snooze ${id.slice(id.indexOf('-') + 1)}: ${tasks.map(t => t.title).join(', ')}`
 
 /** What will happen to a session, or did. `shown` marks up a section's name. */
 export const willDo = ({ move, note }: Pick<Task, 'move' | 'note'>, shown = (name: string) => name) =>
@@ -79,7 +84,7 @@ export async function setSnooze($: EngineInterface, at: number, actions: Action[
   try {
     const { mayAsk } = await schedule($, {
       taskId: taskId(snooze.id),
-      title: `Snooze: ${snooze.tasks.map(t => t.title).join(', ')}`,
+      title: taskTitle(snooze),
       prompt: promptFor(snooze.id),
       fireAt: new Date(at).toISOString(),
     })
