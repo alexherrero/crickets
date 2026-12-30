@@ -2,8 +2,8 @@
 """Wiring tests for /plan's loop tags and /work's pointer to the loop (plan 103, step 11).
 
 /plan writes `**Anchor:**`, `**Profile:**` and `**Size:**` on each step and gets the
-spec from /spec; /work reads them and runs the step's loop by pointing at /build-it or
-/create-it, not by copying them. These tests pin the two commands to each other and to
+spec from /spec; /work reads them and runs the step's loop by pointing at /developer-workflow or
+/creative-workflow, not by copying them. These tests pin the two commands to each other and to
 the loop commands, and pin how much /work was allowed to grow.
 
 stdlib only.
@@ -24,11 +24,11 @@ _ROOT = _HERE.parent
 _DL = _ROOT / "src" / "development-lifecycle"
 PLAN = _DL / "commands" / "plan.md"
 WORK = _DL / "commands" / "work.md"
-BUILD_IT = _DL / "commands" / "build-it.md"
-CREATE_IT = _DL / "commands" / "create-it.md"
+DEVELOPER_WORKFLOW = _DL / "commands" / "developer-workflow.md"
+CREATIVE_WORKFLOW = _DL / "commands" / "creative-workflow.md"
 
 # /work's word count (split on whitespace) just before this step. The loop is written
-# once, in /build-it and /create-it; /work only points at it, so it may grow by a few
+# once, in /developer-workflow and /creative-workflow; /work only points at it, so it may grow by a few
 # lines and no more.
 WORK_WORDS_BEFORE = 5548
 WORK_MAY_GROW_BY = 300
@@ -97,12 +97,12 @@ class WorkPointerTests(unittest.TestCase):
             self.assertIn(tag, self.text)
 
     def test_work_points_to_both_loop_commands(self):
-        self.assertIn("`/build-it --spec <Anchor> --size <Size>`", self.text)
-        self.assertIn("`/create-it`", self.text)
-        self.assertTrue(BUILD_IT.is_file() and CREATE_IT.is_file())
+        self.assertIn("`/developer-workflow --spec <Anchor> --size <Size>`", self.text)
+        self.assertIn("`/creative-workflow`", self.text)
+        self.assertTrue(DEVELOPER_WORKFLOW.is_file() and CREATIVE_WORKFLOW.is_file())
 
     def test_the_flags_it_passes_are_the_loop_commands_own(self):
-        head = BUILD_IT.read_text(encoding="utf-8").split("---", 2)[1]
+        head = DEVELOPER_WORKFLOW.read_text(encoding="utf-8").split("---", 2)[1]
         for flag in ("--spec", "--size"):
             self.assertIn(flag, head)
 
@@ -132,7 +132,7 @@ class WorkPointerTests(unittest.TestCase):
 
     def test_work_grew_by_under_300_words(self):
         grew = len(self.text.split()) - WORK_WORDS_BEFORE
-        self.assertLess(grew, WORK_MAY_GROW_BY, "/work grew by %d words; the loop lives in /build-it and /create-it" % grew)
+        self.assertLess(grew, WORK_MAY_GROW_BY, "/work grew by %d words; the loop lives in /developer-workflow and /creative-workflow" % grew)
 
     def test_the_added_lines_call_no_agentm_script_and_dispatch_nothing(self):
         start = self.text.index("- **Run the step's loop.**")
@@ -153,7 +153,7 @@ class PlanAndWorkAgreeTests(unittest.TestCase):
 
     def test_the_sizes_plan_defines_are_the_sizes_the_loop_commands_define(self):
         plan = PLAN.read_text(encoding="utf-8")
-        build = BUILD_IT.read_text(encoding="utf-8")
+        build = DEVELOPER_WORKFLOW.read_text(encoding="utf-8")
         for phrase in ("roughly 300 changed lines or 8 files", "a few lines"):
             self.assertIn(phrase, plan)
             self.assertIn(phrase, build)

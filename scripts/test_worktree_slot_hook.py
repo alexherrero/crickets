@@ -124,7 +124,7 @@ class TestShFakeSlotGuard(WorktreeSlotHookTestCase):
         r = _run_sh(self.slot)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn(_WARNING_MARKER, r.stdout)
-        self.assertIn("developer-workflows", r.stdout)
+        self.assertIn("[development-lifecycle]", r.stdout)
 
 
 @unittest.skipUnless(_PWSH, _SKIP_PS1)

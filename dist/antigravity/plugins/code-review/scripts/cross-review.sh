@@ -22,7 +22,7 @@
 #   cat review-material.txt | .harness/scripts/cross-review.sh
 #
 # The stdin "review material" is already-assembled text built by the caller
-# (review_material.py, for /build-it, /create-it and the
+# (review_material.py, for /developer-workflow, /creative-workflow and the
 # adversarial-reviewer-cross sub-agent), in three delimited sections: ARTIFACT,
 # CONTRACT and RULES. The prompt names them. This is cross-review.sh's OWN
 # stdin contract with its caller; only the internal agy invocation stopped

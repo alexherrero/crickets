@@ -76,7 +76,7 @@ PROGRESS="$EVENT_CWD/.harness/progress.md"
 # ── Inject only when BOTH exist on disk ────────────────────────────────────────
 if [[ -f "$PLAN" && -f "$PROGRESS" ]]; then
     cat <<EOF
-[developer-workflows] This project uses the phase-gated loop. Its state:
+[development-lifecycle] This project uses the phase-gated loop. Its state:
   PLAN.md:     $PLAN
   progress.md: $PROGRESS
 Read PLAN.md before answering plan-status questions or running /work or /release.
@@ -94,7 +94,7 @@ DESIGNS_DIR="$EVENT_CWD/wiki/designs"
 if [[ -d "$DESIGNS_DIR" ]]; then
     DESIGNS="$(grep -lE '^status:[[:space:]]*launched' "$DESIGNS_DIR"/*.md 2>/dev/null | head -4)"
     if [[ -n "$DESIGNS" ]]; then
-        echo "[developer-workflows] Governing designs (launched) — /plan resolves the governing one:"
+        echo "[development-lifecycle] Governing designs (launched) — /plan resolves the governing one:"
         while IFS= read -r d; do
             [[ -n "$d" ]] && echo "  design: $d"
         done <<< "$DESIGNS"
@@ -109,7 +109,7 @@ VAULT_DESIGNS_PY="${CLAUDE_PLUGIN_ROOT:-}/scripts/vault_designs.py"
 if [[ -n "${CLAUDE_PLUGIN_ROOT:-}" && -f "$VAULT_DESIGNS_PY" ]] && command -v python3 >/dev/null 2>&1; then
     VAULT_DESIGNS="$(python3 "$VAULT_DESIGNS_PY" list --cwd "$EVENT_CWD" --limit 4 --timeout 3 2>/dev/null || true)"
     if [[ -n "$VAULT_DESIGNS" ]]; then
-        echo "[developer-workflows] Living designs (vault) — /plan resolves the governing one:"
+        echo "[development-lifecycle] Living designs (vault) — /plan resolves the governing one:"
         while IFS= read -r d; do
             [[ -n "$d" ]] && echo "  design: $d"
         done <<< "$VAULT_DESIGNS"
@@ -134,7 +134,7 @@ spec.loader.exec_module(ssn)
 print(ssn.session_start_nudge(ssn.advisor_rider.read_advisor_model(event_cwd)))
 ' "$NUDGE_PY" "$EVENT_CWD" 2>/dev/null || true)"
     if [[ -n "$NUDGE" ]]; then
-        echo "[developer-workflows] $NUDGE"
+        echo "[development-lifecycle] $NUDGE"
     fi
 fi
 

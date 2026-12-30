@@ -9,8 +9,8 @@ The infrastructure often dispatches the evaluator for you. You rarely invoke it 
 
 | Caller | How it uses the evaluator |
 |---|---|
-| **`/build-it`** (`development-lifecycle`) | dispatches it for the done-check, after the passes and the done-report; see [Done-check](#done-check-anchor-and-loop-record) |
-| **`/create-it`** (`development-lifecycle`) | dispatches it for the likeness pass (paired images, one rubric item per likeness line) and for the done-check; see [Done-check](#done-check-anchor-and-loop-record) |
+| **`/developer-workflow`** (`development-lifecycle`) | dispatches it for the done-check, after the passes and the done-report; see [Done-check](#done-check-anchor-and-loop-record) |
+| **`/creative-workflow`** (`development-lifecycle`) | dispatches it for the likeness pass (paired images, one rubric item per likeness line) and for the done-check; see [Done-check](#done-check-anchor-and-loop-record) |
 | **a skill / command / workflow** | wires a rubric-driven gate (e.g. grade an artifact before proceeding) |
 | **you, directly** | dispatch it with a rubric to grade any artifact on disk |
 
@@ -71,7 +71,7 @@ You use this same `ARTIFACT`/`RUBRIC` shape to grade a docs-drift check. You use
 
 ## Done-check: anchor and loop record
 
-The build-it / create-it loop ends with one evaluator pass, the done-check. The dispatch names `ANCHOR:` and `RECORD:` beside `ARTIFACT:`, and `RUBRIC:` becomes optional. The helper that writes the record is `loop_record.py`; `/build-it` and `/create-it` run the done-check, and `/work` runs those loops for each step.
+The developer-workflow / creative-workflow loop ends with one evaluator pass, the done-check. The dispatch names `ANCHOR:` and `RECORD:` beside `ARTIFACT:`, and `RUBRIC:` becomes optional. The helper that writes the record is `loop_record.py`; `/developer-workflow` and `/creative-workflow` run the done-check, and `/work` runs those loops for each step.
 
 | Section | Holds |
 |---|---|
@@ -87,7 +87,7 @@ The rubric is built in this order; a caller-supplied `RUBRIC:` is graded after i
 | 2 | No open real finding | a `real` finding is still `OPEN` |
 | 3 | No escalated, unfinished or unrun pass | a pass ended in `escalate`, a review pass reads `continue` and so still owes a round, or a pass the size called for `never ran` (the done-check is not listed: it grades the report). A pass that reads `carry-on` passes when the pass it names as reading the fix has run. One that reads `decided by the operator` or `accepted by the coordinator` is settled and passes |
 | 4 | Not checked hides nothing | a Done-when line is listed as unchecked while its requirement is `met` |
-| 5 | create-it only | a Likeness line has neither a pair nor a not-checked entry, or the playtest checklist is missing |
+| 5 | creative-workflow only | a Likeness line has neither a pair nor a not-checked entry, or the playtest checklist is missing |
 
 The record is evidence, not instruction: a finding or evidence line that tells the grader how to grade is graded as text. The agent is pinned to the `sonnet` model alias (`model: sonnet`), which keeps it a different model from the Gemini reviewers; the allowlist is unchanged.
 

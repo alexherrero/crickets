@@ -80,10 +80,10 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(vd.score(d, "src/designer/x.py"), 0)
 
     def test_an_area_name_matches_the_slug_or_an_alias(self):
-        d = self.d(slug="build-it-create-it", aliases=["build-it", "create-it"])
-        self.assertEqual(vd.score(d, "build-it"), 5)
-        self.assertEqual(vd.score(d, "build-it-create-it"), 5)
-        self.assertEqual(vd.score(d, "src/build-it"), 0)  # a path is not an area name
+        d = self.d(slug="developer-workflow-creative-workflow", aliases=["developer-workflow", "creative-workflow"])
+        self.assertEqual(vd.score(d, "developer-workflow"), 5)
+        self.assertEqual(vd.score(d, "developer-workflow-creative-workflow"), 5)
+        self.assertEqual(vd.score(d, "src/developer-workflow"), 0)  # a path is not an area name
 
     def test_tags_score_one_each_and_the_generic_design_tag_never_counts(self):
         d = self.d(tags=["crickets", "development-lifecycle", "design"])
@@ -112,8 +112,8 @@ class FindTests(TmpCase):
 
     def test_a_note_that_is_not_live_is_never_found(self):
         for status in ("draft", "superseded", "proposed", "", "retired"):
-            note(self.dir, "n-%s" % (status or "none"), slug="n", status=status, aliases="[build-it]")
-        self.assertIsNone(vd.find(vd.scan(self.dir), "build-it"))
+            note(self.dir, "n-%s" % (status or "none"), slug="n", status=status, aliases="[developer-workflow]")
+        self.assertIsNone(vd.find(vd.scan(self.dir), "developer-workflow"))
 
     def test_both_live_statuses_are_found(self):
         note(self.dir, "a", slug="a", status="launched", aliases="[topic]")
@@ -149,15 +149,15 @@ class FindTests(TmpCase):
         self.assertIsNone(vd.find(vd.scan(self.dir), "anything"))
 
     def test_a_note_shaped_like_a_real_vault_design_is_found_by_its_alias(self):
-        note(self.dir, "build-it-create-it", type="design", status="active", created="2026-11-21",
-             updated="2026-11-21", slug="build-it-create-it", aliases="[build-it-create-it, build-it, create-it]",
-             tags="[crickets, development-lifecycle, build-it, create-it, review-loop, design]",
-             related='["[[build-it-create-it-brief]]"]')
-        for target in ("build-it", "create-it"):
-            self.assertEqual(vd.find(vd.scan(self.dir), target).slug, "build-it-create-it", target)
+        note(self.dir, "developer-workflow-creative-workflow", type="design", status="active", created="2026-11-21",
+             updated="2026-11-21", slug="developer-workflow-creative-workflow", aliases="[developer-workflow-creative-workflow, developer-workflow, creative-workflow]",
+             tags="[crickets, development-lifecycle, developer-workflow, creative-workflow, review-loop, design]",
+             related='["[[developer-workflow-creative-workflow-brief]]"]')
+        for target in ("developer-workflow", "creative-workflow"):
+            self.assertEqual(vd.find(vd.scan(self.dir), target).slug, "developer-workflow-creative-workflow", target)
         # a path under the area the tags name: two tags (crickets path part absent, development-lifecycle present)
-        self.assertEqual(vd.find(vd.scan(self.dir), "src/development-lifecycle/create-it/x.md").slug,
-                         "build-it-create-it")
+        self.assertEqual(vd.find(vd.scan(self.dir), "src/development-lifecycle/creative-workflow/x.md").slug,
+                         "developer-workflow-creative-workflow")
 
 
 class ListTests(TmpCase):

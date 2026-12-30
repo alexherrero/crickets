@@ -4,7 +4,8 @@ category: Coding
 requires: [development-lifecycle, code-review, maintenance]
 standalone: false
 capabilities: [event-list]
-version: 0.1.0
+# 0.1.1 = the prompts say /developer-workflow (task 124).
+version: 0.1.1
 adds:
   - "A list of six GitHub events, with the prompt that starts or wakes a session for each, for AgentM's event watcher."
   - "A check on what those sessions tell you: an answer that is too long, or opens in jargon, is rewritten once before you get it."

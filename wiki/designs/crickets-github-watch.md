@@ -57,7 +57,7 @@ crickets installs as it always did. The installer ends with the line from `watch
 
 ## Dependencies
 
-- **`development-lifecycle`, `code-review`, `maintenance`** (hard): the prompts call `/build-it --check --council`, `/bugfix` and `/dependabot-fixer`.
+- **`development-lifecycle`, `code-review`, `maintenance`** (hard): the prompts call `/developer-workflow --check --council`, `/bugfix` and `/dependabot-fixer`.
 - **AgentM 10.36.0** (hard, for watching): `agentmwatch`, its list format and its read-only hook.
 - **AgentM's `plain_check.py`** (soft): without it, only the length is checked.
 

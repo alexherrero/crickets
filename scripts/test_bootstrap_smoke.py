@@ -132,7 +132,7 @@ class TestBootstrapSmoke(unittest.TestCase):
         installs = [ln for ln in self._log_lines() if ln.startswith("claude plugin install ")]
         self.assertEqual(len(installs), len(self.plugins))
         self.assertIn(f"The GitHub watcher is off: {why}", result.stdout)
-        self.assertIn("`/build-it --check --council`", result.stdout)
+        self.assertIn("`/developer-workflow --check --council`", result.stdout)
 
     def test_without_agentm_it_installs_and_says_the_watcher_is_off(self) -> None:
         self._installs_and_says("it is part of AgentM, which isn't installed.")

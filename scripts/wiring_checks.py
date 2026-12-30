@@ -1,4 +1,4 @@
-"""Shared checks for the wiring tests of the build-it / create-it loop commands.
+"""Shared checks for the wiring tests of the developer-workflow / creative-workflow loop commands.
 
 A wiring test pins what a command's prose promises about the scripts it calls
 (see test_prose_pass_wiring.py). The checks below are the ones every command of

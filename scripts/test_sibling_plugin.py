@@ -198,7 +198,7 @@ class EmittedCallSitesResolveInTheVersionedCache(unittest.TestCase):
         for site in (("wiki", "design", "scripts/prose_pass.py"),
                      ("wiki", "design", "skills/prose-pass/SKILL.md"),
                      # (plan 104 step 3 removed /work's project_sync.py call;
-                     # /build-it's review_material.py call takes its place)
+                     # /developer-workflow's review_material.py call takes its place)
                      ("development-lifecycle", "code-review", "scripts/review_material.py"),
                      ("development-lifecycle", "diagnostics", "scripts/diagnose.py"),
                      ("maintenance", "development-lifecycle", "scripts/agentm_bridge.py")):

@@ -63,7 +63,7 @@ The [install guide](Install-Crickets-Plugins) covers choosing plugins, Antigravi
 Open a repo with at least two commits in Claude Code and type:
 
 ```
-/build-it --check HEAD~1..HEAD --size medium
+/developer-workflow --check HEAD~1..HEAD --size medium
 ```
 
 It reviews your last commit and reports each finding with its file and line. It never edits your code. [Your first ten minutes](First-Ten-Minutes) walks you through it with a planted bug.

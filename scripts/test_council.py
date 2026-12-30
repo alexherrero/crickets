@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The council: `/build-it --check <change> --council` and its script, council.py.
+"""The council: `/developer-workflow --check <change> --council` and its script, council.py.
 
 Each class covers one promise of the spec's "The council" lines. The script runs for
 real, as a command, with code-review's real review_material.py and cross-review.sh
@@ -28,7 +28,7 @@ _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
 _DL = _ROOT / "src" / "development-lifecycle"
 COUNCIL = _DL / "scripts" / "council.py"
-COMMAND = _DL / "commands" / "build-it.md"
+COMMAND = _DL / "commands" / "developer-workflow.md"
 EVALUATOR = _DL / "agents" / "evaluator.md"
 CROSS_REVIEW = _ROOT / "src" / "code-review" / "scripts" / "cross-review.sh"
 
@@ -809,7 +809,7 @@ class RangeAndFileTests(World):
 
 
 class CommandTests(unittest.TestCase):
-    """What /build-it tells the session to do."""
+    """What /developer-workflow tells the session to do."""
 
     def setUp(self):
         self.text = COMMAND.read_text(encoding="utf-8")

@@ -62,7 +62,7 @@ Plus the `cross-review.sh` script and the `security-review` + `testing-strategy`
 - **`security-auditor`** — three-tier boundary threat modeling (LLM API / persistence / system execution) → `VULNERABILITY file:line`. *Invoked by the `security-review` skill, or automatically by `/review` when security review is requested.*
 - **`test-engineer`** — Beyoncé-rule + prove-it coverage audit → `MISSING-TEST`. *Invoked by the `testing-strategy` skill, or automatically by `/review` when a coverage review is requested.*
 
-**In a council.** `/build-it --check <change> --council` runs `adversarial-reviewer`, `security-auditor` and `cross-review.sh` on the same text at the same time, and none is given what another found. The calling session judges them. See the [development-lifecycle design](crickets-development-lifecycle.md).
+**In a council.** `/developer-workflow --check <change> --council` runs `adversarial-reviewer`, `security-auditor` and `cross-review.sh` on the same text at the same time, and none is given what another found. The calling session judges them. See the [development-lifecycle design](crickets-development-lifecycle.md).
 
 ### The contract — falsifiable findings only
 

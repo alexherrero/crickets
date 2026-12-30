@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""loop_record.py — the build-it / create-it loop's bookkeeping: which passes to run,
+"""loop_record.py — the developer-workflow / creative-workflow loop's bookkeeping: which passes to run,
 what each round found, and when a pass stops.
 
     loop_record.py passes --profile build|create|both --size small|medium|large
@@ -108,7 +108,7 @@ Done-report (`report` prints it as markdown; it only reads the record):
                    the size called for that never ran. The section is always there; with
                    nothing to list it says so, it is never left out. The done-check
                    is not listed: it grades this report, so it has not run yet
-    Pairs, Playtest   create-it only: reference beside what was made, and a checklist
+    Pairs, Playtest   creative-workflow only: reference beside what was made, and a checklist
 A requirement needs evidence either way; a met one with none is refused. Recording a
 Done-when line again replaces its earlier entry, so the report lists each line once.
 
@@ -472,7 +472,7 @@ def add_not_checked(record: Dict[str, Any], text: str) -> None:
 
 def _create_only(record: Dict[str, Any], what: str) -> None:
     if record["profile"] == "build":
-        raise RecordError("%s belong to create-it work; this record's profile is build" % what)
+        raise RecordError("%s belong to creative-workflow work; this record's profile is build" % what)
 
 
 def add_pair(record: Dict[str, Any], reference: str, made: str) -> None:
@@ -814,11 +814,11 @@ def _build_parser() -> argparse.ArgumentParser:
     nc = sub.add_parser("not-checked", help="record something the run did not look at")
     nc.add_argument("--record", required=True)
     nc.add_argument("--text", required=True)
-    pr = sub.add_parser("pair", help="record a reference beside what was made (create-it)")
+    pr = sub.add_parser("pair", help="record a reference beside what was made (creative-workflow)")
     pr.add_argument("--record", required=True)
     pr.add_argument("--reference", required=True)
     pr.add_argument("--made", required=True)
-    pt = sub.add_parser("playtest", help="record a playtest checklist item (create-it)")
+    pt = sub.add_parser("playtest", help="record a playtest checklist item (creative-workflow)")
     pt.add_argument("--record", required=True)
     pt.add_argument("--text", required=True)
     rp = sub.add_parser("report", help="print the done-report as markdown")

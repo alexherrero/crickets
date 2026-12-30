@@ -368,6 +368,21 @@ class TestWorksAlone(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_YAML, "PyYAML required")
+class TestReadmeDeprecated(unittest.TestCase):
+    def test_only_a_primitive_with_a_reason_is_left_out(self):
+        src_model = sys.modules["src_model"]
+        prims = [src_model.Primitive(name=name, kind="command", supported_hosts=["claude-code"],
+                                     manifest=Path(name), root=Path(name), frontmatter=fm)
+                 for name, fm in (("gone", {"deprecated": "renamed to /kept"}), ("kept", {}),
+                                  ("empty", {"deprecated": ""}), ("unset", {"deprecated": None}),
+                                  ("false", {"deprecated": False}))]
+        group = src_model.Group(slug="g", name="G", description="d", category="Coding",
+                                requires=[], standalone=True, primitives=prims)
+        text = sys.modules["emit_docs"].plugin_readme(group, "claude-code", {"g": "G"})
+        self.assertIn("- **Commands:** `/kept`, `/empty`, `/unset`, `/false`\n", text)
+
+
+@unittest.skipUnless(HAVE_YAML, "PyYAML required")
 class TestWorksInPart(unittest.TestCase):
     """A need that names the commands using it (`only`) leaves the rest of the
     plugin working alone, and the table says which commands need what."""

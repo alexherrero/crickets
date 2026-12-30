@@ -74,6 +74,11 @@ jobs:
         # under src/ or bootstrap.sh that names a clone, crickets-live,
         # source_clones or installer_source fails. Blocking.
         run: python3 scripts/check-no-clone-path.py
+      - name: No file uses the loop commands' old names (check-old-loop-names)
+        # crickets task 124: the two loop commands were renamed. Only the
+        # changelog, past design entries, version notes and the two pointer
+        # commands may still say the old names. Blocking.
+        run: python3 scripts/check-old-loop-names.py
       - name: Conventions Phase-2 conformance gate (check_conventions_conformance)
         # PLAN-wave-c-design-and-conventions task 6 — a plugin marking
         # <!-- consults-conventions-domain: X --> in a command/skill must

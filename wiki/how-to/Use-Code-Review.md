@@ -4,16 +4,16 @@
 > **Goal:** Review a change someone already made (a pull request, a range of commits or a diff file) and get a report of real findings, each with the line it is about. It never edits the code.
 > **Prereqs:** `git`, and the Development Lifecycle and Code Review plugins ([Install crickets](Install-Crickets-Plugins)). Optional: `gh`, to review a pull request by number, and `agy` (the Antigravity command line), for a second opinion from Gemini.
 
-`/build-it --check` runs the same review passes `/work` runs on each step, on work that is already done. It reports, and the fixes are yours. Without the Code Review plugin it still runs, says so, and gives each pass to a plain read-only reviewer on Sonnet.
+`/developer-workflow --check` runs the same review passes `/work` runs on each step, on work that is already done. It reports, and the fixes are yours. Without the Code Review plugin it still runs, says so, and gives each pass to a plain read-only reviewer on Sonnet.
 
 ## Steps
 
 1. Run it on the change:
 
    ```text
-   /build-it --check 123             # a PR by number (needs gh)
-   /build-it --check main..HEAD      # a commit range
-   /build-it --check change.diff     # a diff file
+   /developer-workflow --check 123             # a PR by number (needs gh)
+   /developer-workflow --check main..HEAD      # a commit range
+   /developer-workflow --check change.diff     # a diff file
    ```
 
    To review uncommitted work, write it to a file first: `git diff HEAD > change.diff`.
@@ -32,14 +32,14 @@
 
 4. Read the report. The repo's own checks run first, on that version of the code, and anything that could not run is listed under **Not checked**. Each pass runs once. Every finding cites a `path:LINE` and is sorted as real, a tradeoff, a misread or noise. A real finding stays **OPEN**, because a review never fixes anything. A change in behaviour with no test that would catch it breaking again also counts as a real finding.
 
-5. Fix the real findings yourself, then run `/build-it --check` again on the new range.
+5. Fix the real findings yourself, then run `/developer-workflow --check` again on the new range.
 
 ## Ask three reviewers at once
 
 For a pull request where a missed bug would cost you, add `--council`:
 
 ```text
-/build-it --check 123 --council
+/developer-workflow --check 123 --council
 ```
 
 Gemini, the bug reviewer and the security reviewer each look at the change alone. Your session checks what they found against the code and shows you one answer in plain words. If one of them couldn't run, the answer says which and why. Gemini never sees a private repository that isn't yours. Nothing is posted.
@@ -49,8 +49,8 @@ Gemini, the bug reviewer and the security reviewer each look at the change alone
 The second-opinion reviewer sends the review material (the diff, what the change should do, and the rules) to **Gemini, through `agy`, so it goes to Google**:
 
 - It runs whenever `agy` is on your PATH. Without `agy`, each pass falls back to a Sonnet reviewer and the material goes to no outside model.
-- It **tells you when it can't run**. If `agy` is missing, fails, or times out (300 seconds on the `default` tier, 480 on `high`; see [Code Review](Code-Review#cross-review-tiers)), or if the material exceeds `cross-review.sh`'s size ceiling, the script prints `CROSS-REVIEW-DEGRADED: <reason>`. `/build-it` says so in one line and runs that pass on a Sonnet reviewer.
-- It **stops for a sign-in**. If `agy` or the `claude` CLI is signed out, the script prints `CROSS-REVIEW-NEEDS-LOGIN: <which CLI> signed out: <what to run>` and `/build-it` asks you to sign in, then runs the round again. Nothing falls back.
+- It **tells you when it can't run**. If `agy` is missing, fails, or times out (300 seconds on the `default` tier, 480 on `high`; see [Code Review](Code-Review#cross-review-tiers)), or if the material exceeds `cross-review.sh`'s size ceiling, the script prints `CROSS-REVIEW-DEGRADED: <reason>`. `/developer-workflow` says so in one line and runs that pass on a Sonnet reviewer.
+- It **stops for a sign-in**. If `agy` or the `claude` CLI is signed out, the script prints `CROSS-REVIEW-NEEDS-LOGIN: <which CLI> signed out: <what to run>` and `/developer-workflow` asks you to sign in, then runs the round again. Nothing falls back.
 
 ## Verify
 
@@ -59,6 +59,6 @@ The report names each pass it ran, lists every finding with its `path:LINE` and 
 ## See also
 
 - [Your first ten minutes](First-Ten-Minutes): a first review, start to finish.
-- [Development Lifecycle](Development-Lifecycle): `/build-it` and the rest of the loop.
+- [Development Lifecycle](Development-Lifecycle): `/developer-workflow` and the rest of the loop.
 - [Code Review](Code-Review): the reviewers and the review levels.
 - Claude Code's own `/code-review` and `/simplify` still work for a quick look. They aren't part of crickets.

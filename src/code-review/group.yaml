@@ -178,7 +178,9 @@ description: "Its reviewers assume your change has a bug and go looking for it. 
 # 3.1.1 = review_material.py reads what git and gh print as bytes. A lone carriage return in
 # someone's code could pass for the header of a generated file, and the code after it was left
 # out of what every reviewer reads (task 123).
-version: 3.1.1
+# 3.1.2 = the loop commands that call these reviewers have new names, /developer-workflow and
+# /creative-workflow (task 124).
+version: 3.1.2
 category: Coding
 requires: []
 standalone: true
@@ -186,7 +188,7 @@ capabilities: [adversarial-review]
 enhances:
   - group: development-lifecycle
     capability: review
-    effect: "/build-it and /work run their review passes with these reviewers."
+    effect: "/developer-workflow and /work run their review passes with these reviewers."
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wiring tests for /create-it: the command's prose calls each helper the way the
+"""Wiring tests for /creative-workflow: the command's prose calls each helper the way the
 helper's own contract says, and the formats it describes (the likeness list, the
 paired images, the playtest checklist) are the ones the helpers really write and read.
 
@@ -23,7 +23,7 @@ import wiring_checks as wc  # noqa: E402
 
 _ROOT = _HERE.parent
 _DL = _ROOT / "src" / "development-lifecycle"
-COMMAND = _DL / "commands" / "create-it.md"
+COMMAND = _DL / "commands" / "creative-workflow.md"
 EVALUATOR = _DL / "agents" / "evaluator.md"
 REVIEW_MATERIAL = _ROOT / "src" / "code-review" / "scripts" / "review_material.py"
 CROSS_REVIEW = _ROOT / "src" / "code-review" / "scripts" / "cross-review.sh"
@@ -65,7 +65,7 @@ class HelpersAreNamedTests(unittest.TestCase):
                              ("cross-review.sh", CROSS_REVIEW),
                              ("prose_pass.py", PROSE_PASS),
                              ("sibling_plugin.py", _DL / "scripts" / "sibling_plugin.py")):
-            self.assertIn(helper, self.text, "create-it never names %s" % helper)
+            self.assertIn(helper, self.text, "creative-workflow never names %s" % helper)
             self.assertTrue(path.is_file(), path)
 
     def test_sibling_scripts_are_reached_through_the_resolver_with_an_exit_code(self):
@@ -84,7 +84,7 @@ class HelpersAreNamedTests(unittest.TestCase):
             self.assertLessEqual(flags, verb_flags(m.group("verb")), span)
         for verb in ("init", "passes", "open-round", "add", "dispose", "stop", "status", "report",
                      "requirement", "not-checked", "pair", "playtest"):
-            self.assertIn(verb, seen, "create-it never calls `loop_record.py %s`" % verb)
+            self.assertIn(verb, seen, "creative-workflow never calls `loop_record.py %s`" % verb)
 
     def test_the_asset_checks_flags_it_uses_exist(self):
         parser = ac._build_parser()
@@ -227,8 +227,8 @@ class SafetyTests(unittest.TestCase):
         self.assertLess(len(self.text.encode("utf-8")), 24000)
 
     def test_both_hosts_carry_it(self):
-        claude = _ROOT / "dist" / "claude-code" / "plugins" / "development-lifecycle" / "commands" / "create-it.md"
-        agy = _ROOT / "dist" / "antigravity" / "plugins" / "development-lifecycle" / "skills" / "create-it" / "SKILL.md"
+        claude = _ROOT / "dist" / "claude-code" / "plugins" / "development-lifecycle" / "commands" / "creative-workflow.md"
+        agy = _ROOT / "dist" / "antigravity" / "plugins" / "development-lifecycle" / "skills" / "creative-workflow" / "SKILL.md"
         self.assertTrue(claude.is_file(), claude)
         self.assertTrue(agy.is_file(), agy)
 

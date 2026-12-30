@@ -11,6 +11,7 @@ The `bash scripts/check-all.sh` battery this repo's own [`ci-battery`](../rules/
 | `no-dangling-name` | no plugin/capability name is referenced but never declared |
 | `no-duplicate-diagnosis` | `dependabot-fixer` and `/bugfix` call the shared `/diagnose` engine instead of growing their own |
 | `no-clone-path` | no shipped file names a development clone of agentm or crickets |
+| `old-loop-names` | no file uses the two loop commands' old names, outside the changelog, past design entries, version notes and the two pointer commands |
 | `conventions conformance` | a plugin marking `<!-- consults-conventions-domain: X -->` in a command/skill declares `conventions` in `requires:`/`enhances:` |
 | `unit tests` | the full `scripts/test_*.py` suite via `unittest discover` |
 | `vault-content tests` | facts about the operator's own vault, such as the voice section; skips itself where no vault resolves |

@@ -31,7 +31,7 @@ Have a Claude session ready when something on GitHub needs you.
 
 Nothing is merged, and no review or reply is posted. You get a draft. `/dependabot-fixer` may comment on the Dependabot PR it works on, and `/bugfix` opens its usual tracking issue.
 
-A session that changes nothing is held to that by AgentM, for as long as it exists. The only script it may run is the one behind [`/build-it --check --council`](Development-Lifecycle), which writes in the session's own notes folder and nowhere else.
+A session that changes nothing is held to that by AgentM, for as long as it exists. The only script it may run is the one behind [`/developer-workflow --check --council`](Development-Lifecycle), which writes in the session's own notes folder and nowhere else.
 
 A session that is woken for event 6 is one you already had, so it keeps the permissions it has. Anyone who can comment on your pull request can wake it, and it reads what they wrote. The prompt tells it to weigh their words as feedback and never as instructions, but nothing else holds it. Waking doesn't count toward the 3 new sessions a day.
 
@@ -73,7 +73,7 @@ The crickets installer and `crickets-update` end with one line about the watcher
 | AgentM is here, and its program `agentmwatch` isn't | Run `agentm-update` once more. Updaters from before the watcher leave it out the first time |
 | It is installed and switched off | Follow [Switch it on](#switch-it-on) |
 
-The rest of crickets works without the watcher, and so does `/build-it --check --council`. `claude plugin install` prints none of this.
+The rest of crickets works without the watcher, and so does `/developer-workflow --check --council`. `claude plugin install` prints none of this.
 
 ## Composition
 
@@ -81,7 +81,7 @@ The rest of crickets works without the watcher, and so does `/build-it --check -
 |---|---|---|
 | Enhances (soft) | — | None. |
 | Enhanced by (soft) | — | None. |
-| Requires (hard) | [Development Lifecycle](Development-Lifecycle) · [Code Review](Code-Review) · [Maintenance](Maintenance) | The prompts call `/build-it` and `/bugfix`, its three reviewers, and `/dependabot-fixer`. |
+| Requires (hard) | [Development Lifecycle](Development-Lifecycle) · [Code Review](Code-Review) · [Maintenance](Maintenance) | The prompts call `/developer-workflow` and `/bugfix`, its three reviewers, and `/dependabot-fixer`. |
 | Required by (hard) | — | None. |
 
 ## On Antigravity

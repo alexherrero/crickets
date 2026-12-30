@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wiring tests for /build-it: the command's prose calls each helper the way the
+"""Wiring tests for /developer-workflow: the command's prose calls each helper the way the
 helper's own contract says, so a renamed verb or flag fails here rather than in
 front of the operator.
 
@@ -23,7 +23,7 @@ import wiring_checks as wc  # noqa: E402
 
 _ROOT = _HERE.parent
 _DL = _ROOT / "src" / "development-lifecycle"
-COMMAND = _DL / "commands" / "build-it.md"
+COMMAND = _DL / "commands" / "developer-workflow.md"
 EVALUATOR = _DL / "agents" / "evaluator.md"
 REVIEW_MATERIAL = _ROOT / "src" / "code-review" / "scripts" / "review_material.py"
 CROSS_REVIEW = _ROOT / "src" / "code-review" / "scripts" / "cross-review.sh"
@@ -62,7 +62,7 @@ class HelpersAreNamedTests(unittest.TestCase):
                              ("review_material.py", REVIEW_MATERIAL),
                              ("cross-review.sh", CROSS_REVIEW),
                              ("sibling_plugin.py", _DL / "scripts" / "sibling_plugin.py")):
-            self.assertIn(helper, self.text, "build-it never names %s" % helper)
+            self.assertIn(helper, self.text, "developer-workflow never names %s" % helper)
             self.assertTrue(path.is_file(), path)
 
     def test_it_reaches_the_code_review_scripts_through_the_resolver_with_its_exit_code(self):
@@ -81,7 +81,7 @@ class HelpersAreNamedTests(unittest.TestCase):
             self.assertLessEqual(flags, verb_flags(verb), "%s: %s" % (verb, span))
         for verb in ("init", "passes", "open-round", "add", "dispose", "stop", "status", "report",
                      "requirement", "not-checked", "add-security"):
-            self.assertIn(verb, seen, "build-it never calls `loop_record.py %s`" % verb)
+            self.assertIn(verb, seen, "developer-workflow never calls `loop_record.py %s`" % verb)
 
     def test_the_review_material_flags_it_uses_are_real(self):
         for span in code_spans(self.text):
@@ -186,8 +186,8 @@ class SafetyTests(unittest.TestCase):
 
 class EmittedTests(unittest.TestCase):
     def test_both_hosts_carry_it(self):
-        claude = _ROOT / "dist" / "claude-code" / "plugins" / "development-lifecycle" / "commands" / "build-it.md"
-        agy = _ROOT / "dist" / "antigravity" / "plugins" / "development-lifecycle" / "skills" / "build-it" / "SKILL.md"
+        claude = _ROOT / "dist" / "claude-code" / "plugins" / "development-lifecycle" / "commands" / "developer-workflow.md"
+        agy = _ROOT / "dist" / "antigravity" / "plugins" / "development-lifecycle" / "skills" / "developer-workflow" / "SKILL.md"
         self.assertTrue(claude.is_file(), claude)
         self.assertTrue(agy.is_file(), agy)
 

@@ -171,7 +171,7 @@ class AcceptedFixesTests(unittest.TestCase):
 
     def test_both_loops_give_the_child_the_same_rule(self):
         rules = []
-        for name in ("build-it.md", "create-it.md"):
+        for name in ("developer-workflow.md", "creative-workflow.md"):
             text = _read(_DL / "commands" / name)
             rule = [p for p in text.split("\n\n") if p.startswith("**When a coordinator runs the plan**")]
             self.assertEqual(len(rule), 1, name)

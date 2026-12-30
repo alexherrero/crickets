@@ -87,7 +87,7 @@ capabilities: [adversarial-review]
 enhances:
   - group: developer-workflows
     capability: review
-    effect: "/build-it's review passes dispatch the adversarial reviewers"
+    effect: "/developer-workflow's review passes dispatch the adversarial reviewers"
 adds:
   - "An adversarial-reviewer agent that reviews any diff or pull request."
 ```

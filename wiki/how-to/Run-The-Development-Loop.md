@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **Goal:** Take a change from a rough brief to a shipped feature with `/plan`, `/work` and `/release`, one checked step at a time, across as many sessions as it takes.
-> **Prereqs:** the Development Lifecycle plugin and [AgentM](https://github.com/alexherrero/agentm), which keeps your plans and their progress between sessions ([Install crickets](Install-Crickets-Plugins)). Without AgentM, `/plan`, `/work`, `/coordinate`, `/setup`, `/release` and `/bugfix` stop and say so; `/build-it` and `/create-it` still work.
+> **Prereqs:** the Development Lifecycle plugin and [AgentM](https://github.com/alexherrero/agentm), which keeps your plans and their progress between sessions ([Install crickets](Install-Crickets-Plugins)). Without AgentM, `/plan`, `/work`, `/coordinate`, `/setup`, `/release` and `/bugfix` stop and say so; `/developer-workflow` and `/creative-workflow` still work.
 
 Each phase does one job and then stops. The plan and its progress are saved as files, so you can pick a change back up in a later session. Run the phases in order. For a bug, use the shorter `/bugfix` instead.
 
@@ -10,7 +10,7 @@ Each phase does one job and then stops. The plan and its progress are saved as f
 
 1. **Plan.** Run `/plan <brief>`. It turns your brief into a list of steps, each with a check that says when it is done, and writes no code. Each step names three things: its **Anchor**, the spec it is graded against (`/plan` runs `/spec` to write one when there is none); its **Profile**, `build` for code or `create` for art, sound, a UI look or prose; and its **Size**, `small`, `medium` or `large`. To keep more than one change going at once, give each plan a name: see [Run a named plan](Run-A-Named-Plan).
 
-2. **Work.** In the Claude desktop app, a plan with two or more steps starts by itself once you've approved its spec, with a session for each step: see [Run a whole plan from one session](Run-A-Whole-Plan). Otherwise run `/work`. It works through the steps in order, running `/build-it` or `/create-it` for each one and logging its progress. It stops only when a step fails a safety check or needs a decision from you. Review happens inside each step: a check of the approach before any code, the repo's own tests, review passes that assume the code has bugs, and a final done-check. You can also have `/work` give each plan its own git worktree and land it through a pull request that merges when its checks pass: [Run a named plan](Run-A-Named-Plan) says how.
+2. **Work.** In the Claude desktop app, a plan with two or more steps starts by itself once you've approved its spec, with a session for each step: see [Run a whole plan from one session](Run-A-Whole-Plan). Otherwise run `/work`. It works through the steps in order, running `/developer-workflow` or `/creative-workflow` for each one and logging its progress. It stops only when a step fails a safety check or needs a decision from you. Review happens inside each step: a check of the approach before any code, the repo's own tests, review passes that assume the code has bugs, and a final done-check. You can also have `/work` give each plan its own git worktree and land it through a pull request that merges when its checks pass: [Run a named plan](Run-A-Named-Plan) says how.
 
 3. **Release.** Run `/release`. It checks for a clean working tree, passing checks and an updated changelog before the change ships.
 
@@ -23,15 +23,15 @@ When the change is still fuzzy, start here. Both feed `/plan`:
 
 ## Build and check one piece of code
 
-`/build-it <task>` runs the whole loop for one piece of code: the spec, a size, a check of the approach, the code, the repo's own checks, review passes and a done-report. `/build-it --check <PR, A..B or diff file>` reviews a change someone already made and never edits it ([Review a change](Use-Code-Review)). `/work` runs `/build-it` for each code step, so you run it yourself for a one-off or a review. Details: [Development Lifecycle](Development-Lifecycle).
+`/developer-workflow <task>` runs the whole loop for one piece of code: the spec, a size, a check of the approach, the code, the repo's own checks, review passes and a done-report. `/developer-workflow --check <PR, A..B or diff file>` reviews a change someone already made and never edits it ([Review a change](Use-Code-Review)). `/work` runs `/developer-workflow` for each code step, so you run it yourself for a one-off or a review. Details: [Development Lifecycle](Development-Lifecycle).
 
 ## Make and check art, sound, UI look or prose
 
-`/create-it <what to make>` runs the same loop for work graded against something that already exists. Its spec has a `reference/` folder and a short list of what the result must match. It measures every PNG and WAV it makes, and its done-report shows each result beside its reference with a checklist for you to try. `/work` runs it for each create step. Details: [Development Lifecycle](Development-Lifecycle).
+`/creative-workflow <what to make>` runs the same loop for work graded against something that already exists. Its spec has a `reference/` folder and a short list of what the result must match. It measures every PNG and WAV it makes, and its done-report shows each result beside its reference with a checklist for you to try. `/work` runs it for each create step. Details: [Development Lifecycle](Development-Lifecycle).
 
 ## Fixing a bug
 
-For a bug, use `/bugfix <report>` instead of `/plan` and `/work`. It reports, analyzes, fixes and verifies one bug, and its verify step runs `/build-it --check` on the fix.
+For a bug, use `/bugfix <report>` instead of `/plan` and `/work`. It reports, analyzes, fixes and verifies one bug, and its verify step runs `/developer-workflow --check` on the fix.
 
 ## Verify
 

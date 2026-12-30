@@ -2,7 +2,7 @@
 """Tests for src/development-lifecycle/scripts/asset_checks.py.
 
 Every PNG and WAV here is made inside the test (a small encoder, the wave module); no
-binary fixture is committed. The measurements are the free checks create-it leans on
+binary fixture is committed. The measurements are the free checks creative-workflow leans on
 before any reviewer looks at an asset, so each one is pinned against a file whose
 answer is known by construction, including the filters, bit depths and colour types a
 real sprite export uses, and the path where a tool is missing.

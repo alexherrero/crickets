@@ -151,7 +151,9 @@ capabilities: [releasing-conventions, conventions]
 # commit after the release PR lands, and names promote.py as the step after a
 # crickets tag. The gate table names every check, held by a test.
 # 1.1.1 = the list of checks names the new `plugin code` one (task 118).
-version: 1.1.1
+# 1.1.2 = the CI rule says /developer-workflow, and the list of checks names the new
+# `old-loop-names` one (task 124).
+version: 1.1.2
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:

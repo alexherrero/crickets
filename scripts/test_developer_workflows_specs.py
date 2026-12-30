@@ -274,7 +274,7 @@ class TestSetupTemplateSpec(unittest.TestCase):
 
 class TestReviewRetired(unittest.TestCase):
     """The `/review` phase is retired (plan 104 step 1): review runs inside
-    `/work`'s loop, and `/build-it --check` reviews an existing change."""
+    `/work`'s loop, and `/developer-workflow --check` reviews an existing change."""
 
     def test_review_command_is_gone_from_src_and_both_hosts(self):
         self.assertFalse((_CMDS / "review.md").exists())
@@ -284,10 +284,10 @@ class TestReviewRetired(unittest.TestCase):
         self.assertFalse((dist / "antigravity" / "plugins" / "development-lifecycle"
                           / "skills" / "review").exists())
 
-    def test_bugfix_verify_runs_build_it_check(self):
+    def test_bugfix_verify_runs_developer_workflow_check(self):
         text = _read("bugfix.md")
         verify = text[text.index("### 4. Verify"):text.index("## Output")]
-        self.assertIn("/build-it --check", verify)
+        self.assertIn("/developer-workflow --check", verify)
         self.assertNotIn("/review", text)
 
     def test_release_preconditions_no_longer_ask_for_review(self):

@@ -106,7 +106,7 @@ parent_design_doc: <repo-relative path to the governing design — omit if green
 <Which deterministic gates apply + project-specific extras.>
 ```
 
-**Anchor, Profile and Size** tell `/work` how to run the step's loop (`/build-it` or `/create-it`). Anchor is the spec's path. Profile is `build` for code, `create` for art, sound, UI look or prose, `both` for a step that makes both. Size is your call: `small` (a few lines, no new behaviour), `medium` (one feature or fix), `large` (a new module, a changed contract, roughly 300 changed lines or 8 files). A step with none of the three is a legacy step: `/work` treats it as `build`, `medium`, anchored to the plan.
+**Anchor, Profile and Size** tell `/work` how to run the step's loop (`/developer-workflow` or `/creative-workflow`). Anchor is the spec's path. Profile is `build` for code, `create` for art, sound, UI look or prose, `both` for a step that makes both. Size is your call: `small` (a few lines, no new behaviour), `medium` (one feature or fix), `large` (a new module, a changed contract, roughly 300 changed lines or 8 files). A step with none of the three is a legacy step: `/work` treats it as `build`, `medium`, anchored to the plan.
 
 **Review mode.** A plan may carry `review: per-plan` in its frontmatter to get one correctness review over its whole diff instead of per-step reviews; with no `review:` line `.harness/project.json` (`review.mode`) decides, else `per-step`. Add the line only when the operator or the brief names the mode.
 

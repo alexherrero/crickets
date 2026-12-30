@@ -259,7 +259,7 @@ class TestSrcModel(unittest.TestCase):
         by = {g.slug: g for g in groups}
         cmd_groups = {g.slug for g in groups for p in g.primitives if p.kind == "command"}
         # code-review ships no commands since plan 104 step 6 retired
-        # /code-review, /doubt and /simplify (/build-it --check replaces them).
+        # /code-review, /doubt and /simplify (/developer-workflow --check replaces them).
         self.assertEqual(cmd_groups, {"development-lifecycle", "design",
                                       "wiki", "tokens", "github-projects", "diagnostics"})
         dw_cmds = {p.name for p in by["development-lifecycle"].primitives if p.kind == "command"}
