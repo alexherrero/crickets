@@ -133,9 +133,10 @@ class WorkPointerTests(unittest.TestCase):
     def test_a_steps_flags_are_passed_on_to_its_loop(self):
         implement = self.text.split("### 4. Implement", 1)[1].split("### 5.", 1)[0]
         self.assertIn("Hand them to its loop as written, to each loop for `both`", implement)
-        self.assertIn("Stop on a flag you don't know; the only one is `--clean-writer`", implement)
+        self.assertIn("Stop on a flag you don't know; the ones there are: `--clean-writer` and `--council`", implement)
         for command in (DEVELOPER_WORKFLOW, CREATIVE_WORKFLOW):
             self.assertIn("--clean-writer", command.read_text(encoding="utf-8").split("---", 2)[1])
+        self.assertIn("--council", DEVELOPER_WORKFLOW.read_text(encoding="utf-8").split("---", 2)[1])
 
     def test_work_grew_by_under_300_words(self):
         grew = len(self.text.split()) - WORK_WORDS_BEFORE

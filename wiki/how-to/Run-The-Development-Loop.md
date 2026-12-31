@@ -27,6 +27,8 @@ When the change is still fuzzy, start here. Both feed `/plan`:
 
 To have the code written by a sub-agent that hasn't seen your conversation, add `--clean-writer`. Your session still judges the review findings. It works on `/creative-workflow` too, and a plan step can ask for it: see [the clean writer](Development-Lifecycle#the-clean-writer).
 
+To have three reviewers with different jobs look at the first version of your code, add `--council`. A plan step can ask for it too: see [the code council](Development-Lifecycle#the-code-council).
+
 ## Make and check art, sound, UI look or prose
 
 `/creative-workflow <what to make>` runs the same loop for work graded against something that already exists. Its spec has a `reference/` folder and a short list of what the result must match. It measures every PNG and WAV it makes, and its done-report shows each result beside its reference with a checklist for you to try. `/work` runs it for each create step. Details: [Development Lifecycle](Development-Lifecycle).

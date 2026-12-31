@@ -59,10 +59,11 @@ Plus the `cross-review.sh` script and the `security-review` + `testing-strategy`
 
 - **`adversarial-reviewer`** — the in-process critic, framed "the code contains bugs, find them"; returns the three-form contract. *Invoked automatically as part of the `/review` workflow (in [development-lifecycle](crickets-development-lifecycle.md)), and by `/code-review`.*
 - **`adversarial-reviewer-cross`** — a cross-model second opinion (Gemini, via `cross-review.sh`), graceful-fallback to a self-review under the `adversarial-reviewer` contract when unavailable (it has no tool to dispatch another sub-agent). *Invoked automatically by `/code-review` first, and by `/review` when a cross-model pass is available.*
-- **`security-auditor`** — three-tier boundary threat modeling (LLM API / persistence / system execution) → `VULNERABILITY file:line`. *Invoked by the `security-review` skill, or automatically by `/review` when security review is requested.*
+- **`security-auditor`** — three-tier boundary threat modeling (LLM API / persistence / system execution) → `VULNERABILITY file:line`. In the council it also looks in every change for saves that can be lost or half done, and crashes on bad input. *Run by `/developer-workflow` as the security pass, and in the council.*
+- **`tech-lead`** — does it do what was asked and claimed, could it be simpler, will it be easy to change, does it fit, are its tests worth keeping → `FINDING file:line [kind]`, each with proof. *Run in the council.*
 - **`test-engineer`** — Beyoncé-rule + prove-it coverage audit → `MISSING-TEST`. *Invoked by the `testing-strategy` skill, or automatically by `/review` when a coverage review is requested.*
 
-**In a council.** `/developer-workflow --check <change> --council` runs `adversarial-reviewer`, `security-auditor` and `cross-review.sh` on the same text at the same time, and none is given what another found. The calling session judges them. See the [development-lifecycle design](crickets-development-lifecycle.md).
+**In a council.** With `--council`, `/developer-workflow` gives one text to `cross-review.sh` (bugs), `tech-lead` and `security-auditor` at the same time, and none is given what another found. `adversarial-reviewer` takes the bugs seat when the other model can't. The calling session judges them. See the [development-lifecycle design](crickets-development-lifecycle.md).
 
 ### The contract — falsifiable findings only
 
@@ -93,6 +94,8 @@ code-review **implements `good`** — the adversarial-review contract *is* what 
 - **Up / composes:** [crickets HLD](crickets-hld.md) · [composition](crickets-composition.md) · [agentm Opinions](https://github.com/alexherrero/agentm/wiki/agentm-opinions-and-gates) (`good`)
 
 ## Amendment log
+
+**2026-12-30 — a tech lead takes a seat in the council (task 124; `code-review` 3.2.0).** A new `tech-lead` agent replaces the second bug reviewer's seat, and in the council `security-auditor` also looks for lost saves and crashes on bad input. Why the tech lead: no reviewer asked whether code was simple or easy to look after. Why in code-review: every other reviewer lives there, and the loop already works without this plugin. Why proof for each finding: "could be simpler" can't be checked. Why not a fourth reviewer: `adversarial-reviewer` looks for what Gemini already looks for. *Re-audit trigger:* the trial's counts of real and false findings by seat.
 
 **2026-12-29 — three of its reviewers form a council (task 123; development-lifecycle 2.17.0).** The agents and `cross-review.sh` are unchanged; `council.py` in development-lifecycle gives all three one text. The decision and its reasons are in the [development-lifecycle design](crickets-development-lifecycle.md)'s amendment log.
 

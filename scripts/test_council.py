@@ -76,8 +76,13 @@ if a[:2] == ["pr", "view"]: out(json.dumps(world["pr"]))
 if a[:2] == ["pr", "diff"]: out(world["diff"])
 if a[:2] == ["api", "user"]: out(world["me"] + "\\n")
 path = next(w for w in a if w.startswith("repos/"))
-if "/contents/" in path:
-    name, ref = path.split("/contents/")[1].split("?ref=")
+if "/contents" in path:
+    name, ref = path.split("/contents")[1].lstrip("/").split("?ref=")
+    if "-H" not in a:  # not the raw form: a folder comes back as a list of what is in it
+        under = ref[0] + ":" + (name + "/" if name else "")
+        inside = {{k[len(under):].split("/")[0]: "/" in k[len(under):] for k in world["files"] if k.startswith(under)}}
+        if inside:
+            out(json.dumps([{{"name": n, "type": "dir" if d else "file"}} for n, d in sorted(inside.items())]))
     text = world["files"].get(ref[0] + ":" + name)
     out(text) if text is not None else no("gh: Not Found (HTTP 404)")
 about = world["repos"].get(path[len("repos/"):])
@@ -95,6 +100,12 @@ printf '%s\\n' "$4" >> "$HERE/agy.log"
 [ -f "$HERE/broken" ] && exit 1
 [ -f "$HERE/newer.json" ] && cp "$HERE/newer.json" "$HERE/my notes/council.json"
 cat "$HERE/agy-says.txt"
+"""
+
+# So that no test reaches the machine's own claude CLI, which Antigravity falls back to.
+FAKE_CLAUDE = """#!/usr/bin/env bash
+[ "${1:-}" = auth ] && exit 0
+echo "API Error: 529 overloaded" >&2; exit 1
 """
 
 
@@ -126,6 +137,7 @@ class World(unittest.TestCase):
         }
         self._script("gh", FAKE_GH.format(python=sys.executable, here=str(self.top)))
         self._script("agy", FAKE_AGY)
+        self._script("claude", FAKE_CLAUDE)
         (self.top / "agy-says.txt").write_text(OUTSIDE_SAYS, encoding="utf-8")
         self.env = {k: v for k, v in os.environ.items()
                     if not k.startswith(("CROSS_REVIEW_", "AGENTM_", "MEMORY_", "GIT_", "GH_"))
@@ -169,9 +181,9 @@ class World(unittest.TestCase):
 
 def finding(real: bool, **other) -> dict:
     """The planted real finding (true) or the planted false one."""
-    base = ({"by": ["outside", "adversarial"], "at": "src/sync.py:5", "says": REAL_SAYS, "true": True,
+    base = ({"by": ["bugs", "security"], "at": "src/sync.py:5", "says": REAL_SAYS, "true": True,
              "quote": "old = open(path).read()", "why": "it reads and then writes with nothing held"} if real else
-            {"by": ["outside"], "at": "src/sync.py:2", "says": FALSE_SAYS, "true": False,
+            {"by": ["bugs"], "at": "src/sync.py:2", "says": FALSE_SAYS, "true": False,
              "quote": "", "why": "there is no eval in this file"})
     return {**base, **other}
 
@@ -179,6 +191,8 @@ def finding(real: bool, **other) -> dict:
 ANSWER = ("Don't merge this yet.\n\nIf two syncs run at once, one overwrites the other's rows. The read at line 5 of "
           "`src/sync.py` and the write after it need one lock.\n\nIts own checks: 1 passed and 1 failed (lint). "
           "I ran none of its code.\n")
+# What it also says when Gemini didn't run and the stand-in did.
+STOOD_IN = "\nGemini didn't review this because it couldn't, so Claude looked for bugs instead.\n"
 
 posix_only = unittest.skipIf(os.name == "nt", "the stand-in gh is a script Windows can't start by name")
 
@@ -191,8 +205,9 @@ class SameMaterialTests(World):
         self.assertIn(DIFF.strip(), material)
         self.must(0, "outside")
         self.assertIn(material.strip(), self.log("agy-prompt.txt"), "the outside reviewer's text differs")
-        for agent in ("code-review:adversarial-reviewer", "code-review:security-auditor"):
+        for agent in ("code-review:tech-lead", "code-review:security-auditor"):
             self.assertIn(agent, said)
+        self.assertNotIn("adversarial-reviewer", said, "the stand-in isn't started while Gemini can run")
         self.assertEqual(said.count("Review the change in"), 1, "the two agents share one text")
         self.assertIn(f"Review the change in {self.notes / council.MATERIAL}", said)
         self.assertIn("don't look up what others said about it", said)
@@ -300,7 +315,7 @@ class JudgeTests(World):
         answer = ANSWER + "\nThe comment about line 2 of `src/sync.py` is wrong: nothing there runs typed text.\n"
         self.judged([finding(True), finding(False, by=["claim"])], answer)
         self.must(0, "check")
-        self.judged([finding(True), finding(False, by=["claim", "outside"])], answer)
+        self.judged([finding(True), finding(False, by=["claim", "bugs"])], answer)
         self.assertIn("was dropped", self.must(1, "check"))
 
     def test_the_grader_is_shown_every_line_a_problem_rests_on(self):
@@ -395,13 +410,28 @@ class JudgeTests(World):
         self.assertIn("`other/sync.py`, line 5", self.must(1, "check"))
 
     def test_every_reviewer_is_accounted_for(self):
-        self.judged([finding(True)], ANSWER, answered=("outside", "adversarial"))
+        self.judged([finding(True, by=["bugs"])], ANSWER, answered=("bugs", "tech-lead"))
         self.assertIn("the security reviewer is neither", self.must(1, "check"))
-        self.judged([], "Merge it. I ran none of its code.\n", answered=("adversarial", "security"))
+        self.judged([], "Merge it. I ran none of its code.\n", answered=("tech-lead", "security"))
         self.assertIn("its findings aren't judged", self.must(1, "check"))
 
     def test_a_point_someone_else_made_is_judged_too(self):
         self.judged([finding(True, by=["claim"])], ANSWER)
+        self.must(0, "check")
+
+    def test_a_finding_from_the_tech_lead_alone_needs_to_show_something(self):
+        for shows in (None, "nicer"):
+            self.judged([finding(True, by=["tech-lead"], shows=shows)], ANSWER)
+            self.assertIn("finding 1: the tech lead alone reported it", self.must(1, "check"), shows)
+        for shows in council.SHOWS:
+            self.judged([finding(True, by=["tech-lead"], shows=shows)], ANSWER)
+            self.must(0, "check")
+        for by in (["tech-lead", "claim"], ["tech-lead", "tech-lead"]):
+            self.judged([finding(True, by=by)], ANSWER)
+            self.assertIn("finding 1: the tech lead alone reported it", self.must(1, "check"), by)
+        self.judged([finding(True, by=["tech-lead", "bugs"])], ANSWER)
+        self.must(0, "check")
+        self.judged([finding(True), finding(False, by=["tech-lead"])], ANSWER)
         self.must(0, "check")
 
     def test_without_the_two_files_it_says_what_to_write(self):
@@ -445,30 +475,52 @@ class GraderTests(World):
 
 @posix_only
 class MissingReviewerTests(World):
-    def missing(self, words: str) -> None:
-        self.judged([], "Merge it. I ran none of its code.\n", answered=("adversarial", "security"))
+    def test_when_gemini_fails_the_stand_in_gets_the_same_text_and_the_answer_says_so(self):
+        told = self.must(0, "prepare").split("Give both this text:\n\n")[1]
+        (self.top / "broken").touch()
+        said = self.must(1, "outside")
+        self.assertIn("Gemini didn't review this: agy returned no output", said)
+        self.assertIn("Start the agent code-review:adversarial-reviewer for the bugs seat", said)
+        self.assertEqual(said.split("word for word:\n\n")[1].split("\n" + "council:")[0].strip(), told.strip())
+        words = "Gemini didn't review this"
+        self.judged([], "Merge it. Claude looked for bugs instead. I ran none of its code.\n")
         self.assertIn(f'the answer has to say "{words}"', self.must(1, "check"))
-        self.judged([], f"Merge it. {words}.\n\nI ran none of its code, because it isn't mine.\n", answered=("adversarial", "security"))
+        self.judged([], f"Merge it. {words}. Claude looked for bugs instead.\n\nI ran none of its code, because it isn't mine.\n")
         self.assertIn("and why", self.must(1, "check"), "the name without a reason isn't enough")
-        self.judged([], f"Merge it. {words}: timed out.\n", answered=("adversarial", "security"))
-        self.must(0, "check")
-        self.judged([], f"Merge it. {words} because it ran out of time.\n", answered=("adversarial", "security"))
-        self.assertIn(f'The answer says "{words}", and why:', self.must(0, "check"))
+        self.judged([], f"Merge it. {words}: timed out.\n")
+        self.assertIn('the answer has to say "Claude looked for bugs instead"', self.must(1, "check"))
+        self.judged([], f"Merge it. {words} because it ran out of time, so Claude looked for bugs instead.\n")
+        graded = self.must(0, "check")
+        self.assertIn(f'The answer says "{words}", and why:', graded)
+        self.assertIn('The answer says "Claude looked for bugs instead".', graded)
 
-    def test_when_gemini_fails_the_answer_names_it_and_says_why(self):
+    def test_when_the_stand_in_fails_too_the_answer_says_no_bug_reviewer_ran(self):
         self.must(0, "prepare")
         (self.top / "broken").touch()
-        self.assertIn("Gemini didn't review this: agy returned no output", self.must(1, "outside"))
-        self.missing("Gemini didn't review this")
+        self.must(1, "outside")
+        gone = {"bugs": "it stopped twice without an answer"}
+        why = "Merge it. Gemini didn't review this because it timed out.\n"
+        self.judged([], why, answered=("tech-lead", "security"), did_not_run=gone)
+        self.assertIn('has to say "The bug reviewer didn\'t run"', self.must(1, "check"))
+        self.judged([], why + "The bug reviewer didn't run: it stopped twice.\n", answered=("tech-lead", "security"), did_not_run=gone)
+        graded = self.must(0, "check")
+        self.assertIn('The answer says "The bug reviewer didn\'t run", and why:', graded)
+        self.assertNotIn("instead", graded)
+
+    def test_when_gemini_ran_the_bugs_seat_has_to_have_answered(self):
+        self.must(0, "prepare")
+        self.must(0, "outside")
+        self.judged([], "Merge it. I ran none of its code.\n", answered=("tech-lead", "security"), did_not_run={"bugs": "gone"})
+        self.assertIn("its findings aren't judged", self.must(1, "check"))
 
     def test_when_an_agent_fails_the_answer_names_it_and_says_why(self):
         self.must(0, "prepare")
         self.must(0, "outside")
         gone = {"security": "it stopped twice without an answer"}
-        self.judged([finding(True)], ANSWER, answered=("outside", "adversarial"), did_not_run=gone)
+        self.judged([finding(True, by=["bugs"])], ANSWER, answered=("bugs", "tech-lead"), did_not_run=gone)
         self.assertIn('has to say "The security reviewer didn\'t run"', self.must(1, "check"))
-        self.judged([finding(True)], ANSWER + "\nThe security reviewer didn’t run: it stopped twice.\n",
-                    answered=("outside", "adversarial"), did_not_run=gone)
+        self.judged([finding(True, by=["bugs"])], ANSWER + "\nThe security reviewer didn’t run: it stopped twice.\n",
+                    answered=("bugs", "tech-lead"), did_not_run=gone)
         self.must(0, "check")
 
     def test_a_signed_out_gemini_asks_for_the_sign_in_and_isnt_finished(self):
@@ -476,7 +528,8 @@ class MissingReviewerTests(World):
         (self.top / "signed-out").touch()
         said = self.must(3, "outside")
         self.assertIn("run `agy` in a terminal", said)
-        self.judged([], "Merge it. Gemini didn't review this because it is signed out.\n", answered=("adversarial", "security"))
+        self.assertNotIn("adversarial-reviewer", said, "nothing takes the seat of a signed-out reviewer")
+        self.judged([], "Merge it. Gemini didn't review this because it is signed out.\n")
         self.assertIn("The review isn't finished", self.must(3, "check"))
         (self.top / "signed-out").unlink()
         self.must(0, "outside")
@@ -494,13 +547,17 @@ class PrivateCodeTests(World):
     def refused(self) -> None:
         said = self.must(0, "prepare")
         self.assertIn("Gemini doesn't take part", said)
-        self.assertIn("Gemini didn't review this", self.must(1, "outside"))
+        self.assertIn("1. Bugs: the agent code-review:adversarial-reviewer", said)
+        self.assertIn("Claude looked for bugs instead", said)
+        stand_in = self.must(1, "outside")
+        self.assertIn("Gemini didn't review this", stand_in)
+        self.assertIn("Start the agent code-review:adversarial-reviewer", stand_in)
         self.assertEqual(self.log("agy.log"), "", "Gemini was called")
 
     def test_gemini_never_sees_a_private_repository_that_isnt_the_operators(self):
         self.world["repos"] = self.OTHERS
         self.refused()
-        self.judged([], "Merge it. I ran none of its code.\n", answered=("adversarial", "security"))
+        self.judged([], "Merge it. I ran none of its code.\n")
         self.assertIn('the answer has to say "Gemini didn\'t review this"', self.must(1, "check"))
 
     def test_it_sees_public_ones_and_the_operators_own(self):
@@ -540,17 +597,27 @@ class PrivateCodeTests(World):
 class AntigravityTests(World):
     def test_the_outside_reviewer_is_claude(self):
         said = self.must(0, "prepare", ANTIGRAVITY_AGENT="1")
-        self.assertIn("1. Claude, in the background", said)
-        self.assertIn("The agent adversarial-reviewer", said)
+        self.assertIn("1. Bugs: Claude, in the background", said)
+        self.assertIn("the agent tech-lead", said)
         self.must(0, "outside", ANTIGRAVITY_AGENT="1")
         self.assertRegex(self.log("agy.log"), r"^Claude Sonnet")
+
+    def test_the_stand_in_there_is_gemini(self):
+        self.must(0, "prepare", ANTIGRAVITY_AGENT="1")
+        (self.top / "broken").touch()
+        self.assertIn("Start the agent adversarial-reviewer for the bugs seat",
+                      self.must(1, "outside", ANTIGRAVITY_AGENT="1"))
+        self.judged([], "Merge it. Claude didn't review this because it failed.\n")
+        self.assertIn('the answer has to say "Gemini looked for bugs instead"', self.must(1, "check", ANTIGRAVITY_AGENT="1"))
+        self.judged([], "Merge it. Claude didn't review this because it failed, so Gemini looked for bugs instead.\n")
+        self.must(0, "check", ANTIGRAVITY_AGENT="1")
 
     def test_nothing_of_someones_private_repository_is_read_there(self):
         self.must(0, "prepare")
         self.world["repos"] = {"someone/photos": repo(True, "someone")}
         (self.top / "gh.log").unlink()
         before = {p.name: p.read_bytes() for p in self.notes.iterdir()}
-        for args in (("prepare",), ("outside",), ("show", "src/sync.py"), ("check",)):
+        for args in (("prepare",), ("outside",), ("show", "src/sync.py"), ("show", "."), ("check",)):
             self.assertIn("Run the council in Claude Code", self.must(4, *args, ANTIGRAVITY_AGENT="1"))
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.notes.iterdir()})
         self.assertNotRegex(self.log("gh.log"), r"pr (view|diff)|contents")
@@ -634,6 +701,16 @@ class ReadOnlySessionTests(World):
         self.assertIn("isn't there", self.must(2, "show", "src/gone.py"))
         self.assertIn("not a path in the repository", self.must(2, "show", "../../user"))
 
+    def test_a_reviewer_can_look_around_the_repository_at_the_changes_commit(self):
+        self.world["files"].update({"b:README.md": "hi\n", "b:src/deep/one.py": "x = 1\n"})
+        self.must(0, "prepare")
+        for top in (".", "./"):
+            self.assertEqual(self.must(0, "show", top), "README.md\nsrc/\n", top)
+        self.assertEqual(self.must(0, "show", "src"), "deep/\nsync.py\n")
+        self.assertEqual(self.must(0, "show", "src/"), "deep/\nsync.py\n")
+        for outside in ("/", "/etc", "src/../.."):
+            self.assertIn("not a path in the repository", self.must(2, "show", outside), outside)
+
 
 @posix_only
 class WithoutAgentmTests(World):
@@ -664,8 +741,8 @@ class WithoutAgentmTests(World):
         self.whole_council()
 
 
-class RangeAndFileTests(World):
-    """A range of commits and a diff file, with real git and no gh for the change itself."""
+class Repository(World):
+    """The session's folder is a real git repository, with two commits of the operator's."""
 
     def setUp(self):
         super().setUp()
@@ -683,6 +760,10 @@ class RangeAndFileTests(World):
         return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args], cwd=str(self.cwd),
                               env=self.env, check=True, capture_output=True, text=True).stdout
 
+
+class RangeAndFileTests(Repository):
+    """A range of commits and a diff file, with real git and no gh for the change itself."""
+
     def test_a_range_is_prepared_with_its_commit_messages(self):
         said = self.must(0, "prepare")
         self.assertIn("Gemini doesn't take part: this folder isn't a copy of a GitHub repository", said)
@@ -690,11 +771,13 @@ class RangeAndFileTests(World):
         self.assertIn("+def flush(path, rows):", text)
         self.assertIn("Drop the lock", text)
         self.assertIn("def flush(path, rows):", self.must(0, "show", "src/sync.py", "4"))
-        self.judged([finding(True)], ANSWER + "\nGemini didn't review this: whose code it is can't be told.\n",
-                    answered=("adversarial", "security"))
+        for top in (".", "./"):
+            self.assertEqual(self.must(0, "show", top), "src/\n", top)
+        self.assertEqual(self.must(0, "show", "src"), "sync.py\n")
+        self.assertIn("not a path in the repository", self.must(2, "show", ".."))
+        self.judged([finding(True)], ANSWER + STOOD_IN, answered=("tech-lead", "security"))
         self.assertIn("`by` lists the reviewers", self.must(1, "check"))
-        self.judged([finding(True, by=["security"])], ANSWER + "\nGemini didn't review this: whose code it is can't be told.\n",
-                    answered=("adversarial", "security"))
+        self.judged([finding(True, by=["security"])], ANSWER + STOOD_IN)
         self.must(0, "check")
 
     def test_a_ranges_rules_are_the_ones_from_before_it_too(self):
@@ -712,7 +795,7 @@ class RangeAndFileTests(World):
     @posix_only
     def test_gemini_sees_a_range_only_when_every_remote_allows_it(self):
         self.git("remote", "add", "origin", "git" + "@" + "github.com:someone/photos.git")
-        self.assertIn("1. Gemini, in the background", self.must(0, "prepare"))
+        self.assertIn("1. Bugs: Gemini, in the background", self.must(0, "prepare"))
         self.must(0, "outside")
         self.world["repos"]["firm/secret"] = repo(True, "firm")
         self.git("remote", "add", "upstream", "https://github.com/firm/secret")
@@ -742,12 +825,12 @@ class RangeAndFileTests(World):
         self.note.write_text(str(patch) + "\n", encoding="utf-8")
         self.must(0, "prepare")
         answer = ("Don't merge.\n\nThe read at `src/sync.py`, line 104, needs a lock.\n\n"
-                  "Gemini didn't review this because a diff file has no owner.\n")
-        by = {"by": ["adversarial"]}
+                  "Gemini didn't review this because a diff file has no owner, so Claude looked for bugs instead.\n")
+        by = {"by": ["bugs"]}
         for wrong in ({"at": "src/other.py:104"}, {"quote": "The author's own words"}, {"at": "src/sync.py:5"}):
-            self.judged([finding(True, **{"at": "src/sync.py:104", **by, **wrong})], answer, answered=("adversarial", "security"))
+            self.judged([finding(True, **{"at": "src/sync.py:104", **by, **wrong})], answer)
             self.assertRegex(self.must(1, "check"), "isn't in that file|is at line 104, not 5")
-        self.judged([finding(True, at="src/sync.py:104", **by)], answer, answered=("adversarial", "security"))
+        self.judged([finding(True, at="src/sync.py:104", **by)], answer)
         self.must(0, "check")
         self.assertIn("  104      old = open(path).read()", (self.notes / council.PROOF).read_text(encoding="utf-8"))
 
@@ -816,8 +899,8 @@ class CommandTests(unittest.TestCase):
         self.part = self.text.split("## Council:", 1)[1]
 
     def test_the_flag_is_documented_and_only_for_check(self):
-        self.assertIn("[--council]", self.text.split("---", 2)[1])
-        self.assertIn("only when `--council` is given, and only with `--check`", self.part)
+        self.assertIn("--council", self.text.split("---", 2)[1])
+        self.assertIn("only when both flags are given", self.part)
 
     def test_check_mode_itself_never_mentions_the_council(self):
         self.assertNotIn("council", self.text.split("## Check mode:", 1)[1].split("## Council:", 1)[0].lower())
@@ -830,7 +913,8 @@ class CommandTests(unittest.TestCase):
             self.assertNotIn(script, self.part, "a read-only session can't run it")
 
     def test_it_names_the_three_reviewers_the_judging_and_the_grader(self):
-        for words in ("`adversarial-reviewer`", "`security-auditor`", "Gemini, or Claude in Antigravity", "never what another reviewer found",
+        for words in ("`adversarial-reviewer`", "`tech-lead`", "`security-auditor`", "Gemini, or Claude in Antigravity",
+                      "never what another reviewer found", "with `council.py show`", "named in its `shows`",
                       "Drop the rest", "Put two reports of one fault together", "tells the reader both sides", "Dispatch the `evaluator` agent"):
             self.assertIn(words, self.part)
 

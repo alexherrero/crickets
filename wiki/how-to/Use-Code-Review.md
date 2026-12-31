@@ -42,7 +42,9 @@ For a pull request where a missed bug would cost you, add `--council`:
 /developer-workflow --check 123 --council
 ```
 
-Gemini, the bug reviewer and the security reviewer each look at the change alone. Your session checks what they found against the code and shows you one answer in plain words. If one of them couldn't run, the answer says which and why. Gemini never sees a private repository that isn't yours. Nothing is posted.
+Gemini looks for bugs, a tech lead asks whether the change is simple and does what it claims, and a security reviewer looks for unchecked input. Each looks at the change alone. Your session checks what they found against the code and shows you one answer in plain words. If one of them couldn't run, the answer says which and why. Gemini never sees a private repository that isn't yours; the bug reviewer takes its place there. Nothing is posted.
+
+The same flag works while you build: `/developer-workflow <task> --council` gives the first review of your own change to these three. See [the code council](Development-Lifecycle#the-code-council).
 
 ## Cross-review privacy note
 

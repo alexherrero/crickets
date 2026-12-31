@@ -3,7 +3,7 @@ name: work
 description: Work .harness/PLAN.md's steps autonomously, keeping its tracker current; safety-gate each step, stop to ask only when one fails the check or needs a clarification.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.6.0
+version: 0.7.0
 argument-hint: [optional — "--name <plan-name>" to target a named plan or task, and/or "step N" (or "task N") to pick a specific step]
 opinions: [done]
 ---
@@ -148,7 +148,7 @@ If the step touches unfamiliar code, dispatch the `explorer` sub-agent on model 
 ### 4. Implement
 
 - **Run the step's loop.** Read the step's `**Anchor:**`, `**Profile:**` and `**Size:**`. `build` follows `/developer-workflow --spec <Anchor> --size <Size>`; `create` follows `/creative-workflow` the same way; `both` runs each for its own files. Do not copy them here: their steps are the loop. The direction check comes first, before any code (a `small` step has none). Making is this step's work, the loop's free checks are step 5's gates (run them once), and its review passes run once those are green. A step with none of the three tags is a legacy step: `build`, `medium`, anchored to the plan. Hand the loop the review mode (`--review <mode>`): in `per-plan` it runs no direction check and no review passes, only the free checks, and still writes its record.
-- **Pass on the step's Flags.** A step may carry `**Flags:**`. Hand them to its loop as written, to each loop for `both`. Stop on a flag you don't know; the only one is `--clean-writer`. When a clean writer is writing the step (the flag is on, the step is `medium` or `large`, and the app could start one), it does the step's writing in the implementer's place, tests included, and gate failures go to it: never two writing at once. In every other case, a small step and a fallback included, you write and fix as below.
+- **Pass on the step's Flags.** A step may carry `**Flags:**`. Hand them to its loop as written, to each loop for `both`. Stop on a flag you don't know; the ones there are: `--clean-writer` and `--council`. `--council` goes to `/developer-workflow` only. Stop on a `create` step that has it: the council is for code. For `both`, say in one line that the `/creative-workflow` half runs without a council. When a clean writer is writing the step (the flag is on, the step is `medium` or `large`, and the app could start one), it does the step's writing in the implementer's place, tests included, and gate failures go to it: never two writing at once. In every other case, a small step and a fallback included, you write and fix as below.
 - Write code that satisfies the step's **What**. Write the tests that satisfy its **Verification** in the **same session** — tests-after is an anti-pattern; verification lands with the implementation.
 - Follow project conventions (formatters, naming, layout). If the step implies a deviation, flag it and ask.
 - **Leave `wiki/` alone** unless the step's **What** names the page (constraint 7).
