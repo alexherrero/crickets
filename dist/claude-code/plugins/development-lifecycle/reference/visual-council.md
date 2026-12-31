@@ -99,7 +99,7 @@ Record the art director's answer. A `no` is a real finding, and `look` records i
 - `loop_record.py look --record <record> --pass likeness --answer yes`
 - `loop_record.py look --record <record> --pass likeness --answer no --line <picture>:1 --text "<why>"`
 
-Record each of its reasons with `add` too. Each FAIL from the reference checker is a finding on its likeness line. Sort every finding as step 6 says, and record who reported it (`main-session` for what no reviewer named):
+Record each of its reasons with `add` too. Each FAIL from the reference checker is a finding on its likeness line. Sort every finding as step 6 says, and record who reported it (`main-session` for what no reviewer named). That is for round one only: from round two on, leave `--seat` out, because the record refuses it.
 
 - `loop_record.py add --record <record> --pass likeness --seat art-director --class real --line <picture>:1 --text "<finding>"`
 - `loop_record.py add --record <record> --pass likeness --seat reference-checker --class real --line <spec:LINE> --text "<finding>"`
