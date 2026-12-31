@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`/build-it` is now `/developer-workflow`, and `/create-it` is now `/creative-workflow`** (`development-lifecycle` 2.19.0; task 124). Both work as before. The old names still work for one release: each says the new name in one line, then runs it. `/work`, the other commands, the wiki and `github-watch`'s prompts use the new names. `/token-audit` counts the new names and still reads old transcripts. A new check, `check-old-loop-names`, fails when a file uses an old name.
 - **The session-start lines say `[development-lifecycle]`** (`development-lifecycle` 2.19.0; task 124), not the plugin's old name.
+- **The prompt for a comment on your pull request no longer says you have no session for it** (`github-watch` 0.1.2; task 123). That can be untrue: from the next AgentM release, a comment from someone without access to the repository goes to a new session that can only read, even when one of your sessions has the pull request.
 
 ## [v10.7.0] — 2026-12-29 — Minor: watch GitHub, and three reviewers for one change
 
