@@ -75,7 +75,7 @@ test("when the app doesn't say if Auto-fix is on, a failed check or a conflict c
   expect(decide(checks({ failed: 1 }))).toEqual({ is: "can't tell", why: "PR 371 isn't ready: a check failed. The app doesn't say if Auto-fix is on for it.", link: READY.url })
   expect(decide({ mergeState: 'DIRTY' }).is).toBe("can't tell")
   expect(decide({ ...checks({ failed: 1 }), areChangesRequested: true }).why).toBe('PR 371 is stuck: a reviewer asked for changes.')
-  expect(decide({ mergeState: 'BEHIND', isDraft: true }).why).toBe('PR 371 is still a draft.')
+  expect(decide({ mergeState: 'BEHIND', isDraft: true })).toEqual({ is: 'not yet', why: 'PR 371 is still a draft.', link: READY.url })
   expect(decide({}).is).toBe('happened')
 })
 
