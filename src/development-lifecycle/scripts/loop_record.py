@@ -5,11 +5,12 @@ what each round found, and when a pass stops.
     loop_record.py passes --profile build|create|both --size small|medium|large
                           [--security] [--prose] [--no-voice]
     loop_record.py init       --record FILE  (same flags as `passes`, plus [--review per-step|per-plan]
-                          [--clean-writer])
+                          [--clean-writer] [--council])
     loop_record.py wrote      --record FILE --by writer|main-session [--model M] [--reason TEXT]
     loop_record.py open-round --record FILE --pass NAME
     loop_record.py add        --record FILE --pass NAME --class CLASS --line PATH:LINE --text TEXT
-                          [--wrong-direction] [--security-finding]
+                          [--wrong-direction] [--security-finding] [--seat SEAT ...] [--shows KIND]
+    loop_record.py seat       --record FILE --pass NAME --seat SEAT --ran yes|stand-in|no [--by WHO] [--reason WHY]
     loop_record.py stop       --record FILE --pass NAME
     loop_record.py status     --record FILE
     loop_record.py dispose    --record FILE --pass NAME --round N --finding I --disposition TEXT [--operator-quote TEXT]
@@ -109,6 +110,15 @@ filled. The first `writer` entry needs no reason. A later entry, and any `main-s
 the fixes in that review. A record written before this field has none, and reads as "not
 recorded".
 
+The council (`init --council`): three reviewers with different jobs take round 1 of a pass in
+SEATS, at medium and large in per-step review. That pass then carries `seats`, and `seat` says of
+each one that it ran, that a stand-in ran, or that it didn't, with who and why; a later call for a
+seat replaces the earlier one. In round 1 every finding names who reported it (`add --seat`, once
+for each; `main-session` for what no reviewer named). A `real` finding from the tech lead alone
+says what it shows (`--shows`, one of SHOWS). `ready` refuses a record whose council ran and has a
+seat unaccounted for. Where the council has no round, the record says why in `no_council`. Passes,
+rounds and the stop rule are the same with it and without.
+
 Done-report (`report` prints it as markdown; it only reads the record):
     Requirements   each Done-when line, met or not met, with the evidence for it
     Reviews        each pass: tier, rounds, verdict, and every finding with its class,
@@ -174,6 +184,11 @@ READS_FIXES_OF = {
 RECORD_VERSION = 1
 REQ_STATUSES = ("met", "not-met")
 WRITERS = ("writer", "main-session")
+# The council's seats, by the pass it takes round 1 of. council.py uses the same.
+SEATS = {"correctness": ("bugs", "tech-lead", "security")}
+SEAT_RAN = ("yes", "stand-in", "no")
+# What a finding from the tech lead has to show before it counts as real.
+SHOWS = ("simpler", "hard-to-change", "spare-test", "weak-test", "not-as-asked")
 SMALL_TASK_REASON = "a small task is always written in the main session"
 # What a finding reads as in the report until someone records what was done with it.
 DEFAULT_DISPOSITION = {
@@ -247,7 +262,7 @@ def _entry(name: str, kind: str, tier: Optional[str], reviewer: str) -> Dict[str
 
 def new_record(profile: str, size: str, security: bool = False, prose: bool = False,
                voice: bool = True, review: str = "per-step",
-               clean_writer: bool = False) -> Dict[str, Any]:
+               clean_writer: bool = False, council: bool = False) -> Dict[str, Any]:
     entries = passes_for(profile, size, security, prose, voice, review)
     for e in entries:
         e["rounds"] = []
@@ -263,6 +278,16 @@ def new_record(profile: str, size: str, security: bool = False, prose: bool = Fa
         rec["wrote"].append({"by": "main-session", "reason": SMALL_TASK_REASON})
     if review == "per-plan":
         rec["cross_review"] = {"ran": "none", "reason": PER_PLAN_REASON}
+    if council:
+        seated = [e for e in entries if e["name"] in SEATS]
+        for e in seated:
+            e["seats"] = {}
+        if not seated and size == "small":
+            rec["no_council"] = "a small task runs no reviews"
+        elif not seated and review == "per-plan":
+            rec["no_council"] = "the plan is reviewed once, over its whole diff, without a council"
+        elif not seated:
+            rec["no_council"] = "the council is for code, and this work has no correctness pass"
     return rec
 
 
@@ -387,7 +412,8 @@ def open_round(record: Dict[str, Any], name: str) -> int:
 
 def add_finding(record: Dict[str, Any], name: str, cls: str, line: str, text: str,
                 disposition: Optional[str] = None, wrong_direction: bool = False,
-                security_finding: bool = False) -> None:
+                security_finding: bool = False, seats: Optional[List[str]] = None,
+                shows: Optional[str] = None) -> None:
     """Record a finding in the pass's latest round."""
     if wrong_direction and (name != "direction" or cls != "real"):
         raise RecordError("--wrong-direction marks a real finding of the direction pass")
@@ -409,7 +435,30 @@ def add_finding(record: Dict[str, Any], name: str, cls: str, line: str, text: st
                           "not a quiet add" % name)
     if p.get("acceptance"):
         raise RecordError("pass %r was accepted by the coordinator; a new finding is the operator's to decide" % name)
+    seats = list(dict.fromkeys(seats or []))
+    council_round = "seats" in p and len(p["rounds"]) == 1
+    if council_round and not seats:
+        raise RecordError("round 1 of a council pass needs --seat: who reported it (main-session for "
+                          "what no reviewer named)")
+    if seats and not council_round:
+        raise RecordError("--seat belongs to round 1 of a council pass")
+    for seat in seats:
+        if seat not in SEATS[name] + ("main-session",):
+            raise RecordError("--seat must be one of %s, not %r" % (", ".join(SEATS[name] + ("main-session",)), seat))
+        if p["seats"].get(seat, {}).get("ran") == "no":
+            raise RecordError("the %s seat is recorded as not run, so it reported nothing" % seat)
+    if shows and "tech-lead" not in seats:
+        raise RecordError("--shows is for a finding the tech lead reported")
+    if shows and shows not in SHOWS:
+        raise RecordError("--shows must be one of %s, not %r" % (", ".join(SHOWS), shows))
+    if cls == "real" and [s for s in seats if s != "main-session"] == ["tech-lead"] and not shows:
+        raise RecordError("a real finding from the tech lead alone needs --shows (%s); without that proof "
+                          "it is noise" % ", ".join(SHOWS))
     finding = {"class": cls, "line": line.strip(), "text": text.strip()}
+    if seats:
+        finding["seats"] = seats
+    if shows:
+        finding["shows"] = shows
     if disposition and disposition.strip():
         finding["disposition"] = disposition.strip()
     if wrong_direction:
@@ -417,6 +466,26 @@ def add_finding(record: Dict[str, Any], name: str, cls: str, line: str, text: st
     if security_finding:
         finding["security_finding"] = True
     p["rounds"][-1]["findings"].append(finding)
+
+
+def set_seat(record: Dict[str, Any], name: str, seat: str, ran: str, by: str = "", reason: str = "") -> None:
+    """Record how one of the council's seats ran. A later call for the seat replaces the earlier one."""
+    entry = _find(record, name)
+    if "seats" not in entry:
+        raise RecordError("the %s pass has no council" % name)
+    if seat not in SEATS[name]:
+        raise RecordError("--seat must be one of %s, not %r" % (", ".join(SEATS[name]), seat))
+    if ran not in SEAT_RAN:
+        raise RecordError("--ran must be one of %s, not %r" % (", ".join(SEAT_RAN), ran))
+    by, reason = (by or "").strip(), (reason or "").strip()
+    if ran != "no" and not by:
+        raise RecordError("say who ran with --by")
+    if ran != "yes" and not reason:
+        raise RecordError("say why with --reason")
+    if ran == "no" and any(seat in f.get("seats", []) for r in entry["rounds"] for f in r["findings"]):
+        raise RecordError("the %s seat has findings recorded, so it did run" % seat)
+    said = {"ran": ran, "by": by, "reason": reason}
+    entry["seats"][seat] = {k: v for k, v in said.items() if v}
 
 
 def add_security(record: Dict[str, Any]) -> bool:
@@ -629,6 +698,11 @@ def not_ready(record: Dict[str, Any]) -> str:
     if record.get("scope", "step") == "step" and record.get("wrote") == []:
         return "the clean writer was asked for and the record does not say who wrote: run `wrote`"
     for p in record["passes"]:
+        if "seats" in p and p["rounds"]:
+            left = [s for s in SEATS[p["name"]] if s not in p["seats"]]
+            if left:
+                return "not every seat of the council is accounted for (%s): run `seat`" % ", ".join(left)
+    for p in record["passes"]:
         if p["kind"] == "done-check":
             if not p["rounds"]:
                 return "the done-check has no verdict: run it and record a round, empty when it passed"
@@ -672,6 +746,24 @@ def _open_real(record: Dict[str, Any]) -> int:
     return n
 
 
+def _seat_lines(p: Dict[str, Any]) -> List[str]:
+    """The report's line for each of the council's seats."""
+    out = []  # type: List[str]
+    for seat in SEATS[p["name"]]:
+        found = sum(1 for r in p["rounds"] for f in r["findings"] if seat in f.get("seats", []))
+        how = p["seats"].get(seat)
+        if not how:
+            said = "not recorded"
+        elif how["ran"] == "no":
+            said = "did not run: %s" % how.get("reason", "")
+        elif how["ran"] == "stand-in":
+            said = "a stand-in ran (%s): %s" % (how.get("by", ""), how.get("reason", ""))
+        else:
+            said = "ran (%s)" % how.get("by", "")
+        out.append("- seat %s · %s · %d finding(s)" % (seat, said, found))
+    return out
+
+
 def render_report(record: Dict[str, Any]) -> str:
     """The done-report as markdown. Reads the record; changes nothing."""
     lines = []  # type: List[str]
@@ -689,8 +781,10 @@ def render_report(record: Dict[str, Any]) -> str:
                  ("decided by the operator: %s · " % ", ".join(decided)) if decided else "",
                  ("%s: %s · " % (ACCEPTED_BY, ", ".join(accepted))) if accepted else "",
                  "yes" if doubt_theater(record) else "no"),
-              "Written by: %s" % _written_by(record),
-              "", "## Requirements", ""]
+              "Written by: %s" % _written_by(record)]
+    if record.get("no_council"):
+        lines.append("Council: no round, because %s" % record["no_council"])
+    lines += ["", "## Requirements", ""]
     if not reqs:
         lines.append("No requirements were recorded.")
     for r in reqs:
@@ -720,13 +814,18 @@ def render_report(record: Dict[str, Any]) -> str:
             verdict = "carry-on: fixed in round %d, read next by %s" % (len(p["rounds"]),
                                                                        _readers(record, p["name"])[0]["name"])
         lines.append("### %s (%s) — %d round(s), %s" % (p["name"], tier, len(p["rounds"]), verdict))
+        if "seats" in p:
+            lines += _seat_lines(p)
         for r in p["rounds"]:
             if not r["findings"]:
                 lines.append("- round %d · no findings" % r["n"])
             for f in r["findings"]:
                 said = ' (operator said: "%s")' % f["operator_quote"] if f.get("operator_quote") else ""
-                lines.append("- round %d · %s · `%s` — %s → %s%s"
-                             % (r["n"], f["class"], f["line"], f["text"],
+                who = ", ".join(f.get("seats", []))
+                if f.get("shows"):
+                    who += "; shows %s" % f["shows"]
+                lines.append("- round %d · %s · `%s`%s — %s → %s%s"
+                             % (r["n"], f["class"], f["line"], " (%s)" % who if who else "", f["text"],
                                 f.get("disposition") or DEFAULT_DISPOSITION[f["class"]], said))
         lines.append("")
 
@@ -783,6 +882,21 @@ def load(path: str) -> Dict[str, Any]:
     wrote = rec.get("wrote", [])
     if not (isinstance(wrote, list) and all(isinstance(e, dict) and e.get("by") in WRITERS for e in wrote)):
         raise RecordError("the record %s has a wrote that is not a list of {by, ...}" % path)
+    for p in rec["passes"]:
+        rounds = p.get("rounds") if isinstance(p, dict) else None
+        if not (isinstance(rounds, list) and isinstance(p.get("name"), str)
+                and all(isinstance(r, dict) and isinstance(r.get("findings"), list)
+                        and all(isinstance(f, dict) for f in r["findings"]) for r in rounds)):
+            raise RecordError("the record %s has a pass that is not {name, rounds: [{findings: [...]}]}" % path)
+        known = SEATS.get(p.get("name"), ())
+        seats = p.get("seats", {})
+        if "seats" in p and not (known and isinstance(seats, dict) and all(
+                k in known and isinstance(s, dict) and s.get("ran") in SEAT_RAN for k, s in seats.items())):
+            raise RecordError("the record %s has seats that are not {seat: {ran, ...}} on a council pass" % path)
+        named = known + ("main-session",) if known else ()
+        for f in (f for r in rounds for f in r["findings"]):
+            if "seats" in f and not (isinstance(f["seats"], list) and all(s in named for s in f["seats"])):
+                raise RecordError("the record %s has a finding whose seats are not a list of known seats" % path)
     return rec
 
 
@@ -827,6 +941,8 @@ def _build_parser() -> argparse.ArgumentParser:
     ini.add_argument("--from-dir", help="the task folder holding the step records (--scope plan)")
     ini.add_argument("--clean-writer", action="store_true",
                      help="a clean writer was asked for; at medium or large, say who wrote with `wrote`")
+    ini.add_argument("--council", action="store_true",
+                     help="a council was asked for; at medium or large, say how each seat ran with `seat`")
     for name, helptext in (("open-round", "open the pass's next round"),
                            ("add", "record a finding in the pass's latest round"),
                            ("stop", "should this pass stop?")):
@@ -842,6 +958,8 @@ def _build_parser() -> argparse.ArgumentParser:
                             help="direction pass only: the approach would not meet the anchor; the operator settles it")
             sp.add_argument("--security-finding", action="store_true",
                             help="a real finding about security: a coordinator may not accept its fix")
+            sp.add_argument("--seat", action="append", help="who reported it, in round 1 of a council pass")
+            sp.add_argument("--shows", choices=SHOWS, help="what the tech lead's finding shows")
     dc = sub.add_parser("decide", help="record the operator's call on a pass with a real finding standing")
     dc.add_argument("--record", required=True)
     dc.add_argument("--pass", dest="pass_name", required=True)
@@ -862,6 +980,13 @@ def _build_parser() -> argparse.ArgumentParser:
     ds.add_argument("--finding", dest="index", required=True, type=int, help="1-based, within the round")
     ds.add_argument("--disposition", required=True)
     ds.add_argument("--operator-quote", help="the operator's own message, quoted; needed for a wrong direction")
+    se = sub.add_parser("seat", help="record how one of the council's seats ran")
+    se.add_argument("--record", required=True)
+    se.add_argument("--pass", dest="pass_name", required=True)
+    se.add_argument("--seat", required=True)
+    se.add_argument("--ran", required=True, choices=SEAT_RAN)
+    se.add_argument("--by", default="", help="the model that ran; needed unless it didn't run")
+    se.add_argument("--reason", default="", help="why; needed for a stand-in or a seat that didn't run")
     wr = sub.add_parser("wrote", help="record who wrote the change: the clean writer or the main session")
     wr.add_argument("--record", required=True)
     wr.add_argument("--by", required=True, choices=WRITERS)
@@ -934,13 +1059,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             if os.path.exists(args.record):
                 raise RecordError("%s already exists; a record is never overwritten" % args.record)
             if args.scope == "plan":
+                if args.council:
+                    raise RecordError("a plan-level review has no council")
                 if not args.from_dir:
                     raise RecordError("--scope plan needs --from-dir, the folder holding the step records")
                 profile, security = plan_shape_from_dir(args.from_dir)
                 save(args.record, new_plan_record(profile, security or args.security))
                 return 0
             save(args.record, new_record(args.profile, args.size, args.security, args.prose,
-                                         not args.no_voice, args.review, args.clean_writer))
+                                         not args.no_voice, args.review, args.clean_writer, args.council))
             return 0
         if args.cmd == "path":
             if bool(args.slug) == bool(args.plan_review):
@@ -966,7 +1093,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             save(args.record, rec)
         elif args.cmd == "add":
             add_finding(rec, args.pass_name, args.cls, args.line, args.text, args.disposition,
-                        args.wrong_direction, args.security_finding)
+                        args.wrong_direction, args.security_finding, args.seat, args.shows)
             save(args.record, rec)
         elif args.cmd == "stop":
             verdict = stop_verdict(rec, args.pass_name)
@@ -986,6 +1113,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 decide(rec, args.pass_name, args.decision, args.operator_quote)
             elif args.cmd == "accept":
                 accept(rec, args.pass_name, args.commits, args.read)
+            elif args.cmd == "seat":
+                set_seat(rec, args.pass_name, args.seat, args.ran, args.by, args.reason)
             elif args.cmd == "wrote":
                 add_wrote(rec, args.by, args.model, args.reason)
             elif args.cmd == "requirement":

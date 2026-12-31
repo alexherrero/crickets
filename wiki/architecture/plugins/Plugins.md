@@ -37,7 +37,8 @@ Its reviewers assume your change has a bug and go looking for it. Each one answe
 
 - The adversarial-reviewer agent reviews any diff or pull request.
 - A cross-model reviewer sends the same review to a second model through the Antigravity `agy` CLI. It tells you when it falls back to one model.
-- The security-auditor agent checks model calls, stored data and shell commands for unvalidated input.
+- The security-auditor agent checks model calls, stored data and shell commands for unvalidated input. In the council it also looks for lost saves and crashes on bad input.
+- The tech-lead agent asks whether a change does what was asked, could be simpler, is easy to change, fits the code around it and has tests worth keeping. It has to show proof.
 
 **Needs:** nothing else. It works on its own.
 
@@ -114,7 +115,7 @@ Build software step by step with an agent. Write a spec and turn it into a plan 
 - /coordinate: runs a whole approved plan from one session of the Claude desktop app, with a session for each step. It asks only for real decisions and ends with one report.
 - /snooze and /snoozes: set sessions of the Claude desktop app aside until a time you choose, or until something happens: a pull request is ready to merge, merged or has news, or another session finishes. Each one comes back with your note, moves to another section, or shows as unread. A panel lists them all.
 - If your sidebar has a section named Now, sessions go there by themselves when they start work. /snooze can put them in Soon, Later or Whenever until then.
-- /developer-workflow and /creative-workflow: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec.
+- /developer-workflow and /creative-workflow: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec. For code, --council gives the first review to three reviewers: bugs, tech lead and security.
 - /release, /bugfix, /setup and /open: ship a finished plan, fix a reported bug, set up a repo, and find a project by name.
 - Four agents: explorer searches the code, evaluator grades a step against its checks, worker runs a plan in its own copy of the repo, and writer does one task's writing from a short brief.
 - A session-start hook tells the agent where the plan lives. A short-answers output style is there if you want it.

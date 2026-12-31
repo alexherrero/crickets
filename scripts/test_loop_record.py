@@ -1494,5 +1494,209 @@ class SourceTests(unittest.TestCase):
             self.assertNotIn(bad, text.lower().replace("no agentm, no vault", ""), bad)
 
 
+def seated(rec, seats=None):
+    """Every seat of the council recorded as run."""
+    for seat in seats or lr.SEATS["correctness"]:
+        lr.set_seat(rec, "correctness", seat, "yes", "a-model")
+    return rec
+
+
+class CouncilTests(unittest.TestCase):
+    """`init --council`: who was asked to review round one, and who reported what."""
+
+    def council(self, size="large", profile="build", **kw):
+        rec = lr.new_record(profile, size, council=True, **kw)
+        if rec["passes"]:
+            lr.open_round(rec, "direction")
+            lr.open_round(rec, "correctness")
+        return rec
+
+    def add(self, rec, cls="real", seats=("bugs",), shows=None, name="correctness"):
+        lr.add_finding(rec, name, cls, "a.py:1", "a fault", seats=list(seats), shows=shows)
+
+    def refused(self, call, words):
+        with self.assertRaises(lr.RecordError) as caught:
+            call()
+        self.assertIn(words, str(caught.exception))
+
+    def test_the_passes_and_the_round_limit_are_the_same_with_and_without(self):
+        for profile in lr.PROFILES:
+            for size in lr.SIZES:
+                for review in lr.REVIEW_MODES:
+                    with_it = lr.new_record(profile, size, True, review=review, council=True)
+                    without = lr.new_record(profile, size, True, review=review)
+                    self.assertEqual([{k: v for k, v in e.items() if k != "seats"} for e in with_it["passes"]], without["passes"])
+        for rec in (self.council(), lr.new_record("build", "large")):
+            if not rec["passes"][1]["rounds"]:
+                lr.open_round(rec, "direction")
+                lr.open_round(rec, "correctness")
+            seen = []
+            while True:
+                first = "seats" in rec["passes"][1] and len(rec["passes"][1]["rounds"]) == 1
+                self.add(rec, seats=("bugs",) if first else ())
+                seen.append(lr.stop_verdict(rec, "correctness"))
+                if seen[-1] != "continue":
+                    break
+                lr.open_round(rec, "correctness")
+            self.assertEqual(seen, ["continue", "continue", "escalate"])
+
+    def test_medium_and_large_seat_the_correctness_pass_only(self):
+        for profile, size in (("build", "medium"), ("build", "large"), ("both", "medium")):
+            rec = lr.new_record(profile, size, True, council=True)
+            self.assertEqual([e["name"] for e in rec["passes"] if "seats" in e], ["correctness"])
+
+    def test_where_the_council_has_no_round_the_record_and_report_say_why(self):
+        for rec, why in ((lr.new_record("build", "small", council=True), "a small task runs no reviews"),
+                         (lr.new_record("build", "large", review="per-plan", council=True), "reviewed once"),
+                         (lr.new_record("create", "large", council=True), "the council is for code")):
+            self.assertIn(why, rec["no_council"])
+            self.assertIn("Council: no round, because ", lr.render_report(rec))
+            self.assertEqual([e for e in rec["passes"] if "seats" in e], [])
+
+    def test_a_seat_says_how_it_ran_and_why(self):
+        rec = self.council()
+        for ran, by, reason, words in (("yes", "", "", "--by"), ("stand-in", "x", "", "--reason"),
+                                       ("stand-in", "", "y", "--by"), ("no", "", "", "--reason"), ("maybe", "x", "y", "--ran")):
+            self.refused(lambda: lr.set_seat(rec, "correctness", "bugs", ran, by, reason), words)
+        self.refused(lambda: lr.set_seat(rec, "correctness", "art", "yes", "x"), "--seat must be one of")
+        self.refused(lambda: lr.set_seat(rec, "direction", "bugs", "yes", "x"), "has no council")
+        self.refused(lambda: lr.set_seat(lr.new_record("build", "large"), "correctness", "bugs", "yes", "x"), "has no council")
+
+    def test_a_later_call_for_a_seat_replaces_the_earlier_one(self):
+        rec = self.council()
+        lr.set_seat(rec, "correctness", "bugs", "no", reason="signed out")
+        lr.set_seat(rec, "correctness", "bugs", "yes", "gemini")
+        self.assertEqual(rec["passes"][1]["seats"], {"bugs": {"ran": "yes", "by": "gemini"}})
+
+    def test_round_one_findings_name_their_seats_and_no_other_round_does(self):
+        rec = self.council()
+        self.refused(lambda: self.add(rec, seats=()), "needs --seat")
+        self.refused(lambda: self.add(rec, seats=("art",)), "--seat must be one of")
+        self.refused(lambda: self.add(rec, "noise", seats=("bugs",), name="direction"), "round 1 of a council pass")
+        self.add(rec, seats=("bugs", "security", "bugs"))
+        self.add(rec, seats=("main-session",))
+        self.assertEqual([f["seats"] for f in rec["passes"][1]["rounds"][0]["findings"]], [["bugs", "security"], ["main-session"]])
+        lr.open_round(rec, "correctness")
+        self.refused(lambda: self.add(rec), "round 1 of a council pass")
+        self.add(rec, seats=())
+
+    def test_a_seat_that_didnt_run_reported_nothing(self):
+        rec = self.council()
+        lr.set_seat(rec, "correctness", "security", "no", reason="it failed twice")
+        self.refused(lambda: self.add(rec, seats=("security",)), "reported nothing")
+        self.add(rec, seats=("bugs",))  # a seat not recorded yet may be recorded after
+        self.refused(lambda: lr.set_seat(rec, "correctness", "bugs", "no", reason="x"), "so it did run")
+
+    def test_a_real_finding_from_the_tech_lead_alone_shows_something(self):
+        rec = self.council()
+        self.refused(lambda: self.add(rec, seats=("tech-lead",)), "needs --shows")
+        self.refused(lambda: self.add(rec, seats=("bugs",), shows="simpler"), "--shows is for")
+        self.refused(lambda: self.add(rec, seats=("tech-lead",), shows="nicer"), "--shows must be one of")
+        self.refused(lambda: self.add(rec, seats=("tech-lead", "main-session")), "needs --shows")
+        self.add(rec, "noise", seats=("tech-lead",))
+        self.add(rec, seats=("tech-lead", "bugs"))
+        self.add(rec, seats=("tech-lead",), shows="weak-test")
+        self.assertEqual(rec["passes"][1]["rounds"][0]["findings"][-1]["shows"], "weak-test")
+
+    def test_the_step_isnt_ready_until_every_seat_is_accounted_for(self):
+        rec = self.council()
+        lr.open_round(rec, "done-check")
+        lr.set_seat(rec, "correctness", "bugs", "yes", "gemini")
+        self.assertIn("(tech-lead, security)", lr.not_ready(rec))
+        seated(rec)
+        self.assertEqual(lr.not_ready(rec), "")
+
+    def test_the_report_shows_each_seat_and_each_findings_seats(self):
+        rec = self.council()
+        lr.set_seat(rec, "correctness", "bugs", "stand-in", "a-model", "Gemini timed out")
+        lr.set_seat(rec, "correctness", "tech-lead", "yes", "opus")
+        lr.set_seat(rec, "correctness", "security", "no", reason="it failed twice")
+        self.add(rec, seats=("bugs", "tech-lead"))
+        self.add(rec, seats=("tech-lead",), shows="simpler")
+        report = lr.render_report(rec)
+        for line in ("- seat bugs · a stand-in ran (a-model): Gemini timed out · 1 finding(s)",
+                     "- seat tech-lead · ran (opus) · 2 finding(s)",
+                     "- seat security · did not run: it failed twice · 0 finding(s)",
+                     "- round 1 · real · `a.py:1` (bugs, tech-lead) — a fault → OPEN",
+                     "- round 1 · real · `a.py:1` (tech-lead; shows simpler) — a fault → OPEN"):
+            self.assertIn(line, report)
+
+    def test_a_record_from_before_still_loads_is_ready_and_reports(self):
+        rec = lr.new_record("build", "large")
+        lr.open_round(rec, "direction")
+        lr.open_round(rec, "correctness")
+        lr.add_finding(rec, "correctness", "noise", "a.py:1", "a nit")
+        lr.open_round(rec, "done-check")
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "loop.json")
+            lr.save(path, rec)
+            old = lr.load(path)
+        self.assertEqual(lr.not_ready(old), "")
+        report = lr.render_report(old)
+        self.assertNotIn("seat", report)
+        self.assertNotIn("Council", report)
+        self.assertIn("- round 1 · noise · `a.py:1` — a nit → dismissed: noise", report)
+
+    def test_malformed_seats_are_refused_with_a_message(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "loop.json")
+            for seats, at in (([], 1), ({"bugs": "yes"}, 1), ({"bugs": {"ran": "maybe"}}, 1), ({"bugs": {"ran": "yes"}}, 0)):
+                rec = lr.new_record("build", "large", council=True)
+                rec["passes"][at]["seats"] = seats
+                lr.save(path, rec)
+                self.refused(lambda: lr.load(path), "has seats that are not")
+
+    def test_seats_that_dont_belong_are_refused_with_a_message(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "loop.json")
+            for at, seats in ((0, {}), (0, {"bugs": {"ran": "yes"}}), (1, {"art": {"ran": "yes"}})):
+                rec = lr.new_record("build", "large", council=True)
+                rec["passes"][at]["seats"] = seats
+                lr.save(path, rec)
+                self.refused(lambda: lr.load(path), "has seats that are not")
+            for at, seats in ((1, "bugs"), (1, ["art"]), (1, [1]), (0, ["bugs"])):
+                rec = self.council()
+                rec["passes"][at]["rounds"][0]["findings"].append(
+                    {"class": "noise", "line": "a.py:1", "text": "t", "seats": seats})
+                lr.save(path, rec)
+                self.refused(lambda: lr.load(path), "finding whose seats")
+
+    def test_a_malformed_pass_is_refused_with_a_message_and_exit_2(self):
+        finding = {"class": "noise", "line": "a.py:1", "text": "t", "seats": [["bugs"], {}]}
+        for passes in ([1], [{"name": "correctness"}], [{"name": "correctness", "seats": {}}], [{"name": ["x"], "rounds": []}], [{"name": "correctness", "rounds": None}],
+                       [{"name": "correctness", "rounds": [1]}], [{"name": "correctness", "rounds": [{"findings": None}]}],
+                       [{"name": "correctness", "rounds": [{"findings": [1]}]}],
+                       [{"name": "correctness", "rounds": [{"findings": [finding]}]}]):
+            with self.subTest(passes=passes), tempfile.TemporaryDirectory() as d:
+                path = str(Path(d) / "loop.json")
+                Path(path).write_text(json.dumps({"version": lr.RECORD_VERSION, "passes": passes}), encoding="utf-8")
+                err = io.StringIO()
+                with redirect_stderr(err), redirect_stdout(io.StringIO()):
+                    self.assertEqual(lr.main(["status", "--record", path]), 2)
+                    os.replace(path, str(Path(d) / "loop-step.json"))
+                    self.assertEqual(lr.main(["ready", "--slug", "step", "--plan", str(Path(d) / "plan.md")]), 2)
+                self.assertIn("loop_record: the record", err.getvalue())
+
+    def test_from_the_command_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "loop.json")
+
+            def run(*args):
+                return subprocess.run([sys.executable, str(_SCRIPT), *args, "--record", path], capture_output=True, text=True)
+
+            self.assertEqual(run("init", "--profile", "build", "--size", "medium", "--council").returncode, 0)
+            for name in ("direction", "correctness"):
+                self.assertEqual(run("open-round", "--pass", name).returncode, 0)
+            self.assertEqual(run("seat", "--pass", "correctness", "--seat", "bugs", "--ran", "yes", "--by", "m").returncode, 0)
+            finding = ["add", "--pass", "correctness", "--class", "real", "--line", "a.py:1", "--text", "t"]
+            self.assertEqual(run(*finding).returncode, 2)
+            self.assertEqual(run(*finding, "--seat", "bugs", "--seat", "tech-lead").returncode, 0)
+            self.assertEqual(run(*finding, "--seat", "tech-lead", "--shows", "spare-test").returncode, 0)
+            refused = subprocess.run([sys.executable, str(_SCRIPT), "init", "--scope", "plan", "--council", "--from-dir", d,
+                                      "--record", str(Path(d) / "plan.json")], capture_output=True, text=True)
+            self.assertEqual(refused.returncode, 2)
+            self.assertIn("a plan-level review has no council", refused.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

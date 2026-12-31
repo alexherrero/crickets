@@ -180,7 +180,10 @@ description: "Its reviewers assume your change has a bug and go looking for it. 
 # out of what every reviewer reads (task 123).
 # 3.1.2 = the loop commands that call these reviewers have new names, /developer-workflow and
 # /creative-workflow (task 124).
-version: 3.1.2
+# 3.2.0 = a tech-lead agent asks whether a change does what was asked, could be simpler, will be
+# easy to change, fits the code around it and has tests worth keeping, and has to show proof; in the council security-auditor also looks for lost saves and crashes on
+# bad input (task 124). Both are seats of the code council. tech-lead 0.1.0, security-auditor 0.2.0.
+version: 3.2.0
 category: Coding
 requires: []
 standalone: true
@@ -194,5 +197,6 @@ enhances:
 adds:
   - "The adversarial-reviewer agent reviews any diff or pull request."
   - "A cross-model reviewer sends the same review to a second model through the Antigravity `agy` CLI. It tells you when it falls back to one model."
-  - "The security-auditor agent checks model calls, stored data and shell commands for unvalidated input."
+  - "The security-auditor agent checks model calls, stored data and shell commands for unvalidated input. In the council it also looks for lost saves and crashes on bad input."
+  - "The tech-lead agent asks whether a change does what was asked, could be simpler, is easy to change, fits the code around it and has tests worth keeping. It has to show proof."
 docs: Code-Review

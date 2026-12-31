@@ -153,6 +153,12 @@ class SpendTests(unittest.TestCase):
         rr.attribute_spend(s, messages)
         return s
 
+    def test_the_tech_leads_spend_is_a_reviewers(self):
+        meta = self.root / "-p" / "s1" / "subagents" / "agent-u.meta.json"
+        meta.write_text(json.dumps({"agentType": "code-review:tech-lead"}))
+        s = self._spend_with(msg("u1", "2026-12-13T10:31:00Z"))
+        self.assertEqual(s["per-step"]["spend"]["reviewer_subagents_usd"], 20.0)
+
     def test_messages_with_no_price_are_counted_by_model_and_printed(self):
         s = self._spend_with(msg("u1", "2026-12-13T10:31:00Z", model="claude-opus-99"),
                              msg("u2", "2026-12-13T10:32:00Z", model="claude-opus-99"),
