@@ -34,7 +34,7 @@ It only looks for another session when you name one. Words before the time that 
 
 - **Which pull request:** `PR 371` is in the repository of the session you're typing in. For another one, use its link or `owner/repo#371`. `the PR` is this session's own.
 - **Deadline:** add `or Friday`, or any other time. Without one it's 7 days. Then the session comes back and is told that it hasn't happened yet.
-- **Stuck:** a pull request you want ready brings the session back early when a check failed, there's a conflict, a reviewer asked for changes, it's behind its base branch or it was closed. While Auto-fix is on for it, a failed check or a conflict doesn't count.
+- **Stuck:** a pull request you want ready brings the session back early when a check failed, there's a conflict, a reviewer asked for changes, it's behind its base branch or it was closed. Being behind only counts once it's out of draft. While Auto-fix is on for it, a failed check or a conflict doesn't count.
 - **Nothing is set** when it has already happened, the pull request doesn't exist or GitHub can't be read. The reply says which.
 - **What the session is told:** what happened, with a link, and then your note. It never gets the text of what other people wrote. Without a note it only shows as unread.
 

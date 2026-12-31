@@ -268,6 +268,7 @@ for (const [what, typed, setup, why] of [
   ['already ready', 'PR 371 is ready to merge', READY, 'PR 371 is ready to merge.'],
   ['closed, when it should get ready', 'PR 371 is ready to merge', CLOSED, 'PR 371 was closed without merging.'],
   ['stuck on a check', 'PR 371 is ready to merge', FAILED, 'PR 371 is stuck: a check failed.'],
+  ['stuck behind its base branch', 'PR 371 is ready to merge', BEHIND, "PR 371 is stuck: it's behind its base branch."],
   ['stuck on a reviewer', 'PR 371 is ready to merge', CHANGES, 'PR 371 is stuck: a reviewer asked for changes. To wait for what people do next: `/snooze until octo/tools#371 has news`'],
   ['not there', 'PR 372 is merged', {}, "There's no PR 372 in this session's repository."],
   ['no longer readable', 'PR 371 is merged', 'gh: Bad credentials (HTTP 401)', "You're signed out of GitHub. Run `gh auth login` in a terminal."],
@@ -436,6 +437,37 @@ test('with Auto-fix on, a failed check or a conflict is waited out, and a review
   Object.assign(pr, OPEN, FAILED, CHANGES)
   await clock.advance(3 * MINUTE)
   expect(w.notes[0]!.text).toContain('Your snooze is over early. PR 371 is stuck: a reviewer asked for changes.')
+})
+
+test("a draft that's behind its base branch can be waited for, however often it falls behind", async ($, on) => {
+  const w = world()
+  const clock = w.under(on)
+  const pr = w.github['octo/tools#371']!
+  Object.assign(pr, BEHIND, { isDraft: true })
+  await start($)
+  expect(await run($, '235 until PR 371 is ready to merge: start the install')).toContain('Snoozed until PR 371 in `octo/tools` is ready to merge')
+  for (const more of [BEHIND, { mergeStateStatus: 'BLOCKED' }, BEHIND]) {
+    Object.assign(pr, more)
+    await clock.advance(10 * MINUTE)
+    expect(w.notes).toEqual([])
+  }
+  Object.assign(pr, READY, { isDraft: false })
+  await clock.advance(3 * MINUTE)
+  expect(w.notes[0]!.text).toContain('Your snooze is over. PR 371 is ready to merge.')
+})
+
+test("a pull request that leaves draft while it's behind its base branch is stuck", async ($, on) => {
+  const w = world()
+  const clock = w.under(on)
+  const pr = w.github['octo/tools#371']!
+  Object.assign(pr, BEHIND, { isDraft: true })
+  await start($)
+  await run($, '235 until PR 371 is ready to merge: start the install')
+  await clock.advance(10 * MINUTE)
+  expect(w.notes).toEqual([])
+  pr.isDraft = false
+  await clock.advance(3 * MINUTE)
+  expect(w.notes[0]!.text).toContain("Your snooze is over early. PR 371 is stuck: it's behind its base branch.")
 })
 
 test("a session back at work with its old question's mark on: it can be waited for, and only comes back when it stops", async ($, on) => {

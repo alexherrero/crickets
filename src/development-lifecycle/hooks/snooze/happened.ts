@@ -33,7 +33,8 @@ export function isReady(pull: Pull | Problem, pr: string, now: number, isFixing:
   ]
   const forYou = [
     ...(pull.areChangesRequested ? ['a reviewer asked for changes'] : []),
-    ...(pull.mergeState === 'BEHIND' ? ["it's behind its base branch"] : []),
+    // Nobody merges a draft, so being behind can wait until it's out of draft.
+    ...(pull.mergeState === 'BEHIND' && !pull.isDraft ? ["it's behind its base branch"] : []),
   ]
   if (forYou.length || (forAutoFix.length && isFixing === false))
     return say('stuck', `${pr} is stuck: ${list([...(isFixing === false ? forAutoFix : []), ...forYou])}.`)

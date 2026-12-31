@@ -138,6 +138,7 @@ for (const [name, more, want] of [
   ['a conflict', { mergeable: 'CONFLICTING' }, "stuck: PR 371 is stuck: there's a conflict with its base branch."],
   ['a conflict, said another way', { mergeStateStatus: 'DIRTY' }, "stuck: PR 371 is stuck: there's a conflict with its base branch."],
   ['behind its base', { mergeStateStatus: 'BEHIND' }, "stuck: PR 371 is stuck: it's behind its base branch."],
+  ['a draft behind its base', { isDraft: true, mergeStateStatus: 'BEHIND' }, 'not yet: PR 371 is still a draft.'],
   ['not worked out yet', { mergeable: 'UNKNOWN' }, "not yet: GitHub hasn't worked out yet if PR 371 can be merged."],
   ['checks that were skipped or say nothing', { checks: [check('a', 'SKIPPED'), check('b', 'NEUTRAL'), status('SUCCESS')] }, 'happened: PR 371 is ready to merge.'],
   ['a failed check', { checks: [check('a', 'FAILURE'), check('b', 'SUCCESS')] }, 'stuck: PR 371 is stuck: a check failed.'],

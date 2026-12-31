@@ -930,7 +930,9 @@ standalone: true
 # art-director agent, the evaluator as reference checker and craft, and the loop record lists a
 # side-by-side picture for every reference. New reference/visual-council.md. art-director 0.1.0,
 # creative-workflow 0.7.0, work 0.8.0, plan 0.6.0.
-version: 2.22.0
+# 2.22.1 = a draft that's behind its base branch no longer counts as stuck for /snooze (task 122):
+# the snooze is set and waits. Once it's out of draft, being behind counts again.
+version: 2.22.1
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

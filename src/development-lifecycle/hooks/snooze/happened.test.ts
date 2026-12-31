@@ -45,9 +45,16 @@ cases<Partial<Pull>>('ready to merge', ready, [
   [{ mergeable: 'CONFLICTING' }, "stuck: PR 371 is stuck: there's a conflict with its base branch."],
   [{ mergeState: 'DIRTY' }, "stuck: PR 371 is stuck: there's a conflict with its base branch."],
   [{ mergeState: 'BEHIND' }, "stuck: PR 371 is stuck: it's behind its base branch."],
+  // Nobody merges a draft, so that can wait until it's out of draft.
+  [{ isDraft: true, mergeState: 'BEHIND' }, 'not yet: PR 371 is still a draft.'],
+  [{ isDraft: true, mergeState: 'BEHIND', ...checks({ unfinished: 1 }) }, 'not yet: PR 371 is still a draft.'],
   [{ areChangesRequested: true }, 'stuck: PR 371 is stuck: a reviewer asked for changes.'],
   // What's stuck comes first, also in a draft and while other checks run.
   [{ isDraft: true, ...checks({ failed: 1, unfinished: 1 }) }, 'stuck: PR 371 is stuck: a check failed.'],
+  [{ isDraft: true, mergeState: 'BEHIND', ...checks({ failed: 1 }) }, 'stuck: PR 371 is stuck: a check failed.'],
+  [{ isDraft: true, mergeState: 'BEHIND', mergeable: 'CONFLICTING' }, "stuck: PR 371 is stuck: there's a conflict with its base branch."],
+  [{ isDraft: true, mergeState: 'BEHIND', areChangesRequested: true }, 'stuck: PR 371 is stuck: a reviewer asked for changes.'],
+  [{ isDraft: true, mergeState: 'BEHIND', state: 'CLOSED' }, 'stuck: PR 371 was closed without merging.'],
   [{ areChangesRequested: true, mergeState: 'BEHIND', mergeable: 'CONFLICTING', ...checks({ failed: 2 }) },
     "stuck: PR 371 is stuck: 2 checks failed, there's a conflict with its base branch, a reviewer asked for changes and it's behind its base branch."],
 ])
@@ -58,6 +65,8 @@ test('with Auto-fix on, a failed check or a conflict is not stuck, and the rest 
   expect(ready({ mergeable: 'CONFLICTING' }, true)).toBe("not yet: PR 371 isn't ready: there's a conflict with its base branch, and Auto-fix is on for it.")
   expect(ready({ ...failed, areChangesRequested: true }, true)).toBe('stuck: PR 371 is stuck: a reviewer asked for changes.')
   expect(ready({ ...failed, mergeState: 'BEHIND' }, true)).toBe("stuck: PR 371 is stuck: it's behind its base branch.")
+  expect(ready({ ...failed, mergeState: 'BEHIND', isDraft: true }, true)).toBe("not yet: PR 371 isn't ready: a check failed, and Auto-fix is on for it.")
+  expect(ready({ mergeState: 'BEHIND', isDraft: true }, true)).toBe('not yet: PR 371 is still a draft.')
   expect(ready({}, true)).toBe('happened: PR 371 is ready to merge.')
 })
 test("when the app doesn't say if Auto-fix is on, a failed check or a conflict can't be told", () => {
@@ -66,6 +75,7 @@ test("when the app doesn't say if Auto-fix is on, a failed check or a conflict c
   expect(decide(checks({ failed: 1 }))).toEqual({ is: "can't tell", why: "PR 371 isn't ready: a check failed. The app doesn't say if Auto-fix is on for it.", link: READY.url })
   expect(decide({ mergeState: 'DIRTY' }).is).toBe("can't tell")
   expect(decide({ ...checks({ failed: 1 }), areChangesRequested: true }).why).toBe('PR 371 is stuck: a reviewer asked for changes.')
+  expect(decide({ mergeState: 'BEHIND', isDraft: true })).toEqual({ is: 'not yet', why: 'PR 371 is still a draft.', link: READY.url })
   expect(decide({}).is).toBe('happened')
 })
 
