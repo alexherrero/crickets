@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The session-start lines say `[development-lifecycle]`** (`development-lifecycle` 2.19.0; task 124), not the plugin's old name.
 - **The prompt for a comment on your pull request no longer says you have no session for it** (`github-watch` 0.1.2; task 123). That can be untrue: from the next AgentM release, a comment from someone without access to the repository goes to a new session that can only read, even when one of your sessions has the pull request.
 
+### Fixed
+
+- **`/snooze` can wait for a draft that's behind its base branch** (`development-lifecycle` 2.22.1; task 122). `/snooze until PR 371 is ready to merge` was refused with "it's behind its base branch", and one already set came back early for it. In a busy repository that happened whenever another pull request merged. Now the snooze waits until the pull request is out of draft. From then on, being behind counts as stuck again.
+
 ## [v10.7.0] — 2026-12-29 — Minor: watch GitHub, and three reviewers for one change
 
 Crickets can now tell AgentM's event watcher what to look for on GitHub, such as a failed workflow or a request for your review, and what a Claude session should do about it. **The watcher stays off until you switch it on**, so this update starts nothing by itself. `/build-it --check` can also ask three reviewers about one change, and closing a plan now updates the project's pages first. Two problems with `/snooze` are fixed. A session that was already open keeps the old plugins until it restarts.
