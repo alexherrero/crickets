@@ -5,19 +5,21 @@ what each round found, and when a pass stops.
     loop_record.py passes --profile build|create|both --size small|medium|large
                           [--security] [--prose] [--no-voice]
     loop_record.py init       --record FILE  (same flags as `passes`, plus [--review per-step|per-plan]
-                          [--clean-writer] [--council])
+                          [--clean-writer] [--council] [--sound] [--pictures])
     loop_record.py wrote      --record FILE --by writer|main-session [--model M] [--reason TEXT]
     loop_record.py open-round --record FILE --pass NAME
     loop_record.py add        --record FILE --pass NAME --class CLASS --line PATH:LINE --text TEXT
                           [--wrong-direction] [--security-finding] [--seat SEAT ...] [--shows KIND]
     loop_record.py seat       --record FILE --pass NAME --seat SEAT --ran yes|stand-in|no [--by WHO] [--reason WHY]
+    loop_record.py references --record FILE --reference PATH [PATH ...] --line PATH:LINE   (council)
+    loop_record.py look       --record FILE --pass likeness --answer yes|no [--line PICTURE:LINE] [--text WHY]
     loop_record.py stop       --record FILE --pass NAME
     loop_record.py status     --record FILE
     loop_record.py dispose    --record FILE --pass NAME --round N --finding I --disposition TEXT [--operator-quote TEXT]
     loop_record.py accept     --record FILE --pass NAME --commits SHA [SHA ...] --read TEXT   (the coordinator's)
     loop_record.py requirement --record FILE --text TEXT --status met|not-met --evidence TEXT
     loop_record.py not-checked --record FILE --text TEXT
-    loop_record.py pair       --record FILE --reference PATH --made PATH      (create / both)
+    loop_record.py pair       --record FILE --reference PATH --made PATH [--side-by-side FILE]   (create / both)
     loop_record.py playtest   --record FILE --text TEXT                       (create / both)
     loop_record.py report     --record FILE
     loop_record.py add-security --record FILE      (the finished diff turned out to need it)
@@ -111,13 +113,32 @@ the fixes in that review. A record written before this field has none, and reads
 recorded".
 
 The council (`init --council`): three reviewers with different jobs take round 1 of a pass in
-SEATS, at medium and large in per-step review. That pass then carries `seats`, and `seat` says of
+SEATS, at medium and large in per-step review: `correctness` for code, `likeness` for visual work.
+Profile `both` gets both, in one record. A seated pass carries `seats`, and `seat` says of
 each one that it ran, that a stand-in ran, or that it didn't, with who and why; a later call for a
 seat replaces the earlier one. In round 1 every finding names who reported it (`add --seat`, once
 for each; `main-session` for what no reviewer named). A `real` finding from the tech lead alone
-says what it shows (`--shows`, one of SHOWS). `ready` refuses a record whose council ran and has a
-seat unaccounted for. Where the council has no round, the record says why in `no_council`. Passes,
-rounds and the stop rule are the same with it and without.
+says what it shows (`--shows`, one of SHOWS). A `real` finding from the art director alone cites a
+picture file (a picture has no lines, so its `:1` is only for the form). `ready` refuses a record
+whose council ran and has a seat unaccounted for. Where a council has no round, the record says why
+in `no_council`; writing (`--prose`) and sound (`--sound`) have no visual council, unless the work
+has pictures too (`--pictures`). Passes, rounds and the stop rule are the same with it and without.
+
+The art director (`look`) answers "would you ship this?", once a round. A `no` adds a `real` finding
+by itself. An answer is owed once the council round is open, while the pass has none and the seat
+isn't recorded as not run, and again when the last answer was `no` and the latest round has none. While one is owed, and the operator hasn't decided
+the pass, `stop` never reads `done` or `carry-on`, no round opens for this pass or a later one, and
+`ready` says no. While the last answer is `no` and the operator hasn't decided the pass, no later
+pass opens and `ready` says no, fixed or not. A `no` in round 3 that is fixed reads `continue`, because no later pass sees a
+picture. `accept` refuses a pass whose last answer is `no`: only the operator settles it.
+
+Side by side (`pair --side-by-side`, a picture file that serves one reference only and is neither
+that reference nor the made file; recording a
+reference and made file again replaces the entry). `references` stores the references the spec
+names: a folder means every picture in it, hidden files left out. It adds a `real` finding to the
+round for each one that no pair shows side by side, and exits 1 when there is one. Once the
+likeness council has had a round, and unless the operator decided the pass, `ready` needs that call
+and a side-by-side for each reference.
 
 Done-report (`report` prints it as markdown; it only reads the record):
     Requirements   each Done-when line, met or not met, with the evidence for it
@@ -130,6 +151,8 @@ Done-report (`report` prints it as markdown; it only reads the record):
                    nothing to list it says so, it is never left out. The done-check
                    is not listed: it grades this report, so it has not run yet
     Pairs, Playtest   creative-workflow only: reference beside what was made, and a checklist
+The council's seats and each art director answer show under their pass; a yes never replaces the
+operator's own look.
 A requirement needs evidence either way; a met one with none is refused. Recording a
 Done-when line again replaces its earlier entry, so the report lists each line once.
 
@@ -153,7 +176,7 @@ passes' (none, then self-review, then cross-model), with the reasons of the pass
 A record with no review pass (small) reads `none`, "no review at this size". A record written
 before this field existed has none, and reads as "not recorded".
 
-Exit codes: 0 fine; 1 `ready` or `path --must-exist` says no; 2 usage error, unreadable or invalid
+Exit codes: 0 fine; 1 `ready` or `path --must-exist` says no, or `references` found one missing; 2 usage error, unreadable or invalid
 record, refused input; 3 escalate.
 No agentm, no vault, no network. Standard library only.
 """
@@ -185,10 +208,17 @@ RECORD_VERSION = 1
 REQ_STATUSES = ("met", "not-met")
 WRITERS = ("writer", "main-session")
 # The council's seats, by the pass it takes round 1 of. council.py uses the same.
-SEATS = {"correctness": ("bugs", "tech-lead", "security")}
+SEATS = {"correctness": ("bugs", "tech-lead", "security"),
+         "likeness": ("art-director", "reference-checker", "craft")}
 SEAT_RAN = ("yes", "stand-in", "no")
 # What a finding from the tech lead has to show before it counts as real.
 SHOWS = ("simpler", "hard-to-change", "spare-test", "weak-test", "not-as-asked")
+PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".svg")
+ANSWERS = ("yes", "no")
+NO_SIDE_BY_SIDE = "no side-by-side picture for "
+OWED = "the art director owes an answer on the likeness pass: run `look`, or `seat` when it didn't run"
+STANDING_NO = ("the art director's last answer on the likeness pass is no: open another round and run `look`, "
+               "or at the round limit the operator settles it with `decide`")
 SMALL_TASK_REASON = "a small task is always written in the main session"
 # What a finding reads as in the report until someone records what was done with it.
 DEFAULT_DISPOSITION = {
@@ -262,7 +292,8 @@ def _entry(name: str, kind: str, tier: Optional[str], reviewer: str) -> Dict[str
 
 def new_record(profile: str, size: str, security: bool = False, prose: bool = False,
                voice: bool = True, review: str = "per-step",
-               clean_writer: bool = False, council: bool = False) -> Dict[str, Any]:
+               clean_writer: bool = False, council: bool = False, sound: bool = False,
+               pictures: bool = False) -> Dict[str, Any]:
     entries = passes_for(profile, size, security, prose, voice, review)
     for e in entries:
         e["rounds"] = []
@@ -279,15 +310,17 @@ def new_record(profile: str, size: str, security: bool = False, prose: bool = Fa
     if review == "per-plan":
         rec["cross_review"] = {"ran": "none", "reason": PER_PLAN_REASON}
     if council:
-        seated = [e for e in entries if e["name"] in SEATS]
+        # The likeness council is for visual work.
+        kind = "" if pictures else " and ".join(k for k, on in (("writing", prose), ("sound", sound)) if on)
+        seated = [e for e in entries if e["name"] in SEATS and not (kind and e["name"] == "likeness")]
         for e in seated:
             e["seats"] = {}
         if not seated and size == "small":
             rec["no_council"] = "a small task runs no reviews"
         elif not seated and review == "per-plan":
             rec["no_council"] = "the plan is reviewed once, over its whole diff, without a council"
-        elif not seated:
-            rec["no_council"] = "the council is for code, and this work has no correctness pass"
+        elif kind and any(e["name"] == "likeness" for e in entries):
+            rec["no_council"] = "the council is for visual work, and this is %s" % kind
     return rec
 
 
@@ -400,6 +433,11 @@ def _find(record: Dict[str, Any], name: str) -> Dict[str, Any]:
 def open_round(record: Dict[str, Any], name: str) -> int:
     """Open the next round of a pass and return its number."""
     p = _find(record, name)
+    at = record["passes"].index(p)
+    if any(look_owed(e) for e in record["passes"][:at + 1]):
+        raise RecordError(OWED)
+    if any(standing_no(e) for e in record["passes"][:at]):
+        raise RecordError(STANDING_NO)
     if p["rounds"] and stop_verdict(record, name) != "continue":
         raise RecordError("pass %r has stopped (%s); nothing to open" % (name, stop_verdict(record, name)))
     reader = next((r for r in _readers(record, name) if r["rounds"]), None)
@@ -454,6 +492,9 @@ def add_finding(record: Dict[str, Any], name: str, cls: str, line: str, text: st
     if cls == "real" and [s for s in seats if s != "main-session"] == ["tech-lead"] and not shows:
         raise RecordError("a real finding from the tech lead alone needs --shows (%s); without that proof "
                           "it is noise" % ", ".join(SHOWS))
+    if cls == "real" and [s for s in seats if s != "main-session"] == ["art-director"] and not _cites_picture(line):
+        raise RecordError("a real finding from the art director alone must cite a picture file, as "
+                          "made/hero.png:1")
     finding = {"class": cls, "line": line.strip(), "text": text.strip()}
     if seats:
         finding["seats"] = seats
@@ -484,6 +525,8 @@ def set_seat(record: Dict[str, Any], name: str, seat: str, ran: str, by: str = "
         raise RecordError("say why with --reason")
     if ran == "no" and any(seat in f.get("seats", []) for r in entry["rounds"] for f in r["findings"]):
         raise RecordError("the %s seat has findings recorded, so it did run" % seat)
+    if ran == "no" and seat == "art-director" and any("look" in r for r in entry["rounds"][:1]):
+        raise RecordError("the art-director seat has answered, so it did run")
     said = {"ran": ran, "by": by, "reason": reason}
     entry["seats"][seat] = {k: v for k, v in said.items() if v}
 
@@ -590,11 +633,136 @@ def _create_only(record: Dict[str, Any], what: str) -> None:
         raise RecordError("%s belong to creative-workflow work; this record's profile is build" % what)
 
 
-def add_pair(record: Dict[str, Any], reference: str, made: str) -> None:
+def _same(path: str) -> str:
+    """A path as compared: `a/./b.png` and `a/b.png` are one file."""
+    return os.path.normcase(os.path.realpath(path.strip()))
+
+
+def _is_picture(path: str) -> bool:
+    return path.strip().lower().endswith(PICTURE_SUFFIXES)
+
+
+def _cites_picture(line: str) -> bool:
+    return _is_picture(line.strip().rsplit(":", 1)[0])
+
+
+def add_pair(record: Dict[str, Any], reference: str, made: str, side_by_side: Optional[str] = None) -> None:
     _create_only(record, "paired images")
     if not (reference or "").strip() or not (made or "").strip():
         raise RecordError("a pair needs both a reference path and a made path")
-    record["pairs"].append({"reference": reference.strip(), "made": made.strip()})
+    entry = {"reference": reference.strip(), "made": made.strip()}
+    if side_by_side is not None:
+        picture = side_by_side.strip()
+        if not (_is_picture(picture) and os.path.isfile(picture) and os.path.getsize(picture)):
+            raise RecordError("--side-by-side must be a picture file that exists and isn't empty, not %r"
+                              % side_by_side)
+        if _same(picture) in (_same(reference), _same(made)):
+            raise RecordError("--side-by-side shows the reference beside what was made; %s is one of the two"
+                              % picture)
+        for x in record["pairs"]:
+            if x.get("side_by_side") and _same(x["side_by_side"]) == _same(picture) \
+                    and _same(x["reference"]) != _same(reference):
+                raise RecordError("%s is already the side-by-side for %s; give this reference a picture of "
+                                  "its own" % (picture, x["reference"]))
+        entry["side_by_side"] = picture
+    same = (_same(reference), _same(made))
+    record["pairs"] = [x for x in record["pairs"] if (_same(x["reference"]), _same(x["made"])) != same] + [entry]
+
+
+def expand_references(given: List[str]) -> "tuple[List[str], List[str]]":
+    """The references, and the files a folder held that aren't pictures. A folder means the pictures
+    in it at any depth; anything else is one reference as given, a live page included."""
+    references, left_out = [], []  # type: List[str], List[str]
+    for item in (g.strip() for g in given):
+        if not item:
+            raise RecordError("a reference needs a path or a name")
+        if not os.path.isdir(item):
+            references.append(item)
+            continue
+        pictures = []  # type: List[str]
+        for root, folders, files in os.walk(item):
+            folders[:] = sorted(f for f in folders if not f.startswith("."))
+            for name in sorted(files):
+                if not name.startswith("."):
+                    (pictures if _is_picture(name) else left_out).append(os.path.join(root, name))
+        if not pictures:
+            raise RecordError("the reference folder %s holds no picture" % item)
+        references += pictures
+    unique = {}  # type: Dict[str, str]
+    for r in references:
+        unique.setdefault(_same(r), r)  # one file, however it is spelled
+    return list(unique.values()), left_out
+
+
+def _without_side_by_side(record: Dict[str, Any]) -> List[str]:
+    covered = {_same(x["reference"]) for x in record["pairs"] if x.get("side_by_side")}
+    return [r for r in record.get("references", []) if _same(r) not in covered]
+
+
+def set_references(record: Dict[str, Any], references: List[str], line: str) -> List[str]:
+    """Store the references the spec names, add a finding for each one no pair shows side by side,
+    and return those."""
+    p = _find(record, "likeness")
+    if "seats" not in p:
+        raise RecordError("the likeness pass has no council")
+    if not p["rounds"]:
+        raise RecordError("pass 'likeness' has no open round; run open-round first")
+    if not _LINE_RE.match((line or "").strip()):
+        raise RecordError("--line must be the spec's Reference line, as path:LINE, not %r" % line)
+    record["references"] = list(references)
+    missing = _without_side_by_side(record)
+    there = {_same(f["text"][len(NO_SIDE_BY_SIDE):]) for f in p["rounds"][-1]["findings"]
+             if f["text"].startswith(NO_SIDE_BY_SIDE)}
+    for reference in missing:
+        if _same(reference) not in there:
+            add_finding(record, "likeness", "real", line, NO_SIDE_BY_SIDE + reference,
+                        seats=["main-session"] if len(p["rounds"]) == 1 else None)
+    return missing
+
+
+def _answers(p: Dict[str, Any]) -> List[str]:
+    """The art director's answers on a pass, in round order."""
+    return [r["look"]["answer"] for r in p["rounds"] if "look" in r]
+
+
+def look_owed(p: Dict[str, Any]) -> bool:
+    """Whether the art director still has to answer on this pass. The operator's decision ends it."""
+    if "seats" not in p or "art-director" not in SEATS[p["name"]] or not p["rounds"] or p.get("decision"):
+        return False
+    answers = _answers(p)
+    if not answers:  # a seat not recorded yet counts as one that ran
+        return p["seats"].get("art-director", {}).get("ran") != "no"
+    return answers[-1] == "no" and "look" not in p["rounds"][-1]
+
+
+def standing_no(p: Dict[str, Any]) -> bool:
+    """Whether the art director's last answer on this pass is no, with no decision from the operator."""
+    return "seats" in p and _answers(p)[-1:] == ["no"] and not p.get("decision")
+
+
+def add_look(record: Dict[str, Any], name: str, answer: str, line: str = "", text: str = "") -> None:
+    """The art director's answer in the pass's latest round. A `no` is a real finding by itself."""
+    p = _find(record, name)
+    if "seats" not in p or "art-director" not in SEATS[name]:
+        raise RecordError("the %s pass has no art director" % name)
+    if answer not in ANSWERS:
+        raise RecordError("--answer must be one of %s, not %r" % (", ".join(ANSWERS), answer))
+    if not p["rounds"]:
+        raise RecordError("pass %r has no open round; run open-round first" % name)
+    current, first = p["rounds"][-1], len(p["rounds"]) == 1
+    if "look" in current:
+        raise RecordError("the art director has already answered in round %d" % current["n"])
+    if first and p["seats"].get("art-director", {}).get("ran") == "no":
+        raise RecordError("the art-director seat is recorded as not run, so it gave no answer")
+    line, text = (line or "").strip(), (text or "").strip()
+    if answer == "no":
+        if not text or not _cites_picture(line):
+            raise RecordError("a no needs --text, and --line on a picture file, as made/hero.png:1")
+        add_finding(record, name, "real", line, "the art director would not ship this: %s" % text,
+                    seats=["art-director"] if first else None)
+    current["look"] = {"answer": answer}
+    if text:
+        current["look"]["text"] = text
 
 
 def add_playtest(record: Dict[str, Any], text: str) -> None:
@@ -657,6 +825,8 @@ def accept(record: Dict[str, Any], name: str, commits: List[str], read: str) -> 
         raise RecordError("pass %r has a real finding that is not fixed; the operator decides it" % name)
     if any(f.get("security_finding") for f in real):
         raise RecordError("pass %r has a security finding; the operator decides it" % name)
+    if _answers(p)[-1:] == ["no"]:
+        raise RecordError("the art director's last answer on pass %r is no; the operator decides it" % name)
     if not commits or not all(_COMMIT_RE.fullmatch(c) for c in commits):
         raise RecordError("--commits needs the commits that hold the fixes, 7 to 40 hex digits each")
     if not (read or "").strip():
@@ -672,6 +842,11 @@ def _readers(record: Dict[str, Any], name: str) -> List[Dict[str, Any]]:
 
 def stop_verdict(record: Dict[str, Any], name: str) -> str:
     p = _find(record, name)
+    verdict = _rounds_verdict(record, p)
+    return "continue" if verdict in ("done", "carry-on") and look_owed(p) else verdict
+
+
+def _rounds_verdict(record: Dict[str, Any], p: Dict[str, Any]) -> str:
     if p.get("decision"):
         return "decided"
     if p.get("acceptance"):
@@ -688,7 +863,9 @@ def stop_verdict(record: Dict[str, Any], name: str) -> str:
         return "continue"
     if last["n"] > ROUND_CAP or any(not f.get("disposition") for f in real):
         return "escalate"
-    return "carry-on" if _readers(record, name) else "continue"
+    # The pass that reads the other fixes sees no picture, so it can't read the fix of a no.
+    seen = _readers(record, p["name"]) and last.get("look", {}).get("answer") != "no"
+    return "carry-on" if seen else "continue"
 
 
 def not_ready(record: Dict[str, Any]) -> str:
@@ -702,6 +879,17 @@ def not_ready(record: Dict[str, Any]) -> str:
             left = [s for s in SEATS[p["name"]] if s not in p["seats"]]
             if left:
                 return "not every seat of the council is accounted for (%s): run `seat`" % ", ".join(left)
+    for p in record["passes"]:
+        if look_owed(p):
+            return OWED
+        if standing_no(p):
+            return STANDING_NO
+        if p["name"] == "likeness" and "seats" in p and p["rounds"] and not p.get("decision"):
+            if "references" not in record:
+                return "the references are not listed: run `references`"
+            missing = _without_side_by_side(record)
+            if missing:
+                return "%s%s: record it with `pair --side-by-side`" % (NO_SIDE_BY_SIDE, ", ".join(missing))
     for p in record["passes"]:
         if p["kind"] == "done-check":
             if not p["rounds"]:
@@ -783,7 +971,9 @@ def render_report(record: Dict[str, Any]) -> str:
                  "yes" if doubt_theater(record) else "no"),
               "Written by: %s" % _written_by(record)]
     if record.get("no_council"):
-        lines.append("Council: no round, because %s" % record["no_council"])
+        # With profile both, the code half may have had its council all the same.
+        half = " for the likeness pass" if any("seats" in p for p in record["passes"]) else ""
+        lines.append("Council: no round%s, because %s" % (half, record["no_council"]))
     lines += ["", "## Requirements", ""]
     if not reqs:
         lines.append("No requirements were recorded.")
@@ -817,6 +1007,12 @@ def render_report(record: Dict[str, Any]) -> str:
         if "seats" in p:
             lines += _seat_lines(p)
         for r in p["rounds"]:
+            look = r.get("look")
+            if look:
+                said = "yes, would ship it. A yes doesn't replace your own look" if look["answer"] == "yes" \
+                    else "no, would not ship it"
+                lines.append("- round %d · art director: %s%s"
+                             % (r["n"], said, " (%s)" % look["text"] if look.get("text") else ""))
             if not r["findings"]:
                 lines.append("- round %d · no findings" % r["n"])
             for f in r["findings"]:
@@ -851,7 +1047,8 @@ def render_report(record: Dict[str, Any]) -> str:
 
     if record["profile"] in ("create", "both"):
         lines += ["", "## Paired images", ""]
-        lines += ["- reference `%s` · made `%s`" % (x["reference"], x["made"]) for x in record["pairs"]] \
+        lines += ["- reference `%s` · made `%s`%s" % (x["reference"], x["made"], " · side by side `%s`"
+                  % x["side_by_side"] if x.get("side_by_side") else "") for x in record["pairs"]] \
             or ["No pairs were recorded."]
         lines += ["", "## Playtest checklist", ""]
         lines += ["- [ ] %s" % t for t in record["playtest"]] or ["No playtest items were recorded."]
@@ -882,6 +1079,14 @@ def load(path: str) -> Dict[str, Any]:
     wrote = rec.get("wrote", [])
     if not (isinstance(wrote, list) and all(isinstance(e, dict) and e.get("by") in WRITERS for e in wrote)):
         raise RecordError("the record %s has a wrote that is not a list of {by, ...}" % path)
+    pairs = rec["pairs"]
+    if not (isinstance(pairs, list) and all(
+            isinstance(x, dict) and isinstance(x.get("reference"), str) and isinstance(x.get("made"), str)
+            and isinstance(x.get("side_by_side", ""), str) for x in pairs)):
+        raise RecordError("the record %s has pairs that are not {reference, made, side_by_side}" % path)
+    references = rec.get("references", [])
+    if not (isinstance(references, list) and all(isinstance(r, str) and r for r in references)):
+        raise RecordError("the record %s has references that are not a list of paths" % path)
     for p in rec["passes"]:
         rounds = p.get("rounds") if isinstance(p, dict) else None
         if not (isinstance(rounds, list) and isinstance(p.get("name"), str)
@@ -893,6 +1098,11 @@ def load(path: str) -> Dict[str, Any]:
         if "seats" in p and not (known and isinstance(seats, dict) and all(
                 k in known and isinstance(s, dict) and s.get("ran") in SEAT_RAN for k, s in seats.items())):
             raise RecordError("the record %s has seats that are not {seat: {ran, ...}} on a council pass" % path)
+        for look in (r["look"] for r in rounds if "look" in r):
+            if not ("seats" in p and "art-director" in known and isinstance(look, dict)
+                    and look.get("answer") in ANSWERS and isinstance(look.get("text", ""), str)):
+                raise RecordError("the record %s has a look that is not {answer: yes|no} on the art "
+                                  "director's pass" % path)
         named = known + ("main-session",) if known else ()
         for f in (f for r in rounds for f in r["findings"]):
             if "seats" in f and not (isinstance(f["seats"], list) and all(s in named for s in f["seats"])):
@@ -943,6 +1153,9 @@ def _build_parser() -> argparse.ArgumentParser:
                      help="a clean writer was asked for; at medium or large, say who wrote with `wrote`")
     ini.add_argument("--council", action="store_true",
                      help="a council was asked for; at medium or large, say how each seat ran with `seat`")
+    ini.add_argument("--sound", action="store_true", help="the work is sound, so no visual council reviews it")
+    ini.add_argument("--pictures", action="store_true",
+                     help="writing or sound that has pictures too: the visual council reviews them")
     for name, helptext in (("open-round", "open the pass's next round"),
                            ("add", "record a finding in the pass's latest round"),
                            ("stop", "should this pass stop?")):
@@ -1004,6 +1217,18 @@ def _build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--record", required=True)
     pr.add_argument("--reference", required=True)
     pr.add_argument("--made", required=True)
+    pr.add_argument("--side-by-side", help="the picture that shows the reference beside what was made")
+    rf = sub.add_parser("references", help="list the spec's references; each needs a side-by-side picture")
+    rf.add_argument("--record", required=True)
+    rf.add_argument("--reference", required=True, nargs="+", action="extend", metavar="PATH",
+                    help="a picture, a folder or a name; repeat the flag or give several")
+    rf.add_argument("--line", required=True, help="the spec's Reference line, as path:LINE")
+    lk = sub.add_parser("look", help="the art director's answer to: would you ship this?")
+    lk.add_argument("--record", required=True)
+    lk.add_argument("--pass", dest="pass_name", required=True)
+    lk.add_argument("--answer", required=True, choices=ANSWERS)
+    lk.add_argument("--line", default="", help="PICTURE:LINE; needed for a no")
+    lk.add_argument("--text", default="", help="why; needed for a no")
     pt = sub.add_parser("playtest", help="record a playtest checklist item (creative-workflow)")
     pt.add_argument("--record", required=True)
     pt.add_argument("--text", required=True)
@@ -1067,7 +1292,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 save(args.record, new_plan_record(profile, security or args.security))
                 return 0
             save(args.record, new_record(args.profile, args.size, args.security, args.prose,
-                                         not args.no_voice, args.review, args.clean_writer, args.council))
+                                         not args.no_voice, args.review, args.clean_writer, args.council,
+                                         args.sound, args.pictures))
             return 0
         if args.cmd == "path":
             if bool(args.slug) == bool(args.plan_review):
@@ -1098,7 +1324,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         elif args.cmd == "stop":
             verdict = stop_verdict(rec, args.pass_name)
             print(verdict)
+            if look_owed(_find(rec, args.pass_name)):
+                print("loop_record: %s" % OWED, file=sys.stderr)
             return 3 if verdict == "escalate" else 0
+        elif args.cmd == "references":
+            references, left_out = expand_references(args.reference)
+            missing = set_references(rec, references, args.line)
+            save(args.record, rec)
+            for f in left_out:
+                print("left out, not a picture: %s" % f)
+            for r in missing:
+                print(NO_SIDE_BY_SIDE + r)
+            if missing:
+                return 1
+            print("every reference has a side-by-side picture")
         elif args.cmd == "status":
             print(json.dumps(status(rec), indent=2))
         elif args.cmd == "report":
@@ -1115,6 +1354,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 accept(rec, args.pass_name, args.commits, args.read)
             elif args.cmd == "seat":
                 set_seat(rec, args.pass_name, args.seat, args.ran, args.by, args.reason)
+            elif args.cmd == "look":
+                add_look(rec, args.pass_name, args.answer, args.line, args.text)
             elif args.cmd == "wrote":
                 add_wrote(rec, args.by, args.model, args.reason)
             elif args.cmd == "requirement":
@@ -1122,7 +1363,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             elif args.cmd == "not-checked":
                 add_not_checked(rec, args.text)
             elif args.cmd == "pair":
-                add_pair(rec, args.reference, args.made)
+                add_pair(rec, args.reference, args.made, args.side_by_side)
             else:
                 add_playtest(rec, args.text)
             save(args.record, rec)

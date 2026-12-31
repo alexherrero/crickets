@@ -33,6 +33,8 @@ To have three reviewers with different jobs look at the first version of your co
 
 `/creative-workflow <what to make>` runs the same loop for work graded against something that already exists. Its spec has a `reference/` folder and a short list of what the result must match. It measures every PNG and WAV it makes, and its done-report shows each result beside its reference with a checklist for you to try. `/work` runs it for each create step. Details: [Development Lifecycle](Development-Lifecycle).
 
+For pictures, `--council` has three reviewers with different jobs look at the first version, one of them an art director who says whether it would ship it. See [the visual council](Development-Lifecycle#the-visual-council).
+
 ## Fixing a bug
 
 For a bug, use `/bugfix <report>` instead of `/plan` and `/work`. It reports, analyzes, fixes and verifies one bug, and its verify step runs `/developer-workflow --check` on the fix.

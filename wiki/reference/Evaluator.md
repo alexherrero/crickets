@@ -10,7 +10,7 @@ The infrastructure often dispatches the evaluator for you. You rarely invoke it 
 | Caller | How it uses the evaluator |
 |---|---|
 | **`/developer-workflow`** (`development-lifecycle`) | dispatches it for the done-check, after the passes and the done-report; see [Done-check](#done-check-anchor-and-loop-record) |
-| **`/creative-workflow`** (`development-lifecycle`) | dispatches it for the likeness pass (paired images, one rubric item per likeness line) and for the done-check; see [Done-check](#done-check-anchor-and-loop-record) |
+| **`/creative-workflow`** (`development-lifecycle`) | dispatches it for the likeness pass (paired images, one rubric item per likeness line), as the reference checker of its `--council`, and for the done-check; see [Done-check](#done-check-anchor-and-loop-record) |
 | **a skill / command / workflow** | wires a rubric-driven gate (e.g. grade an artifact before proceeding) |
 | **you, directly** | dispatch it with a rubric to grade any artifact on disk |
 

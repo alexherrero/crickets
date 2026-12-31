@@ -1,9 +1,9 @@
 ---
 name: creative-workflow
-description: "Make art, sound, a UI look or prose against a reference and prove it matches: spec with a reference folder and likeness list, size, direction check, make, measured asset checks, likeness then craft then voice passes, a done-report with paired images and a playtest checklist. Use for any asset or writing task graded against something that already exists."
+description: "Make art, sound, a UI look or prose against a reference and prove it matches: spec with a reference folder and likeness list, size, direction check, make, measured asset checks, likeness then craft then voice passes, a done-report with paired images and a playtest checklist. `--council` gives the first likeness review of visual work to three reviewers. Use for any asset or writing task graded against something that already exists."
 ---
 
-**Usage:** `/creative-workflow <what to make>  |  --spec <file>  |  --size small|medium|large  |  --prose  |  --clean-writer`
+**Usage:** `/creative-workflow <what to make>  |  --spec <file>  |  --size small|medium|large  |  --prose  |  --clean-writer  |  --council`
 
 You are running **creative-workflow**: the whole loop for art, sound, UI look and prose, in one place. The loop is: **anchor → size → direction → make → free checks → focused passes → done-report.** It is `/developer-workflow`'s sibling; where the two do the same thing this file says so and does not repeat it.
 
@@ -25,6 +25,8 @@ Reach another plugin's script with `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini
 
 **The clean writer.** With `--clean-writer`, read `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/reference/clean-writer.md` and follow it: at medium and large, a `writer` sub-agent does the Make step and every later fix, and you change none of the task's files until the loop ends. A small task is written here even with the flag. Without the flag, you write.
 
+**The council.** With `--council`, read `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/reference/visual-council.md` at step 0, before any reviewer is called, and follow it. For visual work at medium and large, three reviewers, started together, take round one of the likeness pass in place of step 6's two readers, and each later round has one. Every `cross-review.sh` call of this run, the direction check included, goes through `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/council_review.py"`. Writing and sound get today's reviews. Without the flag, nothing changes.
+
 ## Process
 
 ### 0. Set up
@@ -41,7 +43,7 @@ The anchor is a spec with profile `create`: a **Reference** (the `reference/` fo
 
 State it in one line with the reason. **small**: one touch-up to one asset. **medium**: one new asset. **large**: a set of assets, a new style, or a long piece of prose. `--size` overrides you. Then:
 
-`loop_record.py init --record <record> --profile create --size <size> [--prose] [--clean-writer]`
+`loop_record.py init --record <record> --profile create --size <size> [--prose] [--council] [--sound] [--pictures] [--clean-writer]`
 
 Add `--prose` when the work is prose: it turns the voice pass on (`--no-voice` keeps it off). `loop_record.py passes --profile create --size <size> [--prose]` shows the order; small runs no review.
 
