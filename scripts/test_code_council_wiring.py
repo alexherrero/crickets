@@ -82,8 +82,10 @@ class CommandTests(unittest.TestCase):
                      "For correctness, `<contract>` is the spec plus one more rule"):
             self.assertIn(line, rounds)
 
-    def test_there_is_no_council_for_art_or_writing(self):
-        self.assertNotIn("--council", CREATIVE)
+    def test_there_is_no_council_for_writing(self):
+        self.assertIn("Writing and sound get today's reviews", CREATIVE)
+        rec = lr.new_record("create", "large", prose=True, council=True)
+        self.assertEqual([e["name"] for e in rec["passes"] if "seats" in e], [])
 
 
 class SeatTests(unittest.TestCase):
@@ -237,11 +239,13 @@ class PlanStepTests(unittest.TestCase):
         self.assertIn("`--council`, alone or on the same line", flags)
         self.assertIn("Never add it unasked", flags)
 
-    def test_work_passes_it_to_the_code_loop_only(self):
+    def test_work_passes_it_to_each_loop(self):
         flags = next(x for x in WORK.splitlines() if x.startswith("- **Pass on the step's Flags.**"))
-        self.assertIn("`--council` goes to `/developer-workflow` only", flags)
-        self.assertIn("Stop on a `create` step that has it: the council is for code", flags)
-        self.assertIn("say in one line that the `/creative-workflow` half runs without a council", flags)
+        self.assertIn("Hand them to its loop as written, to each loop for `both`", flags)
+        self.assertNotIn("`--council` goes to", flags)
+        self.assertNotIn("without a council", flags)
+        self.assertIn("make the one record once, with `--profile both`", flags)
+        self.assertIn("each council reads only its own half's files", flags)
 
 
 class RecordCallTests(unittest.TestCase):

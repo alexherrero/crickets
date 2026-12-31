@@ -1540,15 +1540,20 @@ class CouncilTests(unittest.TestCase):
                 lr.open_round(rec, "correctness")
             self.assertEqual(seen, ["continue", "continue", "escalate"])
 
-    def test_medium_and_large_seat_the_correctness_pass_only(self):
-        for profile, size in (("build", "medium"), ("build", "large"), ("both", "medium")):
-            rec = lr.new_record(profile, size, True, council=True)
-            self.assertEqual([e["name"] for e in rec["passes"] if "seats" in e], ["correctness"])
+    def test_medium_and_large_seat_the_correctness_and_likeness_passes_only(self):
+        for profile, seated_passes in (("build", ["correctness"]), ("create", ["likeness"]),
+                                       ("both", ["correctness", "likeness"])):
+            for size in ("medium", "large"):
+                rec = lr.new_record(profile, size, True, council=True)
+                self.assertEqual([e["name"] for e in rec["passes"] if "seats" in e], seated_passes)
 
     def test_where_the_council_has_no_round_the_record_and_report_say_why(self):
         for rec, why in ((lr.new_record("build", "small", council=True), "a small task runs no reviews"),
                          (lr.new_record("build", "large", review="per-plan", council=True), "reviewed once"),
-                         (lr.new_record("create", "large", council=True), "the council is for code")):
+                         (lr.new_record("create", "large", prose=True, council=True),
+                          "the council is for visual work, and this is writing"),
+                         (lr.new_record("create", "large", council=True, sound=True),
+                          "the council is for visual work, and this is sound")):
             self.assertIn(why, rec["no_council"])
             self.assertIn("Council: no round, because ", lr.render_report(rec))
             self.assertEqual([e for e in rec["passes"] if "seats" in e], [])
@@ -1696,6 +1701,423 @@ class CouncilTests(unittest.TestCase):
                                       "--record", str(Path(d) / "plan.json")], capture_output=True, text=True)
             self.assertEqual(refused.returncode, 2)
             self.assertIn("a plan-level review has no council", refused.stderr)
+
+
+class VisualCouncilTests(unittest.TestCase):
+    """The likeness council: the art director's answer and a side-by-side for every reference."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name)
+
+    def picture(self, name, data=b"x"):
+        path = self.d / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        return str(path)
+
+    def council(self, size="large", ran="yes", **kw):
+        rec = lr.new_record("create", size, council=True, **kw)
+        lr.open_round(rec, "direction")
+        lr.open_round(rec, "likeness")
+        for seat in lr.SEATS["likeness"]:
+            if seat == "art-director" and ran == "no":
+                lr.set_seat(rec, "likeness", seat, "no", reason="no picture was made")
+            elif seat == "art-director" and ran:
+                lr.set_seat(rec, "likeness", seat, ran, "m", "" if ran == "yes" else "why")
+            elif seat != "art-director":
+                lr.set_seat(rec, "likeness", seat, "yes", "m")
+        return rec
+
+    def listed(self, rec):
+        """One reference, shown side by side."""
+        lr.add_pair(rec, "ref.png", "made.png", self.picture("sbs.png"))
+        lr.set_references(rec, ["ref.png"], "spec.md:9")
+        return rec
+
+    def yes(self, rec):
+        lr.add_look(rec, "likeness", "yes")
+
+    def no(self, rec, fixed=True):
+        lr.add_look(rec, "likeness", "no", "made/hero.png:1", "the outline is broken")
+        if fixed:
+            n = len(lr._find(rec, "likeness")["rounds"])
+            found = lr._find(rec, "likeness")["rounds"][-1]["findings"]
+            lr.dispose(rec, "likeness", n, len(found), "redrawn")
+
+    def verdict(self, rec):
+        return lr.stop_verdict(rec, "likeness")
+
+    def done_check(self, rec):
+        rec = json.loads(json.dumps(rec))
+        entry = lr._find(rec, "done-check")
+        entry["rounds"] = [{"n": 1, "findings": []}]
+        return lr.not_ready(rec)
+
+    def refused(self, call, words):
+        with self.assertRaises(lr.RecordError) as caught:
+            call()
+        self.assertIn(words, str(caught.exception))
+
+    def test_a_no_is_a_real_finding_by_itself_with_its_seat_in_round_one_only(self):
+        rec = self.council()
+        self.no(rec)
+        rounds = lr._find(rec, "likeness")["rounds"]
+        self.assertEqual(rounds[0]["findings"], [{
+            "class": "real", "line": "made/hero.png:1", "seats": ["art-director"], "disposition": "redrawn",
+            "text": "the art director would not ship this: the outline is broken"}])
+        lr.open_round(rec, "likeness")
+        self.no(rec)
+        self.assertNotIn("seats", rounds[1]["findings"][0])
+
+    def test_a_no_needs_a_picture_and_why_and_a_round_has_one_answer(self):
+        rec = self.council()
+        for line, text in (("", "why"), ("spec.md:3", "why"), ("made.png:1", "")):
+            self.refused(lambda: lr.add_look(rec, "likeness", "no", line, text), "a no needs")
+        self.assertEqual(lr._find(rec, "likeness")["rounds"][0], {"n": 1, "findings": []})
+        self.refused(lambda: lr.add_look(rec, "likeness", "maybe"), "--answer must be")
+        self.refused(lambda: lr.add_look(rec, "direction", "yes"), "has no art director")
+        self.yes(rec)
+        self.refused(lambda: self.yes(rec), "already answered")
+        self.refused(lambda: lr.add_look(lr.new_record("create", "large"), "likeness", "yes"), "no art director")
+
+    def test_a_seat_that_didnt_run_gives_no_answer_and_one_that_answered_ran(self):
+        rec = self.council(ran="no")
+        self.refused(lambda: self.yes(rec), "not run")
+        rec = self.council()
+        self.yes(rec)
+        self.refused(lambda: lr.set_seat(rec, "likeness", "art-director", "no", reason="x"), "so it did run")
+
+    def test_a_real_finding_from_the_art_director_alone_cites_a_picture(self):
+        rec = self.council()
+        def add(line, seats, cls="real"):
+            lr.add_finding(rec, "likeness", cls, line, "t", seats=list(seats))
+        self.refused(lambda: add("spec.md:4", ["art-director"]), "cite a picture")
+        self.refused(lambda: add("spec.md:4", ["art-director", "main-session"]), "cite a picture")
+        add("made/hero.png:1", ["art-director"])
+        add("spec.md:4", ["art-director", "craft"])
+        add("spec.md:4", ["art-director"], "noise")
+
+    def test_an_answer_is_owed_in_round_one_when_the_seat_ran(self):
+        for ran in ("yes", "stand-in"):
+            rec = self.listed(self.council(ran=ran))
+            self.assertEqual(self.verdict(rec), "continue")
+            self.refused(lambda: lr.open_round(rec, "likeness"), "run `look`")
+            self.refused(lambda: lr.open_round(rec, "craft"), "run `look`")
+            self.refused(lambda: lr.open_round(rec, "done-check"), "run `look`")
+            self.assertIn("run `look`", self.done_check(rec))
+            self.yes(rec)
+            self.assertEqual(self.verdict(rec), "done")
+            self.assertEqual(self.done_check(rec), "")
+        self.assertEqual(self.verdict(self.listed(self.council(ran="no"))), "done")
+
+    def test_an_unrecorded_seat_holds_the_round_until_it_answers_or_didnt_run(self):
+        rec = self.listed(self.council(ran=""))
+        self.assertEqual(self.verdict(rec), "continue")
+        for name in ("likeness", "craft"):
+            self.refused(lambda: lr.open_round(rec, name), "or `seat` when it didn't run")
+        ran = json.loads(json.dumps(rec))
+        lr.set_seat(ran, "likeness", "art-director", "yes", "m")
+        self.yes(ran)  # round 1 is still the latest, so the answer can be given
+        self.assertEqual(self.verdict(ran), "done")
+        lr.set_seat(rec, "likeness", "art-director", "no", reason="no picture was made")
+        self.assertEqual(self.verdict(rec), "done")
+        lr.open_round(rec, "craft")
+
+    def test_an_answer_in_a_later_round_settles_a_seat_recorded_late(self):
+        rec = self.listed(self.council(ran="no"))
+        lr.add_finding(rec, "likeness", "real", "spec.md:4", "t", "fixed", seats=["craft"])
+        lr.open_round(rec, "likeness")
+        self.yes(rec)
+        lr.set_seat(rec, "likeness", "art-director", "yes", "m")
+        self.assertEqual(self.verdict(rec), "done")
+        lr.open_round(rec, "craft")
+
+    def test_the_seat_is_about_round_one_so_a_later_answer_doesnt_say_it_ran(self):
+        rec = self.council(ran="no")
+        lr.add_finding(rec, "likeness", "real", "spec.md:4", "t", "fixed", seats=["craft"])
+        lr.open_round(rec, "likeness")
+        self.yes(rec)
+        lr.set_seat(rec, "likeness", "art-director", "no", reason="no picture was made yet")
+        self.assertEqual(lr._find(rec, "likeness")["seats"]["art-director"]["reason"], "no picture was made yet")
+
+    def test_after_a_no_the_art_director_looks_again(self):
+        rec = self.listed(self.council())
+        self.no(rec)
+        self.assertEqual(self.verdict(rec), "continue")
+        lr.open_round(rec, "likeness")
+        self.assertEqual(self.verdict(rec), "continue", "an empty round 2 is not a second look")
+        self.refused(lambda: lr.open_round(rec, "craft"), "run `look`")
+        self.assertIn("run `look`", self.done_check(rec))
+        self.yes(rec)
+        self.assertEqual(self.verdict(rec), "done")
+
+    def held(self, rec):
+        for name in ("craft", "done-check"):
+            self.refused(lambda: lr.open_round(rec, name), "last answer on the likeness pass is no")
+        said = self.done_check(rec)
+        self.assertIn("open another round and run `look`", said)
+        self.assertIn("`decide`", said)
+
+    def test_a_no_holds_the_later_passes_until_a_later_yes(self):
+        rec = self.listed(self.council())
+        self.no(rec)
+        self.assertEqual(self.verdict(rec), "continue")
+        self.held(rec)
+        lr.open_round(rec, "likeness")
+        self.yes(rec)
+        self.assertEqual(self.done_check(rec), "")
+        lr.open_round(rec, "craft")
+
+    def test_a_no_left_at_the_limit_holds_them_until_the_operator_decides(self):
+        rec = self.three_rounds(self.no)
+        lr.open_round(rec, "likeness")
+        self.no(rec)
+        self.assertEqual(self.verdict(rec), "escalate")
+        self.held(rec)
+        lr.decide(rec, "likeness", "go on", "go on, it is fine")
+        self.assertEqual(self.done_check(rec), "")
+        lr.open_round(rec, "craft")
+
+    def test_the_operators_decision_ends_what_is_owed_and_the_side_by_sides(self):
+        rec = self.council()
+        lr.add_finding(rec, "likeness", "real", "spec.md:4", "t", seats=["craft"])
+        lr.decide(rec, "likeness", "ship it", "yes, ship it as it is")
+        self.assertEqual(self.verdict(rec), "decided")
+        self.assertEqual(self.done_check(rec), "")
+        lr.open_round(rec, "craft")
+
+    def three_rounds(self, last):
+        rec = self.listed(self.council())
+        self.yes(rec)
+        lr.add_finding(rec, "likeness", "real", "spec.md:4", "t", "fixed", seats=["craft"])
+        lr.open_round(rec, "likeness")
+        lr.add_finding(rec, "likeness", "real", "spec.md:4", "t", "fixed")
+        lr.open_round(rec, "likeness")
+        last(rec)
+        return rec
+
+    def test_a_fixed_no_at_round_three_gets_a_fourth_round_and_at_four_escalates(self):
+        carried = self.three_rounds(lambda r: lr.add_finding(r, "likeness", "real", "spec.md:4", "t", "fixed"))
+        self.assertEqual(self.verdict(carried), "carry-on", "craft reads any other fix")
+        rec = self.three_rounds(self.no)
+        self.assertEqual(self.verdict(rec), "continue")
+        self.assertEqual(lr.open_round(rec, "likeness"), 4)
+        self.assertEqual(self.verdict(rec), "continue")
+        self.no(rec)
+        self.assertEqual(self.verdict(rec), "escalate")
+        self.refused(lambda: lr.accept(rec, "likeness", ["abcdef1"], "read them"), "the operator decides it")
+        self.refused(lambda: lr.open_round(rec, "likeness"), "nothing to open")
+        lr.decide(rec, "likeness", "go on", "go on, it is fine")
+        self.assertEqual(self.verdict(rec), "decided")
+
+    def test_an_open_no_at_round_three_escalates(self):
+        rec = self.three_rounds(lambda r: self.no(r, fixed=False))
+        self.assertEqual(self.verdict(rec), "escalate")
+
+    def test_a_missing_side_by_side_is_a_finding_and_can_be_made_later(self):
+        rec = self.council()
+        self.yes(rec)
+        self.assertIn("run `references`", self.done_check(rec))
+        lr.add_pair(rec, "a.png", "made.png")
+        self.assertEqual(lr.set_references(rec, ["a.png", "b.png"], "spec.md:9"), ["a.png", "b.png"])
+        self.assertEqual(lr.set_references(rec, ["./a.png", "b.png"], "spec.md:9"), ["./a.png", "b.png"])
+        found = lr._find(rec, "likeness")["rounds"][0]["findings"]
+        self.assertEqual([(f["class"], f["line"], f["text"], f["seats"]) for f in found],
+                         [("real", "spec.md:9", "no side-by-side picture for %s.png" % x, ["main-session"])
+                          for x in "ab"])
+        self.assertEqual(self.verdict(rec), "continue")
+        lr.open_round(rec, "likeness")
+        self.assertEqual(lr.set_references(rec, ["a.png", "b.png"], "spec.md:9"), ["a.png", "b.png"])
+        second = lr._find(rec, "likeness")["rounds"][1]["findings"]
+        self.assertEqual(len(second), 2)
+        self.assertNotIn("seats", second[0])
+        self.assertIn("no side-by-side picture for a.png", self.done_check(rec))
+        lr.add_pair(rec, "./a.png", "made.png", self.picture("one.png"))
+        lr.add_pair(rec, "b.png", "made.png", self.picture("two.png"))
+        self.assertEqual(lr.set_references(rec, ["a.png", "b.png"], "spec.md:9"), [])
+        self.assertEqual(self.done_check(rec), "")
+
+    def test_references_needs_a_council_an_open_round_and_a_cited_line(self):
+        self.refused(lambda: lr.set_references(lr.new_record("create", "large"), ["a"], "s.md:1"), "no council")
+        rec = lr.new_record("create", "large", council=True)
+        self.refused(lambda: lr.set_references(rec, ["a"], "s.md:1"), "no open round")
+        self.refused(lambda: lr.set_references(self.council(), ["a"], "s.md"), "path:LINE")
+
+    def test_a_folder_means_its_pictures_and_anything_else_is_one_reference(self):
+        pictures = [self.picture("ref/a.png"), self.picture("ref/more/b.JPG")]
+        notes = self.picture("ref/notes.txt")
+        self.picture("ref/.hidden.png")
+        self.picture("ref/.cache/c.png")
+        found, left_out = lr.expand_references([str(self.d / "ref"), "https://example.com/live"])
+        self.assertEqual(found, pictures + ["https://example.com/live"])
+        self.assertEqual(left_out, [notes])
+        again = os.path.join(str(self.d / "ref"), ".", "a.png")
+        self.assertEqual(lr.expand_references([str(self.d / "ref"), again])[0], pictures)
+        self.assertEqual(lr.expand_references([again, str(self.d / "ref")])[0], [again, pictures[1]])
+        self.picture("empty/notes.txt")
+        self.refused(lambda: lr.expand_references([str(self.d / "empty")]), "holds no picture")
+
+    def test_a_side_by_side_is_a_picture_of_its_own(self):
+        rec = self.council()
+        for bad in (str(self.d / "gone.png"), self.picture("empty.png", b""), self.picture("a.txt")):
+            self.refused(lambda: lr.add_pair(rec, "a.png", "made.png", bad), "picture file")
+        shared = self.picture("sbs.png")
+        lr.add_pair(rec, "a.png", "made.png", shared)
+        self.refused(lambda: lr.add_pair(rec, "b.png", "made.png", str(self.d / "." / "sbs.png")),
+                     "already the side-by-side for a.png")
+        lr.add_pair(rec, "./a.png", "made.png", shared)
+        self.assertEqual(rec["pairs"], [{"reference": "./a.png", "made": "made.png", "side_by_side": shared}])
+        self.assertIn("· side by side `%s`" % shared, lr.render_report(rec))
+
+    def test_the_reference_or_the_made_file_is_no_side_by_side(self):
+        rec = self.council()
+        reference, made = self.picture("ref.png"), self.picture("made.png")
+        for one in (reference, made, os.path.join(str(self.d), ".", "made.png")):
+            self.refused(lambda: lr.add_pair(rec, reference, made, one), "is one of the two")
+        self.assertEqual(rec["pairs"], [])
+
+    def test_the_report_shows_each_answer_by_round(self):
+        rec = self.council()
+        self.no(rec)
+        lr.open_round(rec, "likeness")
+        self.yes(rec)
+        report = lr.render_report(rec)
+        self.assertIn("- round 1 · art director: no, would not ship it (the outline is broken)", report)
+        self.assertIn("- round 2 · art director: yes, would ship it. A yes doesn't replace your own look", report)
+        self.assertIn("- seat art-director · ran (m) · 1 finding(s)", report)
+
+    def test_profile_both_records_all_six_seats(self):
+        rec = lr.new_record("both", "large", True, council=True)
+        for name in ("correctness", "likeness"):
+            lr.open_round(rec, name)
+        self.assertIn("(bugs, tech-lead, security)", lr.not_ready(rec))
+        for name, seats in lr.SEATS.items():
+            for seat in seats:
+                lr.set_seat(rec, name, seat, "yes", "m")
+        report = lr.render_report(rec)
+        self.assertEqual(report.count("\n- seat "), 6)
+
+    def test_writing_on_profile_both_keeps_the_code_council(self):
+        rec = lr.new_record("both", "large", prose=True, council=True)
+        self.assertEqual([e["name"] for e in rec["passes"] if "seats" in e], ["correctness"])
+        self.assertIn("Council: no round for the likeness pass, because the council is for visual work, "
+                      "and this is writing", lr.render_report(rec))
+
+    def test_writing_or_sound_with_pictures_keeps_the_visual_council(self):
+        rec = lr.new_record("create", "large", prose=True, council=True, pictures=True)
+        self.assertEqual([e["name"] for e in rec["passes"] if "seats" in e], ["likeness"])
+        self.assertIn("voice", names(rec["passes"]))
+        self.assertNotIn("no_council", rec)
+
+    def test_every_reference_is_listed_however_the_flag_is_given(self):
+        path = str(self.d / "loop.json")
+
+        def run(*args):
+            return subprocess.run([sys.executable, str(_SCRIPT), *args, "--record", path],
+                                  capture_output=True, text=True, cwd=str(self.d))
+
+        self.assertEqual(run("init", "--profile", "create", "--size", "medium", "--council").returncode, 0)
+        self.assertEqual(run("open-round", "--pass", "likeness").returncode, 0)
+        for reference in ("b.png", "d.png"):
+            self.picture("sbs-" + reference)
+            self.assertEqual(run("pair", "--reference", reference, "--made", "m.png",
+                                 "--side-by-side", "sbs-" + reference).returncode, 0)
+        for given, listed in ((["--reference", "a.png", "--reference", "b.png"], ["a.png", "b.png"]),
+                              (["--reference", "a.png", "b.png"], ["a.png", "b.png"]),
+                              (["--reference", "a.png", "b.png", "--reference", "c.png", "./a.png",
+                                "--reference", "d.png"], ["a.png", "b.png", "c.png", "d.png"])):
+            done = run("references", *given, "--line", "spec.md:9")
+            self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+            self.assertEqual(lr.load(path)["references"], listed)
+        blank = run("references", "--reference", " ", "--reference", "b.png", "--line", "spec.md:9")
+        self.assertEqual(blank.returncode, 2, blank.stdout)
+
+    def test_sound_and_pictures_from_the_command_line(self):
+        def init(name, *flags):
+            path = str(self.d / name)
+            done = subprocess.run([sys.executable, str(_SCRIPT), "init", "--record", path, "--profile", "create",
+                                   "--size", "large", *flags], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            rec = lr.load(path)
+            return rec, [e["name"] for e in rec["passes"] if "seats" in e]
+
+        rec, seats = init("sound.json", "--council", "--sound")
+        self.assertEqual(seats, [])
+        self.assertIn("this is sound", rec["no_council"])
+        for name, flag in (("both.json", "--sound"), ("prose.json", "--prose")):
+            rec, seats = init(name, "--council", flag, "--pictures")
+            self.assertEqual(seats, ["likeness"])
+            self.assertNotIn("no_council", rec)
+        rec, seats = init("plain.json", "--pictures")
+        self.assertEqual(seats, [])
+        self.assertNotIn("no_council", rec)
+
+    def test_sound_without_the_council_changes_nothing(self):
+        with_it, without = lr.new_record("create", "large", sound=True), lr.new_record("create", "large")
+        for key in ("created", "updated"):
+            del with_it[key], without[key]
+        self.assertEqual(with_it, without)
+
+    def test_the_old_no_council_text_still_reports(self):
+        rec = lr.new_record("create", "large")
+        rec["no_council"] = "the council is for code, and this work has no correctness pass"
+        self.assertIn("Council: no round, because the council is for code", lr.render_report(rec))
+
+    def test_an_older_record_loads_is_ready_and_reports_as_before(self):
+        rec = create_record()
+        for name in ("craft", "done-check"):
+            lr._find(rec, name)["rounds"] = [{"n": 1, "findings": []}]
+        path = str(self.d / "loop.json")
+        lr.save(path, rec)
+        old = lr.load(path)
+        self.assertEqual(lr.not_ready(old), "")
+        report = lr.render_report(old)
+        self.assertIn("- reference `reference/walk-ref.png` · made `assets/walk.png`\n", report)
+        for word in ("side by side", "art director", "Council"):
+            self.assertNotIn(word, report)
+
+    def test_malformed_new_fields_are_refused_with_a_message(self):
+        path = str(self.d / "loop.json")
+
+        def broken(change, words):
+            rec = self.council()
+            change(rec)
+            lr.save(path, rec)
+            self.refused(lambda: lr.load(path), words)
+
+        for bad in ("a.png", [1], [""]):
+            broken(lambda r: r.update(references=bad), "has references that are not")
+        for bad in ({}, [1], [{"reference": "a"}], [{"reference": "a", "made": "b", "side_by_side": 1}]):
+            broken(lambda r: r.update(pairs=bad), "has pairs that are not")
+        for at, bad in ((1, "yes"), (1, {"answer": "maybe"}), (1, {"answer": "no", "text": 1}), (0, {"answer": "no"})):
+            broken(lambda r: r["passes"][at]["rounds"][0].update(look=bad), "has a look that is not")
+
+    def test_from_the_command_line(self):
+        path = str(self.d / "loop.json")
+        self.picture("sbs.png")
+
+        def run(*args):
+            return subprocess.run([sys.executable, str(_SCRIPT), *args, "--record", path],
+                                  capture_output=True, text=True, cwd=str(self.d))
+
+        self.assertEqual(run("init", "--profile", "create", "--size", "medium", "--council").returncode, 0)
+        self.assertEqual(run("open-round", "--pass", "likeness").returncode, 0)
+        self.assertEqual(run("seat", "--pass", "likeness", "--seat", "art-director", "--ran", "yes",
+                             "--by", "m").returncode, 0)
+        owed = run("stop", "--pass", "likeness")
+        self.assertEqual((owed.returncode, owed.stdout.strip()), (0, "continue"))
+        self.assertIn("run `look`", owed.stderr)
+        self.assertEqual(run("look", "--pass", "likeness", "--answer", "yes").returncode, 0)
+        missing = run("references", "--reference", "ref.png", "--line", "spec.md:3")
+        self.assertEqual(missing.returncode, 1, missing.stderr)
+        self.assertIn("no side-by-side picture for ref.png", missing.stdout)
+        self.assertEqual(run("pair", "--reference", "ref.png", "--made", "m.png",
+                             "--side-by-side", "sbs.png").returncode, 0)
+        self.assertEqual(run("references", "--reference", "./ref.png", "--line", "spec.md:3").returncode, 0)
+        self.assertEqual(run("init", "--profile", "create", "--size", "medium", "--council",
+                             "--sound").returncode, 2, "a record is never overwritten")
 
 
 if __name__ == "__main__":

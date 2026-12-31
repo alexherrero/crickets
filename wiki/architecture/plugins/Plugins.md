@@ -115,9 +115,9 @@ Build software step by step with an agent. Write a spec and turn it into a plan 
 - /coordinate: runs a whole approved plan from one session of the Claude desktop app, with a session for each step. It asks only for real decisions and ends with one report.
 - /snooze and /snoozes: set sessions of the Claude desktop app aside until a time you choose, or until something happens: a pull request is ready to merge, merged or has news, or another session finishes. Each one comes back with your note, moves to another section, or shows as unread. A panel lists them all.
 - If your sidebar has a section named Now, sessions go there by themselves when they start work. /snooze can put them in Soon, Later or Whenever until then.
-- /developer-workflow and /creative-workflow: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec. For code, --council gives the first review to three reviewers: bugs, tech lead and security.
+- /developer-workflow and /creative-workflow: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec. With --council, the first review goes to three reviewers: bugs, tech lead and security for code, or art director, reference checker and craft for visual work.
 - /release, /bugfix, /setup and /open: ship a finished plan, fix a reported bug, set up a repo, and find a project by name.
-- Four agents: explorer searches the code, evaluator grades a step against its checks, worker runs a plan in its own copy of the repo, and writer does one task's writing from a short brief.
+- Five agents: explorer searches the code, evaluator grades a step against its checks, art-director judges made pictures for --council, worker runs a plan in its own copy of the repo, and writer does one task's writing from a short brief.
 - A session-start hook tells the agent where the plan lives. A short-answers output style is there if you want it.
 - A rule tells the agent to edit files in place to save tokens. Like the output style, this is an opinion.
 

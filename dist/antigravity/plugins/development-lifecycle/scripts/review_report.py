@@ -19,8 +19,8 @@ Per mode it prints:
 
 Sub-agent spend needs `--transcripts` (Claude Code's `~/.claude/projects`) and the `tokens`
 plugin's `period_spend.py`. It sums the cost of reviewer sub-agents (`adversarial-reviewer*`,
-`security-auditor`, `tech-lead`, `evaluator`) whose messages fall between a record's `created` and `updated`
-stamps. The window is time, not session, so another session running reviewers at the same time
+`security-auditor`, `tech-lead`, `art-director`, `evaluator`) whose messages fall between a record's
+`created` and `updated` stamps. The window is time, not session, so another session running reviewers at the same time
 is counted too: it is an upper bound, and it says so. A message whose model has no price adds
 nothing to the sum, so those messages are counted and printed by model: a total with some of them
 is too low. Records written before the stamps existed
@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 _HERE = Path(__file__).resolve().parent
-REVIEW_AGENTS = ("adversarial-reviewer", "adversarial-reviewer-cross", "security-auditor", "tech-lead", "evaluator")
+REVIEW_AGENTS = ("adversarial-reviewer", "adversarial-reviewer-cross", "security-auditor", "tech-lead", "art-director", "evaluator")
 CLASSES = ("real", "tradeoff", "misread", "noise")
 MODES = ("per-step", "per-plan")
 _TOKEN_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")

@@ -3,7 +3,7 @@ name: plan
 description: Turn a brief into .harness/PLAN.md with per-step verification criteria. No code written. In the Claude desktop app, a plan with two or more steps whose spec you approved then starts its own coordinated run.
 kind: command
 supported_hosts: [claude-code, antigravity]
-version: 0.5.0
+version: 0.6.0
 argument-hint: <brief>  |  --name <slug> <brief> (active named)  |  --stage <slug> <brief> (inactive)  |  --activate <slug> (promote staged→active)
 ---
 
@@ -110,7 +110,7 @@ parent_design_doc: <repo-relative path to the governing design — omit if green
 
 **Anchor, Profile and Size** tell `/work` how to run the step's loop (`/developer-workflow` or `/creative-workflow`). Anchor is the spec's path. Profile is `build` for code, `create` for art, sound, UI look or prose, `both` for a step that makes both. Size is your call: `small` (a few lines, no new behaviour), `medium` (one feature or fix), `large` (a new module, a changed contract, roughly 300 changed lines or 8 files). A step with none of the three is a legacy step: `/work` treats it as `build`, `medium`, anchored to the plan.
 
-**Flags** (optional). When the operator asks for the clean writer on a step, add `- **Flags:** --clean-writer` after that step's **Size**. For the council, add `--council`, alone or on the same line. It is for code, so it goes on `build` and `both` steps. Never add it unasked. `/work` passes the line on to the step's loop.
+**Flags** (optional). When the operator asks for the clean writer on a step, add `- **Flags:** --clean-writer` after that step's **Size**. For the council, add `--council`, alone or on the same line. It reviews code and visual work, so it isn't for writing or sound. Never add it unasked. `/work` passes the line on to the step's loop.
 
 **Review mode.** A plan may carry `review: per-plan` in its frontmatter to get one correctness review over its whole diff instead of per-step reviews; with no `review:` line `.harness/project.json` (`review.mode`) decides, else `per-step`. Add the line only when the operator or the brief names the mode.
 
