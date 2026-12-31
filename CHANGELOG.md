@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v11.0.0] — 2026-12-31 — Major: new names for the two loops, and reviewers with different jobs
+
+`/build-it` is now `/developer-workflow`, and `/create-it` is now `/creative-workflow`. Both can also have a fresh sub-agent do the writing (`--clean-writer`), and have three reviewers with different jobs look at the first version (`--council`). **Both flags are optional and on trial**: without them, the commands work as before. In Antigravity the council for visual work has only its craft reviewer, so the full one needs Claude Code. `/snooze` can now wait for a draft that's behind its base branch. A session that was already open keeps the old plugins until it restarts.
+
+Major because the commands have new names. The old ones still work in this release, and go in a later one.
+
+Paired with [AgentM v10.38.0](https://github.com/alexherrero/agentm/releases/tag/v10.38.0), which ships first. Its rules let the new `writer` edit files, and it wakes a session only for people with access to the repository.
+
 ### Added
 
 - **`--clean-writer` has a new sub-agent do the writing** (`development-lifecycle` 2.20.0; task 124). On `/developer-workflow` and `/creative-workflow`, a `writer` agent that hasn't seen your conversation writes a medium or large task from a short brief: the spec, the checked approach, the files it may change, the repo's rules and the checks to run. Your session sorts the review findings and sends the real ones back to the same writer. A plan step can ask for it with a `Flags` line, and `/work` passes that on. Each loop record now says who wrote the change, and older records still read and report. A small task is still written in your session. Without the flag, both commands work as before.
@@ -15,13 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **`/build-it` is now `/developer-workflow`, and `/create-it` is now `/creative-workflow`** (`development-lifecycle` 2.19.0; task 124). Both work as before. The old names still work for one release: each says the new name in one line, then runs it. `/work`, the other commands, the wiki and `github-watch`'s prompts use the new names. `/token-audit` counts the new names and still reads old transcripts. A new check, `check-old-loop-names`, fails when a file uses an old name.
+- **`/build-it` is now `/developer-workflow`, and `/create-it` is now `/creative-workflow`** (`development-lifecycle` 2.19.0; task 124). Both work as before. The old names still work in this release: each says the new name in one line, then runs it. `/work`, the other commands, the wiki and `github-watch`'s prompts use the new names. `/token-audit` counts the new names and still reads old transcripts. A new check, `check-old-loop-names`, fails when a file uses an old name.
 - **The session-start lines say `[development-lifecycle]`** (`development-lifecycle` 2.19.0; task 124), not the plugin's old name.
-- **The prompt for a comment on your pull request no longer says you have no session for it** (`github-watch` 0.1.2; task 123). That can be untrue: from the next AgentM release, a comment from someone without access to the repository goes to a new session that can only read, even when one of your sessions has the pull request.
+- **The prompt for a comment on your pull request no longer says you have no session for it** (`github-watch` 0.1.2; task 123). That can be untrue: from AgentM v10.38.0, a comment from someone without access to the repository goes to a new session that can only read, even when one of your sessions has the pull request.
 
 ### Fixed
 
 - **`/snooze` can wait for a draft that's behind its base branch** (`development-lifecycle` 2.22.1; task 122). `/snooze until PR 371 is ready to merge` was refused with "it's behind its base branch", and one already set came back early for it. In a busy repository that happened whenever another pull request merged. Now the snooze waits until the pull request is out of draft. From then on, being behind counts as stuck again.
+
+### Internal
+
+- **The test for a list that hangs no longer fails on a busy Mac** (#395). Its one second starts when the list hangs, not before it starts.
 
 ## [v10.7.0] — 2026-12-29 — Minor: watch GitHub, and three reviewers for one change
 
