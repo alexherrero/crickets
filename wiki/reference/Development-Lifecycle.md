@@ -158,7 +158,7 @@ Say what you're waiting for in place of a time. It can be one of four things, in
 
 The rest of the line works as it does with a time: `/snooze NAS in Later until PR 371 is merged or Friday: start the install`. For anything else, such as a build that turns green, or for two things at once, `/snooze` says it can't wait for that and asks for a time instead.
 
-- **Which pull request:** `PR 371` is in the repository of the session you're typing in. For another one, use its link or `owner/repo#371`. `the PR` is this session's own.
+- **Which pull request:** `PR 371` is in the repository of the session you're typing in. For another one, use its link, `owner/repo#371` or `PR 371 in owner/repo`. `the PR` is this session's own.
 - **Deadline:** add `or Friday`, or any other time. Without one it's 7 days. Then the session comes back and is told that it hasn't happened yet.
 - **Stuck:** a pull request you want ready brings the session back early when a check failed, there's a conflict, a reviewer asked for changes, it's behind its base branch or it was closed. Being behind only counts once it's out of draft. While Auto-fix is on for it, a failed check or a conflict doesn't count, because the app is already on it.
 - **Nothing is set** when it has already happened, the pull request doesn't exist or GitHub can't be read. The reply says which.
@@ -200,11 +200,11 @@ It asks one question in the app's question box, and sets nothing until you answe
 | A name that fits several sessions, or none | `/snooze the report until Friday`, with two reports open |
 | Sessions you didn't name | `/snooze everything but this one until 8am` |
 | A section your sidebar doesn't have | `/snooze in Garage until Friday` |
-| A time that could mean two things | The set rules below read another time than Claude did |
+| A time that could mean two things | The set rules below read another time than Claude did, or another thing to wait for |
 
 If it still isn't clear, or you close the question, the reply starts with "Not snoozed", gives the reason and repeats your line.
 
-- **What Claude sees:** the line you typed, the date and time, and the names of your sessions and sidebar sections. Never what's in a session.
+- **What Claude sees:** the line you typed, the date and time, and the names of your sessions and sidebar sections. After a question, also that question, its choices and your answer. Never what's in a session, or which folder it works in.
 - **What is checked:** the sessions exist, the time is ahead, and you typed the section, the pull request and the note yourself. The note is sent just as you typed it.
 - **What it costs:** one short call to Sonnet, or two if it asked. It usually takes 1 to 2 seconds, and "Reading what you typed" shows meanwhile.
 - **If Claude can't be reached,** or takes longer than 10 seconds, set rules read the line: `/snooze [sessions, or a note] [in Soon] <time>[: note, or move to <section>]`. They know the times above and the four things to wait for. If they can't read it, the reply says that Claude couldn't be reached.

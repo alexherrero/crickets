@@ -81,7 +81,7 @@ function same(a: string, b: string) {
   return one.toLowerCase() === other.toLowerCase()
 }
 /** Whether all of `words` are in `text`. */
-export const holds = (text: string, words: string[]) => {
+const holds = (text: string, words: string[]) => {
   const all = new Set(wordsOf(text))
   return words.length > 0 && words.every(word => all.has(word))
 }
@@ -183,7 +183,7 @@ export const STAND_IN: Section[] = ['Now', ...ASIDE].map(name => ({ id: name, na
 /** Whether a request names a section, by what was read from it. */
 export const namesSection = (reading: Reading) =>
   reading.kind === 'move' ||
-  (reading.kind === 'question' && reading.key.startsWith('section:')) ||
+  (reading.kind === 'question' && reading.key.startsWith('section')) ||
   // A scheduled run is also left out when no section was named.
   (reading.kind === 'ready' && (!!reading.into || reading.stuck.some(s => !s.session.scheduled) || reading.actions.some(a => a.move)))
 

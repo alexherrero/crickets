@@ -114,9 +114,10 @@ async function understand($: EngineInterface, text: string): Promise<Understood>
 /** What happens to a session at its time, once it is where `placed` says. */
 function thenDoes(task: Task, { session }: Placed, { sections }: Request): string {
   const { move, note } = task
-  // It was pinned, or put under another, while a question was open.
-  if (move && (session.pinned || session.nested)) return `isn't moved to ${code(move.name)} either${note ? ', but gets your note' : ''}`
-  if (move && note && isSorted(move.name) && move.name !== sectionCalled('Now', sections)?.name) {
+  const now = sectionCalled('Now', sections)
+  // It was pinned, or put under another, while a question was open. Without a section called Now, a pinned one does move then.
+  if (move && ((session.pinned && now) || session.nested)) return `isn't moved to ${code(move.name)} either${note ? ', but gets your note' : ''}`
+  if (move && note && now && isSorted(move.name) && move.name !== now.name) {
     return `${willDo(task, code)}, which starts it, so it ends in \`Now\``
   }
   const toNow = !move && !session.scheduled && goesTo(session, sections)

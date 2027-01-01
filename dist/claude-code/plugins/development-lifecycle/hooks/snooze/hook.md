@@ -30,13 +30,13 @@ It asks, in the app's question box, and sets nothing until you answer. You can p
 - a name fits several sessions, or none
 - it read sessions in your line that you didn't name, such as with `everything but this one`. It names them, and you say yes
 - the sidebar has no section with the name you typed
-- its set rules, described below, read another time in the line than Claude did. Then you pick one of the two.
+- its set rules, described below, read another time in the line than Claude did, or another thing to wait for. Then you pick one of the two.
 
 If it still isn't clear after your answer, or you close the question, the reply starts with "Not snoozed" and says why. It also repeats what you typed, so you can correct it.
 
 ## What Claude sees
 
-One short call to Sonnet for each `/snooze`, and a second one if you answered a question. It gets the line you typed, the date and time, and the names of your sessions and sidebar sections. It never sees what's in a session. Its answer is checked before anything is set: the sessions have to exist, and the time has to be ahead. You have to have typed the section, the pull request and the note yourself. A session's name may hold someone else's words, so a name alone never decides any of those. The note is sent just as you typed it, with at most a time left out of the middle. No model runs while a snooze waits, when it comes back or in the panel. A session that gets a note starts a turn of its own, as with any message.
+One short call to Sonnet for each `/snooze`, and a second one if you answered a question. It gets the line you typed, the date and time, and the names of your sessions and sidebar sections. The second call also gets the question, its choices and your answer. It never sees what's in a session, or which folder it works in. Its answer is checked before anything is set: the sessions have to exist, and the time has to be ahead. You have to have typed the section, the pull request and the note yourself. A session's name may hold someone else's words, so a name alone never decides any of those. The note is sent just as you typed it, with at most a time left out of the middle. No model runs while a snooze waits, when it comes back or in the panel. A session that gets a note starts a turn of its own, as with any message.
 
 If Claude can't be reached or takes longer than 10 seconds, set rules read the line instead. They know this form, and everyday times:
 
@@ -55,7 +55,7 @@ It can wait for four things. Say them in your own words too:
 | `/snooze until PR 371 has news` | Someone else comments, reviews or pushes. Bots and your own account don't count |
 | `/snooze until NAS finishes` | The session called NAS stops working, because it's done, it failed or it needs you |
 
-- **Which pull request:** `PR 371` is in the repository of the session you're typing in. For another one, use its link or `owner/repo#371`. `the PR` is this session's own.
+- **Which pull request:** `PR 371` is in the repository of the session you're typing in. For another one, use its link, `owner/repo#371` or `PR 371 in owner/repo`. `the PR` is this session's own.
 - **Deadline:** add `or Friday`, or any other time. Without one it's 7 days. Then the session comes back and is told that it hasn't happened yet.
 - **Stuck:** a pull request you want ready brings the session back early when a check failed, there's a conflict, a reviewer asked for changes, it's behind its base branch or it was closed. Being behind only counts once it's out of draft. While Auto-fix is on for it, a failed check or a conflict doesn't count.
 - **One thing at a time:** with two, such as `when NAS and Plex are both done`, it asks for a time instead.
