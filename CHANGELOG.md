@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v11.1.1] — 2027-01-01 — Patch: current versions of the build steps
+
+Four of the tools that run crickets' checks and publish its wiki moved to newer versions. One of them also reaches you: the wiki publishing file that `wiki-init` writes into your project now uses the current checkout step. A project that already has the file keeps the old one until you change it.
+
+### Changed
+
+- **The publishing file `wiki-init` writes uses `actions/checkout` 7.0.1** (`wiki` 1.8.1). It used version 4, which GitHub now warns about.
+- **PyYAML 6.0.5 is the oldest version `requirements.txt` accepts.**
+
+### Internal
+
+- **CI uses `actions/checkout` 7, `actions/setup-python` 7.1.0 and `gitleaks-action` 3.0.0** (#382, #383, #385). A `config-path` setting that `gitleaks-action` ignored is gone; it finds `.gitleaks.toml` by itself.
+
 ## [v11.1.0] — 2027-01-01 — Minor: give orders in a read-only session, and no daily limit
 
 `github-watch` opens some sessions to read only, because what they look at was written by other people. Once you type a message in one, it now does what you ask. New sessions are no longer limited to 3 a day. A session that was already open keeps the old plugins until it restarts.

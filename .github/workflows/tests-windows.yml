@@ -35,7 +35,7 @@ jobs:
       # is the historical breakage class here (plan #13 caught it live).
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Python deps
         run: python -m pip install pyyaml
       - name: Lint src/ source-of-truth tree (group.yaml + primitive frontmatter)
@@ -67,7 +67,7 @@ jobs:
     runs-on: windows-latest
     if: github.event_name == 'pull_request' || inputs.full_battery
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # windows-latest ships pwsh 7+ and Python preinstalled.
       - name: Install Python deps
         run: python -m pip install pyyaml
@@ -91,9 +91,9 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check out the sibling agentm kernel
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: alexherrero/agentm
           path: _agentm
