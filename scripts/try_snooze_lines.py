@@ -45,7 +45,11 @@ LEAST_FAST = 0.9
 ASKS = {"asks": True}
 #: The fields that say when a session comes back.
 WHEN = ("at", "wait_for", "pull_request", "wait_session")
-FIELDS = {"sessions", "after_minutes", "date", "time", "wait_for", "pull_request", "wait_session", "put_in", "move_to", "note", "question"}
+WAITS = ("ready", "merged", "news", "finishes")
+#: What each field of an answer holds. All but NEVER_NULL can be null.
+FIELDS = {"sessions": list, "after_minutes": int, "date": str, "time": str, "wait_for": str, "pull_request": str, "wait_session": int,
+          "put_in": str, "move_to": str, "note": str, "question": str}
+NEVER_NULL = ("sessions", "note", "question")
 QUOTES = "\"'“”‘’` "
 
 
@@ -70,7 +74,7 @@ def outcome(line: dict, sidebar: dict, answer: dict) -> dict:
     try:
         times = {now + timedelta(minutes=length)} if length is not None else set()
         times |= {moment(f"{day} {hour}")} if day or hour else set()
-    except ValueError:
+    except (OverflowError, ValueError):
         return ASKS
     at = min(times, default=None)
     if (clean(answer["question"])
@@ -161,7 +165,10 @@ def parsed(text: str | None) -> dict | None:
         answer = json.loads(text or "")
     except ValueError:
         return None
-    return answer if isinstance(answer, dict) and set(answer) == FIELDS else None
+    has_form = (isinstance(answer, dict) and set(answer) == set(FIELDS)
+                and all(type(v) is FIELDS[k] or (v is None and k not in NEVER_NULL) for k, v in answer.items())
+                and all(type(n) is int for n in answer["sessions"]) and answer["wait_for"] in (None, *WAITS))
+    return answer if has_form else None
 
 
 def report(model: str, lines: list[dict], sidebars: dict, answers: list[dict]) -> bool:

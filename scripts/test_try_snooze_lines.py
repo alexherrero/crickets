@@ -55,7 +55,7 @@ class TheList(unittest.TestCase):
                         continue
                     if want.get("at"):
                         self.assertGreater(t.moment(want["at"]), t.moment(x["clock"]))
-                    self.assertIn(want.get("wait_for"), (None, "ready", "merged", "news", "finishes"))
+                    self.assertIn(want.get("wait_for"), (None, *t.WAITS))
                     self.assertIn(want.get("note", ""), x["typed"])
                     self.assertEqual(t.score(x, sidebar, perfect(want)), (True, False, ""))
 
@@ -63,7 +63,7 @@ class TheList(unittest.TestCase):
         source = (t.HERE / "reader.ts").read_text(encoding="utf-8")
         fields = re.search(r"const FIELDS = \{\n(.*?)\n\}", source, re.S).group(1)
         self.assertEqual(re.findall(r"^  (\w+):", fields, re.M), list(BLANK))
-        self.assertEqual(t.FIELDS, set(BLANK))
+        self.assertEqual(list(t.FIELDS), list(BLANK))
 
 
 class Scoring(unittest.TestCase):
@@ -124,8 +124,8 @@ class Scoring(unittest.TestCase):
     def test_code_asks_about_what_cannot_be(self):
         for got in (answer(date="2026-12-30"), answer(date="2027-02-30"), answer(time=None), answer(sessions=[3]), answer(sessions=[]),
                     answer(put_in="Garage"), answer(note="look at it"), {**BLANK, "note": "check it"}, {**BLANK, "move_to": "Later"},
-                    {**BLANK, "put_in": "Now", "move_to": "Later"}, answer(after_minutes=60), {**BLANK, "wait_for": "merged"},
-                    {**BLANK, "wait_for": "finishes"}, {**BLANK, "wait_for": "finishes", "wait_session": 3}):
+                    {**BLANK, "put_in": "Now", "move_to": "Later"}, answer(after_minutes=60), {**BLANK, "after_minutes": 10**12},
+                    {**BLANK, "wait_for": "merged"}, {**BLANK, "wait_for": "finishes"}, {**BLANK, "wait_for": "finishes", "wait_session": 3}):
             with self.subTest(got):
                 self.check(True, False, got, want=t.ASKS)
                 self.check(False, False, got)
@@ -138,8 +138,11 @@ class Scoring(unittest.TestCase):
 
     def test_no_answer_is_not_right(self):
         self.check(False, False, None)
-        for text in (None, "", "{", "[]", '"hello"', "{}", json.dumps({**BLANK, "more": 1})):
+        for text in (None, "", "{", "[]", '"hello"', "{}"):
             self.assertIsNone(t.parsed(text), text)
+        for wrong in ({"more": 1}, {"note": None}, {"sessions": None}, {"sessions": [True]}, {"after_minutes": "60"}, {"after_minutes": True},
+                      {"wait_for": "other"}, {"wait_session": "2"}, {"pull_request": 371}, {"put_in": 1}):
+            self.assertIsNone(t.parsed(json.dumps({**BLANK, **wrong})), wrong)
         self.assertEqual(t.parsed(json.dumps(BLANK)), BLANK)
 
 
