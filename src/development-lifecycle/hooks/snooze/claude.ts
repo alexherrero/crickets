@@ -56,9 +56,9 @@ Fields
   - "the end of the week" is Friday 17:00. "the end of the month" or "of the year" is its last day at 17:00.
   - "a month" is the same day of the next month at the hour it is now, as date and time.
   - "later today" is 3 hours from now, as after_minutes.
-- wait_for: when it should come back once something happens: "ready" (a pull request can be merged), "merged" (a pull request is merged or closed), "news" (someone commented, reviewed or pushed on a pull request), "finishes" (another session in the list stops working). Otherwise null. A time typed with it is the deadline, and goes in the time fields.
+- wait_for: when it should come back once something happens: "ready" (a pull request can be merged), "merged" (a pull request is merged or closed), "news" (someone commented, reviewed or pushed on a pull request), "finishes" (another session in the list stops working, as in "is done"). Otherwise null. Nothing else counts as one of these: that something is approved, installed, deployed or needs them is "wait", below. Only a pull request gets merged, so a session or a task that "is merged" is "wait" too. A time typed with it is the deadline, and goes in the time fields.
 - pull_request: what they typed for it, such as "371" or a link, or "own" for the one of this session. With the repository if they name it: "owner/repo#371" for "PR 371 in owner/repo". Otherwise null.
-- wait_session: the number of the session that has to finish. Otherwise null.
+- wait_session: the number of the session that has to finish. Otherwise null. In "NAS until it is done" that is NAS, and NAS is also the one to snooze.
 - put_in: the sidebar section to put them in now, only if they name one, as in "in Soon until 3pm", or "to Later" with no time. Otherwise null, also when the word is part of the note, as in "get back in soon in 2 hours". Give it as it is in the list, or as they typed it if it isn't there.
 - move_to: the sidebar section to move them to when they come back: "move to" typed with a time or something to wait for, as in "overnight: move to House". Otherwise null. With no time and nothing to wait for, a section always goes in put_in.
 - note: what the session should do or check when it comes back, copied word for word from the line, mistakes included, without the words that only say when, such as "when you wake up", and without an "and" or "then" in front. A time inside it stays in it. Empty if there is none.
@@ -66,11 +66,11 @@ Fields
 - unclear: null when you understood. Otherwise the first of these that is true:
   - "session": the name they typed for a session fits several in the list equally well, or none of them.
   - "several": it waits for more than one thing, such as two sessions or two pull requests.
-  - "wait": it waits for something that is none of the four. Not when they also say when, as in "wait for the build in 2 hours": that comes back in 2 hours, and the note is "wait for the build".
+  - "wait": it waits for something that is none of the four, or should come back again and again, as in "every hour". Not when they also say when, as in "wait for the build in 2 hours": that comes back in 2 hours, and the note is "wait for the build".
   - "gone": the time they mean has gone.
-  - "time": there is no time and nothing to wait for. Not when they only want it moved to a section: "to Later" is complete. Don't guess a time for vague words such as "a bit".
+  - "time": there is no time and nothing to wait for. Not when they only want it moved to a section: "to Later" is complete. Don't guess a time for vague words such as "a bit", for the end of something that takes a while, as in "after my 3pm call", or when they give two times to choose from.
 
-Sometimes a question, the choices it came with in the order they saw them, and their answer follow the line. Read them together: the answer fills in or replaces what the question was about, and the rest of the line still counts. Words in the answer can be part of the note too.`
+Sometimes a question, the choices it came with in the order they saw them, and their answer follow the line. Read them together: the answer fills in or replaces what the question was about, and the rest of the line still counts. Words in the answer can be part of the note too. When the choices are sessions or sections, a number or a place in the answer counts the choices: "2" is the second one, whatever its number in the list.`
 
 /** A question that was answered. `number`: of the session that was chosen, in the list. */
 type Answered = { question: Question; answer: string; number?: number }
@@ -148,7 +148,8 @@ function pickedBy({ key, choices }: Question, reply: string): string | undefined
   if (key !== 'session') return reply
   // `the web one`, for a name that shows its folder. Claude never sees that.
   const folder = reply.trim().toLowerCase().replace(/^(?:the\s+)?(?:one\s+in\s+)?|\s+one$/g, '')
-  return onScreen(choices).find(c => c.label.toLowerCase().endsWith(` (${folder})`))?.id ?? reply
+  const found = onScreen(choices).filter(c => c.label.toLowerCase().endsWith(` (${folder})`))
+  return found.length === 1 ? found[0]!.id : reply
 }
 
 /** Said when a question is closed or left alone. */
@@ -208,6 +209,7 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     const number = picked ? request.sessions.findIndex(s => s.id === reply) + 1 : 0
     said = { question, answer: request.sessions[number - 1]?.title ?? picked?.label ?? reply, number }
     answer = undefined
+    person.about = picked ? undefined : question.key
     // A title may be someone else's words, so picking it isn't typing it. A section's name is your own.
     if (number) person.meant.push(reply)
     else if (!picked || question.key === 'pull' || question.key.startsWith('section')) person.typed.push(said.answer)

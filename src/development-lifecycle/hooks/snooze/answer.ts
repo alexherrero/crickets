@@ -121,23 +121,21 @@ const NEGATION = new RegExp(
   'iu',
 )
 /** Right after a note, this says that there was more to it: `merge it only if Ana says yes`. */
-const CONDITION = /^[^\p{L}\p{N}]*(?:only|if|unless|except|but|without)(?!\p{L})/iu
+const CONDITION = /^[^\p{L}\p{N}]*(?:only\s+)?(?:if|unless|except|without)(?!\p{L})/iu
 
-/** Whether `text` says only when, and means the time that's being set: on that day, or at that hour. */
-function saysWhen(text: string, now: number, at: number) {
-  const time = text.replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(?:first\s+thing|early|late|sometime|again)\s+/i, '').trim()
-  const hour = /^(?:at|by|until|till|around|about)\s+(\d{1,2})$/i.exec(time)?.[1]
-  if (hour) return Number(hour) % 12 === new Date(at).getHours() % 12
-  const when = readWhen(time, now)
-  return typeof when === 'object' && 'at' in when && new Date(when.at).toDateString() === new Date(at).toDateString()
-}
+/** The time that `text` says, and nothing else. */
+const timeOf = (text: string, now: number) => readWhen(text.replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(?:first\s+thing|early|late)\s+/i, '').trim(), now)
+const isSameDay = (when: ReturnType<typeof readWhen>, at?: number) =>
+  at !== undefined && typeof when === 'object' && 'at' in when && new Date(when.at).toDateString() === new Date(at).toDateString()
 
 /**
- * A note the way it was typed: whole words in a row, with at most the time left
- * out of the middle. `at`: the time that's being set. Undefined when nobody typed it.
+ * A note the way it was typed: whole words in a row. A time in the middle is left
+ * out when it's the one being set, `at`, and anything else in between stays in.
+ * Undefined when nobody typed it.
  */
 function noteIn(note: string, typed: string[], now: number, at?: number): string | undefined {
   const noted = note.toLowerCase().match(WORD) ?? []
+  let whole: string | undefined
   for (const text of typed) {
     /** Whether what stands around it leaves it as it is. */
     const isWhole = (from: number, to: number) => !NEGATION.test(text.slice(0, from)) && !CONDITION.test(text.slice(to))
@@ -155,7 +153,7 @@ function noteIn(note: string, typed: string[], now: number, at?: number): string
       const most = inRow(i)
       if (most && most === noted.length && isWhole(from, words[i + most - 1]!.to)) return text.slice(from, words[i + most - 1]!.to)
       // In `deploy in 2 hours in staging` the first "in" is the time's.
-      for (let n = Math.min(most, noted.length - 1); n > 0 && at !== undefined; n--) {
+      for (let n = Math.min(most, noted.length - 1); n > 0; n--) {
         const { to } = words[i + n - 1]!
         const rest = words.findIndex((_, j) => j > i + n && n + inRow(j, n) === noted.length)
         if (rest < 0) continue
@@ -163,39 +161,42 @@ function noteIn(note: string, typed: string[], now: number, at?: number): string
         const [, left, marks] = /^(.*?)([^\p{L}\p{N}]*)$/su.exec(text.slice(to, words[rest]!.from))!
         // A bracket that opened in front of the time goes with it.
         const kept = /[([]/.test(left!) ? marks!.replace(/^[)\]]/, '') : marks!
-        if (isWhole(from, end) && saysWhen(left!, now, at)) return text.slice(from, to) + kept + text.slice(words[rest]!.from, end)
+        if (!isWhole(from, end)) continue
+        if (isSameDay(timeOf(left!, now), at)) return text.slice(from, to) + kept + text.slice(words[rest]!.from, end)
+        whole ??= text.slice(from, end)
       }
     }
   }
-  return undefined
+  return whole
 }
 
 /**
- * Whether a section was typed as one. In the line that is after "in" or "to",
- * with "section" beside it, or in front of the time: `clean the house` names none.
- * After a colon, where the note stands, only "move to" counts, for when it comes
- * back. In what was typed or picked after a question, the name is enough.
+ * Whether a section was typed as one: after a word such as "in" or "with", beside
+ * "section", or with nothing but marks or the time around it. `clean the house` names
+ * none. After a colon, where the note stands, it takes "put", or "move" for when it
+ * comes back. In what was typed or picked after a question, the name is enough.
  */
 function isNamed(name: string, isBack: boolean, [line = '', ...answers]: string[]) {
   const gap = String.raw`[^\p{L}\p{N}]+`
   const words = wordsOf(name).join(gap)
   if (!words) return [line, ...answers].some(text => text.includes(name))
   const typed = `(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`
-  const place = String.raw`(?<!\p{L})(?:in|into|to|under|section|en|dans|nach|em)(?:\s+(?:the|my))?(?:\s+section)?${gap}${typed}`
-  const colon = line.search(/:\s/)
+  const place = String.raw`(?<!\p{L})(?:in|into|to|under|with|section|en|dans|nach|em)(?:\s+(?:the|my))?(?:\s+section)?${gap}${typed}`
+  const alone = String.raw`(?:^|[^\p{L}\p{N}\s])\s*${typed}(?=\s*(?:$|[^\p{L}\p{N}\s])|\s+(?:until|till|for|overnight|tomorrow|tonight)(?!\p{L}))`
+  const colon = line.search(/(?<!section):\s/i)
   const [front, note] = colon < 0 ? [line, ''] : [line.slice(0, colon), line.slice(colon)]
-  const inFront = String.raw`${place}|${typed}\s+section(?!\p{L})|^[^\p{L}\p{N}]*${typed}(?=[^\p{L}\p{N}]*$|\s+(?:until|till|for|overnight|tomorrow|tonight)(?!\p{L}))`
   const has = (words: string, text: string) => new RegExp(words, 'iu').test(text)
-  return has(inFront, front) || (isBack && has(String.raw`(?<!\p{L})(?:move|put|goes?|send|back)(?!\p{L})[^.;:,]{0,20}${place}`, note)) || answers.some(text => has(typed, text))
+  const verb = isBack ? 'move|put|goes?|send|back' : 'put'
+  return has(`${place}|${typed}\\s+section(?!\\p{L})|${alone}`, front) || has(String.raw`(?<!\p{L})(?:${verb})(?!\p{L})[^.;:,]{0,20}${place}`, note) || answers.some(text => has(typed, text))
 }
 
 /** A number that isn't a time, such as `24 hours` or `8am`. */
 const NUMBER = String.raw`#?(?<number>\d+)(?![\d:.]*\d|\s*(?:[ap]\.?m|m|mins?|minutes?|h|hrs?|hours?|d|days?|weeks?|months?|years?)(?!\p{L}))`
 const REPO = String.raw`(?:https?://(?:www\.)?github\.com/)?(?<repo>(?=[\w.-]*[a-z])[\w.-]+/(?=[\w.-]*[a-z])[\w.-]*\w)/?(?![\w/#])`
-/** `PR 371 is merged in the acme/app repo`, and `acme/app's PR 371`. */
+/** `acme/app's PR 371`, and `PR 371 is merged in the acme/app repo` with at most five words in between. */
 const IN_REPO = [
-  String.raw`(?<![\w/:.#-])${NUMBER}(?:\s+(?:is|gets|has|ready|to|merged?|merges|closed|news)){0,4}\s+(?:in|on|of|from|at)\s+(?:the\s+)?${REPO}`,
   String.raw`(?<![\w/.-])${REPO}(?:['’]s)?(?:\s+repo(?:sitory)?)?\s+(?:PR\s*|pull(?:\s+request)?\s*|(?=#))${NUMBER}`,
+  String.raw`(?<![\w/:.#-])${NUMBER}(?:\s+(?!(?:and|then)\b)[\p{L}'’]+){0,5}[\s,(]+${REPO}`,
 ].map(words => new RegExp(words, 'giu'))
 
 /**
@@ -220,8 +221,12 @@ function pullsIn(text: string) {
   for (const { groups } of rest.matchAll(new RegExp(String.raw`(?<![\d:.])${NUMBER}`, 'giu'))) pulls.push({ number: Number(groups!.number) })
   return { pulls, isApart }
 }
-/** Without one of these, nobody typed that it waits for the pull request of this session. */
-const OWN = /(?<!\p{L})(?:PRs?|pull|own|merge[sd]?|merging|approve[sd]?|review\p{L}*|comment\p{L}*|repl(?:y|ies)|news|push\p{L}*|github)(?!\p{L})/iu
+/** Whether `text` says to wait for the pull request of this session: by "PR", or by an "until" with no time after it. */
+function waitsForOwn(text: string, now: number) {
+  const waits = text.matchAll(/(?<!\p{L})(?:until|till|once|when|after)\s+(?!(?:you|that)(?!\p{L}))([^,:;]+)/giu)
+  const isTime = (words: string[]) => words.some((_, n) => timeOf(words.slice(0, n + 1).join(' ').replace(/[^\p{L}\p{N}]+$/u, ''), now) !== undefined)
+  return /(?<!\p{L})(?:PRs?|pull)(?!\p{L})/iu.test(text) || [...waits].some(([, what]) => !isTime(what!.split(/\s+/)))
+}
 
 /** Whether two words are the same but for one letter too many, or for the order of the letters: NSA and NAS. */
 function isClose(a: string, b: string) {
@@ -250,7 +255,12 @@ function isTitled({ title }: Session, texts: string[]) {
 }
 
 /** What counts as said by the person: the texts they typed, and the sessions, by id, that they meant for sure. */
-export type Said = { typed: string[]; meant: string[] }
+export type Said = {
+  typed: string[]
+  meant: string[]
+  /** The key of the question that they typed an answer to. That answer settles it, also as "mine" or "the first". */
+  about?: string
+}
 
 /** Every session that an answer names. */
 export function namedIn({ sessions, wait_for, wait_session }: Answer, request: Request): Session[] {
@@ -259,7 +269,7 @@ export function namedIn({ sessions, wait_for, wait_session }: Answer, request: R
 }
 
 /** What an answer comes to. */
-export function readAnswer(answer: Answer, request: Request, { typed, meant }: Said): Settled | Question {
+export function readAnswer(answer: Answer, request: Request, { typed, meant, about = '' }: Said): Settled | Question {
   const { now, sessions, sections } = request
   if (answer.unclear) return answer.unclear === 'session' ? askWho(answer.fits, request) : askWhen(answer.unclear)
   const chosen = [...new Set(answer.sessions)].map(n => sessions[n - 1])
@@ -272,7 +282,9 @@ export function readAnswer(answer: Answer, request: Request, { typed, meant }: S
   const [into, section] = [answer.put_in, answer.move_to].map((put, i) => {
     const name = put?.trim()
     if (!name) return undefined
-    return isNamed(name, i === 1, outside) ? (sectionCalled(name, sections) ?? askWhere(sections, name)) : askWhere(sections)
+    const section = sectionCalled(name, sections)
+    if (section && about.startsWith('section')) return section
+    return isNamed(name, i === 1, outside) ? (section ?? askWhere(sections, name)) : askWhere(sections)
   })
   if (into && 'kind' in into) return into
   if (section && 'kind' in section) return section
@@ -286,7 +298,7 @@ export function readAnswer(answer: Answer, request: Request, { typed, meant }: S
     const pr = pullRequestIn(answer.pull_request ?? '')
     const isIn = (text: string) => pr && pr !== 'own' && pullsIn(text).pulls.some(({ number, repo }) => number === pr.number && repo?.toLowerCase() === pr.repo?.toLowerCase())
     // A repository that stands elsewhere in the line may be the one of this number.
-    const isSure = pr === 'own' ? outside.some(text => OWN.test(text)) : typed.some(isIn) && (!!pr!.repo || !pullsIn(outside[0]!).isApart || typed.slice(1).some(isIn))
+    const isSure = pr === 'own' ? about === 'pull' || outside.some(text => waitsForOwn(text, now)) : [...typed, ...outside].some(isIn) && (!!pr!.repo || !pullsIn(outside[0]!).isApart || typed.slice(1).some(isIn))
     if (!pr || !isSure) {
       const why = "It isn't clear which pull request you mean."
       return asked('pull', 'Which pull request do you mean? Type its number or its link.', why, [{ id: 'own', label: "This session's own" }])
@@ -302,7 +314,9 @@ export function readAnswer(answer: Answer, request: Request, { typed, meant }: S
 
   const unsure = namedIn(answer, request).filter(s => !meant.includes(s.id))
   // A word of the note names nothing to snooze, only what to wait for: `tell me when NAS finishes`.
-  if (!unsure.every(s => isTitled(s, until?.what === 'finishes' && until.session === s ? typed : outside))) return askSure(unsure)
+  if (!unsure.every(s => isTitled(s, until?.what === 'finishes' && until.session === s ? typed : outside)))
+    // A yes counts for every session that is set, so it names them all.
+    return askSure(chosen.some(s => unsure.includes(s)) ? [...new Set([...chosen, ...unsure])] : unsure)
   if (to) return { kind: 'move', sessions: chosen, into: to }
   const deadline = readWhen(LONGEST_WAIT, now) as { at: number }
   return planFor(chosen, { at: when ?? deadline.at, note, section: section || undefined, into: into || undefined, until }, request)

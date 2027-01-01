@@ -196,7 +196,7 @@ It asks one question in the app's question box, and sets nothing until you answe
 | What's unclear | Example |
 |---|---|
 | No time, or one that has gone | `/snooze hide this for a bit` |
-| It can't wait for that, or not for two things at once | `/snooze until the build is green` |
+| It can't wait for that, not for two things at once, and not again and again | `/snooze until the build is green` |
 | A name that fits several sessions, or none | `/snooze the report until Friday`, with two reports open |
 | Sessions you didn't name | `/snooze everything but this one until 8am` |
 | A section your sidebar doesn't have | `/snooze in Garage until Friday` |
@@ -205,7 +205,7 @@ It asks one question in the app's question box, and sets nothing until you answe
 If it still isn't clear, or you close the question, the reply starts with "Not snoozed", gives the reason and repeats your line.
 
 - **What Claude sees:** the line you typed, the date and time, and the names of your sessions and sidebar sections. After a question, also that question, its choices and your answer. Never what's in a session, or which folder it works in.
-- **What is checked:** the sessions exist, the time is ahead, and you typed the section, the pull request and the note yourself. The note is sent just as you typed it.
+- **What is checked:** the sessions exist, the time is ahead, and you typed the section, the pull request and the note yourself. The note is sent just as you typed it, without the time if that stands in the middle. Claude can still get your own words wrong, so the reply repeats what was set.
 - **What it costs:** one short call to Sonnet, or two if it asked. It usually takes 1 to 2 seconds, and "Reading what you typed" shows meanwhile.
 - **If Claude can't be reached,** or takes longer than 10 seconds, set rules read the line: `/snooze [sessions, or a note] [in Soon] <time>[: note, or move to <section>]`. They know the times above and the four things to wait for. If they can't read it, the reply says that Claude couldn't be reached.
 
