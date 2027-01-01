@@ -146,10 +146,8 @@ async function snooze($: EngineInterface, text: string, self: Checker): Promise<
     if (reading.kind === 'move') {
       const placed: Placed[] = []
       for (const session of reading.sessions) placed.push(await place(session))
-      return [
-        placed.some(p => p.moved) ? 'Not snoozed: it was only moved, with no wake-up set.' : 'Not snoozed: nothing was moved, and no wake-up is set.',
-        ...placed.map(p => `- ${code(p.session.title)}: ${p.said}`),
-      ].join('\n')
+      const what = placed.some(p => p.moved) ? 'It was only moved, with no wake-up set.' : 'Nothing was moved, and no wake-up is set.'
+      return notSnoozed(text, `${what} ${placed.map(p => `${code(p.session.title)} ${p.said.replace(/\.$/, '')}`).join('; ')}.`)
     }
     if (reading.kind === 'refusal') return notSnoozed(text, `${isMatched ? "Claude couldn't be reached. " : ''}${reading.text}`)
     if (reading.kind === 'nothing') return notSnoozed(text, `${reading.stuck.map(({ session, why }) => `${code(session.title)} was left out, because ${why}`).join('; ')}.`)

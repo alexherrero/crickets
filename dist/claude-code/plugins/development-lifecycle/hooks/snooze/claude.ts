@@ -145,13 +145,14 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     const answer = await askClaude($, request, said)
     if (!answer) return said && refuse("Claude couldn't be reached to read your answer.")
     // Someone who picked a session from a list can't be given another one.
-    if (said?.number && ![...answer.sessions, answer.wait_session].includes(said.number)) return refuse(said.question.why)
+    if (said?.number && !answer.unclear && ![...answer.sessions, answer.wait_session].includes(said.number)) return refuse(said.question.why)
     const typed = said ? `${request.text}\n${said.answer}` : request.text
     const read: Read = request => readAnswer(answer, request, typed)
     const reading = readAnswer(answer, request, typed)
     // Once the answer said when, that's where today's matching looks for a time.
-    const text = said?.question.isAboutTime ? said.answer : request.text
-    const other = reading.kind === 'ready' ? otherTime(reading, { ...request, text }) : undefined
+    const isOnlyTime = !!said?.question.isAboutTime
+    const text = isOnlyTime ? said!.answer : request.text
+    const other = reading.kind === 'ready' ? otherTime(reading, { ...request, text }, isOnlyTime ? reading.until : undefined) : undefined
     const question = reading.kind === 'ready' && other ? whichTime(reading, other) : reading
     if (question.kind !== 'question') return read
 

@@ -157,7 +157,7 @@ for (const section of ['Soon', 'Later', 'Whenever']) {
   for (const typed of [`235 to ${section}`, `235 move to ${section.toUpperCase()}`]) {
     test(`"${typed}" only moves it, and says that no wake-up is set`, async ($, on) => {
       const { did } = app(on)
-      expect(await snooze($, typed)).toBe(`Not snoozed: it was only moved, with no wake-up set.\n- \`Task 235\`: went to \`${section}\`.`)
+      expect(await snooze($, typed)).toBe(`Not snoozed: it was only moved, with no wake-up set.\n\`Task 235\` went to \`${section}\`.\n\nYou typed: \`${typed}\``)
       expect(did).toEqual([`move a ${section}`])
     })
   }
@@ -166,8 +166,8 @@ for (const section of ['Soon', 'Later', 'Whenever']) {
 test('"to Soon" moves the session you are in, or one from another section, and asks which when it cannot tell', async ($, on) => {
   const { did, where } = app(on)
   on('tool.call', { tool: 'AskUserQuestion' }, () => ({ deny: 'dismissed' }))
-  expect(await snooze($, 'to Whenever')).toContain('- `Write the plan`: went to `Whenever`.')
-  expect(await snooze($, '"Paint the hall" to Soon')).toContain('- `Paint the hall`: went to `Soon`.')
+  expect(await snooze($, 'to Whenever')).toContain('\n`Write the plan` went to `Whenever`.')
+  expect(await snooze($, '"Paint the hall" to Soon')).toContain('\n`Paint the hall` went to `Soon`.')
   expect(await snooze($, 'task to Soon')).toBe('Not snoozed: nothing was chosen.\n\nYou typed: `task to Soon`')
   expect([where('me'), where('h')]).toEqual(['Whenever', 'Soon'])
   expect(did.length).toBe(2)
@@ -205,7 +205,7 @@ test('a nested session stays under its parent, which is named, and still wakes',
   ])
   await comeBack($)
   expect(did).toEqual(['task', 'move b Soon', 'note n', 'move b Now', 'note b'])
-  expect(await snooze($, '"Helper" to Soon')).toBe('Not snoozed: nothing was moved, and no wake-up is set.\n- `Helper`: stays under its parent `Task 235`.')
+  expect(await snooze($, '"Helper" to Soon')).toBe('Not snoozed: nothing was moved, and no wake-up is set.\n`Helper` stays under its parent `Task 235`.\n\nYou typed: `"Helper" to Soon`')
 })
 
 test('a nested session that was asked to move still wakes, and the reply says why it stays', async ($, on) => {
@@ -280,7 +280,7 @@ for (const section of ['Later', 'Whenever']) {
 
 test('"move to Soon" without a note ends in Soon', async ($, on) => {
   const { where, comeBack } = app(on)
-  expect(lines(await snooze($, '235 until Monday 9am: move to Soon'))[0]).toBe('- `Task 235`: went to `Soon`. Then it moves to `Soon`.')
+  expect(lines(await snooze($, '235 in Later until Monday 9am: move to Soon'))[0]).toBe('- `Task 235`: went to `Later`. Then it moves to `Soon`.')
   await comeBack($)
   expect(where('a')).toBe('Soon')
 })
@@ -346,7 +346,7 @@ test('a move the app refuses is reported, and the snooze stands', async ($, on) 
   const refuse: Record<string, string> = { 'move_sessions a': 'Not [now](https://example.com).' }
   const { did, comeBack } = app(on, { refuse })
   expect(lines(await snooze($, '235, 214 until Monday 9am')).slice(0, 2)).toEqual([
-    "- `Task 235`: wasn't moved to `Soon`. The app said: `Not [now](https://example.com).` Then it moves to `Now` and shows as unread.",
+    "- `Task 235`: wasn't moved to `Soon`, because the app said `Not [now](https://example.com)`. Then it moves to `Now` and shows as unread.",
     '- `Task 214`: went to `Soon`. Then it moves to `Now` and shows as unread.',
   ])
   const { drop, context } = await comeBack($)
@@ -358,7 +358,7 @@ test('a move the app refuses is reported, and the snooze stands', async ($, on) 
 test('one from another section whose named move is refused is not said to end in Now', async ($, on) => {
   app(on, { refuse: { move_sessions: 'Not now.' } })
   expect(lines(await snooze($, '"Paint the hall" in Soon until 11pm'))[0]).toBe(
-    "- `Paint the hall`: wasn't moved to `Soon`. The app said: `Not now.` Then it shows as unread.",
+    "- `Paint the hall`: wasn't moved to `Soon`, because the app said `Not now`. Then it shows as unread.",
   )
 })
 
@@ -421,7 +421,7 @@ test('"to" in small letters needs a session in front of it, or nothing', async (
   await snooze($, '#999 to later')
   expect(asked).toEqual(['No session matches "#999". Which one do you mean?'])
   expect(did).toEqual([])
-  expect(await snooze($, 'to later')).toContain('- `Write the plan`: went to `Later`.')
+  expect(await snooze($, 'to later')).toContain('`Write the plan` went to `Later`.')
   expect(where('me')).toBe('Later')
 })
 
@@ -467,7 +467,7 @@ test('a session the app cannot find any more, once the snooze is set, does not u
   isSet = () => did.includes('task')
   const text = await snooze($, '235 and 214 until Monday 9am')
   expect(text).toContain('Snoozed until Monday')
-  expect(lines(text)[0]).toContain("- `Task 235`: wasn't moved. The app said: `It is gone.`")
+  expect(lines(text)[0]).toContain("- `Task 235`: wasn't moved, because the app said `It is gone`.")
   expect(lines(text)[1]).toContain('- `Task 214`: went to `Soon`.')
 })
 

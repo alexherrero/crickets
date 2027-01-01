@@ -63,7 +63,8 @@ class TheList(unittest.TestCase):
                         self.assertGreater(moment(want["at"]), moment(x["clock"]))
                     self.assertIn(want.get("wait_for"), (None, "ready", "merged", "news", "finishes"))
                     self.assertIn(want.get("note", ""), x["typed"])
-                    self.assertTrue(all(0 < n <= len(sidebar["sessions"]) for n in [*want["sessions"], want.get("wait_session") or 1]))
+                    self.assertTrue(want["sessions"])
+                    self.assertLessEqual({*want["sessions"], want.get("wait_session", 1)}, set(range(1, len(sidebar["sessions"]) + 1)))
                     self.assertLessEqual({want.get("put_in"), want.get("move_to")} - {None}, set(sidebar["sections"]))
             self.assertEqual(t.score(x, perfect(x))[:2], (True, False), x["typed"])
 
