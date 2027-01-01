@@ -8,8 +8,6 @@
 # AgentM's page "Event watcher reference" has the format.
 format: 1
 name: github-watch
-limits:
-  new_sessions_a_day: 3
 apps:
   github: claude
 # What a session held to reading may run besides. A session picks the arguments, so

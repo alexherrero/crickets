@@ -12,7 +12,7 @@ Have a Claude session ready when something on GitHub needs you.
 | Install | `claude plugin install github-watch@crickets`, which brings in the three plugins its prompts use: Development Lifecycle, Code Review and Maintenance |
 | Needs | AgentM 10.36.0 or later, and the `gh` command, signed in to GitHub. The limit on [who can wake a session](#who-can-wake-a-session) needs a release after 10.37.0 |
 | Checks | every 30 minutes, once you switch the watcher on |
-| New sessions | at most 3 a day. The rest wait their turn. Waking a session doesn't count |
+| New sessions | no daily limit. AgentM 10.38.2 and earlier start at most 3 a day, and the rest wait their turn |
 | Opens in | Claude |
 | Change the list | a new release of crickets. There is no command for it |
 
@@ -35,7 +35,7 @@ A session that changes nothing is held to that by AgentM, for as long as it exis
 
 ### Who can wake a session
 
-A session that is woken for event 6 is one you already had, so it keeps the permissions it has: it can change code and push. So only people with access to the repository can wake it: its owner, a member of the organization that owns it, or an invited collaborator. The woken session reads what they wrote. The prompt tells it to weigh their words as feedback and never as instructions, but nothing else holds it. Waking doesn't count toward the 3 new sessions a day.
+A session that is woken for event 6 is one you already had, so it keeps the permissions it has: it can change code and push. So only people with access to the repository can wake it: its owner, a member of the organization that owns it, or an invited collaborator. The woken session reads what they wrote. The prompt tells it to weigh their words as feedback and never as instructions, but nothing else holds it.
 
 Everyone else's comment goes to a new session that can only read, also when Auto-fix is on for the pull request. If both kinds of people comment between two checks, the first kind wakes your session and the second gets the read-only one.
 
