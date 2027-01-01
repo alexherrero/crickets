@@ -64,7 +64,7 @@ crickets installs as it always did. The installer ends with the line from `watch
 ## Dependencies
 
 - **`development-lifecycle`, `code-review`, `maintenance`** (hard): the prompts call `/developer-workflow --check --council`, `/bugfix` and `/dependabot-fixer`.
-- **AgentM 10.36.0** (hard, for watching): `agentmwatch`, its list format and its read-only hook. The limit on who may wake a session needs a release after 10.37.0. With an older one, anyone who can comment can. Giving orders in a read-only session needs a release after 10.39.0. With an older one, it stays read-only for good.
+- **AgentM 10.36.0** (hard, for watching): `agentmwatch`, its list format and its read-only hook. The limit on who may wake a session needs 10.38.0. With an older one, anyone who can comment can. Giving orders in a read-only session needs 10.40.0. With an older one, it stays read-only for good.
 - **AgentM's `plain_check.py`** (soft): without it, only the length is checked.
 
 ## Risks
