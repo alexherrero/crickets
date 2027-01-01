@@ -181,7 +181,7 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
       }
     }
     if (said) return refuse(question.why)
-    const number = request.sessions.findIndex(s => s.id === reply) + 1
+    const number = picked ? request.sessions.findIndex(s => s.id === reply) + 1 : 0
     said = { question, answer: request.sessions[number - 1]?.title ?? picked?.label ?? reply, number }
     answer = undefined
     // A title may be someone else's words, so picking it isn't typing it. A section's name is your own.

@@ -303,6 +303,7 @@ for (const [what, answer, key, typed] of [
   ['a section to move to that the sidebar lacks', { ...TOMORROW, move_to: 'Garage' }, 'section:Garage', 'tomorrow: move to Garage'],
   ['a section nobody typed', { ...TOMORROW, put_in: 'Soon' }, 'section', 'tomorrow'],
   ['a section that is only a part of a word', { ...TOMORROW, put_in: 'House' }, 'section', 'tomorrow: restart the warehouse job'],
+  ['a section that is only a word of the note', { ...TOMORROW, put_in: 'House', note: 'clean the house' }, 'section', 'tomorrow: clean the house'],
   ['a section to move to that nobody typed', { ...TOMORROW, move_to: 'House' }, 'section', 'tomorrow'],
   ['a time that has gone', { date: '2026-12-23', time: '20:59' }, 'gone'],
   ['the minute it is now', { date: '2026-12-23', time: '21:00' }, 'gone'],
@@ -322,6 +323,7 @@ for (const [what, answer, key, typed] of [
   ['a note that ends inside a word', { ...TOMORROW, note: 'check the plan' }, 'note', 'tomorrow: check the plane'],
   ['a note without the "not" in front of it', { ...TOMORROW, note: 'merge it' }, 'note', 'tomorrow: do not merge it'],
   ["a note without the \"don't\" in front of it", { ...TOMORROW, note: 'Merge it' }, 'note', "tomorrow: don't merge it"],
+  ...["didn't", 'cannot', 'haven’t', 'isnt', "don't -", 'never,', 'do not "'].map(no => [`a note without the "${no}" in front of it`, { ...TOMORROW, note: 'merge it' }, 'note', `tomorrow: ${no} merge it`] as const),
   ['a note that skips words', { ...TOMORROW, note: 'merge the PR' }, 'note', 'tomorrow: do not merge anything, check the PR'],
   ['a note that skips more than a time', { ...TOMORROW, note: 'merge it' }, 'note', 'merge nothing tomorrow, and check it'],
   ['a session that shares only a word like "the"', { ...TOMORROW, sessions: [4] }, 'sure', 'the build until tomorrow'],
@@ -331,6 +333,7 @@ for (const [what, answer, key, typed] of [
   ['a part of the number typed', { wait_for: 'merged', pull_request: '37' }, 'pull', 'until PR 371 is merged'],
   ['a part of the repository typed', { wait_for: 'merged', pull_request: 'me/app#371' }, 'pull', 'until acme/app-server#371 is merged'],
   ['a pull request without the repository typed', { wait_for: 'merged', pull_request: '371' }, 'pull', 'until acme/app-server#371 is merged'],
+  ['a pull request without the repository typed apart from it', { wait_for: 'merged', pull_request: '371' }, 'pull', 'until PR 371 in acme/app is merged'],
   ['a repository nobody typed', { wait_for: 'merged', pull_request: 'someone/else#371' }, 'pull', 'until PR 371 is merged'],
   ['a wait for a session outside the list', { wait_for: 'finishes', wait_session: 9 }, 'session'],
   ['a wait for no session', { wait_for: 'finishes', pull_request: '371' }, 'session'],
@@ -347,6 +350,7 @@ for (const [what, answer, key, typed] of [
 for (const [what, note, typed, kept] of [
   ['marks nobody typed are left out', 'run tests --force $() \u{E0041}!!', 'tomorrow: run tests, force', 'run tests, force'],
   ['a time may be left out of the middle', 'check whether the build passed', 'check tomorrow at 9am whether the build passed', 'check whether the build passed'],
+  ['also when the time starts with a word of the note', 'deploy in staging', 'deploy in 2 hours in staging', 'deploy in staging'],
   ['and the marks after that time stay', 'ask Ana and Bo: look at the log', 'ask Ana and Bo tonight: look at the log', 'ask Ana and Bo: look at the log'],
   ['in any capitals', 'check The Log', 'Check the log tomorrow', 'Check the log'],
   ['some languages put nothing between words', '检查日志', '明天检查日志', '检查日志'],
@@ -390,6 +394,12 @@ test('"sure" is only a yes to that question', async ($, on) => {
   const { asked, sent, tasks } = app(on, { answers: [says({ unclear: 'time' }), says({ unclear: 'time' })], replies: ['sure', 'sure'] })
   expect(await run($, 'this for a bit')).toBe("Not snoozed: it isn't clear when it should come back.\n\nYou typed: `this for a bit`")
   expect([asked.length, sent.length, tasks]).toEqual([1, 2, []])
+})
+
+test('words that happen to be a session\'s id pick no session', async ($, on) => {
+  const { sent, tasks } = app(on, { answers: [says({ ...TOMORROW, note: 'wrong' }), says({ ...TOMORROW, note: 'pin' })], replies: ['pin'] })
+  expect(await run($, 'tomorrow: check it')).toContain('- Your note: `pin`')
+  expect([sent[1]!.prompt.includes('\nAnswered: "pin"'), sent[1]!.prompt.includes('(session'), tasks.length]).toEqual([true, false, 1])
 })
 
 test('a session you picked is not dropped for another one', async ($, on) => {
@@ -455,6 +465,18 @@ for (const [typed, pr] of [
     expect(read({ wait_for: 'news', pull_request: typed, ...TOMORROW }, `until news on ${typed} or tomorrow`)).toMatchObject({ at: at(24, 8), until: { what: 'news', pr } })
   })
 }
+
+test('a repository may be typed apart from the number', () => {
+  expect(read({ wait_for: 'merged', pull_request: 'acme/app#371' }, 'until PR 371 in acme/app is merged').until).toEqual({ what: 'merged', pr: { number: 371, repo: 'acme/app' } })
+})
+
+test('a date with a slash is no repository', () => {
+  expect(read({ wait_for: 'merged', pull_request: '371', date: '2027-01-05', time: '08:00' }, 'until PR 371 is merged or 1/5').until).toEqual({ what: 'merged', pr: { number: 371 } })
+})
+
+test('a word that only looks like a no does not count as one', () => {
+  for (const before of ['paint', 'the event', 'at noon']) expect(read({ ...TOMORROW, note: 'check it' }, `tomorrow, ${before} check it`).kind).toBe('ready')
+})
 
 test('a wait for a session, by its number in the list', () => {
   expect(read({ wait_for: 'finishes', wait_session: 2 }, 'until the nas is done')).toMatchObject({ at: at(30, 21), until: { what: 'finishes', session: { id: 'nas' } } })
