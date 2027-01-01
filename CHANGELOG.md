@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v11.1.0] — 2027-01-01 — Minor: give orders in a read-only session, and no daily limit
+
+`github-watch` opens some sessions to read only, because what they look at was written by other people. Once you type a message in one, it now does what you ask. New sessions are no longer limited to 3 a day. A session that was already open keeps the old plugins until it restarts.
+
+Paired with [AgentM v10.40.0](https://github.com/alexherrero/agentm/releases/tag/v10.40.0), which ships first and is what lets your message end the limit. It also has what [AgentM v10.39.0](https://github.com/alexherrero/agentm/releases/tag/v10.39.0) changed, which removed the daily limit.
+
 ### Changed
 
-- **`github-watch` no longer limits new sessions to 3 a day** (`github-watch` 0.1.3; task 123). The limit only made events wait for the next day. This needs the AgentM release after 10.38.2: an older one still starts at most 3 a day.
-
-- **You can give orders in a read-only session that `github-watch` opened** (task 123). Once you type a message in it in the Claude app, it can merge, test and change things. This needs the AgentM release after 10.39.0. With an older one, the session stays read-only for good.
+- **`github-watch` no longer limits new sessions to 3 a day** (`github-watch` 0.1.3; task 123). The limit only made events wait for the next day. This needs AgentM v10.39.0: an older one still starts at most 3 a day.
+- **You can give orders in a read-only session that `github-watch` opened** (task 123). Once you type a message in it in the Claude app, it can merge, test and change things. This needs AgentM v10.40.0. With an older one, the session stays read-only for good.
 
 ### Fixed
 
