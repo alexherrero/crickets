@@ -60,6 +60,14 @@ class Planted(unittest.TestCase):
         self.plant("bootstrap.sh", "cd ~/Antigravity/crickets")
         self.assertEqual(_run("--root", str(self.root))[0], 1)
 
+    def test_the_files_every_session_loads_are_scanned(self):
+        for rel in ("CLAUDE.md", "AGENTS.md"):
+            with self.subTest(rel=rel), tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / rel).write_text("@~/Antigravity/agentm/AGENTS.md\n", encoding="utf-8")
+                rc, out = _run("--root", tmp)
+                self.assertEqual(rc, 1, out)
+                self.assertIn(f"{rel}:1", out)
+
     def test_a_marked_line_is_allowed(self):
         self.plant("src/p/scripts/x.py",
                    'refused = "Antigravity/agentm"  # clone-path-ok: the refusal names it')

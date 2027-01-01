@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Internal
+
+- **Sessions in this repository read AgentM's rules from the installed release** (task 124), not from a clone that could be out of date. This needs AgentM v10.38.1. `check-no-clone-path` now reads `CLAUDE.md` and `AGENTS.md` too.
+
 ## [v11.0.0] — 2026-12-31 — Major: new names for the two loops, and reviewers with different jobs
 
 `/build-it` is now `/developer-workflow`, and `/create-it` is now `/creative-workflow`. Both can also have a fresh sub-agent do the writing (`--clean-writer`), and have three reviewers with different jobs look at the first version (`--council`). **Both flags are optional and on trial**: without them, the commands work as before. In Antigravity the council for visual work has only its craft reviewer, so the full one needs Claude Code. `/snooze` can now wait for a draft that's behind its base branch. A session that was already open keeps the old plugins until it restarts.
