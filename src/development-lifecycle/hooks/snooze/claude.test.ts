@@ -397,6 +397,23 @@ for (const [what, note, typed, kept, answer = TOMORROW] of [
   })
 }
 
+test('a line that repeats itself: a note that is almost there is looked for no longer than a moment', () => {
+  const go = (words: number) => 'go '.repeat(words).trim()
+  for (const words of [400, 5_000]) {
+    for (const note of [`${go(words / 2)} on ${go(words / 2)}`, `${go(words / 2)} on`, go(words + 1)]) {
+      const began = Date.now()
+      expect(read({ ...TOMORROW, note }, `tomorrow: ${go(words)}`).key).toBe('note')
+      expect(Date.now() - began).toBeLessThan(1000)
+    }
+  }
+})
+
+test('a long note with the time in the middle is still found', () => {
+  const [start, end] = ['check the long list of things, '.repeat(100) + 'and the last one', 'then look at the other one, '.repeat(100) + 'and stop']
+  const note = `${start} ${end}`
+  expect(read({ ...TOMORROW, note }, `${start} tomorrow at 8am ${end}`).actions[0].note).toBe(note)
+})
+
 test('a session counts as named by a part of its name, or by a name with one slip', () => {
   for (const [typed, n] of [['nas tomorrow', 2], ['the NSA one tomorrow', 2], ['plx tomorrow', 3]] as const) {
     expect(read({ ...TOMORROW, sessions: [n] }, typed).kind).toBe('ready')

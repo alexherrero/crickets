@@ -147,22 +147,28 @@ function withoutTimes(text: string, now: number) {
   return rest + text.slice(done)
 }
 
+/** How many words and letters a note is compared with at most. A long note takes some thousands. In a line that repeats itself it could be billions. */
+const MOST_LOOKS = 1_000_000
+/** The longest time left out of the middle of a note, in letters. */
+const LONGEST_GAP = 80
+
 /**
  * A note the way it was typed: whole words in a row. If it isn't typed in one piece, a
  * time in the middle is left out when it's the one being set, `at`, and anything else
- * in between stays in. Undefined when nobody typed it.
+ * in between stays in. Undefined when nobody typed it, or when it takes too long to find.
  */
 function noteIn(note: string, typed: string[], now: number, at?: number): string | undefined {
   const noted = note.toLowerCase().match(WORD) ?? []
   let whole: string | undefined
+  let looks = MOST_LOOKS
   for (const text of typed) {
     /** Whether what stands around it leaves it as it is. */
-    const isWhole = (from: number, to: number) => !NEGATION.test(text.slice(0, from)) && !CONDITION.test(text.slice(to))
+    const isWhole = (from: number, to: number) => (looks -= text.length) > 0 && !NEGATION.test(text.slice(0, from)) && !CONDITION.test(text.slice(to))
     const words = [...text.matchAll(WORD)].map(({ 0: word, index }) => ({ word: word.toLowerCase(), from: index, to: index + word.length }))
     /** How many words of the note, from its `done`th on, stand in a row from word `i`. */
     const inRow = (i: number, done = 0) => {
       let n = 0
-      while (done + n < noted.length && words[i + n]?.word === noted[done + n]) n++
+      while (looks-- > 0 && done + n < noted.length && words[i + n]?.word === noted[done + n]) n++
       return n
     }
     const place = placeOf(note, text)
@@ -174,7 +180,7 @@ function noteIn(note: string, typed: string[], now: number, at?: number): string
     for (const [i, { from }] of words.entries()) {
       const most = inRow(i)
       // In `deploy in 2 hours in staging` the first "in" is the time's.
-      for (let n = Math.min(most, noted.length - 1); n > 0; n--) {
+      for (let n = Math.min(most, noted.length - 1); n > 0 && looks > 0; n--) {
         const { to } = words[i + n - 1]!
         const rest = words.findIndex((_, j) => j > i + n && n + inRow(j, n) === noted.length)
         if (rest < 0) continue
@@ -183,7 +189,7 @@ function noteIn(note: string, typed: string[], now: number, at?: number): string
         // A bracket that opened in front of the time goes with it.
         const kept = /[([]/.test(left!) ? marks!.replace(/^[)\]]/, '') : marks!
         if (!isWhole(from, end)) continue
-        if (isSameDay(timeOf(left!, now), at)) return text.slice(from, to) + kept + text.slice(words[rest]!.from, end)
+        if (left!.length <= LONGEST_GAP && isSameDay(timeOf(left!, now), at)) return text.slice(from, to) + kept + text.slice(words[rest]!.from, end)
         whole ??= text.slice(from, end)
       }
     }
