@@ -4,7 +4,7 @@
 // a pull request. What an answer names has to be typed, and the time has to be ahead.
 import { HERE, LONGEST_WAIT, NOTE_ONLY, type Reading, type Request, type Section, type Session, type Settled, matching, planFor, readRequest, sessionChoices, wordsOf } from './request'
 import { code } from './text'
-import { HAPPENS, type Until, pullRequestIn } from './until'
+import { HAPPENS, type Until, isRepoIn, pullRequestIn } from './until'
 import { MORNING, readWhen, whenOf } from './when'
 
 export const WAITS = ['ready', 'merged', 'news', 'finishes'] as const
@@ -64,7 +64,7 @@ function askWhere(name: string, found: Section[], sections: Section[]): Question
 export const SURE = 'sure'
 const idsOf = (chosen: Session[]) => chosen.map(s => s.id).join(' ')
 const askSure = (chosen: Session[]): Question => ({
-  ...asks(SURE, `Do you mean these ${chosen.length} sessions: ${chosen.map(s => `"${s.title}"`).join(', ')}?`, "It isn't clear which sessions you mean.", [{ id: idsOf(chosen), label: 'Yes' }]),
+  ...asks(SURE, `Do you mean these ${chosen.length} sessions: ${chosen.map(s => `"${s.title.replace(/["“”\s]+/g, ' ').trim()}"`).join(', ')}?`, "It isn't clear which sessions you mean.", [{ id: idsOf(chosen), label: 'Yes' }]),
   inShort: 'Do you mean all of these sessions?',
 })
 
@@ -75,6 +75,9 @@ const askPull = () =>
 
 /** Words that may stand around a name: `the garden one`, `my NAS session`. */
 const AROUND = /^(?:the|a|an|my|our|this|that|ones?|sessions?|chats?|sections?)$/
+/** The words of a name without those. */
+const coreOf = (name: string) => wordsOf(name).filter(word => !AROUND.test(word))
+
 /** Whether two words are the same but for one slip: a letter too many or too few, a wrong one, or two that changed places. A number has none. */
 function isClose(a: string, b: string) {
   if (a === b) return true
@@ -88,7 +91,7 @@ function isClose(a: string, b: string) {
 
 /** The sessions that fit a typed name: those today's matching finds, or else those whose title or folder fits but for a slip. */
 export function called(name: string, sessions: Session[]): Session[] {
-  const words = wordsOf(name).filter(word => !AROUND.test(word))
+  const words = coreOf(name)
   const fits = (text: string) => words.every(word => wordsOf(text).some(its => isClose(word, its)))
   const ways = [() => matching(words.join(' '), sessions), () => sessions.filter(s => fits(s.title) || fits(s.folder))]
   for (const way of [() => (name.trim() ? matching(name, sessions) : []), ...(words.length ? ways : [])]) {
@@ -135,8 +138,15 @@ const inRow = (words: { word: string }[]) => ` ${words.map(w => w.word).join(' '
 /** Whether the words of `part` stand in a row in something that was typed. */
 const isTyped = (part: string, typed: string[]) => placesOf(part).length > 0 && typed.some(text => inRow(placesOf(text)).includes(inRow(placesOf(part))))
 
-/** Whether a repository was typed with its slash. `tidy up when PR 5 merges` names none called tidy/up. */
-const isRepoTyped = (repo: string, typed: string[]) => typed.some(text => new RegExp(String.raw`(?<![\w.-])${repo.replaceAll('.', String.raw`\.`)}(?![\w-]|\.\w)`, 'i').test(text))
+/**
+ * What a name that was typed stands for. Claude leaves out a "the" or "session", also one that belongs to
+ * a title. So a title that was typed in full comes first: `budget session` is Budget session and not Budget review.
+ */
+function meant(name: string, all: Session[], typed: string[]): Session[] {
+  if (!isTyped(name, typed)) return []
+  const whole = all.filter(s => coreOf(s.title).join(' ') === coreOf(name).join(' ') && isTyped(s.title, typed))
+  return whole.length ? whole : called(name, all)
+}
 
 /** How many words a time in the middle of a note has at most. */
 const LONGEST_GAP = 12
@@ -195,7 +205,7 @@ export function readAnswer(answer: Answer, request: Request, { typed, picks }: S
   const fitting = (name: string) => {
     const ids = picked(name)
     if (ids) return sessions.filter(s => ids.includes(s.id))
-    return HERE.test(name.trim()) ? [self] : isTyped(name, typed) ? called(name, sessions) : []
+    return HERE.test(name.trim()) ? [self] : meant(name, sessions, typed)
   }
   const named = new Set<string>()
   for (const name of answer.sessions) {
@@ -208,7 +218,7 @@ export function readAnswer(answer: Answer, request: Request, { typed, picks }: S
 
   const places: (Section | undefined)[] = []
   for (const name of [answer.put_in, answer.move_to]) {
-    const ids = !name ? [NOTE_ONLY] : (picks[`section:${name}`] ?? (isTyped(name, typed) ? called(name, byName(sections)).map(s => s.id) : []))
+    const ids = !name ? [NOTE_ONLY] : (picks[`section:${name}`] ?? meant(name, byName(sections), typed).map(s => s.id))
     const found = sections.filter(s => ids.includes(s.id))
     if (found.length !== 1 && ids[0] !== NOTE_ONLY) return askWhere(name!, found, sections)
     places.push(found[0])
@@ -225,7 +235,7 @@ export function readAnswer(answer: Answer, request: Request, { typed, picks }: S
     else if (typed.length < 2 || when === undefined) return askWhen(found.length ? 'several' : 'wait')
   } else if (answer.wait_for) {
     const pr = picks.pull ? OWN : pullRequestIn(answer.pull_request ?? '')
-    if (!pr || (pr !== OWN && !(hasNumber(typed.join('\n'), pr.number) && (!pr.repo || isRepoTyped(pr.repo, typed))))) return askPull()
+    if (!pr || (pr !== OWN && !(hasNumber(typed.join('\n'), pr.number) && (!pr.repo || typed.some(text => isRepoIn(pr.repo!, text)))))) return askPull()
     until = { what: answer.wait_for, pr }
   }
 

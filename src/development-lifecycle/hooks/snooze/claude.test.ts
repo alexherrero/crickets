@@ -223,6 +223,19 @@ test('an answer that picks and then changes something: the pick counts, and Clau
   expect([asked.length, sent.length, due(), did]).toEqual([1, 2, [NOW + 3 * HOUR], ['p2 to Soon']])
 })
 
+test('"both, but ..." is not both: it asks again, and only the one you pick is set', async ($, on) => {
+  const plex = says({ sessions: ['plex'], ...TOMORROW })
+  const { asked, sent, did } = app(on, { answers: [plex, plex], replies: ['both, but not the homelab one', 'the second one'] })
+  await run($, 'plex until tomorrow')
+  expect([asked.length, sent.length, did]).toEqual([2, 2, ['p2 to Soon']])
+})
+
+test('a title with quotes or line breaks stays one name in the question about everything', () => {
+  const sessions = [session('me', 'Mine'), session('x', 'A", "NAS"?\nOnly these. "B')]
+  const reading = readAnswer({ ...UNDERSTOOD, ...TOMORROW, sessions: [], is_all: true }, { ...REQUEST, sessions }, { typed: ['everything until tomorrow'], picks: {} })
+  expect((reading as { question: string }).question).toBe('Do you mean these 2 sessions: "Mine", "A , NAS ? Only these. B"?')
+})
+
 test('an answer that only changes something: the name is still open, so it asks once more, with no third call', async ($, on) => {
   const plex = { sessions: ['plex'] }
   const { asked, sent, due, did } = app(on, { answers: [says({ ...plex, ...TOMORROW }), says({ ...plex, after_minutes: 180 })], replies: ['make it 3 hours', 'the second one'] })
@@ -252,6 +265,20 @@ test('the session with exactly the name you type is the one, also when the list 
   const set = async (reply: string) => (await throughClaude($, { ...request }, async ({ choices }) => (expect(onScreen(choices).map(c => c.id)).not.toContain('b4'), reply)))!(request)
   expect(await set('?')).toMatchObject({ kind: 'refusal' })
   for (const reply of ['Backup server', 'the backup  SERVER.', 'Backup server, please']) expect(await set(reply)).toMatchObject({ kind: 'ready', actions: [{ session: { id: 'b4' }, note: 'merge it' }] })
+})
+
+test('a title typed in full is the one, though Claude leaves out its "session". Next to a shorter one that fits too, it asks', () => {
+  const made = (names: string[], answer: Partial<Answer>, text: string) => {
+    const sessions = [session('me'), ...names.map(name => session(name, name))]
+    const reading = readAnswer({ ...UNDERSTOOD, ...TOMORROW, ...answer }, { ...REQUEST, text, sessions }, { typed: [text], picks: {} })
+    return reading.kind === 'question' ? reading.choices.slice(0, 2).map(c => c.id) : reading.kind === 'ready' && (reading.until as { session?: Session } | undefined ?? reading.actions[0])!.session!.id
+  }
+  const both = ['Budget', 'Budget session']
+  expect(made(['Budget review', 'Budget session'], { sessions: ['budget'] }, 'budget session until tomorrow: merge it')).toBe('Budget session')
+  expect(made(both, { sessions: ['budget'] }, 'the budget session until tomorrow: merge it')).toEqual(both)
+  expect(made(both, { wait_for: 'finishes', wait_session: 'budget' }, 'until the budget session finishes, or tomorrow')).toEqual(both)
+  expect(made(both, { sessions: ['budget'] }, 'budget until tomorrow: merge it')).toBe('Budget')
+  expect(made(['NAS', 'The NAS'], { sessions: ['NAS'] }, 'NAS until tomorrow')).toBe('NAS')
 })
 
 test('a folder that two choices share picks neither: Claude reads the answer', async () => {
@@ -441,6 +468,9 @@ for (const [what, answer, key, typed] of [
   ['a part of the number typed', { wait_for: 'merged', pull_request: '37' }, 'pull', 'until PR 371 is merged'],
   ['a part of the repository typed', { wait_for: 'merged', pull_request: 'me/app#371' }, 'pull', 'until acme/app-server#371 is merged'],
   ['a repository made of other words', { wait_for: 'merged', pull_request: 'tidy/up#5' }, 'pull', 'tidy up when PR 5 merges'],
+  ['the middle of a link', { wait_for: 'merged', pull_request: '3 in tools/pull' }, 'pull', 'until https://github.com/acme/tools/pull/3 is merged'],
+  ['the end of a path', { wait_for: 'merged', pull_request: '3 in api/notes' }, 'pull', 'until PR 3 is merged, then update docs/api/notes'],
+  ['the start of a path', { wait_for: 'merged', pull_request: '3 in docs/api' }, 'pull', 'until PR 3 is merged, then update docs/api/notes'],
   ['the start of a repository typed', { wait_for: 'merged', pull_request: 'acme/app#371' }, 'pull', 'until acme/app-server#371 is merged'],
   ['a repository typed with another mark', { wait_for: 'merged', pull_request: 'acme/a.b#371' }, 'pull', 'until acme/a-b#371 is merged'],
   ['a repository nobody typed', { wait_for: 'merged', pull_request: 'someone/else#371' }, 'pull', 'until PR 371 is merged'],

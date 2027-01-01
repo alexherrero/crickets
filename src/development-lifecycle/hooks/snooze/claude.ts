@@ -219,7 +219,8 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     if (said) return refuse(question.why)
     // In `the second one, make it 3 hours`, Claude only has to read the rest.
     const start = question.key.startsWith('session:') && pickedBy(question, reply.split(',')[0]!, request)
-    if (start) person.picks[question.key] = start
+    // After `both` the rest may take one out again, so then the name stays open.
+    if (start && start.length === 1) person.picks[question.key] = start
     said = { question, answer: pick?.[0] ?? reply, before: found }
     answer = undefined
     person.typed.push(said.answer)

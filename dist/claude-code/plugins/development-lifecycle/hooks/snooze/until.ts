@@ -49,10 +49,18 @@ function pullRequestOf({ own, here, repo, there, linkRepo, linked }: Groups): Pu
   return own ? 'own' : { number: Number(here ?? there ?? linked), ...(inRepo && { repo: inRepo }) }
 }
 
+/** A text with each link to GitHub in its short form: `acme/app#371`. */
+const inShort = (text: string) => text.replace(/(?:https?:\/\/)?(?:www\.)?github\.com\//gi, '').replace(/\/pull\/(\d+)\S*/gi, '#$1')
+
+/** Whether a text names a repository, with its slash. `tidy up` is none called tidy/up, and a part of a longer path is none either. */
+export function isRepoIn(repo: string, text: string): boolean {
+  return new RegExp(String.raw`(?<![\w./-])${repo.replaceAll('.', String.raw`\.`)}(?![\w-]|[./]\w)`, 'i').test(inShort(text))
+}
+
 /** The pull request that `text` names, however it was typed: `371`, a link, `12 in acme/tools`, `acme/app's PR 371`, or `own`. */
 export function pullRequestIn(text: string): PullRequest | undefined {
   if (/^\s*(?:own|(?:(?:the|this|my|its|our)\s+)?(?:PR|pull\s+request))\s*$/i.test(text)) return 'own'
-  const plain = text.replace(/(?:https?:\/\/)?(?:www\.)?github\.com\//i, '').replace(/\/pull\/(\d+)\S*/i, '#$1')
+  const plain = inShort(text)
   const repo = new RegExp(String.raw`(?<![\w./-])${REPO}(?<=\w)`, 'i').exec(plain)?.[0]
   const rest = plain.replace(repo ?? '', ' ')
   const [number = '', other] = rest.match(/\d+/g) ?? []
