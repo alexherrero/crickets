@@ -201,6 +201,14 @@ function namesIn(text: string, sessions: Session[]): string[] {
   return names.filter(Boolean)
 }
 
+/** The app's question dialog holds this many choices, and adds "Other" itself. */
+const MOST_CHOICES = 4
+/** The choices that fit on the screen. The way out of a section question comes last, and always shows. */
+export function onScreen<Choice extends { id: string }>(choices: Choice[]): Choice[] {
+  const wayOut = choices.filter(c => c.id === NOTE_ONLY)
+  return [...choices.filter(c => c.id !== NOTE_ONLY).slice(0, MOST_CHOICES - wayOut.length), ...wayOut]
+}
+
 /** The sessions to offer for `typed`: those `found`, or else all, the ones that share the most words with it first. */
 export function sessionChoices(typed: string, found: Session[], sessions: Session[]) {
   const words = new Set(wordsOf(typed))

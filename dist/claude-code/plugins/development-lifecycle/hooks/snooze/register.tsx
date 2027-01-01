@@ -5,7 +5,7 @@ import { type Checker, keepChecking, noteTurn, runOut } from './check'
 import { NOT_CHOSEN, throughClaude } from './claude'
 import { forgetLeft, noteLeft } from './left'
 import { PANEL, drawPanel, openPanel } from './panel'
-import { NOTE_ONLY, type Reading, type Request, type Session, type Settled, STAND_IN, namesSection, readRequest, sectionCalled } from './request'
+import { type Reading, type Request, type Session, type Settled, STAND_IN, namesSection, onScreen, readRequest, sectionCalled } from './request'
 import { type Snooze, type Task, cancel, clearSpentTasks, setSnooze, snoozeIn, willDo } from './snooze'
 import { type Placed, goesTo, isSorted, setAside, sortSelf } from './sort'
 import { block, code, sentences, words } from './text'
@@ -14,8 +14,6 @@ import { whenOf } from './when'
 
 /** How much of a refused line is repeated, in letters. */
 const MOST_TYPED = 200
-/** The app's question dialog holds this many choices, and adds "Other" itself. */
-const MOST_CHOICES = 4
 /** Offered beside a choice that would be the only one: the dialog takes two or more. */
 const STOP = { id: undefined, label: 'Snooze nothing' }
 
@@ -24,9 +22,7 @@ const NO_ANSWER = /^\[(?:User |No preference)|^The user did not answer/
 
 /** Asks a reading's question. Undefined when nobody answers it. */
 async function ask($: EngineInterface, { question, choices }: Extract<Reading, { kind: 'question' }>): Promise<string | undefined> {
-  // The way out of a section question comes last, and always shows.
-  const wayOut = choices.filter(c => c.id === NOTE_ONLY)
-  const shown: { id?: string; label: string }[] = [...choices.filter(c => c.id !== NOTE_ONLY).slice(0, MOST_CHOICES - wayOut.length), ...wayOut]
+  const shown: { id?: string; label: string }[] = onScreen(choices)
   if (shown.length < 2) shown.push(STOP)
   // A repeated name gets a number that makes it nobody else's.
   // In any capitals, since that is how a typed answer is read.

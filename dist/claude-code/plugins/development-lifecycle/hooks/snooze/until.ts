@@ -15,6 +15,9 @@ export type Until<Session> = OnGitHub | { what: 'finishes'; session: Session }
 /** What a line ends in: `said` is `until <thing>` as typed, `by` the words after its `or`. */
 export type Waiting = { thing: Thing; before: string; said: string; by?: string }
 
+/** What has to happen, in words. */
+export const HAPPENS = { ready: 'is ready to merge', merged: 'is merged', news: 'has news', finishes: 'finishes' } as const
+
 export const THE_FOUR =
   '`until PR 371 is ready to merge`, `until PR 371 is merged`, `until PR 371 has news` or `until NAS finishes`'
 

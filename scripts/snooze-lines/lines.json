@@ -203,6 +203,9 @@
     {"typed": "check the logs (tomorrow at 9am) and restart the server", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 09:00", "sessions": [1], "note": "check the logs and restart the server"}},
     {"typed": "everything except this one until 8am", "answers": ["yes"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [2, 3, 4, 5]}},
     {"typed": "hide this for a bit", "answers": ["the second one"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 01:55", "sessions": [1]}},
-    {"typed": "hide this for a bit", "answers": ["the last one"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-04 08:00", "sessions": [1]}}
+    {"typed": "hide this for a bit", "answers": ["the last one"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-04 08:00", "sessions": [1]}},
+    {"typed": "hide this for a bit", "answers": ["the 1st"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1]}},
+    {"typed": "hide this for a bit", "answers": ["the 3rd"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-03 08:00", "sessions": [1]}},
+    {"typed": "zebra until tomorrow", "answers": ["this one"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1]}}
   ]
 }
