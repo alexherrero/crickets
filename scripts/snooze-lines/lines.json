@@ -206,6 +206,14 @@
     {"typed": "hide this for a bit", "answers": ["the last one"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-04 08:00", "sessions": [1]}},
     {"typed": "hide this for a bit", "answers": ["the 1st"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1]}},
     {"typed": "hide this for a bit", "answers": ["the 3rd"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-03 08:00", "sessions": [1]}},
-    {"typed": "zebra until tomorrow", "answers": ["this one"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1]}}
+    {"typed": "zebra until tomorrow", "answers": ["this one"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1]}},
+    {"typed": "once PR 371 is approved, merge it", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": "wait"}},
+    {"typed": "until step 235 is merged", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": "wait"}},
+    {"typed": "until plex is installed", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": "wait"}},
+    {"typed": "NAS until it is done", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "finishes", "wait_session": 2, "sessions": [2]}},
+    {"typed": "check it every hour until 5pm", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
+    {"typed": "until after my 3pm call", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
+    {"typed": "monday or tuesday", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
+    {"typed": "weekly notes until friday", "answers": ["2"], "part": "answered", "clock": "2026-12-23 09:00", "sidebar": "alike", "want": {"at": "2026-12-25 08:00", "sessions": [9]}}
   ]
 }

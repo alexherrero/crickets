@@ -4,6 +4,7 @@ import type { McpToolResult, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { type Answer, readAnswer } from './answer'
+import { throughClaude } from './claude'
 import type { Request, Session } from './request'
 
 const NOW = new Date(2026, 11, 23, 21, 0).getTime() // a Wednesday, 9 in the evening
@@ -332,10 +333,7 @@ for (const [what, answer, key, typed] of [
   ...["didn't", 'cannot', 'haven’t', 'isnt', "don't -", 'never,', 'do not "'].map(no => [`a note without the "${no}" in front of it`, { ...TOMORROW, note: 'merge it' }, 'note', `tomorrow: ${no} merge it`] as const),
   ...["don't just", "don't ever", 'do not automatically'].map(no => [`a note without the "${no}" in front of it`, { ...TOMORROW, note: 'merge it' }, 'note', `tomorrow: ${no} merge it`] as const),
   ['a note without the "only if" after it', { ...TOMORROW, note: 'merge it' }, 'note', 'tomorrow: merge it only if Ana says yes'],
-  ['a note that skips an hour it does not come back at', { ...TOMORROW, note: 'delete old branches' }, 'note', 'tomorrow: delete around 10 old branches'],
-  ['a note that skips a time it does not come back at', { ...TOMORROW, note: 'keep the logs and delete the rest' }, 'note', 'tomorrow: keep the logs for 3 days and delete the rest'],
   ['a note that skips words', { ...TOMORROW, note: 'merge the PR' }, 'note', 'tomorrow: do not merge anything, check the PR'],
-  ['a note that skips more than a time', { ...TOMORROW, note: 'merge it' }, 'note', 'merge nothing tomorrow, and check it'],
   ['a session that shares only a time', { ...TOMORROW, sessions: [5] }, 'sure', 'until tomorrow'],
   ['a session that shares only a number in the time', { after_minutes: 120, sessions: [6] }, 'sure', 'for 2 hours'],
   ['a session that shares only a word of the note', { ...TOMORROW, sessions: [7], note: 'check it' }, 'sure', 'until tomorrow, then check it'],
@@ -373,7 +371,10 @@ for (const [what, note, typed, kept, answer = TOMORROW] of [
   ['marks nobody typed are left out', 'run tests --force $() \u{E0041}!!', 'tomorrow: run tests, force', 'run tests, force'],
   ['a time may be left out of the middle', 'check whether the build passed', 'check tomorrow at 9am whether the build passed', 'check whether the build passed'],
   ['also in words that today\'s matching does not read', 'check whether the build passed', 'check first thing tomorrow whether the build passed', 'check whether the build passed'],
-  ['also an hour with no am or pm', 'check whether the build passed', 'check at 8 whether the build passed', 'check whether the build passed'],
+  ['a time in the middle that can\'t be read stays in', 'check whether the build passed', 'check at 8 whether the build passed', 'check at 8 whether the build passed'],
+  ['and so does an hour it does not come back at', 'delete old branches', 'tomorrow: delete around 10 old branches', 'delete around 10 old branches'],
+  ['and a time it does not come back at', 'keep the logs and delete the rest', 'tomorrow: keep the logs for 3 days and delete the rest', 'keep the logs for 3 days and delete the rest'],
+  ['and everything else in between', 'merge it', 'merge nothing tomorrow, and check it', 'merge nothing tomorrow, and check it'],
   ['also in brackets', 'check the logs and restart the server', 'check the logs (tomorrow at 9am) and restart the server', 'check the logs and restart the server'],
   ['also when the time starts with a word of the note', 'deploy in staging', 'deploy in 2 hours in staging', 'deploy in staging', { after_minutes: 120 }],
   ['and the marks after that time stay', 'ask Ana and Bo: look at the log', 'ask Ana and Bo on Friday: look at the log', 'ask Ana and Bo: look at the log', { date: '2026-12-25', time: '08:00' }],
@@ -602,6 +603,27 @@ test('a date with a slash is no repository', () => {
 
 test('"don\'t forget to" leaves the note as it is', () => {
   expect(read({ ...TOMORROW, note: 'check the logs' }, "tomorrow: don't forget to check the logs")).toMatchObject({ kind: 'ready', actions: [{ note: 'check the logs' }] })
+})
+
+test('"mine" answers which pull request, and "the first" which section', async ($, on) => {
+  const { asked } = app(on, { answers: [says({ wait_for: 'merged', pull_request: '9' }), says({ wait_for: 'merged', pull_request: 'own' }), says({ ...TOMORROW, put_in: 'Garage' }), says({ ...TOMORROW, put_in: 'House' })], replies: ['mine', 'the first'] })
+  expect(await run($, 'once that is merged')).not.toContain("It isn't clear")
+  expect(await run($, 'in Garage until tomorrow')).toContain('went to `House`')
+  expect(asked.length).toBe(2)
+})
+
+test('a folder that two choices share picks neither: Claude reads the answer', async () => {
+  const plex = ['homelab', 'homelab', 'tools'].map((folder, i) => ({ id: `p${i}`, title: 'Plex', folder }))
+  const request: Request = { ...REQUEST, text: 'plex until tomorrow', sessions: [session('me'), ...plex] }
+  const sent: string[] = []
+  const $: any = { ui: { status() {} }, clock: { now: async () => NOW }, model: { complete: async ({ prompt }: any) => (sent.push(prompt), { isAnswered: true, text: says({ fits: [2, 3, 4], unclear: 'session' }) }) } }
+  for (const reply of ['the homelab one', 'the tools one']) await throughClaude($, { ...request }, async () => reply)
+  expect([sent[1]!.split('\n').at(-1), sent[3]!.split('\n').at(-1)]).toEqual(['Answered: "the homelab one"', 'Answered: "Plex" (session 4)'])
+})
+
+test('the question about sessions nobody named also names the others that a yes sets', () => {
+  const { question } = read({ ...TOMORROW, sessions: [1, 2, 4] }, 'all but plex until tomorrow')
+  expect(question).toBe('Do you mean these 3 sessions: "me", "NAS", "Fix the login"?')
 })
 
 test('a word that only looks like a no does not count as one', () => {

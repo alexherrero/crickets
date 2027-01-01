@@ -26,7 +26,7 @@ It's about the session you're in, unless you name others. A part of a name or a 
 It asks, in the app's question box, and sets nothing until you answer. You can pick a choice or answer in your own words. It asks when:
 
 - you gave no time, or one that has gone: `/snooze hide this for a bit`
-- it can't watch for what you want to wait for, or you named two things: `/snooze until the build is green`
+- it can't watch for what you want to wait for, such as an approval or `until the build is green`, you named two things, or it should come back again and again
 - a name fits several sessions, or none
 - it read sessions in your line that you didn't name, such as with `everything but this one`. It names them, and you say yes
 - the sidebar has no section with the name you typed
@@ -36,7 +36,7 @@ If it still isn't clear after your answer, or you close the question, the reply 
 
 ## What Claude sees
 
-One short call to Sonnet for each `/snooze`, and a second one if you answered a question. It gets the line you typed, the date and time, and the names of your sessions and sidebar sections. The second call also gets the question, its choices and your answer. It never sees what's in a session, or which folder it works in. Its answer is checked before anything is set: the sessions have to exist, and the time has to be ahead. You have to have typed the section, the pull request and the note yourself. A session's name may hold someone else's words, so a name alone never decides any of those. The note is sent just as you typed it, with at most a time left out of the middle. No model runs while a snooze waits, when it comes back or in the panel. A session that gets a note starts a turn of its own, as with any message.
+One short call to Sonnet for each `/snooze`, and a second one if you answered a question. It gets the line you typed, the date and time, and the names of your sessions and sidebar sections. The second call also gets the question, its choices and your answer. It never sees what's in a session, or which folder it works in. Its answer is checked before anything is set: the sessions have to exist, and the time has to be ahead. You have to have typed the section, the pull request and the note yourself. A session's name may hold someone else's words, so a name alone never decides any of those. The note is sent just as you typed it, with at most the time left out of the middle. Claude can still get your own words wrong, such as by leaving out the end of a note. So the reply repeats the time, the sessions, the section and the note. No model runs while a snooze waits, when it comes back or in the panel. A session that gets a note starts a turn of its own, as with any message.
 
 If Claude can't be reached or takes longer than 10 seconds, set rules read the line instead. They know this form, and everyday times:
 
