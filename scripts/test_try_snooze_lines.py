@@ -63,6 +63,7 @@ class TheList(unittest.TestCase):
         source = (t.HERE / "reader.ts").read_text(encoding="utf-8")
         fields = re.search(r"const FIELDS = \{\n(.*?)\n\}", source, re.S).group(1)
         self.assertEqual(re.findall(r"^  (\w+):", fields, re.M), list(BLANK))
+        self.assertEqual(t.FIELDS, set(BLANK))
 
 
 class Scoring(unittest.TestCase):
@@ -73,6 +74,7 @@ class Scoring(unittest.TestCase):
     def test_right(self):
         self.check(True, False, answer())
         self.check(True, False, answer(date=None, time=None, after_minutes=545))
+        self.check(True, False, answer(after_minutes=545))
 
     def test_stray_quotation_marks_do_not_count(self):
         self.check(True, False, answer(date='"2027-01-01"', time="'08:00'", note='"check it"', question='""'))
@@ -92,7 +94,24 @@ class Scoring(unittest.TestCase):
         self.check(False, True, {**got, "date": None, "time": None}, want=want)
 
     def test_a_wait_where_it_should_ask_is_a_wrong_time(self):
-        self.check(False, True, {**BLANK, "wait_for": "finishes", "wait_session": 2}, want=t.ASKS)
+        got = {**BLANK, "wait_for": "finishes", "wait_session": 2}
+        self.check(False, True, got, want=t.ASKS)
+        self.check(False, True, got, typed="later", want=t.ASKS, also=[{"sessions": [1], "put_in": "Later", "note": ""}])
+
+    def test_waiting_for_the_wrong_thing_is_a_wrong_time(self):
+        merged = {"sessions": [1], "wait_for": "merged", "pull_request": "371"}
+        finishes = {"sessions": [1], "wait_for": "finishes", "wait_session": 2}
+        for want, got in ((merged, {"wait_for": "news", "pull_request": "371"}), (merged, {"wait_for": "merged", "pull_request": "37"}),
+                          (finishes, {"wait_for": "finishes", "wait_session": 1})):
+            with self.subTest(got):
+                self.check(False, True, {**BLANK, **got}, want=want)
+        self.check(False, True, answer(wait_for="merged", pull_request="371"))
+
+    def test_a_pull_request_is_its_number_however_it_is_copied(self):
+        want = {"sessions": [1], "wait_for": "merged", "pull_request": "88"}
+        for copied in ("88", "#88", "PR 88", "pr #88", "pull request 88", "PR88"):
+            with self.subTest(copied):
+                self.check(True, False, {**BLANK, "wait_for": "merged", "pull_request": copied}, want=want)
 
     def test_a_time_where_only_a_move_was_meant_is_wrong(self):
         want = {"sessions": [2], "put_in": "Later"}
@@ -104,7 +123,9 @@ class Scoring(unittest.TestCase):
 
     def test_code_asks_about_what_cannot_be(self):
         for got in (answer(date="2026-12-30"), answer(date="2027-02-30"), answer(time=None), answer(sessions=[3]), answer(sessions=[]),
-                    answer(put_in="Garage"), answer(note="look at it"), {**BLANK, "note": "check it"}, {**BLANK, "move_to": "Later"}):
+                    answer(put_in="Garage"), answer(note="look at it"), {**BLANK, "note": "check it"}, {**BLANK, "move_to": "Later"},
+                    {**BLANK, "put_in": "Now", "move_to": "Later"}, answer(after_minutes=60), {**BLANK, "wait_for": "merged"},
+                    {**BLANK, "wait_for": "finishes"}, {**BLANK, "wait_for": "finishes", "wait_session": 3}):
             with self.subTest(got):
                 self.check(True, False, got, want=t.ASKS)
                 self.check(False, False, got)
@@ -117,6 +138,9 @@ class Scoring(unittest.TestCase):
 
     def test_no_answer_is_not_right(self):
         self.check(False, False, None)
+        for text in (None, "", "{", "[]", '"hello"', "{}", json.dumps({**BLANK, "more": 1})):
+            self.assertIsNone(t.parsed(text), text)
+        self.assertEqual(t.parsed(json.dumps(BLANK)), BLANK)
 
 
 class Numbers(unittest.TestCase):
@@ -193,6 +217,16 @@ class Running(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Not signed in", out)
         self.assertIn("signed in.", out)
+
+    def test_an_answer_that_is_missing_fails_the_run(self):
+        code, _, out = self.run_main("--tries", "1", give=lambda job: self.all_right(job)[1:])
+        self.assertEqual(code, 1)
+        self.assertIn(f"gave {len(LINES) - 1} answers, not {len(LINES)}", out)
+
+    def test_it_reads_each_line_at_least_once(self):
+        for option in ("--tries", "--at-once"):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                self.run_main(option, "0")
 
     def test_no_job_runs_it(self):
         for path in [ROOT / "scripts" / "check-all.sh", *(ROOT / ".github" / "workflows").glob("*.yml")]:
