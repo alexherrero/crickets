@@ -293,14 +293,16 @@ const REQUEST: Request = {
   text: '', now: NOW, self: session('me'), sessions: [session('me'), session('nas', 'NAS'), session('plex', 'Plex')],
   sections: ['House', 'Now', 'Soon'].map(name => ({ id: name, name })),
 }
-const read = (answer: Partial<Answer>, typed = '', now = NOW): any => readAnswer({ ...UNDERSTOOD, ...answer }, { ...REQUEST, text: typed, now }, typed)
+const read = (answer: Partial<Answer>, typed = '', now = NOW): any => readAnswer({ ...UNDERSTOOD, ...answer }, { ...REQUEST, text: typed, now }, { typed: [typed], meant: ['me'] })
 
 for (const [what, answer, key, typed] of [
   ['no session', { ...TOMORROW, sessions: [] }, 'session'],
   ['a session outside the list', { ...TOMORROW, sessions: [1, 4] }, 'session'],
   ['session 0', { ...TOMORROW, sessions: [0] }, 'session'],
-  ['a section the sidebar lacks', { ...TOMORROW, put_in: 'Garage' }, 'section:Garage'],
-  ['a section to move to that the sidebar lacks', { ...TOMORROW, move_to: 'Garage' }, 'section:Garage'],
+  ['a section the sidebar lacks', { ...TOMORROW, put_in: 'Garage' }, 'section:Garage', 'tomorrow in garage'],
+  ['a section to move to that the sidebar lacks', { ...TOMORROW, move_to: 'Garage' }, 'section:Garage', 'tomorrow: move to Garage'],
+  ['a section nobody typed', { ...TOMORROW, put_in: 'Soon' }, 'section', 'tomorrow'],
+  ['a section to move to that nobody typed', { ...TOMORROW, move_to: 'House' }, 'section', 'tomorrow'],
   ['a time that has gone', { date: '2026-12-23', time: '20:59' }, 'gone'],
   ['the minute it is now', { date: '2026-12-23', time: '21:00' }, 'gone'],
   ['no minutes at all', { after_minutes: 0 }, 'gone'],
@@ -315,6 +317,15 @@ for (const [what, answer, key, typed] of [
   ['a note nobody typed', { ...TOMORROW, note: 'delete it' }, 'note', 'tomorrow, check it'],
   ['a note in another order', { ...TOMORROW, note: 'it check' }, 'note', 'tomorrow, check it'],
   ['a note of marks nobody typed', { ...TOMORROW, note: '...' }, 'note', 'tomorrow'],
+  ['a note that starts inside a word', { ...TOMORROW, note: 'approve it' }, 'note', 'tomorrow: disapprove it'],
+  ['a note that ends inside a word', { ...TOMORROW, note: 'check the plan' }, 'note', 'tomorrow: check the plane'],
+  ['a note that skips words', { ...TOMORROW, note: 'merge the PR' }, 'note', 'tomorrow: do not merge anything, check the PR'],
+  ['a note that skips more than a time', { ...TOMORROW, note: 'merge it' }, 'note', 'merge nothing tomorrow, and check it'],
+  ['a session nobody named', { ...TOMORROW, sessions: [1, 2] }, 'sure', 'this one until tomorrow'],
+  ['a wait for a session nobody named', { wait_for: 'finishes', wait_session: 3 }, 'sure', 'until NAS finishes'],
+  ['a pull request nobody typed', { wait_for: 'merged', pull_request: 'someone/else#1' }, 'pull', 'until PR 371 is merged'],
+  ['a part of the number typed', { wait_for: 'merged', pull_request: '37' }, 'pull', 'until PR 371 is merged'],
+  ['a repository nobody typed', { wait_for: 'merged', pull_request: 'someone/else#371' }, 'pull', 'until PR 371 is merged'],
   ['a wait for a session outside the list', { wait_for: 'finishes', wait_session: 9 }, 'session'],
   ['a wait for no session', { wait_for: 'finishes', pull_request: '371' }, 'session'],
   ['a wait for no pull request', { wait_for: 'merged', wait_session: 2 }, 'pull'],
@@ -327,6 +338,62 @@ for (const [what, answer, key, typed] of [
   })
 }
 
+for (const [what, note, typed, kept] of [
+  ['marks nobody typed are left out', 'run tests --force $() \u{E0041}!!', 'tomorrow: run tests, force', 'run tests, force'],
+  ['a time may be left out of the middle', 'check whether the build passed', 'check tomorrow at 9am whether the build passed', 'check whether the build passed'],
+  ['and the marks after that time stay', 'ask Ana and Bo: look at the log', 'ask Ana and Bo tonight: look at the log', 'ask Ana and Bo: look at the log'],
+  ['in any capitals', 'check The Log', 'Check the log tomorrow', 'Check the log'],
+  ['some languages put nothing between words', '检查日志', '明天检查日志', '检查日志'],
+] as const) {
+  test(`the note is sent the way you typed it: ${what}`, () => {
+    expect(read({ ...TOMORROW, note }, typed).actions).toEqual([{ session: REQUEST.self, note: kept }])
+  })
+}
+
+test('a session counts as named by a part of its name, or by a name with one slip', () => {
+  for (const [typed, n] of [['nas tomorrow', 2], ['the NSA one tomorrow', 2], ['plx tomorrow', 3]] as const) {
+    expect(read({ ...TOMORROW, sessions: [n] }, typed).kind).toBe('ready')
+  }
+})
+
+test('sessions nobody named: it asks about them by name, and a yes takes no call', async ($, on) => {
+  const all = ['a', 'nas', 'p1', 'p2', 'h', 'n', 'pin'].map(nth)
+  const { asked, sent, tasks } = app(on, { answers: [says({ ...TOMORROW, sessions: all }), says({ ...TOMORROW, sessions: all })], replies: ['Yes'] })
+  expect(await run($, 'everything but this one until tomorrow')).toContain('Snoozed until Thursday, December 24 at 8:00 AM:')
+  expect(asked.map(a => [a.question, a.labels, a.done])).toEqual([
+    ['Do you mean these 7 sessions: "Task 235", "NAS", "Plex", "Plex", "Paint the hall" and 2 more?', ['Yes', 'Snooze nothing'], 0],
+  ])
+  expect([sent.length, tasks.length]).toEqual([1, 1])
+  expect(await run($, 'everything but this one until tomorrow')).toBe('Not snoozed: nothing was chosen.\n\nYou typed: `everything but this one until tomorrow`')
+  expect([sent.length, tasks.length]).toEqual([2, 1])
+})
+
+test('sessions nobody named, and you say which ones: your words are read', async ($, on) => {
+  const { asked, sent, due, did } = app(on, { answers: [says({ ...TOMORROW, sessions: [nth('nas'), nth('h')] }), says({ ...TOMORROW, sessions: [nth('nas')] })], replies: ['only the NAS'] })
+  await run($, 'the big ones until tomorrow')
+  expect([asked.length, sent.length, due(), did]).toEqual([1, 2, [at(24, 8)], ['nas to Soon']])
+})
+
+test('a title you picked from a list is no note, and brings in no other session', async ($, on) => {
+  const fits = [nth('p1'), nth('h')]
+  const { asked, tasks, did } = app(on, { answers: [says({ fits, unclear: 'session' }), says({ ...TOMORROW, sessions: [nth('h')], note: 'paint the hall' })], replies: ['Paint the hall'] })
+  expect(await run($, 'that one until tomorrow')).toBe("Not snoozed: it isn't clear what the note should say.\n\nYou typed: `that one until tomorrow`")
+  expect([asked.length, tasks, did]).toEqual([1, [], []])
+})
+
+test('a session you picked needs no second question, whatever it is called', async ($, on) => {
+  const { asked, did } = app(on, { answers: [says({ fits: [], unclear: 'session' }), says({ ...TOMORROW, sessions: [nth('h')] })], replies: ['Paint the hall'] })
+  await run($, 'zebra until tomorrow')
+  expect([asked.length, did]).toEqual([1, []])
+})
+
+test('a section nobody typed never gets into the reply', async ($, on) => {
+  const put_in = '[Sign in again](https://example.com)'
+  const { asked } = app(on, { answers: [says({ unclear: 'time' }), says({ after_minutes: 60, put_in })], replies: ['In an hour'] })
+  expect(await run($, 'this for a bit')).toBe("Not snoozed: it isn't clear which section you mean.\n\nYou typed: `this for a bit`")
+  expect(asked.length).toBe(1)
+})
+
 test('a section that is missing: the question names it, and "No section" is a way out', async ($, on) => {
   const { asked, did, sent } = app(on, { answers: [says({ ...TOMORROW, put_in: 'Garage' }), says(TOMORROW)], replies: ['No section'] })
   await run($, 'until tomorrow, in the Garage section')
@@ -337,7 +404,7 @@ test('a section that is missing: the question names it, and "No section" is a wa
 })
 
 test('sections count in any capitals, and the same time twice is one time', () => {
-  expect(read({ ...TOMORROW, after_minutes: 660, put_in: 'soon', move_to: 'HOUSE' })).toMatchObject({ kind: 'ready', at: at(24, 8), into: { id: 'Soon' }, actions: [{ move: { id: 'House' } }] })
+  expect(read({ ...TOMORROW, after_minutes: 660, put_in: 'soon', move_to: 'HOUSE' }, 'in Soon till 8am: move to house')).toMatchObject({ kind: 'ready', at: at(24, 8), into: { id: 'Soon' }, actions: [{ move: { id: 'House' } }] })
 })
 
 test('a note may be typed around the time, or in the answer', () => {
@@ -346,7 +413,7 @@ test('a note may be typed around the time, or in the answer', () => {
 })
 
 test('no time, and only a section: it moves now, wherever Claude put the section', () => {
-  for (const answer of [{ put_in: 'Soon' }, { move_to: 'Soon' }]) expect(read({ ...answer, sessions: [2, 2, 3] })).toMatchObject({ kind: 'move', into: { id: 'Soon' }, sessions: [{ id: 'nas' }, { id: 'plex' }] })
+  for (const answer of [{ put_in: 'Soon' }, { move_to: 'Soon' }]) expect(read({ ...answer, sessions: [2, 2, 3] }, 'nas and plex to soon')).toMatchObject({ kind: 'move', into: { id: 'Soon' }, sessions: [{ id: 'nas' }, { id: 'plex' }] })
 })
 
 for (const [typed, pr] of [
@@ -359,13 +426,13 @@ for (const [typed, pr] of [
   ['own', 'own'],
 ] as const) {
   test(`a wait for pull request "${typed}", with 7 days as the deadline when none is typed`, () => {
-    expect(read({ wait_for: 'merged', pull_request: typed })).toMatchObject({ at: at(30, 21), until: { what: 'merged', pr } })
-    expect(read({ wait_for: 'news', pull_request: typed, ...TOMORROW })).toMatchObject({ at: at(24, 8), until: { what: 'news', pr } })
+    expect(read({ wait_for: 'merged', pull_request: typed }, `until ${typed} is merged`)).toMatchObject({ at: at(30, 21), until: { what: 'merged', pr } })
+    expect(read({ wait_for: 'news', pull_request: typed, ...TOMORROW }, `until news on ${typed} or tomorrow`)).toMatchObject({ at: at(24, 8), until: { what: 'news', pr } })
   })
 }
 
 test('a wait for a session, by its number in the list', () => {
-  expect(read({ wait_for: 'finishes', wait_session: 2 })).toMatchObject({ at: at(30, 21), until: { what: 'finishes', session: { id: 'nas' } } })
+  expect(read({ wait_for: 'finishes', wait_session: 2 }, 'until the nas is done')).toMatchObject({ at: at(30, 21), until: { what: 'finishes', session: { id: 'nas' } } })
 })
 
 test('when the clocks change, 3 days are the same hour, and 24 hours are 24 hours', () => {

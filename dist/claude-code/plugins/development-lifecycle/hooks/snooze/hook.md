@@ -28,6 +28,7 @@ It asks, in the app's question box, and sets nothing until you answer. You can p
 - you gave no time, or one that has gone: `/snooze hide this for a bit`
 - it can't watch for what you want to wait for, or you named two things: `/snooze until the build is green`
 - a name fits several sessions, or none
+- it read sessions in your line that you didn't name, such as with `everything but this one`. It names them, and you say yes
 - the sidebar has no section with the name you typed
 - its set rules, described below, read another time in the line than Claude did. Then you pick one of the two.
 
@@ -35,7 +36,7 @@ If it still isn't clear after your answer, or you close the question, the reply 
 
 ## What Claude sees
 
-One short call to Sonnet for each `/snooze`, and a second one if you answered a question. It gets the line you typed, the date and time, and the names of your sessions and sidebar sections. It never sees what's in a session. Its answer is checked before anything is set: the sessions and the section have to exist, the time has to be ahead, and the note can only hold words you typed. No model runs while a snooze waits, when it comes back or in the panel. A session that gets a note starts a turn of its own, as with any message.
+One short call to Sonnet for each `/snooze`, and a second one if you answered a question. It gets the line you typed, the date and time, and the names of your sessions and sidebar sections. It never sees what's in a session. Its answer is checked before anything is set: the sessions have to exist, and the time has to be ahead. You have to have typed the section, the pull request and the note yourself. A session's name may hold someone else's words, so a name alone never decides any of those. The note is sent just as you typed it, with at most a time left out of the middle. No model runs while a snooze waits, when it comes back or in the panel. A session that gets a note starts a turn of its own, as with any message.
 
 If Claude can't be reached or takes longer than 10 seconds, set rules read the line instead. They know this form, and everyday times:
 

@@ -198,13 +198,14 @@ It asks one question in the app's question box, and sets nothing until you answe
 | No time, or one that has gone | `/snooze hide this for a bit` |
 | It can't wait for that, or not for two things at once | `/snooze until the build is green` |
 | A name that fits several sessions, or none | `/snooze the report until Friday`, with two reports open |
+| Sessions you didn't name | `/snooze everything but this one until 8am` |
 | A section your sidebar doesn't have | `/snooze in Garage until Friday` |
 | A time that could mean two things | The set rules below read another time than Claude did |
 
 If it still isn't clear, or you close the question, the reply starts with "Not snoozed", gives the reason and repeats your line.
 
 - **What Claude sees:** the line you typed, the date and time, and the names of your sessions and sidebar sections. Never what's in a session.
-- **What is checked:** the sessions and the section exist, the time is ahead, and the note only holds words you typed.
+- **What is checked:** the sessions exist, the time is ahead, and you typed the section, the pull request and the note yourself. The note is sent just as you typed it.
 - **What it costs:** one short call to Sonnet, or two if it asked. It usually takes 1 to 2 seconds, and "Reading what you typed" shows meanwhile.
 - **If Claude can't be reached,** or takes longer than 10 seconds, set rules read the line: `/snooze [sessions, or a note] [in Soon] <time>[: note, or move to <section>]`. They know the times above and the four things to wait for. If they can't read it, the reply says that Claude couldn't be reached.
 

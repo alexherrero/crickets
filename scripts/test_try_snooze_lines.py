@@ -6,6 +6,7 @@ No model is called here. `try_snooze_lines.py` does that, by hand.
 import contextlib
 import io
 import json
+import re
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -62,7 +63,8 @@ class TheList(unittest.TestCase):
                     if want.get("at"):
                         self.assertGreater(moment(want["at"]), moment(x["clock"]))
                     self.assertIn(want.get("wait_for"), (None, "ready", "merged", "news", "finishes"))
-                    self.assertIn(want.get("note", ""), x["typed"])
+                    # Word for word, in the order typed. A time in the middle may be left out.
+                    self.assertRegex(x["typed"], "^.*" + ".*".join(map(re.escape, want.get("note", "").split())))
                     self.assertTrue(want["sessions"])
                     self.assertLessEqual({*want["sessions"], want.get("wait_session", 1)}, set(range(1, len(sidebar["sessions"]) + 1)))
                     self.assertLessEqual({want.get("put_in"), want.get("move_to")} - {None}, set(sidebar["sections"]))
