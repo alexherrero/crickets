@@ -71,6 +71,7 @@ function app(
     return { value: { command: e.name } }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('ui.status', () => ({ value: undefined }))
   let isOpen = false
   on('ui.open', () => {
     isOpen = isPlaced
@@ -80,14 +81,14 @@ function app(
     calls.push({ tool: 'list_panes', args: {} })
     return { value: isOpen ? [{ id: 'snoozes', title: 'Snoozes', isShown: true, isFocused: false, isPlaced: true }] : [] }
   })
-  on('model.complete', () => {
-    calls.push({ tool: 'model', args: {} })
-    return { deny: 'No model here.' }
-  })
-  on('model.fork', () => {
-    calls.push({ tool: 'model', args: {} })
-    return { deny: 'No model here.' }
-  })
+  /** Calls to a model. Here none answers, so today's matching reads every line. */
+  const models: string[] = []
+  for (const event of ['model.complete', 'model.fork'] as const) {
+    on(event, () => {
+      models.push(event)
+      return { deny: 'No model here.' }
+    })
+  }
   on('settings.read', () => {
     if (defaultMode === null) throw new Error('No settings.')
     return { value: { permissions: { defaultMode } } }
@@ -146,7 +147,7 @@ function app(
   /** How often the schedule was read, or the open panels. */
   const looked = (tool = 'list_scheduled_tasks') => calls.filter(c => c.tool === tool).length
   const close = () => void (isOpen = false)
-  return { done, looked, refused, asked, clock, close, prompts, hold, registered }
+  return { done, looked, refused, asked, clock, close, prompts, hold, registered, models }
 }
 
 const run = async ($: any, args: string, command = 'snooze') => (await $.command.run({ command, args })).text as string
@@ -187,11 +188,12 @@ test('one task is set for all the sessions, and the reply says what will happen'
 })
 
 test('a wake-up run does the work, calls no model and tidies up after itself', async ($, on) => {
-  const { done, clock } = app(on)
+  const { done, clock, models } = app(on)
   await run($, '235, 214 overnight: move to House, then check it')
   await run($, 'Helper in 2 hours')
   const [first, second] = done().map(c => c.args)
   const before = done().length
+  expect(models.length).toBe(2)
 
   expect((await wakeUp($, first.prompt)).drop).toBeTruthy()
   const did = done().slice(before)
@@ -214,6 +216,7 @@ test('a wake-up run does the work, calls no model and tidies up after itself', a
   expect((await wakeUp($, second.prompt)).drop).toBeTruthy()
   expect(done()[later]).toEqual({ tool: 'set_unread', args: { session_id: 'n', unread: true } })
   await clock.advance(10_000)
+  expect(models.length).toBe(2)
   // The app won't let a run remove its own task, so it removes the one before it.
   expect(done().filter(c => c.tool === 'delete_scheduled_task').map(c => c.args.taskId)).toEqual([first.taskId])
 })
@@ -387,7 +390,7 @@ test('a prompt that only looks like a wake-up run is left alone', async ($, on) 
 
 test('when the app will not set the task, nothing is snoozed and it says why', async ($, on) => {
   const { refused } = app(on, { refuse: { create_scheduled_task: 'The schedule is full.' } })
-  expect(await run($, '235 overnight')).toBe('Nothing was snoozed. The app said: `The schedule is full.`')
+  expect(await run($, '235 overnight')).toBe('Not snoozed: the app said `The schedule is full`.\n\nYou typed: `235 overnight`')
   // The record went too, so a run for it would find nothing.
   expect((await wakeUp($, refused[0]!.args.prompt)).context?.[0]).toContain('its record is gone')
 })
@@ -436,7 +439,7 @@ test('a long list of sessions keeps the best matches, and one of sections keeps 
 test('an answer that is typed is used as typed, and shown so when it fits nothing', async ($, on) => {
   const { done } = app(on, { answers: ['214', '[a](https://example.com) `b`'] })
   expect(await run($, 'task overnight')).toContain('- `Task 214 -> done`: shows as unread')
-  expect(await run($, 'task overnight')).toBe("Nothing was snoozed. No session matches `[a](https://example.com) 'b'`.\n\nYou typed: `task overnight`")
+  expect(await run($, 'task overnight')).toBe("Not snoozed: Claude couldn't be reached.\nNo session matches `[a](https://example.com) 'b'`.\n\nYou typed: `task overnight`")
   expect(done().length).toBe(1)
 })
 
@@ -492,7 +495,7 @@ test('choices that share a name can still be told apart', async ($, on) => {
 
 test('one choice comes with a way to stop', async ($, on) => {
   const { asked, done } = app(on, { answers: ['Snooze nothing', "None, it's part of the note"], sections: [] })
-  expect(await run($, '235 overnight: move to House')).toBe('Nothing was snoozed.')
+  expect(await run($, '235 overnight: move to House')).toBe('Not snoozed: nothing was chosen.\n\nYou typed: `235 overnight: move to House`')
   expect(asked[0]!.labels).toEqual(["None, it's part of the note", 'Snooze nothing'])
   expect(done()).toEqual([])
   expect(await run($, '235 overnight: move to House')).toContain('- `Task 235`: gets your note')
@@ -506,7 +509,7 @@ test('a session goes by its repository too, also when it works in a worktree', a
 for (const [what, answer] of [['dismissed', undefined], ['left unanswered', '']] as const) {
   test(`a question that is ${what} snoozes nothing`, async ($, on) => {
     const { asked, done } = app(on, { answers: [answer, answer] })
-    expect(await run($, 'task overnight')).toBe('Nothing was snoozed.')
+    expect(await run($, 'task overnight')).toBe('Not snoozed: nothing was chosen.\n\nYou typed: `task overnight`')
     expect(asked.length).toBe(1)
     expect(done()).toEqual([])
   })
@@ -521,7 +524,7 @@ test('"in 10 minutes" counts from the answer to a question', async ($, on) => {
 test('a nested session is not moved, but still gets its note', async ($, on) => {
   const { done } = app(on)
   const why = "because it's nested under another session, and the app won't move those."
-  expect(await run($, 'Helper overnight: move to House')).toBe(`Nothing was snoozed.\n- \`Helper\`: left out, ${why}`)
+  expect(await run($, 'Helper overnight: move to House')).toBe(`Not snoozed: \`Helper\` was left out, ${why}\n\nYou typed: \`Helper overnight: move to House\``)
   expect(done()).toEqual([])
   const text = await run($, 'Helper overnight: move to House, check it')
   expect(text).toContain(`- \`Helper\`: gets your note\n- \`Helper\`: not moved, ${why}\n`)
@@ -533,7 +536,7 @@ test('without the desktop app it says so, and sets nothing', async ($, on) => {
   on('mcp.call', () => {
     throw new Error('No such server.')
   })
-  expect(await run($, 'overnight')).toBe('/snooze works in the Claude desktop app. Nothing was snoozed.')
+  expect(await run($, 'overnight')).toBe('Not snoozed: `/snooze` only works in the Claude desktop app.\n\nYou typed: `overnight`')
   expect(await run($, '', 'snoozes')).toBe('/snoozes works in the Claude desktop app.')
 })
 
@@ -547,12 +550,12 @@ test("a schedule's own run that nobody has written in can only be sent a note", 
 
 test('an app without a sidebar to use is not taken for a run nobody has written in', async ($, on) => {
   app(on, { lacks: 'ccd_sidebar' })
-  expect(await run($, '"Nightly" overnight')).toBe('/snooze works in the Claude desktop app. Nothing was snoozed.')
+  expect(await run($, '"Nightly" overnight')).toBe('Not snoozed: `/snooze` only works in the Claude desktop app.\n\nYou typed: `"Nightly" overnight`')
 })
 
 test("a schedule's run whose state the app leaves out is not touched to find out", async ($, on) => {
   const { done } = app(on)
-  expect(await run($, '"Backup" overnight')).toContain('- `Backup report`: left out, because')
+  expect(await run($, '"Backup" overnight')).toContain('Not snoozed: `Backup report` was left out, because')
   expect(done()).toEqual([])
 })
 
@@ -565,17 +568,17 @@ test("a schedule's run that someone has written in is like any other", async ($,
 
 test('it says what it could not read, and sets nothing', async ($, on) => {
   const { done } = app(on)
-  expect(await run($, '235 at 8')).toContain('Nothing was snoozed. Is that 8 in the morning or the evening?')
+  expect(await run($, '235 at 8')).toContain("Not snoozed: Claude couldn't be reached.\nIs that 8 in the morning or the evening?")
   expect(done()).toEqual([])
 })
 
 test('a refusal ends with what was typed', async ($, on) => {
   const { done } = app(on)
   expect(await run($, '235 at 8')).toBe(
-    'Nothing was snoozed. Is that 8 in the morning or the evening? Type it as 8am or 8pm.\n\nYou typed: `235 at 8`',
+    "Not snoozed: Claude couldn't be reached.\nIs that 8 in the morning or the evening?\n\nYou typed: `235 at 8`",
   )
   expect(await run($, '  this evening:  see [a](https://example.com) `b`\n')).toBe(
-    'Nothing was snoozed. "this evening" means Wednesday, December 23 at 6:00 PM, and that has already gone. Type a time that is still ahead.\n\n' +
+    'Not snoozed: Claude couldn\'t be reached.\n"this evening" means Wednesday, December 23 at 6:00 PM, and that has already gone.\n\n' +
       "You typed: `this evening: see [a](https://example.com) 'b'`",
   )
   const [start, end] = [`start ${'x'.repeat(93)}🌱`, `🌱${'x'.repeat(96)}end`]
@@ -872,7 +875,7 @@ test('without the schedule it still lists what is snoozed', async ($, on) => {
 })
 
 test('while it is open it keeps up with other sessions, and calls no model', async ($, on) => {
-  const { done, clock } = app(on)
+  const { done, clock, models } = app(on)
   const ui = await open($)
   expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
   await run($, '235 overnight: check it')
@@ -881,7 +884,8 @@ test('while it is open it keeps up with other sessions, and calls no model', asy
   await wakeUp($, taskOf(done()).prompt)
   await clock.advance(10_000)
   expect((await texts(ui))[0]).toContain('Nothing is snoozed.')
-  expect(tools(done())).not.toContain('model')
+  // The one that read the line.
+  expect(models).toEqual(['model.complete'])
 })
 
 test('once it is closed it stops looking', async ($, on) => {
