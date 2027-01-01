@@ -191,6 +191,8 @@
     {"typed": "check tomorrow at 9am whether the build passed", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 09:00", "sessions": [1], "note": "check whether the build passed"}},
     {"typed": "until 8am: check it", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "orders", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "check it"}},
     {"typed": "until PR 371 is merged: check it", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "orders", "want": {"wait_for": "merged", "pull_request": "371", "sessions": [1], "note": "check it"}},
-    {"typed": "plex for 2 hours", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "orders", "want": {"at": "2027-01-01 00:55", "sessions": [5]}}
+    {"typed": "plex for 2 hours", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "orders", "want": {"at": "2027-01-01 00:55", "sessions": [5]}},
+    {"typed": "until PR 371 in example/widgets is merged: check it", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "merged", "pull_request": "example/widgets#371", "sessions": [1], "note": "check it"}},
+    {"typed": "deploy in 2 hours in staging", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 00:55", "sessions": [1], "note": "deploy in staging"}}
   ]
 }

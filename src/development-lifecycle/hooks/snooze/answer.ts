@@ -108,8 +108,8 @@ function placeOf(part: string, text: string) {
   while (at >= 0 && (isInsideWord(text, at) || isInsideWord(text, at + part.length))) at = text.indexOf(part, at + 1)
   return at
 }
-/** Right before a note, this turns it around: `don't merge`. */
-const NEGATION = /\b(?:not|never|no|without|(?:do|does|wo|ca|must|should)n?['’]?t)\s+$/i
+/** Right before a note, this turns it around: `don't merge`. One too many only costs a question. */
+const NEGATION = /(?:n['’]t|(?<!\p{L})(?:not|cannot|never|no|nor|without|(?:do|does|did|wo|would|ca|could|must|should|need|is|are|was|were|has|have|had)nt))[^\p{L}\p{N}]*$/iu
 
 /**
  * A note the way it was typed: whole words in a row, with at most a time left
@@ -129,14 +129,17 @@ function noteIn(note: string, typed: string[], now: number): string | undefined 
       return n
     }
     for (const [i, { from }] of words.entries()) {
-      const n = inRow(i)
-      if (!n || NEGATION.test(text.slice(0, from))) continue
-      const { to } = words[i + n - 1]!
-      if (n === noted.length) return text.slice(from, to)
-      const rest = words.findIndex((_, j) => j > i + n && n + inRow(j, n) === noted.length)
-      if (rest < 0) continue
-      const [, left, marks] = /^(.*?)([^\p{L}\p{N}]*)$/su.exec(text.slice(to, words[rest]!.from))!
-      if (readWhen(left!.trim(), now) !== undefined) return text.slice(from, to) + marks + text.slice(words[rest]!.from, words[rest + noted.length - n - 1]!.to)
+      if (NEGATION.test(text.slice(0, from))) continue
+      const most = inRow(i)
+      if (most && most === noted.length) return text.slice(from, words[i + most - 1]!.to)
+      // In `deploy in 2 hours in staging` the first "in" is the time's.
+      for (let n = most; n > 0; n--) {
+        const { to } = words[i + n - 1]!
+        const rest = words.findIndex((_, j) => j > i + n && n + inRow(j, n) === noted.length)
+        if (rest < 0) continue
+        const [, left, marks] = /^(.*?)([^\p{L}\p{N}]*)$/su.exec(text.slice(to, words[rest]!.from))!
+        if (readWhen(left!.trim(), now) !== undefined) return text.slice(from, to) + marks + text.slice(words[rest]!.from, words[rest + noted.length - n - 1]!.to)
+      }
     }
   }
   return undefined
@@ -144,15 +147,22 @@ function noteIn(note: string, typed: string[], now: number): string | undefined 
 
 const isNamed = (name: string, typed: string[]) => typed.some(text => holds(text, wordsOf(name)) || placeOf(name.toLowerCase(), text.toLowerCase()) >= 0)
 
-/** The pull requests that may be meant by `text`: each link or `owner/repo#371`, and each number that isn't in one. */
+/**
+ * The pull requests that may be meant by `text`: each link or `owner/repo#371`,
+ * and each other number, in the repository that is named apart from it, if any.
+ */
 function pullsIn(text: string) {
   const pulls: { number: number; repo?: string }[] = []
-  const rest = text.replace(/\S*\/\S*/g, word => {
-    const pr = pullRequestIn(word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+  const repos: string[] = []
+  const rest = text.replace(/\S*\/\S*/g, typed => {
+    const word = typed.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+    const pr = pullRequestIn(word)
     if (pr && pr !== 'own') pulls.push(pr)
+    else if (/^[\w.-]*[a-z][\w.-]*\/[\w.-]*[a-z][\w.-]*$/i.test(word)) repos.push(word)
     return ' '
   })
-  return [...pulls, ...(rest.match(/\d+/g) ?? []).map(n => ({ number: Number(n), repo: undefined }))]
+  const numbers = (rest.match(/\d+/g) ?? []).map(Number)
+  return [...pulls, ...(repos.length ? repos : [undefined]).flatMap(repo => numbers.map(number => ({ number, repo })))]
 }
 
 /** Whether two words are the same but for one letter too many, or for the order of the letters: NSA and NAS. */
@@ -191,10 +201,14 @@ function settle(answer: Answer, request: Request, typed: string[]): Settled | Qu
   const chosen = [...new Set(answer.sessions)].map(n => sessions[n - 1])
   if (!chosen.length || !chosen.every(s => s !== undefined)) return askWho([], request)
 
-  const [into, section] = [answer.put_in, answer.move_to].map(given => {
-    const name = given?.trim()
+  const given = answer.note.trim()
+  const note = given && noteIn(given, typed, now)
+  // `clean the house` names no section.
+  const outside = typed.map(text => text.replace(note || '', ''))
+  const [into, section] = [answer.put_in, answer.move_to].map(put => {
+    const name = put?.trim()
     if (!name) return undefined
-    return isNamed(name, typed) ? (sectionCalled(name, sections) ?? askWhere(sections, name)) : askWhere(sections)
+    return isNamed(name, outside) ? (sectionCalled(name, sections) ?? askWhere(sections, name)) : askWhere(sections)
   })
   if (into && 'kind' in into) return into
   if (section && 'kind' in section) return section
@@ -214,8 +228,6 @@ function settle(answer: Answer, request: Request, typed: string[]): Settled | Qu
     until = { what: answer.wait_for, pr }
   }
 
-  const given = answer.note.trim()
-  const note = given && noteIn(given, typed, now)
   const when = whenIn(answer, now, typed.join('\n'))
   if (typeof when === 'string') return askWhen(when)
   if (when === undefined && !until) {
