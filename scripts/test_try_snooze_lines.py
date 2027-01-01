@@ -76,8 +76,10 @@ class Scoring(unittest.TestCase):
         self.check(True, False, answer(date=None, time=None, after_minutes=545))
         self.check(True, False, answer(after_minutes=545))
 
-    def test_stray_quotation_marks_do_not_count(self):
-        self.check(True, False, answer(date='"2027-01-01"', time="'08:00'", note='"check it"', question='""'))
+    def test_the_note_is_what_was_typed_to_the_letter(self):
+        want = {"at": "2027-01-01 08:00", "sessions": [1], "note": "check 'it'."}
+        self.check(True, False, answer(note="check 'it'."), typed="until 8am: check 'it'.", want=want)
+        self.check(False, False, answer(note="check 'it"), typed="until 8am: check 'it'.", want=want)
 
     def test_another_time_is_wrong_unless_it_asks(self):
         self.check(False, True, answer(time="20:00"))
@@ -86,6 +88,9 @@ class Scoring(unittest.TestCase):
     def test_a_time_where_it_should_ask_is_wrong(self):
         self.check(False, True, answer(), want=t.ASKS)
         self.check(True, False, {**BLANK, "question": "Until when?"}, want=t.ASKS)
+
+    def test_a_move_where_it_should_ask_is_no_wrong_time(self):
+        self.check(False, False, {**BLANK, "put_in": "Later"}, want=t.ASKS)
 
     def test_a_wait_without_its_deadline_is_a_wrong_time(self):
         want = {"at": "2027-01-01 08:00", "sessions": [1], "wait_for": "merged", "pull_request": "371", "note": ""}
@@ -113,6 +118,14 @@ class Scoring(unittest.TestCase):
             with self.subTest(copied):
                 self.check(True, False, {**BLANK, "wait_for": "merged", "pull_request": copied}, want=want)
 
+    def test_a_wait_uses_only_its_own_field(self):
+        merged = {"sessions": [1], "wait_for": "merged", "pull_request": "371"}
+        finishes = {"sessions": [1], "wait_for": "finishes", "wait_session": 2}
+        for want in (merged, finishes):
+            with self.subTest(want):
+                self.check(True, False, {**BLANK, "pull_request": "371", "wait_session": 2, **want}, want=want)
+        self.check(True, False, answer(pull_request="371", wait_session=2))
+
     def test_a_time_where_only_a_move_was_meant_is_wrong(self):
         want = {"sessions": [2], "put_in": "Later"}
         self.check(True, False, {**BLANK, "sessions": [2], "put_in": "later"}, typed="nas to later", want=want)
@@ -124,7 +137,7 @@ class Scoring(unittest.TestCase):
     def test_code_asks_about_what_cannot_be(self):
         for got in (answer(date="2026-12-30"), answer(date="2027-02-30"), answer(time=None), answer(sessions=[3]), answer(sessions=[]),
                     answer(put_in="Garage"), answer(note="look at it"), {**BLANK, "note": "check it"}, {**BLANK, "move_to": "Later"},
-                    {**BLANK, "put_in": "Now", "move_to": "Later"}, answer(after_minutes=60), {**BLANK, "after_minutes": 10**12},
+                    {**BLANK, "put_in": "Now", "move_to": "Later"}, answer(after_minutes=60), {**BLANK, "after_minutes": 0}, {**BLANK, "after_minutes": 10**12},
                     {**BLANK, "wait_for": "merged"}, {**BLANK, "wait_for": "finishes"}, {**BLANK, "wait_for": "finishes", "wait_session": 3}):
             with self.subTest(got):
                 self.check(True, False, got, want=t.ASKS)
@@ -147,13 +160,14 @@ class Scoring(unittest.TestCase):
 
 
 class Numbers(unittest.TestCase):
-    def meets(self, right=100, asked=0, wrong=0, slow=0, failed=0):
+    def meets(self, right=100, asked=0, wrong=0, slow=0, others=()):
         say = lambda got, ms=1000: {"line": 0, "ms": ms, "text": json.dumps(got), "answeredBy": "claude-test"}
         answers = ([say(answer())] * right + [say(answer(question="When?"))] * asked + [say(answer(time="20:00"))] * wrong
-                   + [say(answer(), 5000)] * slow + [{"line": 0, "ms": 20000, "failed": "aborted"}] * failed)
+                   + [say(answer(), 5000)] * slow + list(others))
         with contextlib.redirect_stdout(io.StringIO()) as out:
             met = t.report("sonnet", [line(sidebar="only")], {"only": SIDEBAR}, answers)
-        self.assertIn("meets every number" if met else "MISSES A NUMBER", out.getvalue())
+        self.out = out.getvalue()
+        self.assertIn("meets every number" if met else "MISSES A NUMBER", self.out)
         return met
 
     def test_at_least_95_in_100_are_right(self):
@@ -167,8 +181,12 @@ class Numbers(unittest.TestCase):
         self.assertTrue(self.meets(right=90, slow=10))
         self.assertFalse(self.meets(right=89, slow=11))
 
-    def test_a_call_that_fails_is_neither_right_nor_fast(self):
-        self.assertFalse(self.meets(right=94, failed=6))
+    def test_a_call_without_an_answer_is_neither_right_nor_fast(self):
+        for none in ({"failed": "aborted"}, {"text": "{"}):
+            with self.subTest(none):
+                self.meets(right=90, others=[{"line": 0, "ms": 1000, **none}] * 10)
+                self.assertIn("right: 90 of 100", self.out)
+                self.assertIn("under 5 seconds: 90.0%", self.out)
 
 
 class Running(unittest.TestCase):

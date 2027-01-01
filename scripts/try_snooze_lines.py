@@ -8,8 +8,8 @@ time, so a full run takes about a minute for each model.
 
 An answer is scored by what code would do with it. Code asks when a time has
 gone, when a session or section isn't there, when a wait doesn't say for what,
-and when the note holds words nobody typed. It takes stray quotation marks off a
-value. Waiting for the wrong thing counts as a wrong time too.
+and when the note holds words nobody typed. Waiting for the wrong thing counts
+as a wrong time too.
 
 Exits 0 when every model that was run meets the numbers below, and 1 if not.
 It needs a Claude sign-in and uses up some of its allowance, so no CI job and
@@ -50,16 +50,10 @@ WAITS = ("ready", "merged", "news", "finishes")
 FIELDS = {"sessions": list, "after_minutes": int, "date": str, "time": str, "wait_for": str, "pull_request": str, "wait_session": int,
           "put_in": str, "move_to": str, "note": str, "question": str}
 NEVER_NULL = ("sessions", "note", "question")
-QUOTES = "\"'“”‘’` "
 
 
 def moment(text: str) -> datetime:
     return datetime.strptime(text, "%Y-%m-%d %H:%M")
-
-
-def clean(value):
-    """A value without the quotation marks a model sometimes puts around it."""
-    return value.strip(QUOTES) if isinstance(value, str) else value
 
 
 def outcome(line: dict, sidebar: dict, answer: dict) -> dict:
@@ -67,24 +61,25 @@ def outcome(line: dict, sidebar: dict, answer: dict) -> dict:
     typed, now = line["typed"], moment(line["clock"])
     sections = {name.lower(): name for name in sidebar["sections"]}
     sessions = sorted(set(answer["sessions"]))
-    note = clean(answer["note"]).rstrip(".")
-    named = [clean(answer[field]) or None for field in ("put_in", "move_to")]
-    day, hour = clean(answer["date"]), clean(answer["time"])
-    length, wait, pull = answer["after_minutes"], answer["wait_for"], clean(answer["pull_request"])
+    note, day, hour, length, wait = (answer[field] for field in ("note", "date", "time", "after_minutes", "wait_for"))
+    named = [answer[field] or None for field in ("put_in", "move_to")]
+    # Each kind of wait uses only one of these two.
+    other = answer["wait_session"] if wait == "finishes" else None
+    pull = answer["pull_request"] if wait in ("ready", "merged", "news") else None
     try:
         times = {now + timedelta(minutes=length)} if length is not None else set()
         times |= {moment(f"{day} {hour}")} if day or hour else set()
     except (OverflowError, ValueError):
         return ASKS
     at = min(times, default=None)
-    if (clean(answer["question"])
+    if (answer["question"]
             or len(times) > 1
             or not sessions or not all(1 <= n <= len(sidebar["sessions"]) for n in sessions)
             or any(name and name.lower() not in sections for name in named)
             or (at and at <= now)
             or note not in typed
-            or (wait == "finishes" and not 1 <= (answer["wait_session"] or 0) <= len(sidebar["sessions"]))
-            or (wait not in (None, "finishes") and not pull)
+            or (wait == "finishes" and not 1 <= (other or 0) <= len(sidebar["sessions"]))
+            or (wait in ("ready", "merged", "news") and not pull)
             or not (at or wait or (named[0] and not named[1]))):
         return ASKS
     put_in, move_to = (name and sections[name.lower()] for name in named)
@@ -93,8 +88,8 @@ def outcome(line: dict, sidebar: dict, answer: dict) -> dict:
         "sessions": sessions,
         "note": note,
         "wait_for": wait,
-        "pull_request": re.sub(r"^(?:pr|pull request)?\s*#?(?=\d+$)", "", pull, flags=re.I) if pull and wait else None,
-        "wait_session": answer["wait_session"] if wait else None,
+        "pull_request": re.sub(r"^(?:pr|pull request)?\s*#?(?=\d+$)", "", pull, flags=re.I) if pull else None,
+        "wait_session": other,
         "put_in": put_in,
         "move_to": move_to,
     }
@@ -173,11 +168,14 @@ def parsed(text: str | None) -> dict | None:
 
 def report(model: str, lines: list[dict], sidebars: dict, answers: list[dict]) -> bool:
     """Print how one model did. Returns whether it meets every number."""
-    rows = [(lines[a["line"]], a, score(lines[a["line"]], sidebars[lines[a["line"]]["sidebar"]], parsed(a.get("text")))) for a in answers]
+    rows = []
+    for a in answers:
+        line, answer = lines[a["line"]], parsed(a.get("text"))
+        rows.append((line, {**a, "fast": answer is not None and a["ms"] < FAST_MS}, score(line, sidebars[line["sidebar"]], answer)))
     share = lambda some, all_: len(some) / max(1, len(all_))
     right = [r for r in rows if r[2][0]]
     wrong_times = [r for r in rows if r[2][1]]
-    fast = [r for r in rows if "text" in r[1] and r[1]["ms"] < FAST_MS]
+    fast = [r for r in rows if r[1]["fast"]]
     times = sorted(r[1]["ms"] for r in rows)
     meets = (share(right, rows) >= LEAST_RIGHT and len(wrong_times) <= MOST_WRONG_TIMES and share(fast, rows) >= LEAST_FAST)
     print(f"\n{model} ({', '.join(sorted({a['answeredBy'] for a in answers if 'answeredBy' in a})) or 'never answered'}): "
@@ -209,7 +207,7 @@ def main(argv=None) -> int:
     ap.add_argument("--model", action="append", help=f"sonnet, haiku or a full name; more than one is fine (default: {MODEL})")
     ap.add_argument("--part", choices=("tune", "held", "all"), default="all", help="which lines to read (default: all)")
     ap.add_argument("--tries", type=count, default=3, help="how often each line is read (default: 3)")
-    ap.add_argument("--at-once", type=count, default=8, help="how many calls run at the same time (default: 8)")
+    ap.add_argument("--at-once", type=count, default=8, help="how many calls run at the same time; 1 times each call by itself (default: 8)")
     args = ap.parse_args(argv)
     claude = shutil.which("claude")
     if claude is None:
