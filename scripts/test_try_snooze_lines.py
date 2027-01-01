@@ -64,7 +64,8 @@ class TheList(unittest.TestCase):
                         self.assertGreater(moment(want["at"]), moment(x["clock"]))
                     self.assertIn(want.get("wait_for"), (None, "ready", "merged", "news", "finishes"))
                     # Word for word, in the order typed. A time in the middle may be left out.
-                    self.assertRegex(x["typed"], "^.*" + ".*".join(map(re.escape, want.get("note", "").split())))
+                    typed = " ".join([x["typed"], *x.get("answers", [])])
+                    self.assertRegex(typed, "^.*" + ".*".join(map(re.escape, want.get("note", "").split())))
                     self.assertTrue(want["sessions"])
                     self.assertLessEqual({*want["sessions"], want.get("wait_session", 1)}, set(range(1, len(sidebar["sessions"]) + 1)))
                     self.assertLessEqual({want.get("put_in"), want.get("move_to")} - {None}, set(sidebar["sections"]))

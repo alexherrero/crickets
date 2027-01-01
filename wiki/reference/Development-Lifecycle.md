@@ -192,22 +192,23 @@ An hour you type wins, as in `tonight at 9pm`. Without am or pm, `4:15` is which
 
 ### When /snooze isn't sure
 
-It asks one question in the app's question box, and sets nothing until you answer. Pick a choice, or answer in your own words.
+It asks one question in the app's question box, and sets nothing until you answer. Pick a choice, type your pick (`the second one`, `both`, a name or a folder), or answer in your own words.
 
 | What's unclear | Example |
 |---|---|
 | No time, or one that has gone | `/snooze hide this for a bit` |
 | It can't wait for that, not for two things at once, and not again and again | `/snooze until the build is green` |
 | A name that fits several sessions, or none | `/snooze the report until Friday`, with two reports open |
-| Sessions you didn't name | `/snooze everything but this one until 8am` |
+| All your sessions. It lists them, and you say yes | `/snooze everything but this one until 8am` |
 | A section your sidebar doesn't have | `/snooze in Garage until Friday` |
 | A time that could mean two things | The set rules below read another time than Claude did, or another thing to wait for |
 
 If it still isn't clear, or you close the question or type `cancel`, the reply starts with "Not snoozed", gives the reason and repeats your line.
 
-- **What Claude sees:** the line you typed, the date and time, and the names of your sessions and sidebar sections. After a question, also that question, its choices and your answer. Never what's in a session, or which folder it works in.
-- **What is checked:** the sessions exist, the time is ahead, and you typed the section, the pull request and the note yourself. The note is sent just as you typed it, without the time if that stands in the middle. Claude can still get your own words wrong, so the reply repeats what was set.
-- **What it costs:** one short call to Sonnet, or two if it asked. It usually takes 1 to 2 seconds, and "Reading what you typed" shows meanwhile.
+- **What Claude sees:** only the line you typed, and the date and time. If it has to ask when, or you answer a question in your own words, also that question and your answer. Never the names of your sessions or sections, your folders and repositories, or what's in a session.
+- **How a name is found:** code looks up the name you typed. A session with exactly that name comes first, then one with all its words, then one that works in a folder with that name. If none fits, one slip in a word is fine, but never in a number. Sections work the same way.
+- **What is checked:** the sessions and the section exist, the time is ahead, and you typed every name, the pull request and the note yourself. The note is sent just as you typed it, without the time if that stands in the middle. Claude can still get your own words wrong, so the reply repeats what was set.
+- **What it costs:** one short call to Sonnet, or two if it had to ask when or you answered in your own words. It usually takes 1 to 2 seconds, and "Reading what you typed" shows meanwhile.
 - **If Claude can't be reached,** or takes longer than 10 seconds, set rules read the line: `/snooze [sessions, or a note] [in Soon] <time>[: note, or move to <section>]`. They know the times above and the four things to wait for. If they can't read it, the reply says that Claude couldn't be reached.
 
 ### Configuration

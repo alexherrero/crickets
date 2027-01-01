@@ -49,11 +49,13 @@ function pullRequestOf({ own, here, repo, there, linkRepo, linked }: Groups): Pu
   return own ? 'own' : { number: Number(here ?? there ?? linked), ...(inRepo && { repo: inRepo }) }
 }
 
-/** The pull request that `text` names by itself: a number, a link, `owner/repo#371` or `own`. */
+/** The pull request that `text` names, however it was typed: `371`, a link, `12 in acme/tools`, `acme/app's PR 371`, or `own`. */
 export function pullRequestIn(text: string): PullRequest | undefined {
-  const named = text.trim().replace(/^(?:(?:PR|pull request)\s*)?#?(?=\d+$)/i, 'PR ').replace(/^own$/i, 'the PR')
-  const found = PR_AT_END.exec(`until ${named}`)
-  return found?.index === 0 ? pullRequestOf(found.groups!) : undefined
+  if (/^\s*(?:own|(?:(?:the|this|my|its|our)\s+)?(?:PR|pull\s+request))\s*$/i.test(text)) return 'own'
+  const plain = text.replace(/(?:https?:\/\/)?(?:www\.)?github\.com\//i, '').replace(/\/pull\/(\d+)\S*/i, '#$1')
+  const repo = new RegExp(String.raw`(?<![\w./-])${REPO}(?<=\w)`, 'i').exec(plain)?.[0]
+  const [number = '', other] = plain.replace(repo ?? '', ' ').match(/\d+/g) ?? []
+  return new RegExp(`^${NUMBER}$`).test(number) && !other ? { number: Number(number), ...(repo && { repo }) } : undefined
 }
 
 /** Stands before a thing, and before some times: `until 8am`. */

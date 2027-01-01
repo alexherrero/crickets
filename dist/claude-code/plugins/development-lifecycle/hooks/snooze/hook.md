@@ -23,20 +23,26 @@ It's about the session you're in, unless you name others. A part of a name or a 
 
 ## When it isn't sure
 
-It asks, in the app's question box, and sets nothing until you answer. You can pick a choice or answer in your own words. It asks when:
+It asks, in the app's question box, and sets nothing until you answer. You can pick a choice, type your pick (`the second one`, `both`, a name or a folder) or answer in your own words. It asks when:
 
 - you gave no time, or one that has gone: `/snooze hide this for a bit`
 - it can't watch for what you want to wait for, such as an approval or `until the build is green`, you named two things, or it should come back again and again
 - a name fits several sessions, or none
-- it read sessions in your line that you didn't name, such as with `everything but this one`. It names them, and you say yes
-- the sidebar has no section with the name you typed
+- you mean all your sessions, as in `everything but this one`. It names them, and you say yes
+- the sidebar has no section with the name you typed, or several
 - its set rules, described below, read another time in the line than Claude did, or another thing to wait for. Then you pick one of the two.
 
 If it still isn't clear after your answer, or you close the question or type `cancel`, the reply starts with "Not snoozed" and says why. It also repeats what you typed, so you can correct it.
 
 ## What Claude sees
 
-One short call to Sonnet for each `/snooze`, and a second one if you answered a question. It gets the line you typed, the date and time, and the names of your sessions and sidebar sections. The second call also gets the question, its choices and your answer. It never sees what's in a session, or which folder it works in. Its answer is checked before anything is set: the sessions have to exist, and the time has to be ahead. You have to have typed the section, the pull request and the note yourself. A session's name may hold someone else's words, so a name alone never decides any of those. The note is sent just as you typed it, with at most the time left out of the middle. Claude can still get your own words wrong, such as by leaving out the end of a note. So the reply repeats the time, the sessions, the section and the note. No model runs while a snooze waits, when it comes back or in the panel. A session that gets a note starts a turn of its own, as with any message.
+Only the line you type, and the date and time. That's one short call to Sonnet for each `/snooze`. If it has to ask when, or you answer a question in your own words, a second call also gets that question and your answer. Claude never sees the names of your sessions or sections, your folders and repositories, or what's in a session. A session's name can hold someone else's words, and this way they can't change what Claude reads. A question on your screen may list names, but Claude only gets the one you typed.
+
+Claude gives back the names the way you typed them, and code looks them up: first a session with exactly that name, then one that has all its words, then one that works in a folder with that name. If none fits, one slip in a word is fine, but never in a number. Sections are found by their name the same way.
+
+Code checks the answer before anything is set. The sessions and the section have to exist, the time has to be ahead, and you have to have typed every name, the pull request and the note yourself. The note is sent just as you typed it, with at most the time left out of the middle. Claude can still get your own words wrong, such as by leaving out the end of a note. So the reply repeats the time, the sessions, the section and the note.
+
+No model runs while a snooze waits, when it comes back or in the panel. A session that gets a note starts a turn of its own, as with any message.
 
 If Claude can't be reached or takes longer than 10 seconds, set rules read the line instead. They know this form, and everyday times:
 
@@ -55,7 +61,7 @@ It can wait for four things. Say them in your own words too:
 | `/snooze until PR 371 has news` | Someone else comments, reviews or pushes. Bots and your own account don't count |
 | `/snooze until NAS finishes` | The session called NAS stops working, because it's done, it failed or it needs you |
 
-- **Which pull request:** `PR 371` is in the repository of the session you're typing in. For another one, use its link, `owner/repo#371` or `PR 371 in owner/repo`. `the PR` is this session's own.
+- **Which pull request:** `PR 371` is in the repository of the session you're typing in. For another one, use its link, `owner/repo#371`, `371 in owner/repo` or `owner/repo's PR 371`. `the PR` is this session's own.
 - **Deadline:** add `or Friday`, or any other time. Without one it's 7 days. Then the session comes back and is told that it hasn't happened yet.
 - **Stuck:** a pull request you want ready brings the session back early when a check failed, there's a conflict, a reviewer asked for changes, it's behind its base branch or it was closed. Being behind only counts once it's out of draft. While Auto-fix is on for it, a failed check or a conflict doesn't count.
 - **One thing at a time:** with two, such as `when NAS and Plex are both done`, it asks for a time instead.
@@ -86,8 +92,8 @@ A session in any other section, such as House, stays there and still wakes, unle
 ## How it works
 
 - `register.tsx` answers the command and takes the wake-up run's prompt before a model reads it.
-- `claude.ts` has Claude read what was typed. It holds the instructions, the form of the answer and the time limit.
-- `answer.ts` checks that answer and turns it into a snooze or a question.
+- `claude.ts` has Claude read what was typed. It holds the instructions, the form of the answer and the time limit, and reads a pick from a list without Claude.
+- `answer.ts` finds the sessions and sections that were named, checks that answer and turns it into a snooze or a question.
 - `request.ts`, `when.ts` and `until.ts` are the set rules that read a line without Claude. They also check the time of every line. They are plain functions and change nothing.
 - `snooze.ts` keeps one record per snooze in the plugin's store, sets one one-time task on the app's schedule, and does the work when that task runs. Each task's title starts with its own short code, because the app allows no two tasks with the same title, not even when one has already run.
 - `wait.ts` looks at what you want to wait for before anything is set, and keeps it in the snooze's record. A session that others wait for notes there when it starts and ends a turn, because the app can't tell a turn from a typed command. While a turn is open the app's activity time counts, as only that shows a second question.

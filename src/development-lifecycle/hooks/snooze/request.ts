@@ -111,7 +111,7 @@ function timeAtEnd(typed: string, request: Request, read: typeof readWhen): Endi
 const bareHour = (text: string) => /(?:^|[\s,])(?:until|till|at)\s+0?(1[0-2]|[1-9])\s*$/i.exec(text)?.[1]
 
 /** The sessions `name` fits: by exact title, else by words in the title, else by folder. */
-function matching(name: string, sessions: Session[]): Session[] {
+export function matching(name: string, sessions: Session[]): Session[] {
   const words = wordsOf(name)
   for (const fits of [
     (s: Session) => same(s.title, name),
@@ -125,7 +125,7 @@ function matching(name: string, sessions: Session[]): Session[] {
 }
 
 /** Ways to say the session it was typed in. */
-const HERE = /^(?:here|it|me|this|this\s+one|(?:(?:this|the)\s+)?(?:current\s+)?(?:session|chat|conversation))$/i
+export const HERE = /^(?:here|it|me|this|this\s+one|(?:(?:this|the)\s+)?(?:current\s+)?(?:session|chat|conversation))$/i
 /** `253`, `#253` or `task 253`: a session by its number. */
 const NUMBERED = /^(?:(?:task|session)\s+)?#?\d+$/i
 /** A bare `3` may be an hour, or chance: it is a word of `v2.3.0` too. */
