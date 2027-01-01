@@ -193,6 +193,16 @@
     {"typed": "until PR 371 is merged: check it", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "orders", "want": {"wait_for": "merged", "pull_request": "371", "sessions": [1], "note": "check it"}},
     {"typed": "plex for 2 hours", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "orders", "want": {"at": "2027-01-01 00:55", "sessions": [5]}},
     {"typed": "until PR 371 in example/widgets is merged: check it", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "merged", "pull_request": "example/widgets#371", "sessions": [1], "note": "check it"}},
-    {"typed": "deploy in 2 hours in staging", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 00:55", "sessions": [1], "note": "deploy in staging"}}
+    {"typed": "deploy in 2 hours in staging", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 00:55", "sessions": [1], "note": "deploy in staging"}},
+    {"typed": "once PR 371 merges in the example/widgets repo, start the install", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "merged", "pull_request": "example/widgets#371", "sessions": [1], "note": "start the install"}},
+    {"typed": "until example/widgets's PR 371 is ready to merge", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "ready", "pull_request": "example/widgets#371", "sessions": [1]}},
+    {"typed": "until PR 371 is merged: then fix src/app", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "merged", "pull_request": "371", "sessions": [1], "note": "fix src/app"}},
+    {"typed": "put this in section House until tomorrow", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "put_in": "House"}},
+    {"typed": "pon esto en Soon hasta el sábado", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-02 08:00", "sessions": [1], "put_in": "Soon"}},
+    {"typed": "check first thing tomorrow whether the build passed", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "check whether the build passed"}},
+    {"typed": "check the logs (tomorrow at 9am) and restart the server", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 09:00", "sessions": [1], "note": "check the logs and restart the server"}},
+    {"typed": "everything except this one until 8am", "answers": ["yes"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [2, 3, 4, 5]}},
+    {"typed": "hide this for a bit", "answers": ["the second one"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 01:55", "sessions": [1]}},
+    {"typed": "hide this for a bit", "answers": ["the last one"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-04 08:00", "sessions": [1]}}
   ]
 }

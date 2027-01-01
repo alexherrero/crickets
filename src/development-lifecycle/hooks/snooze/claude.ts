@@ -4,7 +4,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import { type Answer, type Question, type Said, SURE, THIS_TIME, UNCLEAR, WAITS, namedIn, otherTime, readAnswer, whichTime } from './answer'
-import type { Reading, Request } from './request'
+import { type Reading, type Request, type Session, wordsOf } from './request'
 
 const MODEL = 'sonnet'
 /** The slowest of some 2,000 calls took just under 6 seconds. After this, the matching in `request.ts` reads the line. */
@@ -57,7 +57,7 @@ Fields
   - "a month" is the same day of the next month at the hour it is now, as date and time.
   - "later today" is 3 hours from now, as after_minutes.
 - wait_for: when it should come back once something happens: "ready" (a pull request can be merged), "merged" (a pull request is merged or closed), "news" (someone commented, reviewed or pushed on a pull request), "finishes" (another session in the list stops working). Otherwise null. A time typed with it is the deadline, and goes in the time fields.
-- pull_request: what they typed for it, such as "371" or a link, or "own" for the one of this session. Otherwise null.
+- pull_request: what they typed for it, such as "371" or a link, or "own" for the one of this session. With the repository if they name it: "owner/repo#371" for "PR 371 in owner/repo". Otherwise null.
 - wait_session: the number of the session that has to finish. Otherwise null.
 - put_in: the sidebar section to put them in now, only if they name one, as in "in Soon until 3pm", or "to Later" with no time. Otherwise null, also when the word is part of the note, as in "get back in soon in 2 hours". Give it as it is in the list, or as they typed it if it isn't there.
 - move_to: the sidebar section to move them to when they come back: "move to" typed with a time or something to wait for, as in "overnight: move to House". Otherwise null. With no time and nothing to wait for, a section always goes in put_in.
@@ -70,7 +70,7 @@ Fields
   - "gone": the time they mean has gone.
   - "time": there is no time and nothing to wait for. Not when they only want it moved to a section: "to Later" is complete. Don't guess a time for vague words such as "a bit".
 
-Sometimes a question and their answer follow the line. Read the two together: the answer fills in or replaces what the question was about, and the rest of the line still counts. Words in the answer can be part of the note too.`
+Sometimes a question, the choices it came with in the order they saw them, and their answer follow the line. Read them together: the answer fills in or replaces what the question was about, and the rest of the line still counts. Words in the answer can be part of the note too.`
 
 /** A question that was answered. `number`: of the session that was chosen, in the list. */
 type Answered = { question: Question; answer: string; number?: number }
@@ -79,6 +79,15 @@ type Answered = { question: Question; answer: string; number?: number }
 const DAYS = 15
 const two = (n: number) => String(n).padStart(2, '0')
 const dayOf = (d: Date) => `${d.toLocaleDateString('en-US', { weekday: 'long' })} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+
+/** The choices of a question. A session goes by its title and number: its folder is nothing Claude gets to see. */
+function choicesOf({ choices }: Question, sessions: Session[]): string[] {
+  const shown = choices.map(({ id, label }) => {
+    const number = sessions.findIndex(s => s.id === id) + 1
+    return number ? `${JSON.stringify(sessions[number - 1]!.title)} (session ${number})` : JSON.stringify(label)
+  })
+  return shown.length ? [`Choices: ${shown.join(', ')}`] : []
+}
 
 /** All that Claude sees of one line. Names are only listed: whatever one says, it's a name. */
 function promptFor({ text, now: nowMs, sessions, sections }: Request, said?: Answered): string {
@@ -92,7 +101,7 @@ function promptFor({ text, now: nowMs, sessions, sections }: Request, said?: Ans
     ...sessions.map(({ title }, i) => `${i + 1}. ${JSON.stringify(title)}${i ? '' : ' (this one)'}`),
     `Sections: ${sections.map(({ name }) => JSON.stringify(name)).join(', ')}`,
     `Typed: ${JSON.stringify(text)}`,
-    ...(said ? [`Asked: ${JSON.stringify(said.question.question)}`, `Answered: ${JSON.stringify(said.answer)}${said.number ? ` (session ${said.number})` : ''}`] : []),
+    ...(said ? [`Asked: ${JSON.stringify(said.question.question)}`, ...choicesOf(said.question, sessions), `Answered: ${JSON.stringify(said.answer)}${said.number ? ` (session ${said.number})` : ''}`] : []),
   ].join('\n')
 }
 
@@ -130,6 +139,21 @@ async function askClaude($: EngineInterface, request: Request, said?: Answered):
 type Read = (request: Request) => Reading
 
 const refuse = (text: string): Read => () => ({ kind: 'refusal', text })
+const NTH = ['first|1st', 'second|2nd', 'third|3rd'].map(nth => new RegExp(String.raw`^(?:the\s+)?(?:${nth})(?:\s+(?:one|choice|option))?[.!]?$`, 'i'))
+const YES = /^(?:(?:yes|yep|yeah|yup|sure|ok|okay|correct|right|exactly|all|both|sí|si|oui|ja|sim)(?:[\s,.!]+(?:of|them|please|those|these|that['’]?s|right|all|both|do|it|go|ahead|sure))*)[\s.!]*$/i
+/** Words that say nothing about which session: `the web one`. */
+const POINTS = /^(?:the|one|session|in|from|please)$/
+
+/** The choice that was typed in other words than its own, if that is plain: no call is needed for it. */
+function choiceIn({ key, choices }: Question, reply: string): string {
+  if (key === SURE) return YES.test(reply) ? SURE : reply
+  const nth = choices.length > 1 ? choices[NTH.findIndex(words => words.test(reply.trim()))] : undefined
+  if (nth || key !== 'session') return nth?.id ?? reply
+  const words = wordsOf(reply).filter(word => !POINTS.test(word))
+  const fits = choices.filter(({ label }) => words.length && words.every(word => wordsOf(label).includes(word)))
+  return fits.length === 1 ? fits[0]!.id : reply
+}
+
 /** Said when a question is closed or left alone. */
 export const NOT_CHOSEN = 'Nothing was chosen.'
 const GONE = 'That time has gone.'
@@ -165,8 +189,9 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
 
     // These two can still be answered after a second reading: a choice takes no call.
     if (said && !other && question.key !== SURE) return refuse(question.why)
-    const reply = await ask(question)
-    if (reply === undefined) return refuse(NOT_CHOSEN)
+    const typed = await ask(question)
+    if (typed === undefined) return refuse(NOT_CHOSEN)
+    const reply = question.choices.some(c => c.id === typed) ? typed : choiceIn(question, typed)
     if (question.key === SURE && reply === SURE) {
       person.meant.push(...namedIn(found, request).map(s => s.id))
       continue
@@ -175,9 +200,12 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     if (reading.kind === 'ready' && other && picked) {
       const { at, until } = picked.id === THIS_TIME ? reading : other
       if (at <= (await $.clock.now())) return refuse(GONE)
+      // What waits for something else may be another session too, so then all of that reading counts.
+      const isWhole = picked.id !== THIS_TIME && !isOnlyTime && !!reading.until && !!until
       return request => {
         const again = read(request)
-        return again.kind === 'ready' ? { ...again, at, until } : again
+        if (again.kind !== 'ready') return again
+        return (isWhole && otherTime(again, { ...request, text })) || { ...again, at, until }
       }
     }
     if (said) return refuse(question.why)
