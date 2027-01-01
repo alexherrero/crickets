@@ -1,5 +1,5 @@
 {
-  "about": "Lines typed after /snooze, and what each should come to. Every name is made up. `tune`: used while the instructions were written. `held`: first read after that. `also`: another answer that is right too.",
+  "about": "Lines typed after /snooze, and what each should come to. Every name is made up. `tune`: used while the instructions were written. `held`: first read after that. `answered`: lines that need a question, with what is answered to it. `asks`: it has to ask, and about what if that matters. `also`: another result that is right too.",
   "sidebars": {
     "short": {
       "sessions": [
@@ -67,7 +67,7 @@
     {"typed": "until the PR has news", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "news", "pull_request": "own", "sessions": [1], "note": ""}},
     {"typed": "this and NAS til sunday night", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-03 20:00", "sessions": [1, 2], "note": ""}},
     {"typed": "hide this for a bit", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
-    {"typed": "retry when google stops rate limiting us", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
+    {"typed": "retry when google stops rate limiting us", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": "wait"}},
     {"typed": "yesterday", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
     {"typed": "the thing we talked about", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
     {"typed": "sleep til 6 tomorrow evening & remind me to call the plumber", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 18:00", "sessions": [1], "note": "remind me to call the plumber"}},
@@ -135,9 +135,9 @@
     {"typed": "until plex finishes, or tomorrow at 6pm", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "finishes", "wait_session": 5, "at": "2027-01-01 18:00", "sessions": [1], "note": ""}},
     {"typed": "when the download finishes", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}, "why": "A download is no session."},
     {"typed": "when 88 is merged or in 3 days: tag it", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "merged", "pull_request": "88", "at": "2027-01-03 22:55", "sessions": [1], "note": "tag it"}},
-    {"typed": "until https://github.com/example/widgets/pull/12 is merged", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "merged", "pull_request": "https://github.com/example/widgets/pull/12", "sessions": [1], "note": ""}},
+    {"typed": "until https://github.com/example/widgets/pull/12 is merged", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "merged", "pull_request": "example/widgets#12", "sessions": [1], "note": ""}},
     {"typed": "until the build server is back up", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
-    {"typed": "when NAS and Plex are both done", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}, "why": "It can wait for one session."},
+    {"typed": "when NAS and Plex are both done", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": "several"}, "why": "It can wait for one session."},
     {"typed": "for a while", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
     {"typed": "remind me about the invoice", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
     {"typed": "until I'm back from holiday", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
@@ -156,6 +156,16 @@
     {"typed": "327 and 483 until 8am: check the overnight run", "part": "held", "clock": "2026-12-23 09:00", "sidebar": "long", "want": {"at": "2026-12-24 08:00", "sessions": [10, 62], "note": "check the overnight run"}},
     {"typed": "until the website redesign finishes", "part": "held", "clock": "2026-12-23 09:00", "sidebar": "long", "want": {"wait_for": "finishes", "wait_session": 110, "sessions": [1], "note": ""}},
     {"typed": "remind me to check the logs tomorrow", "part": "held", "clock": "2026-12-23 09:00", "sidebar": "long", "want": {"at": "2026-12-24 08:00", "sessions": [1], "note": "remind me to check the logs"}},
-    {"typed": "nightly report until monday", "part": "held", "clock": "2026-12-23 09:00", "sidebar": "long", "want": {"asks": true}, "why": "Several sessions have this name."}
+    {"typed": "nightly report until monday", "part": "held", "clock": "2026-12-23 09:00", "sidebar": "long", "want": {"asks": true}, "why": "Several sessions have this name."},
+    {"typed": "hide this for a bit", "answers": ["till tomorrow at noon"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 12:00", "sessions": [1]}},
+    {"typed": "until Google stops limiting us, then retry the upload", "answers": ["In 3 hours"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 01:55", "sessions": [1], "note": "retry the upload"}},
+    {"typed": "yesterday", "answers": ["i meant tomorrow"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1]}},
+    {"typed": "plex and nas for a while", "answers": ["Next week"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-04 08:00", "sessions": [2, 5]}},
+    {"typed": "when NAS and Plex are both done", "answers": ["just when nas is done"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"wait_for": "finishes", "wait_session": 2, "sessions": [1]}},
+    {"typed": "snooze the budget session until friday", "answers": ["Plex"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [5]}},
+    {"typed": "until tomorrow, in the Garage section", "answers": ["House"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "put_in": "House"}},
+    {"typed": "until tomorrow, in the Garage section", "answers": ["No section"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1]}},
+    {"typed": "the garden one until tonight: check the pump", "answers": ["Garden plan: irrigation"], "part": "answered", "clock": "2026-12-23 09:00", "sidebar": "alike", "want": {"at": "2026-12-23 20:00", "sessions": [3], "note": "check the pump"}},
+    {"typed": "weekly notes until friday", "answers": ["Weekly notes ()"], "part": "answered", "clock": "2026-12-23 09:00", "sidebar": "alike", "want": {"at": "2026-12-25 08:00", "sessions": [8]}}
   ]
 }
