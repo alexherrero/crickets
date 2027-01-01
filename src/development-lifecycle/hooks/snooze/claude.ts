@@ -5,7 +5,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import { type Answer, type Question, type Said, SURE, THIS_TIME, UNCLEAR, WAITS, byName, called, otherTime, readAnswer, whichTime } from './answer'
-import { HERE, type Reading, type Request, onScreen } from './request'
+import { HERE, type Reading, type Request, onScreen, wordsOf } from './request'
 
 const MODEL = 'sonnet'
 /** The slowest of some 2,000 calls took just under 6 seconds. After this, the matching in `request.ts` reads the line. */
@@ -138,6 +138,9 @@ const STOP = /^(?:no|nope|none(?:\s+of\s+(?:them|these|those))?|(?:snooze\s+)?no
 const PLACE = /^(?:the\s+)?(?:(first|second|third|fourth|last)\s+one|(first|second|third|fourth|last|[1-4])(?:st|nd|rd|th)?)[\s.!]*$/i
 const PLACES = ['first', 'second', 'third', 'fourth']
 
+/** The words of a name, to tell whether two are the same: `the NAS` is NAS. */
+const bare = (name: string) => wordsOf(name.replace(/^\s*(?:the|my)\s/i, '')).join(' ')
+
 /** The choices that a typed reply stands for, by their ids, so that it takes no call. Undefined: Claude has to read it. */
 function pickedBy({ key, choices, isAboutTime }: Question, reply: string, { self, sessions, sections }: Request): string[] | undefined {
   const exact = choices.filter(c => c.id === reply)
@@ -154,9 +157,11 @@ function pickedBy({ key, choices, isAboutTime }: Question, reply: string, { self
   if (isAboutTime) return undefined
   if (isSession && HERE.test(reply)) return [self.id]
   if (isSession && ALL.test(reply) && shown.length === choices.length) return shown.map(c => c.id)
-  const listed = called(reply, byName(shown))
-  const found = listed.length ? listed : called(reply, isSession ? sessions : byName(sections))
-  return found.length === 1 ? [found[0]!.id] : undefined
+  const all = isSession ? sessions : byName(sections)
+  // One that is called exactly that comes first, also when it isn't on the list.
+  const exactly = all.filter(s => bare(reply) && bare(s.title) === bare(reply))
+  const found = [exactly, called(reply, byName(shown)), called(reply, all)].find(some => some.length)
+  return found?.length === 1 ? [found[0]!.id] : undefined
 }
 
 /** Said when a question is closed or left alone. */

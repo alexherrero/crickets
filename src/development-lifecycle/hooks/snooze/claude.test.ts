@@ -5,7 +5,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { type Answer, called, readAnswer } from './answer'
 import { throughClaude } from './claude'
-import type { Request, Session } from './request'
+import { type Request, type Session, onScreen } from './request'
 import { pullRequestIn } from './until'
 
 const NOW = new Date(2026, 11, 23, 21, 0).getTime() // a Wednesday, 9 in the evening
@@ -243,6 +243,15 @@ test('a name that fits two choices is no other session either', async () => {
   const $: any = { ui: { status() {} }, clock: { now: async () => NOW }, model: { complete: async () => (calls++, { isAnswered: true, text: says({ ...TOMORROW, sessions: ['plex'] }) }) } }
   const read = await throughClaude($, request, async () => 'the homelab one')
   expect([read!(request).kind, calls]).toEqual(['refusal', 2])
+})
+
+test('the session with exactly the name you type is the one, also when the list shows another that holds it', async () => {
+  const names = ['Backup server: anything', 'Backup photos', 'Backup mail', 'Backup notes', 'Backup server', '🎨']
+  const request: Request = { ...REQUEST, text: 'backup until tomorrow: merge it', sessions: [session('me'), ...names.map((name, i) => session(`b${i}`, name))] }
+  const $: any = { ui: { status() {} }, clock: { now: async () => NOW }, model: { complete: async () => ({ isAnswered: true, text: says({ ...TOMORROW, sessions: ['backup'], note: 'merge it' }) }) } }
+  const set = async (reply: string) => (await throughClaude($, { ...request }, async ({ choices }) => (expect(onScreen(choices).map(c => c.id)).not.toContain('b4'), reply)))!(request)
+  expect(await set('?')).toMatchObject({ kind: 'refusal' })
+  for (const reply of ['Backup server', 'the backup  SERVER.', 'Backup server, please']) expect(await set(reply)).toMatchObject({ kind: 'ready', actions: [{ session: { id: 'b4' }, note: 'merge it' }] })
 })
 
 test('a folder that two choices share picks neither: Claude reads the answer', async () => {
@@ -670,7 +679,7 @@ for (const [typed, pr] of [
   ...['octo/tools#9', '9 in octo/tools', 'PR 9 in octo/tools', "octo/tools's PR 9", 'octo/tools PR #9', 'https://github.com/octo/tools/pull/9/files', 'github.com/octo/tools/pull/9', 'https://www.github.com/octo/tools/pull/9#issuecomment', 'pull request 9 of https://github.com/octo/tools', 'PR 9 (octo/tools)'].map(typed => [typed, { number: 9, repo: 'octo/tools' }]),
   ['12 in 2048/game', { number: 12, repo: '2048/game' }], ['12 in acme/site.js', { number: 12, repo: 'acme/site.js' }],
   ['own', 'own'], ['the PR', 'own'], ['my pull request', 'own'],
-  ...['', 'the big one', '0', '371 and 372', '1234567890', 'acme/tools'].map(typed => [typed, undefined]),
+  ...['', 'the big one', '0', '371 and 372', '1234567890', 'acme/tools', 'https://gitlab.com/acme/tools/pull/5', 'gitlab.com/acme/tools/pull/5', 'https://github.example.com/acme/tools/pull/5'].map(typed => [typed, undefined]),
 ] as [string, unknown][]) {
   test(`a pull request typed as "${typed}"`, () => expect(pullRequestIn(typed)).toEqual(pr as never))
 }

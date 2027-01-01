@@ -54,8 +54,10 @@ export function pullRequestIn(text: string): PullRequest | undefined {
   if (/^\s*(?:own|(?:(?:the|this|my|its|our)\s+)?(?:PR|pull\s+request))\s*$/i.test(text)) return 'own'
   const plain = text.replace(/(?:https?:\/\/)?(?:www\.)?github\.com\//i, '').replace(/\/pull\/(\d+)\S*/i, '#$1')
   const repo = new RegExp(String.raw`(?<![\w./-])${REPO}(?<=\w)`, 'i').exec(plain)?.[0]
-  const [number = '', other] = plain.replace(repo ?? '', ' ').match(/\d+/g) ?? []
-  return new RegExp(`^${NUMBER}$`).test(number) && !other ? { number: Number(number), ...(repo && { repo }) } : undefined
+  const rest = plain.replace(repo ?? '', ' ')
+  const [number = '', other] = rest.match(/\d+/g) ?? []
+  // What's left of a link to another site has a slash.
+  return new RegExp(`^${NUMBER}$`).test(number) && !other && !rest.includes('/') ? { number: Number(number), ...(repo && { repo }) } : undefined
 }
 
 /** Stands before a thing, and before some times: `until 8am`. */
