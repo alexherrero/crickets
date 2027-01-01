@@ -4,7 +4,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import { type Answer, type Question, type Said, SURE, THIS_TIME, UNCLEAR, WAITS, namedIn, otherTime, readAnswer, whichTime } from './answer'
-import { type Reading, type Request, type Session, wordsOf } from './request'
+import { type Reading, type Request, type Session, onScreen } from './request'
 
 const MODEL = 'sonnet'
 /** The slowest of some 2,000 calls took just under 6 seconds. After this, the matching in `request.ts` reads the line. */
@@ -82,7 +82,7 @@ const dayOf = (d: Date) => `${d.toLocaleDateString('en-US', { weekday: 'long' })
 
 /** The choices of a question. A session goes by its title and number: its folder is nothing Claude gets to see. */
 function choicesOf({ choices }: Question, sessions: Session[]): string[] {
-  const shown = choices.map(({ id, label }) => {
+  const shown = onScreen(choices).map(({ id, label }) => {
     const number = sessions.findIndex(s => s.id === id) + 1
     return number ? `${JSON.stringify(sessions[number - 1]!.title)} (session ${number})` : JSON.stringify(label)
   })
@@ -139,19 +139,16 @@ async function askClaude($: EngineInterface, request: Request, said?: Answered):
 type Read = (request: Request) => Reading
 
 const refuse = (text: string): Read => () => ({ kind: 'refusal', text })
-const NTH = ['first|1st', 'second|2nd', 'third|3rd'].map(nth => new RegExp(String.raw`^(?:the\s+)?(?:${nth})(?:\s+(?:one|choice|option))?[.!]?$`, 'i'))
-const YES = /^(?:(?:yes|yep|yeah|yup|sure|ok|okay|correct|right|exactly|all|both|sí|si|oui|ja|sim)(?:[\s,.!]+(?:of|them|please|those|these|that['’]?s|right|all|both|do|it|go|ahead|sure))*)[\s.!]*$/i
-/** Words that say nothing about which session: `the web one`. */
-const POINTS = /^(?:the|one|session|in|from|please)$/
+const YES = /^(?:yes|yep|yeah|yup|sure|ok|okay|correct|right|exactly|all|both|sí|si|oui|ja|sim)(?:[\s,.!]+(?:of|them|please|those|these|that['’]?s|right|all|both|do|it|go|ahead|sure))*[\s.!]*$/i
+const NO = /^(?:no|nope|none(?:\s+of\s+(?:them|these|those))?|nothing|cancel|never\s*mind)[\s.!]*$/i
 
-/** The choice that was typed in other words than its own, if that is plain: no call is needed for it. */
-function choiceIn({ key, choices }: Question, reply: string): string {
-  if (key === SURE) return YES.test(reply) ? SURE : reply
-  const nth = choices.length > 1 ? choices[NTH.findIndex(words => words.test(reply.trim()))] : undefined
-  if (nth || key !== 'session') return nth?.id ?? reply
-  const words = wordsOf(reply).filter(word => !POINTS.test(word))
-  const fits = choices.filter(({ label }) => words.length && words.every(word => wordsOf(label).includes(word)))
-  return fits.length === 1 ? fits[0]!.id : reply
+/** What a typed reply picks without a call, or undefined when it is a no. Else Claude reads it. */
+function pickedBy({ key, choices }: Question, reply: string): string | undefined {
+  if (key === SURE || (key === 'session' && choices.length === 1)) return YES.test(reply) ? choices[0]!.id : NO.test(reply) ? undefined : reply
+  if (key !== 'session') return reply
+  // `the web one`, for a name that shows its folder. Claude never sees that.
+  const folder = reply.trim().toLowerCase().replace(/^(?:the\s+)?(?:one\s+in\s+)?|\s+one$/g, '')
+  return onScreen(choices).find(c => c.label.toLowerCase().endsWith(` (${folder})`))?.id ?? reply
 }
 
 /** Said when a question is closed or left alone. */
@@ -190,8 +187,8 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     // These two can still be answered after a second reading: a choice takes no call.
     if (said && !other && question.key !== SURE) return refuse(question.why)
     const typed = await ask(question)
-    if (typed === undefined) return refuse(NOT_CHOSEN)
-    const reply = question.choices.some(c => c.id === typed) ? typed : choiceIn(question, typed)
+    const reply = typed === undefined || question.choices.some(c => c.id === typed) ? typed : pickedBy(question, typed)
+    if (reply === undefined) return refuse(NOT_CHOSEN)
     if (question.key === SURE && reply === SURE) {
       person.meant.push(...namedIn(found, request).map(s => s.id))
       continue
@@ -200,12 +197,11 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     if (reading.kind === 'ready' && other && picked) {
       const { at, until } = picked.id === THIS_TIME ? reading : other
       if (at <= (await $.clock.now())) return refuse(GONE)
-      // What waits for something else may be another session too, so then all of that reading counts.
-      const isWhole = picked.id !== THIS_TIME && !isOnlyTime && !!reading.until && !!until
+      // Claude may have taken the one that waits for the one it waits for.
+      if (until?.what === 'finishes' && reading.actions.some(a => a.session.id === until.session.id)) return refuse(question.why)
       return request => {
         const again = read(request)
-        if (again.kind !== 'ready') return again
-        return (isWhole && otherTime(again, { ...request, text })) || { ...again, at, until }
+        return again.kind === 'ready' ? { ...again, at, until } : again
       }
     }
     if (said) return refuse(question.why)
@@ -214,6 +210,6 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     answer = undefined
     // A title may be someone else's words, so picking it isn't typing it. A section's name is your own.
     if (number) person.meant.push(reply)
-    else if (!picked || question.key.startsWith('section')) person.typed.push(said.answer)
+    else if (!picked || question.key === 'pull' || question.key.startsWith('section')) person.typed.push(said.answer)
   }
 }
