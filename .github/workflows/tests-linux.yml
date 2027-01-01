@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' || inputs.full_battery
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         # Full history so the version-bump guard can resolve its base ref
         # (the PR base SHA on pull_request, the before-SHA on push). The default
         # shallow clone (fetch-depth: 1) only has HEAD, so the base would be
@@ -317,7 +317,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' || inputs.full_battery
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
@@ -409,7 +409,7 @@ jobs:
     name: syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - name: bash -n on every .sh
         run: bash scripts/check-syntax.sh
       - name: AST-parse every .ps1 (pwsh ships on ubuntu-latest)
@@ -421,7 +421,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' || inputs.full_battery
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         # gitleaks scans the commit range with `git log <parent>^..<HEAD>` and
         # needs the parent commit reachable in the local clone. The default
         # actions/checkout shallow clone (fetch-depth: 1) only has HEAD, so
@@ -449,7 +449,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' || inputs.full_battery
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
@@ -486,9 +486,9 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' || inputs.full_battery
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - name: Check out the sibling agentm kernel
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
           repository: alexherrero/agentm
           path: _agentm
