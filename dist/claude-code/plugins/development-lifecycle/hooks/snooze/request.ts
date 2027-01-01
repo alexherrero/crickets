@@ -41,6 +41,9 @@ export type Reading =
   /** Ready to show: what was typed is in code marks. */
   | { kind: 'refusal'; text: string }
 
+/** A reading that leaves nothing to ask. */
+export type Settled = Exclude<Reading, { kind: 'question' }>
+
 export type Request = {
   text: string
   now: number
@@ -58,7 +61,7 @@ export const NOTE_ONLY = 'note-only'
 /** Longer than any time someone would type, in characters. */
 const LONGEST_TIME = 60
 /** The deadline of a snooze that waits for something, when none was typed. */
-const LONGEST_WAIT = 'in 7 days'
+export const LONGEST_WAIT = 'in 7 days'
 
 const WHAT_TO_TYPE =
   'Type when it should come back, such as overnight, until 8am, Friday or in 3 hours. ' +
@@ -197,13 +200,17 @@ function namesIn(text: string, sessions: Session[]): string[] {
   return names.filter(Boolean)
 }
 
+/** The sessions to offer for `typed`: those `found`, or else all, the ones that share the most words with it first. */
+export function sessionChoices(typed: string, found: Session[], sessions: Session[]) {
+  const words = new Set(wordsOf(typed))
+  const shared = (s: Session) => new Set(wordsOf(`${s.title} ${s.folder}`).filter(word => words.has(word))).size
+  const offered = found.length ? found : sessions.toSorted((a, b) => shared(b) - shared(a))
+  const repeated = (s: Session) => offered.some(other => other !== s && same(other.title, s.title))
+  return offered.map(s => ({ id: s.id, label: repeated(s) ? `${s.title} (${s.folder})` : s.title }))
+}
+
 /** Asks which session `typed` means. */
 function sessionQuestion(key: string, typed: string, found: Session[], sessions: Session[], mayBeNote: boolean): Reading {
-  // None fits: offer the ones that share a word with it first.
-  const words = new Set(wordsOf(typed))
-  const near = (s: Session) => wordsOf(`${s.title} ${s.folder}`).some(word => words.has(word))
-  const offered = found.length ? found : [...sessions.filter(near), ...sessions.filter(s => !near(s))]
-  const repeated = (s: Session) => offered.some(other => other !== s && same(other.title, s.title))
   return {
     kind: 'question',
     key,
@@ -212,7 +219,7 @@ function sessionQuestion(key: string, typed: string, found: Session[], sessions:
         ? `One session matches "${typed}". Do you mean that one?`
         : `${found.length ? `${found.length} sessions match` : 'No session matches'} "${typed}". Which one do you mean?`,
     choices: [
-      ...offered.map(s => ({ id: s.id, label: repeated(s) ? `${s.title} (${s.folder})` : s.title })),
+      ...sessionChoices(typed, found, sessions),
       ...(mayBeNote ? [{ id: NOTE_ONLY, label: "None, it's a note for this session" }] : []),
     ],
   }
@@ -447,6 +454,36 @@ function readFinishes(name: string, { self, sessions, picks = {} }: Request): Se
   return found.length === 1 && isSure ? found[0]! : sessionQuestion(`finishes:${name}`, plain, found, sessions, false)
 }
 
+type Plan = { at: number; section?: Section; note: string; into?: Section; until?: Until<Session> }
+
+/** What each session does at its time, and why one is left out. `section`: where to move them then. */
+export function planFor(chosen: Session[], { at, section, note, into, until }: Plan, request: Request): Settled {
+  const files = hasFour(request)
+  const stuck: Stuck[] = []
+  const actions: Action[] = []
+  for (const session of chosen) {
+    const why = session.scheduled
+      ? "a schedule started it, and the app won't move those"
+      : session.nested
+        ? "it's nested under another session, and the app won't move those"
+        : files && session.pinned
+          ? "it's pinned, and the app unpins what it moves"
+          : undefined
+    const move = why ? undefined : section
+    if (section && why) {
+      stuck.push({ session, why })
+      // With the four sections it still wakes: it shows as unread.
+      if (!note && (!files || session.scheduled)) continue
+    } else if (!move && !note && session.scheduled) {
+      stuck.push({ session, why: "a schedule started it, and the app won't mark those unread" })
+      continue
+    }
+    actions.push({ session, ...(move && { move }), ...(note && { note }) })
+  }
+  if (!actions.length) return { kind: 'nothing', stuck }
+  return { kind: 'ready', at, actions, stuck, ...(into && { into }), ...(until && { until }) }
+}
+
 function readWith(read: typeof readWhen, request: Request): Reading {
   const { text, now, sections, picks = {} } = request
   const files = hasFour(request)
@@ -519,29 +556,7 @@ function readWith(read: typeof readWhen, request: Request): Reading {
     if (!section) return sectionQuestion(typed, sections)
   }
 
-  const stuck: Stuck[] = []
-  const actions: Action[] = []
-  for (const session of chosen) {
-    const why = session.scheduled
-      ? "a schedule started it, and the app won't move those"
-      : session.nested
-        ? "it's nested under another session, and the app won't move those"
-        : files && session.pinned
-          ? "it's pinned, and the app unpins what it moves"
-          : undefined
-    const move = why ? undefined : section
-    if (typed !== undefined && why) {
-      stuck.push({ session, why })
-      // With the four sections it still wakes: it shows as unread.
-      if (!note && (!files || session.scheduled)) continue
-    } else if (!move && !note && session.scheduled) {
-      stuck.push({ session, why: "a schedule started it, and the app won't mark those unread" })
-      continue
-    }
-    actions.push({ session, ...(move && { move }), ...(note && { note }) })
-  }
-  if (!actions.length) return { kind: 'nothing', stuck }
-  return { kind: 'ready', at: ending.when.at, actions, stuck, ...(into && { into }), ...(until && { until }) }
+  return planFor(chosen, { at: ending.when.at, section, note, into, until }, request)
 }
 
 /** Whether a time stands right before the first colon that has one, with nothing but sessions in front: `235 tonight: run it tomorrow`. */

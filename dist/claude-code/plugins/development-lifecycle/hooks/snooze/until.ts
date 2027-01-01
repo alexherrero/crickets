@@ -40,6 +40,19 @@ const PR_AT_END = new RegExp(
   'i',
 )
 
+type Groups = Record<string, string | undefined>
+function pullRequestOf({ own, here, repo, there, linkRepo, linked }: Groups): PullRequest {
+  const inRepo = repo ?? linkRepo
+  return own ? 'own' : { number: Number(here ?? there ?? linked), ...(inRepo && { repo: inRepo }) }
+}
+
+/** The pull request that `text` names by itself: a number, a link, `owner/repo#371` or `own`. */
+export function pullRequestIn(text: string): PullRequest | undefined {
+  const named = text.trim().replace(/^(?:(?:PR|pull request)\s*)?#?(?=\d+$)/i, 'PR ').replace(/^own$/i, 'the PR')
+  const found = PR_AT_END.exec(`until ${named}`)
+  return found?.index === 0 ? pullRequestOf(found.groups!) : undefined
+}
+
 /** Stands before a thing, and before some times: `until 8am`. */
 export const UNTIL = /(?<=^|[\s,])(?:until|till)(?=\s)/gi
 const IN_QUOTES = /^["“”][^"“”]+["“”]$/
@@ -60,10 +73,7 @@ function thingAtEnd(text: string, isTitle: (name: string) => boolean): Omit<Wait
     }
     const found = PR_AT_END.exec(subject)
     if (!found) return undefined
-    const { own, here, repo, there, linkRepo, linked } = found.groups!
-    const inRepo = repo ?? linkRepo
-    const pr: PullRequest = own ? 'own' : { number: Number(here ?? there ?? linked), ...(inRepo && { repo: inRepo }) }
-    return { thing: { what, pr }, ...from(found.index) }
+    return { thing: { what, pr: pullRequestOf(found.groups!) }, ...from(found.index) }
   }
   return undefined
 }

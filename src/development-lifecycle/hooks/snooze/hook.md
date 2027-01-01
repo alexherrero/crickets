@@ -1,6 +1,6 @@
 ---
 name: snooze
-description: The /snooze and /snoozes commands. /snooze sets sessions of the Claude desktop app aside until a time you choose, or until a pull request or another session gets somewhere. Then it wakes each one with your note, moves it to a sidebar section, or shows it as unread. /snoozes lists them in a panel. Both run as code, so no model reads the command, the panel or the wake-up.
+description: The /snooze and /snoozes commands. /snooze sets sessions of the Claude desktop app aside until a time you choose, or until a pull request or another session gets somewhere. Then it wakes each one with your note, moves it to a sidebar section, or shows it as unread. Claude reads what you type, in your own words, and code checks it. /snoozes lists them in a panel. No model runs while a snooze waits, when it comes back or in the panel.
 kind: hook
 supported_hosts: [claude-code]
 version: 0.1.0
@@ -8,22 +8,44 @@ version: 0.1.0
 
 # snooze: set sessions aside until later
 
-`/snooze [sessions, or a note] [in Soon] <time>[: note, or move to <section>]`
+Type `/snooze` and say what you want in your own words, in any language and with typing mistakes. Claude reads that one line:
 
+- `/snooze here for 24 hours, and when you wake up run the tests again`: this session gets that note in 24 hours.
 - `/snooze overnight`: this session shows as unread at 8 in the morning.
-- `/snooze wait for the build in 2 hours`: this session gets that note in 2 hours.
 - `/snooze 235 and 214 until 8am: check the overnight run`: both get that note at 8.
 - `/snooze Friday: move to Later, then ask how it went`: this one moves and gets a note.
 
-Everyday times work too, such as `tonight`, `after lunch`, `in half an hour`, `next Monday` or `the 5th`. The reply always names the day and the hour.
+Times such as `tonight`, `after lunch`, `in half an hour`, `next Monday` or `the 5th` work. The reply starts with "Snoozed until" and the day and hour, then names each session, where it went and your note.
+
+It's about the session you're in, unless you name others. A part of a name or a number in it is enough, such as `235`.
 
 `/snoozes` opens a panel with every snooze that waits, runs or failed. A waiting one has "Do it now" and "Cancel", a failed one its reasons and "Clear". One that waits for something shows its deadline and its last check, and stays listed for a day after it came back.
 
-It only looks for another session when you name one. Words before the time that name none are a note for the session you're in. A full name, a number such as `235`, or a name in quotes is a session. Words that are only part of a name, as in `/snooze follow up in 2 hours`, could be either, so it asks. If the words look like half a time, as in `the day after tomorrow`, it sets nothing and says how to type it. Whenever it sets nothing because of what you typed, it repeats the line, so you can correct it.
+## When it isn't sure
+
+It asks, in the app's question box, and sets nothing until you answer. You can pick a choice or answer in your own words. It asks when:
+
+- you gave no time, or one that has gone: `/snooze hide this for a bit`
+- it can't watch for what you want to wait for, or you named two things: `/snooze until the build is green`
+- a name fits several sessions, or none
+- the sidebar has no section with the name you typed
+- its set rules, described below, read another time in the line than Claude did. Then you pick one of the two.
+
+If it still isn't clear after your answer, or you close the question, the reply starts with "Not snoozed" and says why. It also repeats what you typed, so you can correct it.
+
+## What Claude sees
+
+One short call to Sonnet for each `/snooze`, and a second one if you answered a question. It gets the line you typed, the date and time, and the names of your sessions and sidebar sections. It never sees what's in a session. Its answer is checked before anything is set: the sessions and the section have to exist, the time has to be ahead, and the note can only hold words you typed. No model runs while a snooze waits, when it comes back or in the panel. A session that gets a note starts a turn of its own, as with any message.
+
+If Claude can't be reached or takes longer than 10 seconds, set rules read the line instead. They know this form, and everyday times:
+
+`/snooze [sessions, or a note] [in Soon] <time>[: note, or move to <section>]`
+
+If they can't read it either, the reply says that Claude couldn't be reached, and nothing is set.
 
 ## Until something happens
 
-`/snooze [sessions, or a note] [in Soon] until <what> [or <time>][: note, or move to <section>]`
+It can wait for four things. Say them in your own words too:
 
 | You type | The session comes back when |
 |---|---|
@@ -35,6 +57,7 @@ It only looks for another session when you name one. Words before the time that 
 - **Which pull request:** `PR 371` is in the repository of the session you're typing in. For another one, use its link or `owner/repo#371`. `the PR` is this session's own.
 - **Deadline:** add `or Friday`, or any other time. Without one it's 7 days. Then the session comes back and is told that it hasn't happened yet.
 - **Stuck:** a pull request you want ready brings the session back early when a check failed, there's a conflict, a reviewer asked for changes, it's behind its base branch or it was closed. Being behind only counts once it's out of draft. While Auto-fix is on for it, a failed check or a conflict doesn't count.
+- **One thing at a time:** with two, such as `when NAS and Plex are both done`, it asks for a time instead.
 - **Nothing is set** when it has already happened, the pull request doesn't exist or GitHub can't be read. The reply says which.
 - **What the session is told:** what happened, with a link, and then your note. It never gets the text of what other people wrote. Without a note it only shows as unread.
 
@@ -50,19 +73,21 @@ If your sidebar has a section named Now, a session goes there by itself when it 
 
 With one, `/snooze` also puts sessions in the other three:
 
-- `/snooze 235 until Monday 9am`: it goes to Later straight away, and back to Now on Monday at 9.
-- `/snooze 235 in Soon until 3pm`: it goes to Soon first. Whenever works too.
+- `/snooze 235 until 3pm`: it goes to Soon straight away, and back to Now at 3.
+- `/snooze 235 in Later until Monday 9am`: it goes to Later first. Whenever works too.
 - `/snooze 235 to Whenever`: it only moves. No wake-up is set.
-- `/snooze 235 Friday: move to House`: it goes to Later, and on Friday to House instead of Now.
+- `/snooze 235 Friday: move to House`: it goes to Soon, and on Friday to House instead of Now.
+
+If your sidebar has Now but no Soon, a session stays where it is unless you name a section, and the reply says so.
 
 A session in any other section, such as House, stays there and still wakes, unless you name a section for it. Nested sessions and pinned ones never move, but they still wake. A scheduled task's run that nobody has written in never moves, and can only be sent a note. The reply says where each session went, or why it stayed. Going back to Now depends on where the session is by then: one you dragged to House in the meantime stays there. A `move to` you asked for happens wherever it is.
-
-`in soon` after a note, in small letters, is part of the note: `/snooze get back in soon in 2 hours`. Write `in Soon` to name the section.
 
 ## How it works
 
 - `register.tsx` answers the command and takes the wake-up run's prompt before a model reads it.
-- `request.ts`, `when.ts` and `until.ts` read what was typed. They are plain functions and change nothing.
+- `claude.ts` has Claude read what was typed. It holds the instructions, the form of the answer and the time limit.
+- `answer.ts` checks that answer and turns it into a snooze or a question.
+- `request.ts`, `when.ts` and `until.ts` are the set rules that read a line without Claude. They also check the time of every line. They are plain functions and change nothing.
 - `snooze.ts` keeps one record per snooze in the plugin's store, sets one one-time task on the app's schedule, and does the work when that task runs. Each task's title starts with its own short code, because the app allows no two tasks with the same title, not even when one has already run.
 - `wait.ts` looks at what you want to wait for before anything is set, and keeps it in the snooze's record. A session that others wait for notes there when it starts and ends a turn, because the app can't tell a turn from a typed command. While a turn is open the app's activity time counts, as only that shows a second question.
 - `check.ts` does the checking. Every running session looks every 15 seconds whether a check is due. They share the plugin's store, so one does it and the rest skip it: a pull request at most every 2 minutes, a session at most every minute. If the app closes that session, the next one takes over.

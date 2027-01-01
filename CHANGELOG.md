@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`/snooze` understands your own words** (`development-lifecycle` 2.23.0; task 125). Type it as you'd say it, such as `/snooze here for 24 hours, and when you wake up run the tests again`. Claude reads the line with one small call, and code checks the sessions, the section, the time and the note before anything is set. If something is missing or unclear, it asks one question, and you can answer that in your own words too. If Claude can't be reached within 10 seconds, the old matching reads the line. Claude sees only the line, the date and time, and the names of your sessions and sidebar sections.
+
+- **`/snooze` puts a session in Soon when you name no section** (`development-lifecycle` 2.23.0; task 125). It was Later. Say `in Later` or `in Whenever` for the others.
+
+- **Shorter replies from `/snooze`** (`development-lifecycle` 2.23.0; task 125). Each one starts with "Snoozed until" and the time, or "Not snoozed" and the reason.
+
 ## [v11.1.0] — 2027-01-01 — Minor: give orders in a read-only session, and no daily limit
 
 `github-watch` opens some sessions to read only, because what they look at was written by other people. Once you type a message in one, it now does what you ask. New sessions are no longer limited to 3 a day. A session that was already open keeps the old plugins until it restarts.
