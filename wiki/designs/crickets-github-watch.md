@@ -69,7 +69,7 @@ crickets installs as it always did. The installer ends with the line from `watch
 
 - **Claude Code changes how it saves a conversation.** The check would stop finding its prompts, or its own earlier message, and go quiet or lean on `stop_hook_active`. It can't loop: Claude Code sets that after the first send-back.
 - **An answer can pass both checks and still be hard to follow.** They read its length and its first sentence only. The `evaluator` reads the whole of a council's answer.
-- **The list grows.** Each event costs sessions. The limit of 3 new ones a day is the guard.
+- **The list grows.** Each event costs sessions, and no daily limit holds them back. A new event has to be worth a session each time.
 
 ## References
 
@@ -78,6 +78,8 @@ crickets installs as it always did. The installer ends with the line from `watch
 - [Code review](crickets-code-review), for the council
 
 ## Amendment log
+
+**2026-12-31 — no daily limit on new sessions (github-watch 0.1.3, task 123, step 13).** The list asked for at most 3 a day. The user asked for the limit to go: each event is handled once anyway, so the limit only made real events wait for the next day. *Why not a larger number:* it would delay work in the same way, only less often. *Why an older AgentM still stops at 3:* it uses 3 when a list names no limit. *Re-audit trigger:* a day with more sessions than the user can read, or a seventh event.
 
 **2026-12-30 — only people with access may wake a session (task 123, step 11).** Anyone could wake the session that has a pull request by commenting on it. AgentM's watcher now goes by how GitHub says the person stands to the repository. Here only the saved answers in the tests and the pages changed. *Why not a setting in the list:* a list could then switch it off. *Why `watch_status.py` doesn't ask for the newer AgentM:* the watcher still works with 10.36.0, and the page says what is missing. *Re-audit trigger:* a second event that wakes a session.
 

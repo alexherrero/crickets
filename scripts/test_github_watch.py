@@ -120,8 +120,8 @@ class TheWords(unittest.TestCase):
         self.assertEqual([e["name"] for e in self.list["events"] if e.get("group") == "repository"],
                          ["updates-failing", "updates-waiting"])
 
-    def test_at_most_three_new_sessions_a_day_all_in_claude(self):
-        self.assertEqual(self.list["limits"], {"new_sessions_a_day": 3})
+    def test_no_limit_on_new_sessions_and_all_of_them_in_claude(self):
+        self.assertNotIn("limits", self.list)
         self.assertEqual(self.list["apps"], {"github": "claude"})
 
     def test_a_session_held_to_reading_may_run_only_the_council_script(self):
