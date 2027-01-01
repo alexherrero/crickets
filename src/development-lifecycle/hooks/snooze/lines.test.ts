@@ -14,6 +14,8 @@ const NOW = new Date(2026, 11, 23, 21, 0).getTime() // a Wednesday, 9 in the eve
 /** Each seed makes up this many lines. */
 const LINES = 800
 const SEEDS = [1, 2, 3]
+/** A test may take 5 seconds, and CI needs more than that for all of a seed's lines. So they are read in this many tests. */
+const PARTS = 4
 
 /** A small generator with a seed: `mulberry32`. */
 function dice(seed: number) {
@@ -125,24 +127,26 @@ const meant = ({ sessions, put_in, move_to, note, wait_for, pull_request, wait_s
 })
 const show = (found: string[]) => [found.length, ...found.slice(0, 25)]
 
-for (const seed of SEEDS) test(`made-up lines ${seed}: read right, a clear one is set as it says, with no question`, async () => {
+for (const seed of SEEDS) {
   const pick = dice(seed)
-  const wrong: string[] = []
   let times = 0
-  for (let i = 0; i < LINES; i++) {
-    const { typed, means } = makeLine(pick)
-    const { reading, asked } = await snooze(typed, [means])
-    // Asking when today's matching finds another time is the rule, also when that's the one that's wrong.
-    if (asked[0]?.key === 'times') {
-      times++
-      continue
+  for (let n = 1; n <= PARTS; n++) test(`made-up lines ${seed}, ${n} of ${PARTS}: read right, a clear one is set as it says, with no question`, async () => {
+    const wrong: string[] = []
+    for (let i = 0; i < LINES / PARTS; i++) {
+      const { typed, means } = makeLine(pick)
+      const { reading, asked } = await snooze(typed, [means])
+      // Asking when today's matching finds another time is the rule, also when that's the one that's wrong.
+      if (asked[0]?.key === 'times') {
+        times++
+        continue
+      }
+      const [is, should] = [JSON.stringify(asked[0]?.key ?? inWords(reading)), JSON.stringify(meant(means))]
+      if (is !== should) wrong.push(`${typed} => ${is}, not ${should}`)
     }
-    const [is, should] = [JSON.stringify(asked[0]?.key ?? inWords(reading)), JSON.stringify(meant(means))]
-    if (is !== should) wrong.push(`${typed} => ${is}, not ${should}`)
-  }
-  expect(show(wrong)).toEqual([0])
-  expect(times).toBeLessThan(LINES / 50)
-})
+    expect(show(wrong)).toEqual([0])
+    expect(times).toBeLessThan(LINES / 50)
+  })
+}
 
 /** One part read wrong: something that isn't in the line. Undefined when there's no such thing here. */
 function misread({ typed, means }: Line, pick: ReturnType<typeof dice>): Partial<Answer> | undefined {
