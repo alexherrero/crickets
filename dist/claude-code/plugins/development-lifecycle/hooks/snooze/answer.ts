@@ -65,12 +65,10 @@ function askWhere(sections: Section[], typed?: string): Question {
 
 /** The choice that says Claude picked the right sessions. */
 export const SURE = 'sure'
-const MOST_NAMED = 5
-/** Asks about sessions that nobody named, such as the ones "everything" stands for. */
+/** Asks about sessions that nobody named, such as the ones "everything" stands for. It names them all, since a yes counts for each. */
 function askSure(found: Session[]): Question {
-  const names = found.slice(0, MOST_NAMED).map(s => `"${s.title}"`).join(', ')
-  const more = found.length - MOST_NAMED
-  const question = found.length === 1 ? `Do you mean ${names}?` : `Do you mean these ${found.length} sessions: ${names}${more > 0 ? ` and ${more} more` : ''}?`
+  const names = found.map(s => `"${s.title}"`).join(', ')
+  const question = found.length === 1 ? `Do you mean ${names}?` : `Do you mean these ${found.length} sessions: ${names}?`
   return asked(SURE, question, "It isn't clear which session you mean.", [{ id: SURE, label: 'Yes' }])
 }
 
@@ -104,6 +102,14 @@ const IN_WORD = /[\p{L}\p{M}\p{N}]/u
 /** These put nothing between words. */
 const UNSPACED = /[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmr}\p{sc=Mymr}]/u
 const isInsideWord = (text: string, at: number) => [text[at - 1], text[at]].every(c => c !== undefined && IN_WORD.test(c) && !UNSPACED.test(c))
+/** Where `part` stands in `text` without starting or ending inside a word. -1: nowhere. */
+function placeOf(part: string, text: string) {
+  let at = text.indexOf(part)
+  while (at >= 0 && (isInsideWord(text, at) || isInsideWord(text, at + part.length))) at = text.indexOf(part, at + 1)
+  return at
+}
+/** Right before a note, this turns it around: `don't merge`. */
+const NEGATION = /\b(?:not|never|no|without|(?:do|does|wo|ca|must|should)n?['’]?t)\s+$/i
 
 /**
  * A note the way it was typed: whole words in a row, with at most a time left
@@ -112,8 +118,8 @@ const isInsideWord = (text: string, at: number) => [text[at - 1], text[at]].ever
 function noteIn(note: string, typed: string[], now: number): string | undefined {
   const noted = note.toLowerCase().match(WORD) ?? []
   for (const text of typed) {
-    const at = text.indexOf(note)
-    if (at >= 0 && !isInsideWord(text, at) && !isInsideWord(text, at + note.length)) return note
+    const at = placeOf(note, text)
+    if (at >= 0 && !NEGATION.test(text.slice(0, at))) return note
     if (!noted.length) continue
     const words = [...text.matchAll(WORD)].map(({ 0: word, index }) => ({ word: word.toLowerCase(), from: index, to: index + word.length }))
     /** How many words of the note, from its `done`th on, stand in a row from word `i`. */
@@ -124,7 +130,7 @@ function noteIn(note: string, typed: string[], now: number): string | undefined 
     }
     for (const [i, { from }] of words.entries()) {
       const n = inRow(i)
-      if (!n) continue
+      if (!n || NEGATION.test(text.slice(0, from))) continue
       const { to } = words[i + n - 1]!
       if (n === noted.length) return text.slice(from, to)
       const rest = words.findIndex((_, j) => j > i + n && n + inRow(j, n) === noted.length)
@@ -136,7 +142,18 @@ function noteIn(note: string, typed: string[], now: number): string | undefined 
   return undefined
 }
 
-const isNamed = (name: string, typed: string[]) => typed.some(text => text.toLowerCase().includes(name.toLowerCase()) || holds(text, wordsOf(name)))
+const isNamed = (name: string, typed: string[]) => typed.some(text => holds(text, wordsOf(name)) || placeOf(name.toLowerCase(), text.toLowerCase()) >= 0)
+
+/** The pull requests that may be meant by `text`: each link or `owner/repo#371`, and each number that isn't in one. */
+function pullsIn(text: string) {
+  const pulls: { number: number; repo?: string }[] = []
+  const rest = text.replace(/\S*\/\S*/g, word => {
+    const pr = pullRequestIn(word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    if (pr && pr !== 'own') pulls.push(pr)
+    return ' '
+  })
+  return [...pulls, ...(rest.match(/\d+/g) ?? []).map(n => ({ number: Number(n), repo: undefined }))]
+}
 
 /** Whether two words are the same but for one letter too many, or for the order of the letters: NSA and NAS. */
 function isClose(a: string, b: string) {
@@ -147,6 +164,9 @@ function isClose(a: string, b: string) {
   return Math.min(a.length, b.length) > 2 && extra.length + left.length <= 1
 }
 
+/** Words that name nothing, so a title that shares one with the line isn't named by it. */
+const SAYS_NOTHING = /^(?:an?|and|for|in|is|it|of|on|or|the|to|until)$/
+
 /** What counts as said by the person: the texts they typed, and the sessions, by id, that they meant for sure. */
 export type Said = { typed: string[]; meant: string[] }
 
@@ -154,7 +174,7 @@ export type Said = { typed: string[]; meant: string[] }
 export function readAnswer(answer: Answer, request: Request, said: Said): Settled | Question {
   const reading = settle(answer, request, said.typed)
   if (reading.kind === 'question') return reading
-  const words = said.typed.flatMap(wordsOf)
+  const words = said.typed.flatMap(wordsOf).filter(word => !SAYS_NOTHING.test(word))
   const strangers = namedIn(answer, request).filter(({ id, title }) => !said.meant.includes(id) && !wordsOf(title).some(part => words.some(word => isClose(part, word))))
   return strangers.length ? askSure(strangers) : reading
 }
@@ -186,8 +206,8 @@ function settle(answer: Answer, request: Request, typed: string[]): Settled | Qu
     until = { what: answer.wait_for, session }
   } else if (answer.wait_for) {
     const pr = pullRequestIn(answer.pull_request ?? '')
-    const isOwn = pr === 'own'
-    if (!pr || (!isOwn && !typed.some(text => text.match(/\d+/g)?.includes(String(pr.number)) && text.toLowerCase().includes((pr.repo ?? '').toLowerCase())))) {
+    const isTyped = pr === 'own' || typed.flatMap(pullsIn).some(({ number, repo }) => number === pr?.number && repo?.toLowerCase() === pr.repo?.toLowerCase())
+    if (!pr || !isTyped) {
       const why = "It isn't clear which pull request you mean."
       return asked('pull', 'Which pull request do you mean? Type its number or its link.', why, [{ id: 'own', label: "This session's own" }])
     }
