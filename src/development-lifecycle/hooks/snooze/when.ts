@@ -4,8 +4,8 @@
 /** A moment ahead of now, or `past` when the words name one that has gone. `gone`: the moment that everyday words stood for. */
 export type When = { at: number } | { gone: number } | 'past'
 
-/** `isEither`: typed as `6:30`, which a part of a day makes morning or evening. */
-type Clock = { hour: number; minute: number; isEither?: boolean }
+/** `isEither`: typed as `6:30`, which can be the morning or the evening. `is24`: typed the way a 24-hour clock shows it, as `06:30`. */
+type Clock = { hour: number; minute: number; isEither?: boolean; is24?: boolean }
 /** A day, as the date it falls on once a clock time is known. */
 type Day = (clock: Clock, now: Date) => number | undefined
 
@@ -74,9 +74,28 @@ function readClock(text: string): Clock | undefined {
   const hour = Number(m[1])
   const minute = Number(m[2] ?? 0)
   if (minute > 59) return undefined
-  if (!m[3]) return hour > 23 ? undefined : { hour, minute, isEither: hour > 0 && hour < 13 }
+  if (!m[3]) return hour > 23 ? undefined : { hour, minute, isEither: hour > 0 && hour < 13, is24: m[1]!.startsWith('0') }
   if (hour < 1 || hour > 12) return undefined
   return { hour: (hour % 12) + (m[3] === 'p' ? 12 : 0), minute }
+}
+
+/** A clock time in the other half of the day. */
+const otherHalf = (clock: Clock): Clock => ({ ...clock, hour: (clock.hour + 12) % 24 })
+
+/** The next time a clock shows `clock`. `4:15` is whichever comes first, in the morning or the afternoon. */
+function nextAt(clock: Clock, now: Date) {
+  const clocks = clock.isEither && !clock.is24 ? [clock, otherHalf(clock)] : [clock]
+  return Math.min(...clocks.flatMap(c => [0, 1].map(days => daysOn(now, days, c))).filter(at => at > now.getTime()))
+}
+
+/** A clock time on a day that was named. Nobody means the night with `tomorrow at 2:30`, so before 6 it's the afternoon. */
+function onDay(day: Day, clock: Clock, now: Date) {
+  if (!clock.isEither || clock.is24) return day(clock, now)
+  const likely = { ...clock, hour: clock.hour % 12 < 6 ? (clock.hour % 12) + 12 : clock.hour }
+  const at = day(likely, now)
+  const other = day(otherHalf(likely), now)
+  // `today at 9:30`, typed at noon, is tonight.
+  return at !== undefined && at <= now.getTime() && other !== undefined && other > now.getTime() ? other : at
 }
 
 function readDay(text: string): Day | undefined {
@@ -190,7 +209,8 @@ function dayAndClock<T>(words: string[], read: (text: string) => T | undefined):
     const right = words.slice(i).join(' ').replace(/^(at|on) /, '')
     const clock = readClock(left) ?? readClock(right)
     const day = clock && (read(left) ?? read(right))
-    if (day) return { day, clock }
+    // A date in numbers goes with a 24-hour clock.
+    if (day) return { day, clock: { ...clock, is24: clock.is24 || words.some(word => /^\d{4}-/.test(word)) } }
   }
   return undefined
 }
@@ -214,14 +234,11 @@ export function readPlainWhen(text: string, nowMs: number): When | undefined {
   if (span) return span
 
   const clock = readClock(whole)
-  if (clock) {
-    const today = daysOn(now, 0, clock)
-    return settle(today > nowMs ? today : daysOn(now, 1, clock))
-  }
+  if (clock) return settle(nextAt(clock, now))
   const alone = readDay(whole)
   if (alone) return settle(alone(MORNING, now))
   const both = dayAndClock(words, readDay)
-  return both && settle(both.day(both.clock, now))
+  return both && settle(onDay(both.day, both.clock, now))
 }
 
 /** The moment `text` names, in plain or everyday words. */
@@ -244,5 +261,5 @@ export function readWhen(text: string, nowMs: number): When | undefined {
   if (alone) return settle(alone.day(alone.clock, now))
   // An hour after `a week from now` isn't read, just as after `3 days from now`.
   const both = dayAndClock(words, day => (day.endsWith(' from now') ? undefined : readEverydayDay(day, now)?.day))
-  return both && settle(both.day(both.clock, now))
+  return both && settle(onDay(both.day, both.clock, now))
 }

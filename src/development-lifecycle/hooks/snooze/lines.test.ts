@@ -48,6 +48,7 @@ const WHEN = [
   part('until tomorrow', on('2026-12-24')), part('until tomorrow at 9am', on('2026-12-24', '09:00')), part('for 24 hours', { after_minutes: 1440 }), part('for 2 hours', { after_minutes: 120 }),
   part('in 45 minutes', { after_minutes: 45 }), part('until friday', on('2026-12-25')), part('until friday at 5pm', on('2026-12-25', '17:00')), part('overnight', on('2026-12-24')),
   part('until 8am', on('2026-12-24')), part('but not before friday', on('2026-12-25')), part('only on friday', on('2026-12-25')), part('until january 5', on('2027-01-05')), part('first thing tomorrow', on('2026-12-24')), part('until saturday around noon', on('2026-12-26', '12:00')),
+  part('until 9:30', on('2026-12-23', '21:30')), part('until tomorrow at 3:30', on('2026-12-24', '15:30')), part('until friday at 9:30', on('2026-12-25', '09:30')),
 ]
 const WAIT = [
   part('until PR 371 is merged', { wait_for: 'merged', pull_request: '371' }), part('until PR 371 in acme/app is merged', { wait_for: 'merged', pull_request: 'acme/app#371' }),

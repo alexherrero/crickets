@@ -217,6 +217,13 @@
     {"typed": "weekly notes until friday", "answers": ["2"], "part": "answered", "clock": "2026-12-23 09:00", "sidebar": "alike", "want": {"at": "2026-12-25 08:00", "sessions": [9]}},
     {"typed": "merge it tomorrow if Ana says yes", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "merge it if Ana says yes"}},
     {"typed": "if Ana says yes, merge it tomorrow", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "if Ana says yes, merge it"}},
-    {"typed": "tomorrow: merge it, but only if Ana says yes", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "merge it, but only if Ana says yes"}}
+    {"typed": "tomorrow: merge it, but only if Ana says yes", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "merge it, but only if Ana says yes"}},
+    {"typed": "ask me about it at 4:15", "part": "held", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 16:15", "sessions": [1], "note": "ask me about it"}},
+    {"typed": "until 4:15", "part": "held", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 16:15", "sessions": [1], "note": ""}},
+    {"typed": "until 9:30", "part": "held", "clock": "2026-12-23 22:00", "sidebar": "short", "want": {"at": "2026-12-24 09:30", "sessions": [1], "note": ""}},
+    {"typed": "tomorrow at 2:30: call Ana back", "part": "held", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-24 14:30", "sessions": [1], "note": "call Ana back"}},
+    {"typed": "check the logs friday at 9:30", "part": "held", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-25 09:30", "sessions": [1], "note": "check the logs"}},
+    {"typed": "today at 5:45", "part": "held", "clock": "2026-12-23 12:00", "sidebar": "short", "want": {"at": "2026-12-23 17:45", "sessions": [1], "note": ""}},
+    {"typed": "tomorrow at 7:30", "part": "held", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-24 07:30", "sessions": [1], "note": ""}}
   ]
 }

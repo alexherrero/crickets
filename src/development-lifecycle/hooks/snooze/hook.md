@@ -15,7 +15,7 @@ Type `/snooze` and say what you want in your own words, in any language and with
 - `/snooze 235 and 214 until 8am: check the overnight run`: both get that note at 8.
 - `/snooze Friday: move to Later, then ask how it went`: this one moves and gets a note.
 
-Times such as `tonight`, `after lunch`, `in half an hour`, `next Monday` or `the 5th` work. The reply starts with "Snoozed until" and the day and hour, then names each session, where it went and your note.
+Times such as `tonight`, `after lunch`, `in half an hour`, `next Monday` or `the 5th` work. Without am or pm, `4:15` is whichever comes next. On a day you name, an hour before 6 is in the afternoon, so `tomorrow at 2:30` is 2:30 PM. The reply starts with "Snoozed until" and the day and hour, then names each session, where it went and your note.
 
 It's about the session you're in, unless you name others. A part of a name or a number in it is enough, such as `235`.
 
