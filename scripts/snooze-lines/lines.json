@@ -166,6 +166,26 @@
     {"typed": "until tomorrow, in the Garage section", "answers": ["House"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "put_in": "House"}},
     {"typed": "until tomorrow, in the Garage section", "answers": ["No section"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1]}},
     {"typed": "the garden one until tonight: check the pump", "answers": ["Garden plan: irrigation"], "part": "answered", "clock": "2026-12-23 09:00", "sidebar": "alike", "want": {"at": "2026-12-23 20:00", "sessions": [3], "note": "check the pump"}},
-    {"typed": "weekly notes until friday", "answers": ["Weekly notes ()"], "part": "answered", "clock": "2026-12-23 09:00", "sidebar": "alike", "want": {"at": "2026-12-25 08:00", "sessions": [8]}}
+    {"typed": "weekly notes until friday", "answers": ["Weekly notes ()"], "part": "answered", "clock": "2026-12-23 09:00", "sidebar": "alike", "want": {"at": "2026-12-25 08:00", "sessions": [8]}},
+    {"typed": "overnight", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-24 08:00", "sessions": [1]}},
+    {"typed": "wait for the build in 2 hours", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 11:00", "sessions": [1], "note": "wait for the build"}},
+    {"typed": "235 and plex until 8am: check the overnight run", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-24 08:00", "sessions": [4, 5], "note": "check the overnight run"}},
+    {"typed": "Friday: move to Later, then ask how it went", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-25 08:00", "sessions": [1], "move_to": "Later", "note": "ask how it went"}},
+    {"typed": "235 overnight: move to House", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-24 08:00", "sessions": [4], "move_to": "House"}},
+    {"typed": "235 in Soon until 3pm", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 15:00", "sessions": [4], "put_in": "Soon"}},
+    {"typed": "235 to Whenever", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"sessions": [4], "put_in": "Whenever"}},
+    {"typed": "later today", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 12:00", "sessions": [1]}},
+    {"typed": "plex later today: check it", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 12:00", "sessions": [5], "note": "check it"}},
+    {"typed": "get back in soon in 2 hours", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 11:00", "sessions": [1], "note": "get back in soon"}},
+    {"typed": "do the second one until 8pm", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 20:00", "sessions": [1], "note": "do the second one"}},
+    {"typed": "until PR 371 is merged or closed", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"wait_for": "merged", "pull_request": "371", "sessions": [1]}},
+    {"typed": "until PR 371 has news", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"wait_for": "news", "pull_request": "371", "sessions": [1]}},
+    {"typed": "NAS in Soon until PR 371 is merged or Friday: start the install", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-25 08:00", "wait_for": "merged", "pull_request": "371", "sessions": [2], "put_in": "Soon", "note": "start the install"}},
+    {"typed": "this afternoon", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 15:00", "sessions": [1]}},
+    {"typed": "midnight", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-24 00:00", "sessions": [1]}},
+    {"typed": "next month", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1]}},
+    {"typed": "the 5th", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2027-01-05 08:00", "sessions": [1]}},
+    {"typed": "continue tomorrow at 9", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-24 09:00", "sessions": [1], "note": "continue"}},
+    {"typed": "do this in an hour", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 10:00", "sessions": [1], "note": "do this"}}
   ]
 }

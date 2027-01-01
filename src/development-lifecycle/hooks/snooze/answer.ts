@@ -133,7 +133,7 @@ export function readAnswer(answer: Answer, request: Request, typed: string): Set
   return planFor(chosen, { at: when ?? deadline.at, note, section: section || undefined, into: into || undefined, until }, request)
 }
 
-/** What today's matching makes of a request, if it comes back at another time than `reading`. */
+/** What today's matching makes of a request, if that comes back at another moment than `reading`. */
 export function otherTime(reading: Ready, request: Request): Ready | undefined {
   const picks: Record<string, string> = {}
   let matched = readRequest({ ...request, picks })
@@ -142,7 +142,9 @@ export function otherTime(reading: Ready, request: Request): Ready | undefined {
     picks[matched.key] = matched.choices[0].id
     matched = readRequest({ ...request, picks })
   }
-  return matched.kind === 'ready' && !isSame(matched.at, reading.at) ? matched : undefined
+  if (matched.kind !== 'ready') return undefined
+  // One waits only for its time, and the other for something before that.
+  return isSame(matched.at, reading.at) && !matched.until === !reading.until ? undefined : matched
 }
 
 /** The choice that keeps the time Claude read. */

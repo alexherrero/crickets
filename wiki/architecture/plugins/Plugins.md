@@ -113,8 +113,8 @@ Build software step by step with an agent. Write a spec and turn it into a plan 
 - /spec and /plan: write down what done looks like, then build a plan with a check for every step.
 - /work: works through the plan one step at a time, stops when a step is risky or unclear, and opens a pull request.
 - /coordinate: runs a whole approved plan from one session of the Claude desktop app, with a session for each step. It asks only for real decisions and ends with one report.
-- /snooze and /snoozes: set sessions of the Claude desktop app aside until a time you choose, or until something happens: a pull request is ready to merge, merged or has news, or another session finishes. Each one comes back with your note, moves to another section, or shows as unread. A panel lists them all.
-- If your sidebar has a section named Now, sessions go there by themselves when they start work. /snooze can put them in Soon, Later or Whenever until then.
+- /snooze and /snoozes: set sessions of the Claude desktop app aside, in your own words: until a time, or until a pull request is ready to merge, is merged or has news, or another session finishes. Each one comes back with your note, moves to another section, or shows as unread. A panel lists them all.
+- If your sidebar has a section named Now, sessions go there by themselves when they start work. /snooze puts them in Soon until then, or in Later or Whenever if you say so.
 - /developer-workflow and /creative-workflow: build one piece of code, or art, sound, a UI look or prose, then prove it meets its spec. With --council, the first review goes to three reviewers: bugs, tech lead and security for code, or art director, reference checker and craft for visual work.
 - /release, /bugfix, /setup and /open: ship a finished plan, fix a reported bug, set up a repo, and find a project by name.
 - Five agents: explorer searches the code, evaluator grades a step against its checks, art-director judges made pictures for --council, worker runs a plan in its own copy of the repo, and writer does one task's writing from a short brief.

@@ -245,6 +245,16 @@ test('two times for your answer: it asks which, and never calls a third time', a
   expect([one.asked.length, one.sent.length, one.tasks.length]).toEqual([4, 4, 1])
 })
 
+test('the same hour, but only one of the two waits for something first: it asks which', async ($, on) => {
+  const waits = says({ ...TOMORROW, wait_for: 'finishes', wait_session: nth('nas') })
+  const { asked, tasks } = app(on, { answers: [waits, waits], replies: ['Thursday, December 24 at 8:00 AM', 'When it happens, or Thursday, December 24 at 8:00 AM'] })
+  const text = await run($, 'tell me when NAS finishes tomorrow')
+  expect(text.split('\n')[0]).toBe('Snoozed until Thursday, December 24 at 8:00 AM:')
+  expect(asked[0]!.labels).toEqual(['When it happens, or Thursday, December 24 at 8:00 AM', 'Thursday, December 24 at 8:00 AM'])
+  expect(await run($, 'tell me when NAS finishes tomorrow')).toContain('Snoozed until `NAS` finishes')
+  expect([asked.length, tasks.length]).toEqual([2, 2])
+})
+
 test("today's matching asks about names only, so its own question is never shown", async ($, on) => {
   const { asked, due } = app(on, { answers: [says({ ...TOMORROW, sessions: [nth('a')] })] })
   await run($, 'task overnight')
