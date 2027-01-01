@@ -19,7 +19,8 @@ const MONTHS = [
 export const whenOf = (at: number) =>
   new Date(at).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
-const MORNING: Clock = { hour: 8, minute: 0 }
+/** When a day with no hour starts. */
+export const MORNING: Clock = { hour: 8, minute: 0 }
 /** Before this hour, "overnight" means the night already under way. */
 const NIGHT_ENDS = 5
 const MINUTE = 60_000

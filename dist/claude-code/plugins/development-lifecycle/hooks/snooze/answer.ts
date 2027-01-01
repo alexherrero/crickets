@@ -5,7 +5,7 @@
 import { HERE, LONGEST_WAIT, NOTE_ONLY, type Reading, type Request, type Section, type Session, type Settled, matching, planFor, readRequest, sessionChoices, wordsOf } from './request'
 import { code } from './text'
 import { HAPPENS, type Until, pullRequestIn } from './until'
-import { readWhen, whenOf } from './when'
+import { MORNING, readWhen, whenOf } from './when'
 
 export const WAITS = ['ready', 'merged', 'news', 'finishes'] as const
 export const UNCLEAR = ['several', 'wait', 'gone', 'time'] as const
@@ -168,8 +168,8 @@ function noteIn(note: string, text: string, now: number, at?: number): string | 
         const [, left, marks] = /^(.*?)([^\p{L}\p{N}]*)$/su.exec(text.slice(before.to, after.from))!
         const when = readWhen(left!.replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(?:first\s+thing|early|late)\s+/i, ''), now)
         const moment = typeof when === 'object' && 'at' in when ? when.at : NaN
-        // A day may have its hour elsewhere: `call Ana tomorrow about the car at 3pm`.
-        const isTheDay = at !== undefined && !/\d/.test(left!) && new Date(moment).toDateString() === new Date(at).toDateString()
+        // A day alone may have its hour elsewhere: `call Ana tomorrow about the car at 3pm`.
+        const isTheDay = at !== undefined && new Date(moment).getHours() === MORNING.hour && new Date(moment).toDateString() === new Date(at).toDateString()
         const isTheTime = isTheDay || (at !== undefined && isSame(moment, at))
         // A bracket that opened in front of the time goes with it.
         if (!isTheTime) continue
@@ -215,10 +215,10 @@ export function readAnswer(answer: Answer, request: Request, { typed, picks }: S
   let until: Until<Session> | undefined
   if (answer.wait_for === 'finishes') {
     const found = fitting(answer.wait_session ?? '')
-    if (found.length > 1) return picked(answer.wait_session!) ? askWhen('several') : askWho(answer.wait_session!, found, request)
+    if (found.length > 1 && !picked(answer.wait_session!)) return askWho(answer.wait_session!, found, request)
+    if (found.length === 1) until = { what: answer.wait_for, session: found[0]! }
     // Once someone has heard that it can't watch for that, the time they gave is enough.
-    if (!found.length && (typed.length < 2 || when === undefined)) return askWhen('wait')
-    if (found.length) until = { what: answer.wait_for, session: found[0]! }
+    else if (typed.length < 2 || when === undefined) return askWhen(found.length ? 'several' : 'wait')
   } else if (answer.wait_for) {
     const pr = picks.pull ? OWN : pullRequestIn(answer.pull_request ?? '')
     if (!pr || (pr !== OWN && !(hasNumber(typed.join('\n'), pr.number) && (!pr.repo || isTyped(pr.repo, typed))))) return askPull()

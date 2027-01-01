@@ -449,6 +449,7 @@ for (const [what, note, typed, kept, answer = TOMORROW] of [
   ['also in words that today\'s matching does not read', 'check whether the build passed', 'check first thing tomorrow whether the build passed', 'check whether the build passed'],
   ['a time in the middle that can\'t be read stays in', 'check whether the build passed', 'check at 8 whether the build passed', 'check at 8 whether the build passed'],
   ['and so does an hour it does not come back at', 'delete old branches', 'tomorrow: delete around 10 old branches', 'delete around 10 old branches'],
+  ['and a part of that day', 'cancel the meeting', 'tomorrow: cancel the noon meeting', 'cancel the noon meeting'],
   ['and another day', 'check the build', 'tomorrow: check the friday build', 'check the friday build'],
   ['also on the day it comes back', 'move the meeting', 'tomorrow: move the 3pm meeting', 'move the 3pm meeting'],
   ['and a time it does not come back at', 'keep the logs and delete the rest', 'tomorrow: keep the logs for 3 days and delete the rest', 'keep the logs for 3 days and delete the rest'],
@@ -692,6 +693,20 @@ test('"both" can not be waited for: it says so and asks for a time', async ($, o
   const { asked } = app(on, { answers: [says({ wait_for: 'finishes', wait_session: 'plex' })], replies: ['both'] })
   await run($, 'until plex is done')
   expect(asked.map(a => a.question)).toEqual(['Several sessions fit "plex". Which one do you mean?', 'It can wait for one thing only. When should it come back?'])
+})
+
+test('"both" can not be waited for: the time you answer with is enough', async ($, on) => {
+  const waits = { wait_for: 'finishes', wait_session: 'plex' } as const
+  const { asked, due } = app(on, { answers: [says(waits), says({ ...waits, after_minutes: 180 })], replies: ['both', 'In 3 hours'] })
+  expect(await run($, 'until plex is done')).toContain('Snoozed until Thursday, December 24 at 12:00 AM:')
+  expect([asked.map(a => a.question), due()]).toEqual([['Several sessions fit "plex". Which one do you mean?', 'It can wait for one thing only. When should it come back?'], [NOW + 3 * HOUR]])
+})
+
+test("it can't watch for a download, and the answer gives no time: it is not just moved", async ($, on) => {
+  const waits = (wait_session: string) => says({ wait_for: 'finishes', wait_session, put_in: 'Later' })
+  const { did } = app(on, { answers: [waits('download'), waits('upload')], replies: ['once the upload finishes'] })
+  expect(await run($, 'in Later until the download finishes')).toContain("Not snoozed: it can't watch for that.")
+  expect(did).toEqual([])
 })
 
 test("it can't watch for a download: the time you answer with is enough", async ($, on) => {
