@@ -104,7 +104,11 @@ def _said(row: Dict[str, Any]) -> str:
 
 def _by_person(row: Dict[str, Any], said: str) -> bool:
     """Whether someone wrote that, and not Claude Code itself, which marks its own
-    rows or puts them in tags."""
+    rows or puts them in tags. The app puts a reminder in front of what you write, as it
+    does with your first message in a session that the watcher started."""
+    said = said.lstrip()
+    while said.startswith("<system-reminder>"):
+        said = said.partition("</system-reminder>")[2].lstrip()
     return bool(said.strip()) and not (row.get("isMeta") or row.get("isCompactSummary")
                                        or said.lstrip().startswith(("<", "[Request interrupted")))
 

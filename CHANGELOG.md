@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`github-watch` no longer limits new sessions to 3 a day** (`github-watch` 0.1.3; task 123). The limit only made events wait for the next day. This needs the AgentM release after 10.38.2: an older one still starts at most 3 a day.
 
+- **You can give orders in a read-only session that `github-watch` opened** (task 123). Once you type a message in it in the Claude app, it can merge, test and change things. This needs the AgentM release after 10.39.0. With an older one, the session stays read-only for good.
+
+### Fixed
+
+- **The answer to your first order isn't sent back to be shortened** (`github-watch` 0.1.4; task 123). The check on answers stops once you write in a session, but it missed your first message in the Claude app.
+
 ### Internal
 
 - **Sessions in this repository read AgentM's rules from the installed release** (task 124), not from a clone that could be out of date. This needs AgentM v10.38.1. `check-no-clone-path` now reads `CLAUDE.md` and `AGENTS.md` too.

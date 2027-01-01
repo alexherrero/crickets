@@ -7,7 +7,8 @@ capabilities: [event-list]
 # 0.1.1 = the prompts say /developer-workflow (task 124).
 # 0.1.2 = the read-only prompt no longer says no session has the PR (task 123).
 # 0.1.3 = no daily limit on new sessions (task 123).
-version: 0.1.3
+# 0.1.4 = the answer check leaves your first message in the app alone (task 123).
+version: 0.1.4
 adds:
   - "A list of six GitHub events, with the prompt that starts or wakes a session for each, for AgentM's event watcher."
   - "A check on what those sessions tell you: an answer that is too long, or opens in jargon, is rewritten once before you get it."
