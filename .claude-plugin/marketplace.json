@@ -198,7 +198,7 @@
       ],
       "name": "wiki",
       "source": "./dist/claude-code/plugins/wiki",
-      "version": "1.8.0"
+      "version": "1.8.1"
     }
   ],
   "renames": {

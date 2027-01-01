@@ -263,7 +263,7 @@ standalone: true
 # check-wiki.py and wiki_config.py know the mode, with a template (task 109 step 6).
 # 1.8.0 = check-wiki.py stops warning about reference pages over 900 words, as agentm's copy
 # did on 2026-08-18; the docs drop retired phases, sections and tools (task 109 step 7).
-version: 1.8.0
+version: 1.8.1
 capabilities: [wiki-maintenance, wiki]
 renamed_from: [wiki-maintenance]
 enhances:
