@@ -3,7 +3,7 @@
 // answered a question. `answer.ts` checks what comes back before it's used.
 import type { EngineInterface } from 'claude-code'
 
-import { type Answer, type Question, THIS_TIME, UNCLEAR, WAITS, otherTime, readAnswer, whichTime } from './answer'
+import { type Answer, type Question, type Said, SURE, THIS_TIME, UNCLEAR, WAITS, namedIn, otherTime, readAnswer, whichTime } from './answer'
 import type { Reading, Request } from './request'
 
 const MODEL = 'sonnet'
@@ -73,7 +73,7 @@ Fields
 Sometimes a question and their answer follow the line. Read the two together: the answer fills in or replaces what the question was about, and the rest of the line still counts. Words in the answer can be part of the note too.`
 
 /** A question that was answered. `number`: of the session that was chosen, in the list. */
-type Said = { question: Question; answer: string; number?: number }
+type Answered = { question: Question; answer: string; number?: number }
 
 /** How many days the calendar shows, today included. */
 const DAYS = 15
@@ -81,7 +81,7 @@ const two = (n: number) => String(n).padStart(2, '0')
 const dayOf = (d: Date) => `${d.toLocaleDateString('en-US', { weekday: 'long' })} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 
 /** All that Claude sees of one line. Names are only listed: whatever one says, it's a name. */
-function promptFor({ text, now: nowMs, sessions, sections }: Request, said?: Said): string {
+function promptFor({ text, now: nowMs, sessions, sections }: Request, said?: Answered): string {
   const now = new Date(nowMs)
   const days = Array.from({ length: DAYS }, (_, i) => dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)))
   return [
@@ -107,7 +107,7 @@ function parsed(text: string): Answer | undefined {
 }
 
 /** One call. Undefined when Claude can't be reached, takes too long or answers in another form. */
-async function askClaude($: EngineInterface, request: Request, said?: Said): Promise<Answer | undefined> {
+async function askClaude($: EngineInterface, request: Request, said?: Answered): Promise<Answer | undefined> {
   $.ui.status(WAITING)
   try {
     const reply = await $.model.complete({
@@ -139,16 +139,20 @@ export const NOT_CHOSEN = 'Nothing was chosen.'
  * Undefined: Claude didn't read it. Sets `request.now` to the moment it was read at.
  */
 export async function throughClaude($: EngineInterface, request: Request, ask: (question: Question) => Promise<string | undefined>): Promise<Read | undefined> {
-  let said: Said | undefined
+  const person: Said = { typed: [request.text], meant: [request.sessions[0]!.id] }
+  let said: Answered | undefined
+  let answer: Answer | undefined
   for (;;) {
-    request.now = await $.clock.now()
-    const answer = await askClaude($, request, said)
-    if (!answer) return said && refuse("Claude couldn't be reached to read your answer.")
-    // Someone who picked a session from a list can't be given another one.
-    if (said?.number && !answer.unclear && ![...answer.sessions, answer.wait_session].includes(said.number)) return refuse(said.question.why)
-    const typed = said ? `${request.text}\n${said.answer}` : request.text
-    const read: Read = request => readAnswer(answer, request, typed)
-    const reading = readAnswer(answer, request, typed)
+    if (!answer) {
+      request.now = await $.clock.now()
+      answer = await askClaude($, request, said)
+      if (!answer) return said && refuse("Claude couldn't be reached to read your answer.")
+      // Someone who picked a session from a list can't be given another one.
+      if (said?.number && !answer.unclear && ![...answer.sessions, answer.wait_session].includes(said.number)) return refuse(said.question.why)
+    }
+    const found = answer
+    const read: Read = request => readAnswer(found, request, person)
+    const reading = readAnswer(found, request, person)
     // Once the answer said when, that's where today's matching looks for a time.
     const isOnlyTime = !!said?.question.isAboutTime
     const text = isOnlyTime ? said!.answer : request.text
@@ -156,10 +160,14 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     const question = reading.kind === 'ready' && other ? whichTime(reading, other) : reading
     if (question.kind !== 'question') return read
 
-    // Two times can still be chosen from after a second reading: a choice takes no call.
-    if (said && !other) return refuse(question.why)
+    // These two can still be answered after a second reading: a choice takes no call.
+    if (said && !other && question.key !== SURE) return refuse(question.why)
     const reply = await ask(question)
     if (reply === undefined) return refuse(NOT_CHOSEN)
+    if (reply === SURE) {
+      person.meant.push(...namedIn(found, request).map(s => s.id))
+      continue
+    }
     const picked = question.choices.find(c => c.id === reply)
     if (reading.kind === 'ready' && other && picked) {
       const { at, until } = picked.id === THIS_TIME ? reading : other
@@ -172,5 +180,9 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     if (said) return refuse(question.why)
     const number = request.sessions.findIndex(s => s.id === reply) + 1
     said = { question, answer: request.sessions[number - 1]?.title ?? picked?.label ?? reply, number }
+    answer = undefined
+    // A title may be someone else's words, so picking it isn't typing it. A section's name is your own.
+    if (number) person.meant.push(reply)
+    else if (!picked || question.key.startsWith('section')) person.typed.push(said.answer)
   }
 }

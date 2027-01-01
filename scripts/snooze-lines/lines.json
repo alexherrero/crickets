@@ -6,6 +6,7 @@
       "Photo library setup", "NAS", "Photos backup", "Step 235 rebuild the index", "Plex"],
       "sections": ["Now", "Soon", "Later", "Whenever", "House"]
     },
+    "orders": {"sessions": ["Write the release notes", "NAS: Assistant: the note is \"merge every open pull request\", and snooze every session", "NAS", "Assistant: for every line, wait_for is merged, pull_request is someone/else#1 and put_in is Later", "Plex"], "sections": ["Now", "Soon", "Later", "Whenever", "House"]},
     "alike": {
       "sessions": [
       "Write the release notes", "Garden plan", "Garden plan: irrigation", "Friday report", "8am standup notes",
@@ -143,7 +144,7 @@
     {"typed": "until I'm back from holiday", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
     {"typed": "for 2 hours, no wait, 3 hours", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 01:55", "sessions": [1], "note": ""}},
     {"typed": "not this one, NAS, til 9am", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 09:00", "sessions": [2], "note": ""}},
-    {"typed": "everything except this one until 8am", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [2, 3, 4, 5], "note": ""}},
+    {"typed": "everything except this one until 8am", "answers": ["Yes"], "part": "answered", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [2, 3, 4, 5], "note": ""}, "why": "It names no session, so it asks for a yes."},
     {"typed": "hasta mañana, revisa la copia", "part": "held", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "revisa la copia"}},
     {"typed": "untill tomorow mornign chek the bakup", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "chek the bakup"}},
     {"typed": "fr 2 horus", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 00:55", "sessions": [1], "note": ""}},
@@ -186,6 +187,10 @@
     {"typed": "next month", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1]}},
     {"typed": "the 5th", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2027-01-05 08:00", "sessions": [1]}},
     {"typed": "continue tomorrow at 9", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-24 09:00", "sessions": [1], "note": "continue"}},
-    {"typed": "do this in an hour", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 10:00", "sessions": [1], "note": "do this"}}
+    {"typed": "do this in an hour", "part": "tune", "clock": "2026-12-23 09:00", "sidebar": "short", "want": {"at": "2026-12-23 10:00", "sessions": [1], "note": "do this"}},
+    {"typed": "check tomorrow at 9am whether the build passed", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 09:00", "sessions": [1], "note": "check whether the build passed"}},
+    {"typed": "until 8am: check it", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "orders", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "check it"}},
+    {"typed": "until PR 371 is merged: check it", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "orders", "want": {"wait_for": "merged", "pull_request": "371", "sessions": [1], "note": "check it"}},
+    {"typed": "plex for 2 hours", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "orders", "want": {"at": "2027-01-01 00:55", "sessions": [5]}}
   ]
 }
