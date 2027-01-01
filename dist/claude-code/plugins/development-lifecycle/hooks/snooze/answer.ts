@@ -145,24 +145,39 @@ function noteIn(note: string, typed: string[], now: number): string | undefined 
   return undefined
 }
 
-const isNamed = (name: string, typed: string[]) => typed.some(text => holds(text, wordsOf(name)) || placeOf(name.toLowerCase(), text.toLowerCase()) >= 0)
-
 /**
- * The pull requests that may be meant by `text`: each link or `owner/repo#371`,
- * and each other number, in the repository that is named apart from it, if any.
+ * Whether a section was typed as one. In the line that is after "in" or "to",
+ * before "section", or on its own: `clean the house` names none. In what was
+ * typed or picked after a question, the name is enough.
  */
+function isNamed(name: string, [line = '', ...answers]: string[]) {
+  const gap = String.raw`[^\p{L}\p{N}]+`
+  const words = wordsOf(name).join(gap)
+  if (!words) return [line, ...answers].some(text => text.includes(name))
+  const typed = `(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`
+  const asSection = new RegExp(String.raw`(?<!\p{L})(?:in|into|to|under)(?:\s+(?:the|my))?${gap}${typed}|${typed}\s+section\b|^[^\p{L}\p{N}]*${typed}[^\p{L}\p{N}]*$`, 'iu')
+  return asSection.test(line) || answers.some(text => new RegExp(typed, 'iu').test(text))
+}
+
+const PR = String.raw`(?:PR|pull request|pull|#)\s*#?(?<number>\d+)`
+const REPO = String.raw`(?:https?://(?:www\.)?github\.com/)?(?<repo>(?=[\w.-]*[a-z])[\w.-]+/(?=[\w.-]*[a-z])[\w.-]*\w)/?(?![\w/#])`
+/** `PR 371 in acme/app`, and `acme/app PR 371`. */
+const IN_REPO = [String.raw`(?<![\w/])${PR}(?:\s+(?:is\s+|gets\s+)?(?:merged|merges))?\s+(?:in|on|of|from)\s+${REPO}`, String.raw`(?<![\w/.-])${REPO}\s+${PR}`].map(words => new RegExp(words, 'gi'))
+
+/** The pull requests that may be meant by `text`. A number belongs to a repository only when they are typed together. */
 function pullsIn(text: string) {
   const pulls: { number: number; repo?: string }[] = []
-  const repos: string[] = []
-  const rest = text.replace(/\S*\/\S*/g, typed => {
-    const word = typed.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
-    const pr = pullRequestIn(word)
+  let rest = text
+  for (const typed of IN_REPO) {
+    for (const { groups } of rest.matchAll(typed)) pulls.push({ number: Number(groups!.number), repo: groups!.repo })
+    rest = rest.replace(typed, ' ')
+  }
+  rest = rest.replace(/\S*\/\S*/g, word => {
+    const pr = pullRequestIn(word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
     if (pr && pr !== 'own') pulls.push(pr)
-    else if (/^[\w.-]*[a-z][\w.-]*\/[\w.-]*[a-z][\w.-]*$/i.test(word)) repos.push(word)
     return ' '
   })
-  const numbers = (rest.match(/\d+/g) ?? []).map(Number)
-  return [...pulls, ...(repos.length ? repos : [undefined]).flatMap(repo => numbers.map(number => ({ number, repo })))]
+  return [...pulls, ...(rest.match(/\d+/g) ?? []).map(number => ({ number: Number(number), repo: undefined }))]
 }
 
 /** Whether two words are the same but for one letter too many, or for the order of the letters: NSA and NAS. */

@@ -304,6 +304,8 @@ for (const [what, answer, key, typed] of [
   ['a section nobody typed', { ...TOMORROW, put_in: 'Soon' }, 'section', 'tomorrow'],
   ['a section that is only a part of a word', { ...TOMORROW, put_in: 'House' }, 'section', 'tomorrow: restart the warehouse job'],
   ['a section that is only a word of the note', { ...TOMORROW, put_in: 'House', note: 'clean the house' }, 'section', 'tomorrow: clean the house'],
+  ['a section that is only a word of a note cut short', { ...TOMORROW, put_in: 'House', note: 'clean the' }, 'section', 'tomorrow: clean the house'],
+  ['a section that is only a word of a note left out', { ...TOMORROW, put_in: 'House' }, 'section', 'tomorrow: clean the house'],
   ['a section to move to that nobody typed', { ...TOMORROW, move_to: 'House' }, 'section', 'tomorrow'],
   ['a time that has gone', { date: '2026-12-23', time: '20:59' }, 'gone'],
   ['the minute it is now', { date: '2026-12-23', time: '21:00' }, 'gone'],
@@ -334,6 +336,9 @@ for (const [what, answer, key, typed] of [
   ['a part of the repository typed', { wait_for: 'merged', pull_request: 'me/app#371' }, 'pull', 'until acme/app-server#371 is merged'],
   ['a pull request without the repository typed', { wait_for: 'merged', pull_request: '371' }, 'pull', 'until acme/app-server#371 is merged'],
   ['a pull request without the repository typed apart from it', { wait_for: 'merged', pull_request: '371' }, 'pull', 'until PR 371 in acme/app is merged'],
+  ['a pull request without the link to the repository typed beside it', { wait_for: 'merged', pull_request: '371' }, 'pull', 'until PR 371 in https://github.com/acme/app is merged'],
+  ['a folder taken for a repository', { wait_for: 'merged', pull_request: 'src/app#371' }, 'pull', 'until PR 371 is merged: then fix src/app'],
+  ['two words with a slash taken for a repository', { wait_for: 'merged', pull_request: 'and/or#371' }, 'pull', 'until PR 371 is merged: rebase and/or squash'],
   ['a repository nobody typed', { wait_for: 'merged', pull_request: 'someone/else#371' }, 'pull', 'until PR 371 is merged'],
   ['a wait for a session outside the list', { wait_for: 'finishes', wait_session: 9 }, 'session'],
   ['a wait for no session', { wait_for: 'finishes', pull_request: '371' }, 'session'],
@@ -466,9 +471,23 @@ for (const [typed, pr] of [
   })
 }
 
-test('a repository may be typed apart from the number', () => {
-  expect(read({ wait_for: 'merged', pull_request: 'acme/app#371' }, 'until PR 371 in acme/app is merged').until).toEqual({ what: 'merged', pr: { number: 371, repo: 'acme/app' } })
-})
+for (const typed of ['PR 371 in acme/app is merged', 'PR 371 is merged in acme/app', 'acme/app PR 371 is merged', 'acme/app #371 is merged', 'pull request #371 of https://github.com/acme/app is merged']) {
+  test(`a repository typed beside the number: ${typed}`, () => {
+    expect(read({ wait_for: 'merged', pull_request: 'acme/app#371' }, `until ${typed}`).until).toEqual({ what: 'merged', pr: { number: 371, repo: 'acme/app' } })
+  })
+}
+
+for (const typed of ['PR 371 is merged: then fix src/app', 'PR 371 is merged: rebase and/or squash', 'PR 371 merges on 1/5']) {
+  test(`a slash that makes no repository: ${typed}`, () => {
+    expect(read({ wait_for: 'merged', pull_request: '371' }, `until ${typed}`).until).toEqual({ what: 'merged', pr: { number: 371 } })
+  })
+}
+
+for (const typed of ['tomorrow in House', 'put this in the house until tomorrow', 'tomorrow, to "House"', 'House section until tomorrow', 'tomorrow under my House']) {
+  test(`a section typed as one: ${typed}`, () => {
+    expect(read({ ...TOMORROW, put_in: 'House' }, typed)).toMatchObject({ kind: 'ready', into: { id: 'House' } })
+  })
+}
 
 test('a date with a slash is no repository', () => {
   expect(read({ wait_for: 'merged', pull_request: '371', date: '2027-01-05', time: '08:00' }, 'until PR 371 is merged or 1/5').until).toEqual({ what: 'merged', pr: { number: 371 } })
