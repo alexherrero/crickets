@@ -143,16 +143,18 @@ function pickedBy({ key, choices, isAboutTime }: Question, reply: string, { self
   const exact = choices.filter(c => c.id === reply)
   if (exact.length) return [reply]
   if (key === SURE) return YES.test(reply) ? [SURE] : undefined
+  const isSession = key.startsWith('session:')
+  // `1` may be the number of a pull request, and `notes` a note.
+  if (!isAboutTime && !isSession && !key.startsWith('section:')) return undefined
   const shown = onScreen(choices)
   const [, sure, maybe = sure] = PLACE.exec(reply) ?? []
   const place = (isAboutTime ? sure : maybe)?.toLowerCase()
   const at = place === 'last' ? shown.length - 1 : PLACES.includes(place!) ? PLACES.indexOf(place!) : Number(place) - 1
   if (place) return shown[at] && [shown[at].id]
   if (isAboutTime) return undefined
-  const isSession = key.startsWith('session:')
   if (isSession && HERE.test(reply)) return [self.id]
   if (isSession && ALL.test(reply) && shown.length === choices.length) return shown.map(c => c.id)
-  const found = [called(reply, byName(shown)), called(reply, isSession ? sessions : key.startsWith('section:') ? byName(sections) : [])]
+  const found = [called(reply, byName(shown)), called(reply, isSession ? sessions : byName(sections))]
   return found.find(some => some.length === 1)?.map(c => c.id)
 }
 

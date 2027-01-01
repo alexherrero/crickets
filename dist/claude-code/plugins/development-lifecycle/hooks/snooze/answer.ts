@@ -102,6 +102,8 @@ export const byName = (all: { id: string; name?: string; label?: string }[]): Se
 const MINUTE = 60_000
 const DAY_MINUTES = 24 * 60
 const isSame = (a: number, b: number) => Math.abs(a - b) < MINUTE
+/** Whether a whole number stands in a text, also right behind a letter, as in `pr371`. */
+const hasNumber = (text: string, number: number) => new RegExp(String.raw`(?<!\d)${number}(?!\d)`).test(text)
 
 /** When an answer says it comes back. Undefined: it names no time. */
 function whenIn({ after_minutes: minutes, date, time }: Answer, now: number, typed: string): number | 'gone' | 'time' | undefined {
@@ -109,7 +111,7 @@ function whenIn({ after_minutes: minutes, date, time }: Answer, now: number, typ
   if (minutes !== null) {
     // 3 days on it's the same hour, also when the clocks change. 24 hours are 24 hours.
     const days = minutes / DAY_MINUTES
-    const isInDays = Number.isInteger(days) && !new RegExp(String.raw`(?<!\d)${days * 24}(?!\d)`).test(typed)
+    const isInDays = Number.isInteger(days) && !hasNumber(typed, days * 24)
     named.push(isInDays ? `in ${days} days` : `in ${minutes} minutes`)
   }
   if (date || time) named.push(`${date} ${time}`)
@@ -165,7 +167,10 @@ function noteIn(note: string, text: string, now: number, at?: number): string | 
         const [before, after] = [words[i + n - 1]!, words[i + n + gap]!]
         const [, left, marks] = /^(.*?)([^\p{L}\p{N}]*)$/su.exec(text.slice(before.to, after.from))!
         const when = readWhen(left!.replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(?:first\s+thing|early|late)\s+/i, ''), now)
-        const isTheTime = at !== undefined && typeof when === 'object' && 'at' in when && new Date(when.at).toDateString() === new Date(at).toDateString()
+        const moment = typeof when === 'object' && 'at' in when ? when.at : NaN
+        // A day may have its hour elsewhere: `call Ana tomorrow about the car at 3pm`.
+        const isTheDay = at !== undefined && !/\d/.test(left!) && new Date(moment).toDateString() === new Date(at).toDateString()
+        const isTheTime = isTheDay || (at !== undefined && isSame(moment, at))
         // A bracket that opened in front of the time goes with it.
         if (!isTheTime) continue
         const between = /[([]/.test(left!) ? marks!.replace(/^[)\]]/, '') : marks!
@@ -216,7 +221,7 @@ export function readAnswer(answer: Answer, request: Request, { typed, picks }: S
     if (found.length) until = { what: answer.wait_for, session: found[0]! }
   } else if (answer.wait_for) {
     const pr = picks.pull ? OWN : pullRequestIn(answer.pull_request ?? '')
-    if (!pr || (pr !== OWN && !(isTyped(String(pr.number), typed) && (!pr.repo || isTyped(pr.repo, typed))))) return askPull()
+    if (!pr || (pr !== OWN && !(hasNumber(typed.join('\n'), pr.number) && (!pr.repo || isTyped(pr.repo, typed))))) return askPull()
     until = { what: answer.wait_for, pr }
   }
 

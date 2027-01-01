@@ -432,15 +432,19 @@ for (const [what, answer, key, typed] of [
   })
 }
 
+const AT_9 = { ...TOMORROW, time: '09:00' }
 for (const [what, note, typed, kept, answer = TOMORROW] of [
   ['marks nobody typed are left out', 'run tests --force $() \u{E0041}!!', 'tomorrow: run tests, force', 'run tests, force'],
-  ['a time may be left out of the middle', 'check whether the build passed', 'check tomorrow at 9am whether the build passed', 'check whether the build passed'],
+  ['a time may be left out of the middle', 'check whether the build passed', 'check tomorrow at 9am whether the build passed', 'check whether the build passed', AT_9],
   ['also in words that today\'s matching does not read', 'check whether the build passed', 'check first thing tomorrow whether the build passed', 'check whether the build passed'],
   ['a time in the middle that can\'t be read stays in', 'check whether the build passed', 'check at 8 whether the build passed', 'check at 8 whether the build passed'],
   ['and so does an hour it does not come back at', 'delete old branches', 'tomorrow: delete around 10 old branches', 'delete around 10 old branches'],
+  ['and another day', 'check the build', 'tomorrow: check the friday build', 'check the friday build'],
+  ['also on the day it comes back', 'move the meeting', 'tomorrow: move the 3pm meeting', 'move the 3pm meeting'],
   ['and a time it does not come back at', 'keep the logs and delete the rest', 'tomorrow: keep the logs for 3 days and delete the rest', 'keep the logs for 3 days and delete the rest'],
   ['and everything else in between', 'merge it', 'merge nothing tomorrow, and check it', 'merge nothing tomorrow, and check it'],
-  ['also in brackets', 'check the logs and restart the server', 'check the logs (tomorrow at 9am) and restart the server', 'check the logs and restart the server'],
+  ['also in brackets', 'check the logs and restart the server', 'check the logs (tomorrow at 9am) and restart the server', 'check the logs and restart the server', AT_9],
+  ['also when its hour stands elsewhere', 'call Ana about the car', 'call Ana tomorrow about the car at 9am', 'call Ana about the car', AT_9],
   ['also when the time starts with a word of the note', 'deploy in staging', 'deploy in 2 hours in staging', 'deploy in staging', { after_minutes: 120 }],
   ['and the marks after that time stay', 'ask Ana and Bo: look at the log', 'ask Ana and Bo on Friday: look at the log', 'ask Ana and Bo: look at the log', { date: '2026-12-25', time: '08:00' }],
   ['with its own marks', 'run `npm test`', 'tomorrow: run `npm test`', 'run `npm test`'],
@@ -562,6 +566,15 @@ test('"yes, but not NAS" is not a yes: Claude reads it, and it asks again withou
   expect(sent[1]!.prompt.split('\n').slice(-2)).toEqual(['Asked: "Do you mean all of these sessions?"', 'Answered: "yes, but not NAS"'])
 })
 
+test('a number typed as the pull request, or a word as the note, is no pick from the list', async ($, on) => {
+  const pull = (pull_request: string) => says({ wait_for: 'merged', pull_request })
+  const note = (note: string) => says({ ...TOMORROW, note })
+  const { sent } = app(on, { answers: [pull('that'), pull('1'), note('delete it'), note('notes')], replies: ['1', 'notes'], refuse: { get_status: 'Nothing is bound.' } })
+  await run($, 'once that is merged')
+  expect(sent.length).toBe(2)
+  expect(await run($, 'until tomorrow: check it')).toContain('- Your note: `notes`')
+})
+
 test('"No note" settles what the note should say', async ($, on) => {
   const { asked, sent, did } = app(on, { answers: [says({ ...TOMORROW, note: 'delete it' })], replies: ['No note'] })
   expect(await run($, 'until tomorrow: check it')).toContain('Snoozed until Thursday, December 24 at 8:00 AM:')
@@ -634,6 +647,10 @@ for (const [typed, pr] of [
 ] as [string, unknown][]) {
   test(`a pull request typed as "${typed}"`, () => expect(pullRequestIn(typed)).toEqual(pr as never))
 }
+
+test('a pull request typed as one word', () => {
+  expect(read({ wait_for: 'merged', pull_request: '371' }, 'until pr371 is merged')).toMatchObject({ until: { pr: { number: 371 } } })
+})
 
 test('a wait for a pull request, with 7 days as the deadline when none is typed', () => {
   const pr = { number: 371, repo: 'acme/app' }

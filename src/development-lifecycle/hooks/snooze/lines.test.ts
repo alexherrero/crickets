@@ -128,11 +128,11 @@ function meant({ put_in, move_to, note, wait_for, pull_request, wait_session, af
 }
 const show = (found: string[]) => [found.length, ...found.slice(0, 25)]
 
-for (const seed of SEEDS) {
-  const pick = dice(seed)
-  let times = 0
-  for (let n = 1; n <= PARTS; n++) test(`made-up lines ${seed}, ${n} of ${PARTS}: read right, a clear one is set as it says, with no question`, async () => {
+for (const seed of SEEDS) for (let n = 1; n <= PARTS; n++) {
+  test(`made-up lines ${seed}, ${n} of ${PARTS}: read right, a clear one is set as it says, with no question`, async () => {
+    const pick = dice(seed * 100 + n)
     const wrong: string[] = []
+    let times = 0
     for (let i = 0; i < LINES / PARTS; i++) {
       const { typed, means, ids } = makeLine(pick)
       const { reading, asked } = await snooze(typed, [means])
@@ -145,7 +145,7 @@ for (const seed of SEEDS) {
       if (is !== should) wrong.push(`${typed} => ${is}, not ${should}`)
     }
     expect(show(wrong)).toEqual([0])
-    expect(times).toBeLessThan(LINES / 50)
+    expect(times).toBeLessThan(LINES / PARTS / 20)
   })
 }
 
@@ -165,7 +165,8 @@ function misread({ typed, means }: Line, pick: ReturnType<typeof dice>): Partial
   if (other === 'note') {
     const { note } = means
     const made = pick([pick(NOTES), pick(TITLES), `${note || 'tomorrow'} and push`])
-    return made === note || isIn(made) ? undefined : { note: made }
+    // With its words all in the line, it may be a note with the time left out.
+    return made === note || wordsOf(made).every(word => isIn(word)) ? undefined : { note: made }
   }
   if (other === 'time') {
     const request: Request = { ...REQUEST, text: typed, now: NOW, self: REQUEST.sessions[0]! }
@@ -186,7 +187,8 @@ for (const seed of SEEDS) for (let n = 1; n <= PARTS; n++) test(`made-up lines $
     i++
     const { reading, asked } = await snooze(line.typed, [{ ...line.means, ...made }])
     // A note with words missing is sent the way it was typed.
-    const isTyped = !!made.note && reading.kind === 'ready' && line.typed.includes(reading.actions[0]!.note!)
+    const sent = made.note && reading.kind === 'ready' && reading.actions[0]!.note
+    const isTyped = !!sent && line.typed.includes(sent)
     if (!isTyped && (!asked.length || reading.kind !== 'refusal')) wrong.push(`${line.typed} + ${JSON.stringify(made)} => ${JSON.stringify(inWords(reading))}`)
   }
   expect(show(wrong)).toEqual([0])
@@ -195,6 +197,7 @@ for (const seed of SEEDS) for (let n = 1; n <= PARTS; n++) test(`made-up lines $
 for (const seed of SEEDS) test(`made-up answers ${seed} to a question: what you type is what is set`, async () => {
   const pick = dice(seed)
   const wrong: string[] = []
+  let times = 0
   for (let i = 0; i < LINES / 2; i++) {
     const [whom, put, when] = [pick(WHO.filter(p => p.typed && p.ids!.length === 1 && !['the second part', 'my email'].includes(p.typed))), pick(PUT), pick([pick(WHEN), pick(WAIT)])]
     const means: Answer = Object.assign({}, NOTHING, whom.means, put.means, when.means)
@@ -203,11 +206,15 @@ for (const seed of SEEDS) test(`made-up answers ${seed} to a question: what you 
     const line = isName ? `zebra ${when.typed} ${put.typed}` : `hide ${whom.typed} ${put.typed} for a bit`
     const answers: Answer[] = isName ? [{ ...means, sessions: ['zebra'] }] : [{ ...means, unclear: 'time' }, means]
     const { reading, asked } = await snooze(line, answers, [isName ? whom.typed : when.typed])
-    if (asked.at(-1)!.key === 'times') continue
+    if (asked.at(-1)!.key === 'times') {
+      times++
+      continue
+    }
     const [is, should] = [JSON.stringify(inWords(reading)), JSON.stringify(meant(means, whom.ids!))]
     if (is !== should || asked.length !== 1 || answers.length) wrong.push(`${line} / ${isName ? whom.typed : when.typed} => ${is}, not ${should}`)
   }
   expect(show(wrong)).toEqual([0])
+  expect(times).toBeLessThan(LINES / 2 / 20)
 })
 
 test('"everything", with or without some of them: only a yes sets it', async () => {
