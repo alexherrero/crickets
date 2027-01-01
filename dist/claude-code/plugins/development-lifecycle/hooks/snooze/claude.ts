@@ -132,6 +132,7 @@ type Read = (request: Request) => Reading
 const refuse = (text: string): Read => () => ({ kind: 'refusal', text })
 /** Said when a question is closed or left alone. */
 export const NOT_CHOSEN = 'Nothing was chosen.'
+const GONE = 'That time has gone.'
 
 /**
  * Has Claude read a line, and asks at most one question with words for an answer.
@@ -148,7 +149,8 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
       answer = await askClaude($, request, said)
       if (!answer) return said && refuse("Claude couldn't be reached to read your answer.")
       // Someone who picked a session from a list can't be given another one.
-      if (said?.number && !answer.unclear && ![...answer.sessions, answer.wait_session].includes(said.number)) return refuse(said.question.why)
+      const picked = said?.number && request.sessions[said.number - 1]
+      if (picked && !answer.unclear && !namedIn(answer, request).includes(picked)) return refuse(said!.question.why)
     }
     const found = answer
     const read: Read = request => readAnswer(found, request, person)
@@ -158,20 +160,21 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     const text = isOnlyTime ? said!.answer : request.text
     const other = reading.kind === 'ready' ? otherTime(reading, { ...request, text }, isOnlyTime ? reading.until : undefined) : undefined
     const question = reading.kind === 'ready' && other ? whichTime(reading, other) : reading
-    if (question.kind !== 'question') return read
+    // The time may have gone while you, or Claude, took a while.
+    if (question.kind !== 'question') return reading.kind === 'ready' && reading.at <= (await $.clock.now()) ? refuse(GONE) : read
 
     // These two can still be answered after a second reading: a choice takes no call.
     if (said && !other && question.key !== SURE) return refuse(question.why)
     const reply = await ask(question)
     if (reply === undefined) return refuse(NOT_CHOSEN)
-    if (reply === SURE) {
+    if (question.key === SURE && reply === SURE) {
       person.meant.push(...namedIn(found, request).map(s => s.id))
       continue
     }
     const picked = question.choices.find(c => c.id === reply)
     if (reading.kind === 'ready' && other && picked) {
       const { at, until } = picked.id === THIS_TIME ? reading : other
-      if (at <= (await $.clock.now())) return refuse('That time has gone.')
+      if (at <= (await $.clock.now())) return refuse(GONE)
       return request => {
         const again = read(request)
         return again.kind === 'ready' ? { ...again, at, until } : again

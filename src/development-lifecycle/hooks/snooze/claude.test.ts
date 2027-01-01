@@ -290,18 +290,19 @@ test("today's matching asks about names only, so its own question is never shown
 
 const session = (id: string, title = id): Session => ({ id, title, folder: 'tools' })
 const REQUEST: Request = {
-  text: '', now: NOW, self: session('me'), sessions: [session('me'), session('nas', 'NAS'), session('plex', 'Plex')],
+  text: '', now: NOW, self: session('me'), sessions: [session('me'), session('nas', 'NAS'), session('plex', 'Plex'), session('login', 'Fix the login')],
   sections: ['House', 'Now', 'Soon'].map(name => ({ id: name, name })),
 }
 const read = (answer: Partial<Answer>, typed = '', now = NOW): any => readAnswer({ ...UNDERSTOOD, ...answer }, { ...REQUEST, text: typed, now }, { typed: [typed], meant: ['me'] })
 
 for (const [what, answer, key, typed] of [
   ['no session', { ...TOMORROW, sessions: [] }, 'session'],
-  ['a session outside the list', { ...TOMORROW, sessions: [1, 4] }, 'session'],
+  ['a session outside the list', { ...TOMORROW, sessions: [1, 5] }, 'session'],
   ['session 0', { ...TOMORROW, sessions: [0] }, 'session'],
   ['a section the sidebar lacks', { ...TOMORROW, put_in: 'Garage' }, 'section:Garage', 'tomorrow in garage'],
   ['a section to move to that the sidebar lacks', { ...TOMORROW, move_to: 'Garage' }, 'section:Garage', 'tomorrow: move to Garage'],
   ['a section nobody typed', { ...TOMORROW, put_in: 'Soon' }, 'section', 'tomorrow'],
+  ['a section that is only a part of a word', { ...TOMORROW, put_in: 'House' }, 'section', 'tomorrow: restart the warehouse job'],
   ['a section to move to that nobody typed', { ...TOMORROW, move_to: 'House' }, 'section', 'tomorrow'],
   ['a time that has gone', { date: '2026-12-23', time: '20:59' }, 'gone'],
   ['the minute it is now', { date: '2026-12-23', time: '21:00' }, 'gone'],
@@ -319,12 +320,17 @@ for (const [what, answer, key, typed] of [
   ['a note of marks nobody typed', { ...TOMORROW, note: '...' }, 'note', 'tomorrow'],
   ['a note that starts inside a word', { ...TOMORROW, note: 'approve it' }, 'note', 'tomorrow: disapprove it'],
   ['a note that ends inside a word', { ...TOMORROW, note: 'check the plan' }, 'note', 'tomorrow: check the plane'],
+  ['a note without the "not" in front of it', { ...TOMORROW, note: 'merge it' }, 'note', 'tomorrow: do not merge it'],
+  ["a note without the \"don't\" in front of it", { ...TOMORROW, note: 'Merge it' }, 'note', "tomorrow: don't merge it"],
   ['a note that skips words', { ...TOMORROW, note: 'merge the PR' }, 'note', 'tomorrow: do not merge anything, check the PR'],
   ['a note that skips more than a time', { ...TOMORROW, note: 'merge it' }, 'note', 'merge nothing tomorrow, and check it'],
+  ['a session that shares only a word like "the"', { ...TOMORROW, sessions: [4] }, 'sure', 'the build until tomorrow'],
   ['a session nobody named', { ...TOMORROW, sessions: [1, 2] }, 'sure', 'this one until tomorrow'],
   ['a wait for a session nobody named', { wait_for: 'finishes', wait_session: 3 }, 'sure', 'until NAS finishes'],
   ['a pull request nobody typed', { wait_for: 'merged', pull_request: 'someone/else#1' }, 'pull', 'until PR 371 is merged'],
   ['a part of the number typed', { wait_for: 'merged', pull_request: '37' }, 'pull', 'until PR 371 is merged'],
+  ['a part of the repository typed', { wait_for: 'merged', pull_request: 'me/app#371' }, 'pull', 'until acme/app-server#371 is merged'],
+  ['a pull request without the repository typed', { wait_for: 'merged', pull_request: '371' }, 'pull', 'until acme/app-server#371 is merged'],
   ['a repository nobody typed', { wait_for: 'merged', pull_request: 'someone/else#371' }, 'pull', 'until PR 371 is merged'],
   ['a wait for a session outside the list', { wait_for: 'finishes', wait_session: 9 }, 'session'],
   ['a wait for no session', { wait_for: 'finishes', pull_request: '371' }, 'session'],
@@ -361,7 +367,7 @@ test('sessions nobody named: it asks about them by name, and a yes takes no call
   const { asked, sent, tasks } = app(on, { answers: [says({ ...TOMORROW, sessions: all }), says({ ...TOMORROW, sessions: all })], replies: ['Yes'] })
   expect(await run($, 'everything but this one until tomorrow')).toContain('Snoozed until Thursday, December 24 at 8:00 AM:')
   expect(asked.map(a => [a.question, a.labels, a.done])).toEqual([
-    ['Do you mean these 7 sessions: "Task 235", "NAS", "Plex", "Plex", "Paint the hall" and 2 more?', ['Yes', 'Snooze nothing'], 0],
+    ['Do you mean these 7 sessions: "Task 235", "NAS", "Plex", "Plex", "Paint the hall", "Helper", "Shopping list"?', ['Yes', 'Snooze nothing'], 0],
   ])
   expect([sent.length, tasks.length]).toEqual([1, 1])
   expect(await run($, 'everything but this one until tomorrow')).toBe('Not snoozed: nothing was chosen.\n\nYou typed: `everything but this one until tomorrow`')
@@ -372,6 +378,25 @@ test('sessions nobody named, and you say which ones: your words are read', async
   const { asked, sent, due, did } = app(on, { answers: [says({ ...TOMORROW, sessions: [nth('nas'), nth('h')] }), says({ ...TOMORROW, sessions: [nth('nas')] })], replies: ['only the NAS'] })
   await run($, 'the big ones until tomorrow')
   expect([asked.length, sent.length, due(), did]).toEqual([1, 2, [at(24, 8)], ['nas to Soon']])
+})
+
+test('sessions nobody named, and the time goes by before the yes: nothing is set', async ($, on) => {
+  const { tasks } = app(on, { answers: [says({ after_minutes: 10, sessions: [1, nth('nas')] })], replies: ['Yes'], thinksFor: 3 * HOUR })
+  expect(await run($, 'everything in 10 minutes')).toBe('Not snoozed: that time has gone.\n\nYou typed: `everything in 10 minutes`')
+  expect(tasks).toEqual([])
+})
+
+test('"sure" is only a yes to that question', async ($, on) => {
+  const { asked, sent, tasks } = app(on, { answers: [says({ unclear: 'time' }), says({ unclear: 'time' })], replies: ['sure', 'sure'] })
+  expect(await run($, 'this for a bit')).toBe("Not snoozed: it isn't clear when it should come back.\n\nYou typed: `this for a bit`")
+  expect([asked.length, sent.length, tasks]).toEqual([1, 2, []])
+})
+
+test('a session you picked is not dropped for another one', async ($, on) => {
+  const fits = [nth('p1'), nth('p2')]
+  const { tasks } = app(on, { answers: [says({ fits, unclear: 'session' }), says({ ...TOMORROW, sessions: [1], wait_session: nth('p2') })], replies: ['Plex (tools)'] })
+  expect(await run($, 'plex until tomorrow')).toBe('Not snoozed: that name fits several sessions.\n\nYou typed: `plex until tomorrow`')
+  expect(tasks).toEqual([])
 })
 
 test('a title you picked from a list is no note, and brings in no other session', async ($, on) => {
