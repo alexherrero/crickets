@@ -72,8 +72,8 @@ Fields
 
 Sometimes a question, the choices it came with in the order they saw them, and their answer follow the line. Read them together: the answer fills in or replaces what the question was about, and the rest of the line still counts. Words in the answer can be part of the note too. When the choices are sessions or sections, a number or a place in the answer counts the choices: "2" is the second one, whatever its number in the list.`
 
-/** A question that was answered. `number`: of the session that was chosen, in the list. */
-type Answered = { question: Question; answer: string; number?: number }
+/** A question that was answered. `number`: of the session that was chosen, in the list. `fits`: those that the name in the line fitted. */
+type Answered = { question: Question; answer: string; number?: number; fits: number[] }
 
 /** How many days the calendar shows, today included. */
 const DAYS = 15
@@ -140,10 +140,13 @@ type Read = (request: Request) => Reading
 
 const refuse = (text: string): Read => () => ({ kind: 'refusal', text })
 const YES = /^(?:yes|yep|yeah|yup|sure|ok|okay|correct|right|exactly|all|both|sí|si|oui|ja|sim)(?:[\s,.!]+(?:of|them|please|those|these|that['’]?s|right|all|both|do|it|go|ahead|sure))*[\s.!]*$/i
-const NO = /^(?:no|nope|none(?:\s+of\s+(?:them|these|those))?|nothing|cancel|never\s*mind)[\s.!]*$/i
+const NO = /^(?:no|nope|none(?:\s+of\s+(?:them|these|those))?|nothing)[\s.!]*$/i
+/** Calls the snooze off, whatever was asked. */
+const STOP = /^(?:cancel|stop|never\s*mind|forget\s+(?:it|this|that))[\s.!]*$/i
 
 /** What a typed reply picks without a call, or undefined when it is a no. Else Claude reads it. */
 function pickedBy({ key, choices }: Question, reply: string): string | undefined {
+  if (STOP.test(reply.trim())) return undefined
   if (key === SURE || (key === 'session' && choices.length === 1)) return YES.test(reply) ? choices[0]!.id : NO.test(reply) ? undefined : reply
   if (key !== 'session') return reply
   // `the web one`, for a name that shows its folder. Claude never sees that.
@@ -170,9 +173,11 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
       request.now = await $.clock.now()
       answer = await askClaude($, request, said)
       if (!answer) return said && refuse("Claude couldn't be reached to read your answer.")
-      // Someone who picked a session from a list can't be given another one.
-      const picked = said?.number && request.sessions[said.number - 1]
-      if (picked && !answer.unclear && !namedIn(answer, request).includes(picked)) return refuse(said!.question.why)
+      // Someone who picked a session from a list can't be given another one of it.
+      if (said?.number && !answer.unclear) {
+        const named = namedIn(answer, request).map(s => request.sessions.indexOf(s) + 1)
+        if (!named.includes(said.number) || said.fits.some(n => n !== said!.number && named.includes(n))) return refuse(said.question.why)
+      }
     }
     const found = answer
     const read: Read = request => readAnswer(found, request, person)
@@ -207,7 +212,7 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     }
     if (said) return refuse(question.why)
     const number = picked ? request.sessions.findIndex(s => s.id === reply) + 1 : 0
-    said = { question, answer: request.sessions[number - 1]?.title ?? picked?.label ?? reply, number }
+    said = { question, answer: request.sessions[number - 1]?.title ?? picked?.label ?? reply, number, fits: found.fits }
     answer = undefined
     person.about = picked ? undefined : question.key
     // A title may be someone else's words, so picking it isn't typing it. A section's name is your own.
