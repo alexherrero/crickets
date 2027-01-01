@@ -84,7 +84,7 @@ export async function setAside(
     // Someone may have moved it while a question was open.
     session = { ...(await sessionBy($, known.id)), scheduled: known.scheduled }
   } catch (error) {
-    return stays(`wasn't moved. The app said: ${code(words(error))}`)
+    return stays(`wasn't moved, because the app said ${code(words(error).replace(/\.$/, ''))}.`)
   }
   const { id, nested, pinned, scheduled, section } = session
   if (nested) {
@@ -100,7 +100,7 @@ export async function setAside(
   try {
     await moveTo($, id, to)
   } catch (error) {
-    return stays(`wasn't moved to ${code(to.name)}. The app said: ${code(words(error))}`)
+    return stays(`wasn't moved to ${code(to.name)}, because the app said ${code(words(error).replace(/\.$/, ''))}.`)
   }
   return { session: { ...session, section: to.name }, moved: true, said: `went to ${code(to.name)}.` }
 }

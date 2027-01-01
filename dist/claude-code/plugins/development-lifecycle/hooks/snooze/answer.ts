@@ -91,8 +91,9 @@ const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N
 function isTyped(note: string, typed: string) {
   if (typed.includes(note)) return true
   const words = wordsOf(typed)
+  const noted = wordsOf(note)
   let from = 0
-  return wordsOf(note).every(word => (from = words.indexOf(word, from) + 1) > 0)
+  return noted.length > 0 && noted.every(word => (from = words.indexOf(word, from) + 1) > 0)
 }
 
 /** What an answer comes to. `typed`: the line, and what was answered to a question about it. */
@@ -133,18 +134,23 @@ export function readAnswer(answer: Answer, request: Request, typed: string): Set
   return planFor(chosen, { at: when ?? deadline.at, note, section: section || undefined, into: into || undefined, until }, request)
 }
 
-/** What today's matching makes of a request, if that comes back at another moment than `reading`. */
-export function otherTime(reading: Ready, request: Request): Ready | undefined {
+/**
+ * What today's matching makes of a request, if that comes back at another moment than `reading`.
+ * `until`: what it waits for according to the rest of the line, when the request holds only an answer.
+ */
+export function otherTime(reading: Ready, request: Request, until?: Ready['until']): Ready | undefined {
   const picks: Record<string, string> = {}
   let matched = readRequest({ ...request, picks })
-  // It asks about names, never about the time, so any choice will do.
+  // It asks about names, never about the time, so any choice will do. Only the session it waits for would count.
   while (matched.kind === 'question' && matched.choices[0] && !(matched.key in picks)) {
+    if (matched.key.startsWith('finishes:')) return undefined
     picks[matched.key] = matched.choices[0].id
     matched = readRequest({ ...request, picks })
   }
   if (matched.kind !== 'ready') return undefined
   // One waits only for its time, and the other for something before that.
-  return isSame(matched.at, reading.at) && !matched.until === !reading.until ? undefined : matched
+  const other = { ...matched, until: matched.until ?? until }
+  return isSame(other.at, reading.at) && !other.until === !reading.until ? undefined : other
 }
 
 /** The choice that keeps the time Claude read. */

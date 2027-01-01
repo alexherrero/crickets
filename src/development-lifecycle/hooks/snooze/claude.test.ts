@@ -192,6 +192,12 @@ test('a name that fits several sessions: the choices are names, and the one you 
   expect(did).toEqual(['p2 to Soon'])
 })
 
+test('you picked a session, and it is still unclear when: that is the reason it gives', async ($, on) => {
+  const { tasks } = app(on, { answers: [says({ fits: [nth('p1'), nth('p2')], unclear: 'session' }), says({ unclear: 'time' })], replies: ['Plex (tools)'] })
+  expect(await run($, 'plex for a bit')).toBe("Not snoozed: it isn't clear when it should come back.\n\nYou typed: `plex for a bit`")
+  expect(tasks).toEqual([])
+})
+
 test('the session you picked is the only one it takes', async ($, on) => {
   const fits = [nth('p1'), nth('p2')]
   const { tasks } = app(on, { answers: [says({ fits, unclear: 'session' }), says({ ...TOMORROW, sessions: [nth('p1')] })], replies: ['Plex (tools)'] })
@@ -255,6 +261,25 @@ test('the same hour, but only one of the two waits for something first: it asks 
   expect([asked.length, tasks.length]).toEqual([2, 2])
 })
 
+const WAITS = { wait_for: 'finishes', wait_session: nth('nas') } as const
+test('the time you answer with is the deadline of what the line waits for, and that needs no second question', async ($, on) => {
+  const { asked, due } = app(on, { answers: [says({ unclear: 'gone' }), says({ ...WAITS, after_minutes: 180 })], replies: ['In 3 hours'] })
+  expect(await run($, 'until NAS finishes or yesterday')).toContain('Snoozed until `NAS` finishes, or until Thursday, December 24 at 12:00 AM at the latest:')
+  expect([asked.length, due()]).toEqual([1, [NOW + 3 * HOUR]])
+})
+
+test('two times for that deadline: whichever you pick, it still waits for what the line said', async ($, on) => {
+  const { asked, due } = app(on, { answers: [says({ unclear: 'gone' }), says({ ...WAITS, date: '2027-02-01', time: '08:00' })], replies: ['next month', `When it happens, or ${JAN_1}`] })
+  expect(await run($, 'until NAS finishes or yesterday')).toContain(`Snoozed until \`NAS\` finishes, or until ${JAN_1} at the latest:`)
+  expect([asked.length, due()]).toEqual([2, [at(1, 8, 0)]])
+})
+
+test("today's matching can't tell which session to wait for: it offers no time of its own", async ($, on) => {
+  const { asked, due } = app(on, { answers: [says(TOMORROW)] })
+  expect(await run($, 'until Plex finishes or tomorrow')).toContain('Snoozed until Thursday, December 24 at 8:00 AM:')
+  expect([asked, due()]).toEqual([[], [at(24, 8)]])
+})
+
 test("today's matching asks about names only, so its own question is never shown", async ($, on) => {
   const { asked, due } = app(on, { answers: [says({ ...TOMORROW, sessions: [nth('a')] })] })
   await run($, 'task overnight')
@@ -289,6 +314,7 @@ for (const [what, answer, key, typed] of [
   ['a section to go to now, and a note', { put_in: 'Soon', note: 'check it' }, 'time', 'to Soon, check it'],
   ['a note nobody typed', { ...TOMORROW, note: 'delete it' }, 'note', 'tomorrow, check it'],
   ['a note in another order', { ...TOMORROW, note: 'it check' }, 'note', 'tomorrow, check it'],
+  ['a note of marks nobody typed', { ...TOMORROW, note: '...' }, 'note', 'tomorrow'],
   ['a wait for a session outside the list', { wait_for: 'finishes', wait_session: 9 }, 'session'],
   ['a wait for no session', { wait_for: 'finishes', pull_request: '371' }, 'session'],
   ['a wait for no pull request', { wait_for: 'merged', wait_session: 2 }, 'pull'],
@@ -423,6 +449,7 @@ for (const [what, typed, options] of [
   ['the app refusing with a whole story', 'overnight', { refuse: { create_scheduled_task: 'The schedule is full. Remove a task first. Then try again.' } }],
   ['a sidebar that cannot be read', 'overnight: move to House', { refuse: { list_sections: 'No window is open. Open one.' } }],
   ['a session with no pull request', 'until the PR is merged', { answers: [says({ wait_for: 'merged', pull_request: 'own' })], refuse: { get_status: 'Nothing is bound. Bind it.' } }],
+  ['sessions that only move, and cannot', 'shopping and helper to Soon', { answers: [says({ sessions: [nth('pin'), nth('n')], put_in: 'Soon' })] }],
   ['a nested session that should only move', 'Helper to House tomorrow', { names: ['House', 'Soon'], answers: [says({ ...TOMORROW, sessions: [nth('n')], move_to: 'House' })] }],
 ] as [string, string, Parameters<typeof app>[1]][]) {
   test(`${what}: the reply is at most 2 sentences, the reason first, and then what was typed`, async ($, on) => {
