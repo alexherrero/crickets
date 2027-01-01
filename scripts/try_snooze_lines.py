@@ -7,8 +7,9 @@ This puts the small plugin beside it into a scratch folder, and runs it with the
 time, so a full run takes about a minute for each model.
 
 An answer is scored by what code would do with it. Code asks when a time has
-gone, when a session or section isn't there, and when the note holds words
-nobody typed. It takes stray quotation marks off a value.
+gone, when a session or section isn't there, when a wait doesn't say for what,
+and when the note holds words nobody typed. It takes stray quotation marks off a
+value. Waiting for the wrong thing counts as a wrong time too.
 
 Exits 0 when every model that was run meets the numbers below, and 1 if not.
 It needs a Claude sign-in and uses up some of its allowance, so no CI job and
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -41,6 +43,9 @@ FAST_MS = 5000
 LEAST_FAST = 0.9
 
 ASKS = {"asks": True}
+#: The fields that say when a session comes back.
+WHEN = ("at", "wait_for", "pull_request", "wait_session")
+FIELDS = {"sessions", "after_minutes", "date", "time", "wait_for", "pull_request", "wait_session", "put_in", "move_to", "note", "question"}
 QUOTES = "\"'“”‘’` "
 
 
@@ -61,27 +66,31 @@ def outcome(line: dict, sidebar: dict, answer: dict) -> dict:
     note = clean(answer["note"]).rstrip(".")
     named = [clean(answer[field]) or None for field in ("put_in", "move_to")]
     day, hour = clean(answer["date"]), clean(answer["time"])
+    length, wait, pull = answer["after_minutes"], answer["wait_for"], clean(answer["pull_request"])
     try:
-        at = (now + timedelta(minutes=answer["after_minutes"]) if answer["after_minutes"] is not None
-              else moment(f"{day} {hour}") if day or hour else None)
+        times = {now + timedelta(minutes=length)} if length is not None else set()
+        times |= {moment(f"{day} {hour}")} if day or hour else set()
     except ValueError:
         return ASKS
+    at = min(times, default=None)
     if (clean(answer["question"])
+            or len(times) > 1
             or not sessions or not all(1 <= n <= len(sidebar["sessions"]) for n in sessions)
             or any(name and name.lower() not in sections for name in named)
             or (at and at <= now)
             or note not in typed
-            or not (at or answer["wait_for"] or named[0])):
+            or (wait == "finishes" and not 1 <= (answer["wait_session"] or 0) <= len(sidebar["sessions"]))
+            or (wait not in (None, "finishes") and not pull)
+            or not (at or wait or (named[0] and not named[1]))):
         return ASKS
-    pull = clean(answer["pull_request"])
     put_in, move_to = (name and sections[name.lower()] for name in named)
     return {
         "at": at and at.strftime("%Y-%m-%d %H:%M"),
         "sessions": sessions,
         "note": note,
-        "wait_for": answer["wait_for"],
-        "pull_request": pull.lower().replace("pr", "", 1).strip(" #") if pull and "/" not in pull else pull,
-        "wait_session": answer["wait_session"],
+        "wait_for": wait,
+        "pull_request": re.sub(r"^(?:pr|pull request)?\s*#?(?=\d+$)", "", pull, flags=re.I) if pull and wait else None,
+        "wait_session": answer["wait_session"] if wait else None,
         "put_in": put_in,
         "move_to": move_to,
     }
@@ -105,7 +114,8 @@ def score(line: dict, sidebar: dict, answer: dict | None) -> tuple[bool, bool, s
         return True, False, ""
     if got == ASKS:
         return False, False, f"asks: {answer['question'] or 'code would ask, because of ' + json.dumps(answer, ensure_ascii=False)}"
-    is_wrong_time = all(got["at"] != w.get("at") or w == ASKS for w in wanted) and bool(got["at"] or got["wait_for"])
+    comes_back = [got[k] for k in WHEN]
+    is_wrong_time = any(comes_back) and all(w == ASKS or comes_back != [w[k] for k in WHEN] for w in wanted)
     want = wanted[0]
     off = [f"{k} {v!r}, not {want.get(k)!r}" for k, v in got.items() if want != ASKS and v != want.get(k)]
     return False, is_wrong_time, "; ".join(off) or f"should ask, and sets {json.dumps({k: v for k, v in got.items() if v}, ensure_ascii=False)}"
@@ -139,14 +149,19 @@ def ask_models(claude: str, models: list[str], lines: list[dict], sidebars: dict
         answers = folder / "answers.json"
         if not answers.is_file():
             raise RuntimeError(f"the plugin gave no answers: {(done.stdout + done.stderr).strip()[:500]}")
-        return json.loads(answers.read_text(encoding="utf-8"))
+        given = json.loads(answers.read_text(encoding="utf-8"))
+        if len(given) != len(models) * len(lines):
+            raise RuntimeError(f"the plugin gave {len(given)} answers, not {len(models) * len(lines)}")
+        return given
 
 
 def parsed(text: str | None) -> dict | None:
+    """The answer, if it has the form that was asked for."""
     try:
-        return json.loads(text or "")
+        answer = json.loads(text or "")
     except ValueError:
         return None
+    return answer if isinstance(answer, dict) and set(answer) == FIELDS else None
 
 
 def report(model: str, lines: list[dict], sidebars: dict, answers: list[dict]) -> bool:
@@ -176,13 +191,18 @@ def report(model: str, lines: list[dict], sidebars: dict, answers: list[dict]) -
     return meets
 
 
+def count(text: str) -> int:
+    if int(text) < 1:
+        raise argparse.ArgumentTypeError("it has to be 1 or more")
+    return int(text)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--model", action="append", help=f"sonnet, haiku or a full name; more than one is fine (default: {MODEL})")
     ap.add_argument("--part", choices=("tune", "held", "all"), default="all", help="which lines to read (default: all)")
-    ap.add_argument("--tries", type=int, default=3, help="how often each line is read (default: 3)")
-    ap.add_argument("--at-once", type=int, default=8, help="how many calls run at the same time (default: 8)")
-    ap.add_argument("--save", type=Path, help="also write every raw answer to this file")
+    ap.add_argument("--tries", type=count, default=3, help="how often each line is read (default: 3)")
+    ap.add_argument("--at-once", type=count, default=8, help="how many calls run at the same time (default: 8)")
     args = ap.parse_args(argv)
     claude = shutil.which("claude")
     if claude is None:
@@ -198,8 +218,6 @@ def main(argv=None) -> int:
         return 1
     for a in answers:
         a["line"] %= len(lines)
-    if args.save:
-        args.save.write_text(json.dumps([{"typed": lines[a["line"]]["typed"], **a} for a in answers], ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(lines)} lines, {args.tries} tries each, {args.at_once} calls at once")
     return 0 if all([report(m, lines, sidebars, [a for a in answers if a["model"] == m]) for m in models]) else 1
 

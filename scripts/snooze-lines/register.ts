@@ -31,7 +31,7 @@ export const register: Register = on => {
         const reply = await $.model.complete({ model, system: INSTRUCTIONS, prompt, schema: SCHEMA, maxTokens: MOST_TOKENS + line.typed.length, timeoutMs: LIMIT_MS })
         const ms = (await $.clock.now()) - began
         answers.push({
-          model, line: i, ms, usage: reply.usage,
+          model, line: i, ms,
           ...(reply.isAnswered ? { text: reply.text, answeredBy: reply.model } : { failed: [reply.reason, 'status' in reply && reply.status].filter(Boolean).join(' ') }),
         })
       }
