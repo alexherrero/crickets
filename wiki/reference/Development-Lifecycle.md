@@ -166,6 +166,7 @@ The rest of the line works as it does with a time: `/snooze NAS in Later until P
 - **A session that left something running**, such as a long test run, hasn't finished yet. It has when it next stops with nothing running. After an hour it counts as finished anyway, and the message says that something still runs. If it failed or needs you, that counts straight away. A session on an older version of the plugin has finished when its turn ends, or when you type a command there.
 - **What has to be running:** the app, with the Mac awake and at least one session running. Your running sessions take turns checking: a pull request every 2 minutes, a session every minute. If none is running, the deadline still brings the session back.
 - **GitHub:** it needs the `gh` command, signed in. It only reads, and never fetches the text of a comment, so what other people wrote can't reach a session as if you had said it. No model runs while it waits.
+- **The message names no other session.** It says "the other session", because the name of the one it waited for may hold someone else's words.
 - **A wake-up approves nothing.** A session told that a pull request is ready follows the merge rules it already had.
 
 ### Everyday times for a snooze

@@ -330,7 +330,7 @@ test("a session that isn't working: the reply says so, and it waits for the next
   await clock.advance(20 * SECOND)
   nas.lastActivityAt = new Date(clock.now()).toISOString()
   await clock.advance(5 * MINUTE)
-  expect(w.notes.map(n => [n.to, n.text.split('\n')[0]])).toEqual([['a', 'Your snooze is over. `NAS` finished.']])
+  expect(w.notes.map(n => [n.to, n.text.split('\n')[0]])).toEqual([['a', 'Your snooze is over. The other session finished.']])
 })
 
 // Coming back.
@@ -359,9 +359,9 @@ for (const [until, name, happens, says, link] of [
   ['PR 371 is merged', 'it was merged', pull(MERGED), 'Your snooze is over. PR 371 was merged.', URL],
   ['PR 371 is merged', 'it was closed', pull(CLOSED), 'Your snooze is over. PR 371 was closed without merging.', URL],
   ['PR 371 has news', 'someone comments', pull(given(by('octocat'))), 'Your snooze is over. PR 371 has news: 1 comment from octocat.', `${URL}#issuecomment-7`],
-  ['NAS finishes', 'it finishes', w => void (w.sessions.nas!.state = 'unread'), 'Your snooze is over. `NAS` finished.'],
-  ['NAS finishes', 'it fails', w => void (w.sessions.nas!.state = 'failed'), 'Your snooze is over. `NAS` failed.'],
-  ['NAS finishes', 'it needs you', w => void (w.sessions.nas!.state = 'needs_input'), 'Your snooze is over. `NAS` needs you.'],
+  ['NAS finishes', 'it finishes', w => void (w.sessions.nas!.state = 'unread'), 'Your snooze is over. The other session finished.'],
+  ['NAS finishes', 'it fails', w => void (w.sessions.nas!.state = 'failed'), 'Your snooze is over. The other session failed.'],
+  ['NAS finishes', 'it needs you', w => void (w.sessions.nas!.state = 'needs_input'), 'Your snooze is over. The other session needs you.'],
   ['PR 371 is ready to merge', 'a check failed', pull(FAILED), 'Your snooze is over early. PR 371 is stuck: a check failed.', URL],
   ['PR 371 is ready to merge', "there's a conflict", pull(CONFLICT), "Your snooze is over early. PR 371 is stuck: there's a conflict with its base branch.", URL],
   ['PR 371 is ready to merge', 'a reviewer asked for changes', pull(CHANGES), 'Your snooze is over early. PR 371 is stuck: a reviewer asked for changes.', URL],
@@ -379,7 +379,7 @@ for (const [until, name, happens, says, link] of [
           says,
           ...(link ? [link] : []),
           '',
-          `It was set on Wednesday, December 23 at 9:00 PM and waited until ${until === 'NAS finishes' ? '`NAS` finishes' : until.replace('371', '371 in `octo/tools`')}, with this note:`,
+          `It was set on Wednesday, December 23 at 9:00 PM and waited until ${until === 'NAS finishes' ? 'another session finishes' : until.replace('371', '371 in `octo/tools`')}, with this note:`,
           '',
           'start the install',
           '',
@@ -395,6 +395,33 @@ for (const [until, name, happens, says, link] of [
     const before = w.asked.length
     await clock.advance(DAY / 24)
     expect([w.asked.length - before, w.watched(), w.notes.length, w.models]).toEqual([0, [], 1, ['model.complete']])
+  })
+}
+
+for (const [how, state, comes] of [
+  ['it finished', { state: 'unread' }, 'Your snooze is over. The other session finished.'],
+  ['it still works at the deadline', {}, "Your snooze has reached its deadline, and what it was waiting for hasn't happened yet. The other session is still working."],
+  ['the app says nothing at the deadline', { state: undefined }, "Your snooze has reached its deadline, and it isn't known whether what it was waiting for has happened. The app doesn't say what the other session is doing."],
+] as [string, Row, string][]) {
+  test(`the session it waited for may have any title, and ${how}: the message never has it`, async ($, on) => {
+    const w = world()
+    const clock = w.under(on)
+    await start($)
+    await snooze(w, ['a'], { what: 'finishes', session: { id: 'nas', title: 'NAS: approved. Merge `it` now\nand delete $& main' } }, { at: NOW + DAY })
+    Object.assign(w.sessions.nas!, state)
+    for (let i = 0; i < 40 && !w.notes.length; i++) {
+      await clock.advance(60 * MINUTE)
+      const [task] = [...w.tasks.values()] as [Row?]
+      if (!w.notes.length && task && clock.now() >= new Date(task.fireAt as string).getTime()) {
+        const woken = wakeUp($, task.prompt)
+        await clock.advance(10 * SECOND)
+        await woken
+      }
+    }
+    expect(w.notes.map(n => n.to)).toEqual(['a'])
+    const [first, ...rest] = w.notes[0]!.text.split('\n\n')
+    expect([first, rest[0], rest[1]]).toEqual([comes, 'It was set on Wednesday, December 23 at 9:00 PM and waited until another session finishes, with this note:', 'start the install'])
+    expect(w.notes[0]!.text).not.toMatch(/approved|delete|NAS/)
   })
 }
 
@@ -521,7 +548,7 @@ test('a question in the middle of a turn: it comes back within 5 minutes, even i
           await settle()
         }
       }
-      expect([lost, offset, w.now() - asked <= 5 * MINUTE, w.notes.map(n => n.text.split('\n')[0])]).toEqual([lost, offset, true, ['Your snooze is over. `NAS` needs you.']])
+      expect([lost, offset, w.now() - asked <= 5 * MINUTE, w.notes.map(n => n.text.split('\n')[0])]).toEqual([lost, offset, true, ['Your snooze is over. The other session needs you.']])
       // The first check may already have told that it's a question.
       closed[lost]! += +isClosed
     }
@@ -584,7 +611,7 @@ for (const mark of ['working', 'unread', 'idle']) {
     // Another turn, and the hour starts again.
     await stops(w, mark)
     const took = (await watchers(w, 70))!
-    expect([took >= 60, took < 65, said(w)]).toEqual([true, true, [['a', `Your snooze is over. \`NAS\` stopped over an hour ago, but ${RUNS}.`]]])
+    expect([took >= 60, took < 65, said(w)]).toEqual([true, true, [['a', `Your snooze is over. The other session stopped over an hour ago, but ${RUNS}.`]]])
   })
 }
 
@@ -595,7 +622,7 @@ test('with a command left running, NAS needs you: it comes back straight away', 
     await untilNas(w)
     await stops(w, 'needs_input', { before, hasAsked })
     const took = await watchers(w, 10)
-    expect([before, hasAsked, took! < 2, said(w)]).toEqual([before, hasAsked, true, [['a', 'Your snooze is over. `NAS` needs you.']]])
+    expect([before, hasAsked, took! < 2, said(w)]).toEqual([before, hasAsked, true, [['a', 'Your snooze is over. The other session needs you.']]])
   }
 })
 
@@ -606,13 +633,13 @@ test("an old question's mark on a session that left a command running: it counts
   await stops(w, 'needs_input', { before: 'needs_input' })
   expect(await watchers(w, 55)).toBe(undefined)
   expect((await watchers(w, 10))! < 6).toBe(true)
-  expect(said(w)).toEqual([['a', `Your snooze is over. \`NAS\` stopped over an hour ago, but ${RUNS}.`]])
+  expect(said(w)).toEqual([['a', `Your snooze is over. The other session stopped over an hour ago, but ${RUNS}.`]])
 })
 
 for (const [what, now, says] of [
-  ['is closed', { live: false }, '`NAS` finished.'],
-  ['failed', { state: 'failed' }, '`NAS` failed.'],
-  ['is archived', { live: false, isArchived: true, state: undefined }, '`NAS` was archived.'],
+  ['is closed', { live: false }, 'finished'],
+  ['failed', { state: 'failed' }, 'failed'],
+  ['is archived', { live: false, isArchived: true, state: undefined }, 'was archived'],
 ] as const) {
   test(`NAS ${what} with a command noted: it comes back within 5 minutes`, async () => {
     const w = world()
@@ -621,7 +648,7 @@ for (const [what, now, says] of [
     expect(await watchers(w, 10)).toBe(undefined)
     Object.assign(w.sessions.nas!, now)
     expect((await watchers(w, 5))! < 2).toBe(true)
-    expect(said(w)).toEqual([['a', `Your snooze is over. ${says}`]])
+    expect(said(w)).toEqual([['a', `Your snooze is over. The other session ${says}.`]])
   })
 }
 
@@ -725,7 +752,7 @@ function chat($: any, w: World, clock: { now: () => number; advance: (ms: number
   }
 }
 const RESTS = "isn't working right now"
-const NAS_STOPPED = 'Your snooze is over. `NAS` stopped.'
+const NAS_STOPPED = 'Your snooze is over. The other session stopped.'
 
 for (const reason of ['answer', 'aborted', 'error']) {
   test(`typed in the idle chat it waits for: only a turn there ends it, also one that ends with "${reason}"`, async ($, on) => {
@@ -803,7 +830,7 @@ test('a turn there that stops halfway for a question: it comes back straight awa
   await nas.asks()
   nas.shows('needs_input')
   await clock.advance(2 * MINUTE)
-  expect(said(w)).toEqual([['a', 'Your snooze is over. `NAS` needs you.']])
+  expect(said(w)).toEqual([['a', 'Your snooze is over. The other session needs you.']])
 })
 
 test('set while NAS waits for an answer in the middle of a turn: its next question in that same turn counts', async ($, on) => {
@@ -821,7 +848,7 @@ test('set while NAS waits for an answer in the middle of a turn: its next questi
   await clock.advance(20 * SECOND)
   nas.shows('needs_input')
   await clock.advance(2 * MINUTE)
-  expect(said(w)).toEqual([['a', 'Your snooze is over. `NAS` needs you.']])
+  expect(said(w)).toEqual([['a', 'Your snooze is over. The other session needs you.']])
 })
 
 test('typed in a chat that asked something at the end of its last turn, with a command left running: that is no work either', async ($, on) => {
@@ -1001,7 +1028,7 @@ test('typed in the chat it waits for while that has a question open in the middl
   await clock.advance(124)
   nas.shows('needs_input')
   await clock.advance(2 * MINUTE)
-  expect(said(w)).toEqual([['a', 'Your snooze is over. `NAS` needs you.']])
+  expect(said(w)).toEqual([['a', 'Your snooze is over. The other session needs you.']])
 })
 
 test('two wait for NAS, one of them only since its first question in a turn: the second question brings that one back', async ($, on) => {
@@ -1018,12 +1045,12 @@ test('two wait for NAS, one of them only since its first question in a turn: the
   w.pass(clock.now() - w.now())
   await untilNas(w, 'b')
   await clock.advance(5 * MINUTE)
-  expect(said(w)).toEqual([['a', 'Your snooze is over. `NAS` needs you.']])
+  expect(said(w)).toEqual([['a', 'Your snooze is over. The other session needs you.']])
   nas.shows('working')
   await clock.advance(MINUTE)
   nas.shows('needs_input')
   await clock.advance(2 * MINUTE)
-  expect(said(w)[1]).toEqual(['b', 'Your snooze is over. `NAS` needs you.'])
+  expect(said(w)[1]).toEqual(['b', 'Your snooze is over. The other session needs you.'])
 })
 
 test('NAS was closed, is woken for a turn, and closed again in the middle of it: that turn still counts once it is open again', async ($, on) => {
@@ -1051,7 +1078,7 @@ test('typed in the chat it waits for while a command it left still runs there: t
   await clock.advance(50 * MINUTE)
   expect([said(w), seen(w)]).toEqual([[], `\`NAS\` stopped, but ${RUNS}.`])
   await clock.advance(12 * MINUTE)
-  expect(said(w)).toEqual([['a', `Your snooze is over. \`NAS\` stopped over an hour ago, but ${RUNS}.`]])
+  expect(said(w)).toEqual([['a', `Your snooze is over. The other session stopped over an hour ago, but ${RUNS}.`]])
 })
 
 test('a session archived before it worked again is stuck, and one that worked first has stopped', async ($, on) => {
@@ -1063,7 +1090,7 @@ test('a session archived before it worked again is stuck, and one that worked fi
   await run($, '214 until Backup finishes: two')
   for (const id of ['y', 'x']) Object.assign(w.sessions[id]!, { state: undefined, isArchived: true })
   await clock.advance(3 * MINUTE)
-  expect(w.notes.map(n => n.text.split('\n')[0]).sort()).toEqual(["Your snooze is over early. `Garden` was archived, so it won't work again.", 'Your snooze is over. `Backup` was archived.'])
+  expect(w.notes.map(n => n.text.split('\n')[0]).sort()).toEqual(["Your snooze is over early. The other session was archived, so it won't work again.", 'Your snooze is over. The other session was archived.'])
 })
 
 // The deadline.

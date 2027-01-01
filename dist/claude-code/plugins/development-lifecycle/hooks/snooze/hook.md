@@ -60,7 +60,7 @@ It can wait for four things. Say them in your own words too:
 - **Stuck:** a pull request you want ready brings the session back early when a check failed, there's a conflict, a reviewer asked for changes, it's behind its base branch or it was closed. Being behind only counts once it's out of draft. While Auto-fix is on for it, a failed check or a conflict doesn't count.
 - **One thing at a time:** with two, such as `when NAS and Plex are both done`, it asks for a time instead.
 - **Nothing is set** when it has already happened, the pull request doesn't exist or GitHub can't be read. The reply says which.
-- **What the session is told:** what happened, with a link, and then your note. It never gets the text of what other people wrote. Without a note it only shows as unread.
+- **What the session is told:** what happened, with a link, and then your note. It never gets the text of what other people wrote. For a session it waited for, the message says "the other session", because that one's name may hold someone else's words. Without a note it only shows as unread.
 
 It comes back within 5 minutes of it happening, while the app is open, the Mac is awake and at least one session is running. Pull requests need the `gh` command, signed in to GitHub.
 
