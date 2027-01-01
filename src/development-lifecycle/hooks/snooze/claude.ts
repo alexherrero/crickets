@@ -133,7 +133,7 @@ const YES = /^(?:yes|yep|yeah|yup|sure|ok|okay|correct|right|exactly|all|both|sÃ
 /** Every session on screen. */
 const ALL = /^(?:both|all)(?:\s+of\s+(?:them|these|those))?[\s.!]*$/i
 /** Calls the snooze off, whatever was asked. */
-const STOP = /^(?:no|nope|none(?:\s+of\s+(?:them|these|those))?|(?:snooze\s+)?nothing|cancel|stop|never\s*mind|forget\s+(?:it|this|that))[\s.!]*$/i
+const STOP = /^(?:no|nope|none(?:\s+of\s+(?:them|these|those))?|(?:snooze\s+)?nothing|(?:cancel|stop|skip|leave|drop|forget)(?:\s+(?:about\s+)?(?:it|this|that))?|never\s*mind|wait|hold\s+on)[\s.!]*$/i
 /** A place in a list. `the 2nd` may be a day, so that one needs names to choose from. */
 const PLACE = /^(?:the\s+)?(?:(first|second|third|fourth|last)\s+one|(first|second|third|fourth|last|[1-4])(?:st|nd|rd|th)?)[\s.!]*$/i
 const PLACES = ['first', 'second', 'third', 'fourth']
@@ -141,8 +141,11 @@ const PLACES = ['first', 'second', 'third', 'fourth']
 /** The words of a name, to tell whether two are the same: `the NAS` is NAS. */
 const bare = (name: string) => wordsOf(name.replace(/^\s*(?:the|my)\s/i, '')).join(' ')
 
-/** The choices that a typed reply stands for, by their ids, so that it takes no call. Undefined: Claude has to read it. */
-function pickedBy({ key, choices, isAboutTime }: Question, reply: string, { self, sessions, sections }: Request): string[] | undefined {
+/**
+ * The choices that a typed reply stands for, by their ids, so that it takes no call. Undefined: Claude has to read it.
+ * `isStart`: more follows, so it has to be a place in the list or a whole name.
+ */
+function pickedBy({ key, choices, isAboutTime }: Question, reply: string, { self, sessions, sections }: Request, isStart = false): string[] | undefined {
   const exact = choices.filter(c => c.id === reply)
   if (exact.length) return [reply]
   if (key === SURE) return YES.test(reply) ? [choices[0]!.id] : undefined
@@ -156,11 +159,12 @@ function pickedBy({ key, choices, isAboutTime }: Question, reply: string, { self
   if (place) return shown[at] && [shown[at].id]
   if (isAboutTime) return undefined
   if (isSession && HERE.test(reply)) return [self.id]
-  if (isSession && ALL.test(reply) && shown.length === choices.length) return shown.map(c => c.id)
+  // After `both` the rest may take one out again.
+  if (isSession && ALL.test(reply) && shown.length === choices.length && !isStart) return shown.map(c => c.id)
   const all = isSession ? sessions : byName(sections)
   // One that is called exactly that comes first, also when it isn't on the list.
   const exactly = all.filter(s => bare(reply) && bare(s.title) === bare(reply))
-  const found = [exactly, called(reply, byName(shown)), called(reply, all)].find(some => some.length)
+  const found = [exactly, ...(isStart ? [] : [called(reply, byName(shown)), called(reply, all)])].find(some => some.length)
   return found?.length === 1 ? [found[0]!.id] : undefined
 }
 
@@ -218,9 +222,8 @@ export async function throughClaude($: EngineInterface, request: Request, ask: (
     }
     if (said) return refuse(question.why)
     // In `the second one, make it 3 hours`, Claude only has to read the rest.
-    const start = question.key.startsWith('session:') && pickedBy(question, reply.split(',')[0]!, request)
-    // After `both` the rest may take one out again, so then the name stays open.
-    if (start && start.length === 1) person.picks[question.key] = start
+    const start = question.key.startsWith('session:') && pickedBy(question, reply.split(',')[0]!, request, true)
+    if (start) person.picks[question.key] = start
     said = { question, answer: pick?.[0] ?? reply, before: found }
     answer = undefined
     person.typed.push(said.answer)

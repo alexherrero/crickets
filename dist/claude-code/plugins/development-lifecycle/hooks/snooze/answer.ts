@@ -75,7 +75,9 @@ const askPull = () =>
 
 /** Words that may stand around a name: `the garden one`, `my NAS session`. */
 const AROUND = /^(?:the|a|an|my|our|this|that|ones?|sessions?|chats?|sections?)$/
-/** The words of a name without those. */
+/** Words that name nothing by themselves: `not that one`, `the other one`, `no, wait`. */
+const IDLE = /^(?:no|not|none|neither|either|any|other|another|different|same|else|but|except|only|just|please|wait|actually|sorry|well|oh|yes|ok|okay|and|or|of|for|in|on|at|to|with|is|it|i|you|what|which|why|how|nein|nicht|non|pas|ni|não)$/
+/** The words of a name without those that may stand around it. */
 const coreOf = (name: string) => wordsOf(name).filter(word => !AROUND.test(word))
 
 /** Whether two words are the same but for one slip: a letter too many or too few, a wrong one, or two that changed places. A number has none. */
@@ -92,9 +94,10 @@ function isClose(a: string, b: string) {
 /** The sessions that fit a typed name: those today's matching finds, or else those whose title or folder fits but for a slip. */
 export function called(name: string, sessions: Session[]): Session[] {
   const words = coreOf(name)
+  // Unless a title is just that.
+  if (words.every(word => IDLE.test(word))) return sessions.filter(s => name.trim() && s.title.trim().toLowerCase() === name.trim().toLowerCase())
   const fits = (text: string) => words.every(word => wordsOf(text).some(its => isClose(word, its)))
-  const ways = [() => matching(words.join(' '), sessions), () => sessions.filter(s => fits(s.title) || fits(s.folder))]
-  for (const way of [() => (name.trim() ? matching(name, sessions) : []), ...(words.length ? ways : [])]) {
+  for (const way of [() => matching(name, sessions), () => matching(words.join(' '), sessions), () => sessions.filter(s => fits(s.title) || fits(s.folder))]) {
     const found = way()
     if (found.length) return found
   }

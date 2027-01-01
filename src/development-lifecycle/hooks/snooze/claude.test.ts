@@ -230,6 +230,22 @@ test('"both, but ..." is not both: it asks again, and only the one you pick is s
   expect([asked.length, sent.length, did]).toEqual([2, 2, ['p2 to Soon']])
 })
 
+test('a title that has every word you typed comes before one that only has the main ones', () => {
+  expect(called('the plan', [session('a', 'Plan B'), session('b', 'Write the plan')]).map(s => s.id)).toEqual(['b'])
+})
+
+test('an answer that turns them down is no name, whatever the titles hold', async () => {
+  const names = ['Budget: why the build is not green', 'Budget: no retry', 'Budget: wait for the other vendor', 'What is actually failing', 'Cancel old runs', 'This one, that one']
+  const request: Request = { ...REQUEST, text: 'budget until tomorrow: deploy', sessions: [session('me'), ...names.map(name => session(name, name))] }
+  const $: any = { ui: { status() {} }, clock: { now: async () => NOW }, model: { complete: async () => ({ isAnswered: true, text: says({ ...TOMORROW, sessions: ['budget'], note: 'deploy' }) }) } }
+  for (const reply of ['not that one', 'not this session', 'the other one', 'wait', 'cancel it', 'no', 'neither', 'no, make it 3 hours', 'actually, make it 3 hours', 'failing, sorry', 'nicht das']) {
+    const replies = [reply]
+    expect([reply, (await throughClaude($, { ...request }, async () => replies.shift()))!(request).kind]).toEqual([reply, 'refusal'])
+  }
+  for (const name of ['not that one', 'the other one', 'wait', 'no']) expect(called(name, request.sessions)).toEqual([])
+  expect(called('this one, that one', request.sessions)).toHaveLength(1)
+})
+
 test('a title with quotes or line breaks stays one name in the question about everything', () => {
   const sessions = [session('me', 'Mine'), session('x', 'A", "NAS"?\nOnly these. "B')]
   const reading = readAnswer({ ...UNDERSTOOD, ...TOMORROW, sessions: [], is_all: true }, { ...REQUEST, sessions }, { typed: ['everything until tomorrow'], picks: {} })
@@ -709,7 +725,7 @@ for (const [typed, pr] of [
   ...['octo/tools#9', '9 in octo/tools', 'PR 9 in octo/tools', "octo/tools's PR 9", 'octo/tools PR #9', 'https://github.com/octo/tools/pull/9/files', 'github.com/octo/tools/pull/9', 'https://www.github.com/octo/tools/pull/9#issuecomment', 'pull request 9 of https://github.com/octo/tools', 'PR 9 (octo/tools)'].map(typed => [typed, { number: 9, repo: 'octo/tools' }]),
   ['12 in 2048/game', { number: 12, repo: '2048/game' }], ['12 in acme/site.js', { number: 12, repo: 'acme/site.js' }],
   ['own', 'own'], ['the PR', 'own'], ['my pull request', 'own'],
-  ...['', 'the big one', '0', '371 and 372', '1234567890', 'acme/tools', 'https://gitlab.com/acme/tools/pull/5', 'gitlab.com/acme/tools/pull/5', 'https://github.example.com/acme/tools/pull/5'].map(typed => [typed, undefined]),
+  ...['', 'the big one', '0', '371 and 372', '1234567890', 'acme/tools', 'https://gitlab.com/acme/tools/pull/5', 'gitlab.com/acme/tools/pull/5', 'mygithub.com/acme/tools/pull/5', 'evil.github.com/acme/tools/pull/5', 'https://github.example.com/acme/tools/pull/5'].map(typed => [typed, undefined]),
 ] as [string, unknown][]) {
   test(`a pull request typed as "${typed}"`, () => expect(pullRequestIn(typed)).toEqual(pr as never))
 }

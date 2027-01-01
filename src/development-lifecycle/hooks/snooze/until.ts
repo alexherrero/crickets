@@ -50,7 +50,7 @@ function pullRequestOf({ own, here, repo, there, linkRepo, linked }: Groups): Pu
 }
 
 /** A text with each link to GitHub in its short form: `acme/app#371`. */
-const inShort = (text: string) => text.replace(/(?:https?:\/\/)?(?:www\.)?github\.com\//gi, '').replace(/\/pull\/(\d+)\S*/gi, '#$1')
+const inShort = (text: string) => text.replace(/(?<![\w./-])(?:https?:\/\/)?(?:www\.)?github\.com\//gi, '').replace(/\/pull\/(\d+)\S*/gi, '#$1')
 
 /** Whether a text names a repository, with its slash. `tidy up` is none called tidy/up, and a part of a longer path is none either. */
 export function isRepoIn(repo: string, text: string): boolean {
