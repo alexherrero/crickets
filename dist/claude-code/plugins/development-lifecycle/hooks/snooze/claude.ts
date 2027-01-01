@@ -142,7 +142,7 @@ const PLACES = ['first', 'second', 'third', 'fourth']
 function pickedBy({ key, choices, isAboutTime }: Question, reply: string, { self, sessions, sections }: Request): string[] | undefined {
   const exact = choices.filter(c => c.id === reply)
   if (exact.length) return [reply]
-  if (key === SURE) return YES.test(reply) ? [SURE] : undefined
+  if (key === SURE) return YES.test(reply) ? [choices[0]!.id] : undefined
   const isSession = key.startsWith('session:')
   // `1` may be the number of a pull request, and `notes` a note.
   if (!isAboutTime && !isSession && !key.startsWith('section:')) return undefined

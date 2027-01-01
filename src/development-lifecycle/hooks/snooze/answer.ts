@@ -60,10 +60,11 @@ function askWhere(name: string, found: Section[], sections: Section[]): Question
   return asks(`section:${name}`, `${why(`"${name}"`)} Which one do you mean?`, why(code(name)), choices)
 }
 
-/** Asks about "everything". It names every session, since a yes counts for each. */
+/** Asks about "everything". It names every session, and a yes counts for those and no others. */
 export const SURE = 'sure'
+const idsOf = (chosen: Session[]) => chosen.map(s => s.id).join(' ')
 const askSure = (chosen: Session[]): Question => ({
-  ...asks(SURE, `Do you mean these ${chosen.length} sessions: ${chosen.map(s => `"${s.title}"`).join(', ')}?`, "It isn't clear which sessions you mean.", [{ id: SURE, label: 'Yes' }]),
+  ...asks(SURE, `Do you mean these ${chosen.length} sessions: ${chosen.map(s => `"${s.title}"`).join(', ')}?`, "It isn't clear which sessions you mean.", [{ id: idsOf(chosen), label: 'Yes' }]),
   inShort: 'Do you mean all of these sessions?',
 })
 
@@ -133,6 +134,9 @@ const placesOf = (text: string) => [...text.matchAll(WORD)].map(({ 0: word, inde
 const inRow = (words: { word: string }[]) => ` ${words.map(w => w.word).join(' ')} `
 /** Whether the words of `part` stand in a row in something that was typed. */
 const isTyped = (part: string, typed: string[]) => placesOf(part).length > 0 && typed.some(text => inRow(placesOf(text)).includes(inRow(placesOf(part))))
+
+/** Whether a repository was typed with its slash. `tidy up when PR 5 merges` names none called tidy/up. */
+const isRepoTyped = (repo: string, typed: string[]) => typed.some(text => new RegExp(String.raw`(?<![\w.-])${repo.replaceAll('.', String.raw`\.`)}(?![\w-]|\.\w)`, 'i').test(text))
 
 /** How many words a time in the middle of a note has at most. */
 const LONGEST_GAP = 12
@@ -221,7 +225,7 @@ export function readAnswer(answer: Answer, request: Request, { typed, picks }: S
     else if (typed.length < 2 || when === undefined) return askWhen(found.length ? 'several' : 'wait')
   } else if (answer.wait_for) {
     const pr = picks.pull ? OWN : pullRequestIn(answer.pull_request ?? '')
-    if (!pr || (pr !== OWN && !(hasNumber(typed.join('\n'), pr.number) && (!pr.repo || isTyped(pr.repo, typed))))) return askPull()
+    if (!pr || (pr !== OWN && !(hasNumber(typed.join('\n'), pr.number) && (!pr.repo || isRepoTyped(pr.repo, typed))))) return askPull()
     until = { what: answer.wait_for, pr }
   }
 
@@ -234,7 +238,7 @@ export function readAnswer(answer: Answer, request: Request, { typed, picks }: S
   const note = given && noteIn(given, typed.join(' '), now, when)
   if (note === undefined) return asks('note', 'What should the note say?', "It isn't clear what the note should say.", [{ id: 'no note', label: 'No note' }])
 
-  if (answer.is_all && !picks[SURE]) return askSure(chosen)
+  if (answer.is_all && picks[SURE]?.[0] !== idsOf(chosen)) return askSure(chosen)
   if (to) return { kind: 'move', sessions: chosen, into: to }
   const deadline = readWhen(LONGEST_WAIT, now) as { at: number }
   return planFor(chosen, { at: when ?? deadline.at, note, section, into, until }, request)

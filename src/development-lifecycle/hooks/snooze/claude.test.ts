@@ -431,6 +431,9 @@ for (const [what, answer, key, typed] of [
   ['a pull request nobody typed', { wait_for: 'merged', pull_request: 'someone/else#1' }, 'pull', 'until PR 371 is merged'],
   ['a part of the number typed', { wait_for: 'merged', pull_request: '37' }, 'pull', 'until PR 371 is merged'],
   ['a part of the repository typed', { wait_for: 'merged', pull_request: 'me/app#371' }, 'pull', 'until acme/app-server#371 is merged'],
+  ['a repository made of other words', { wait_for: 'merged', pull_request: 'tidy/up#5' }, 'pull', 'tidy up when PR 5 merges'],
+  ['the start of a repository typed', { wait_for: 'merged', pull_request: 'acme/app#371' }, 'pull', 'until acme/app-server#371 is merged'],
+  ['a repository typed with another mark', { wait_for: 'merged', pull_request: 'acme/a.b#371' }, 'pull', 'until acme/a-b#371 is merged'],
   ['a repository nobody typed', { wait_for: 'merged', pull_request: 'someone/else#371' }, 'pull', 'until PR 371 is merged'],
   ['a wait for no pull request', { wait_for: 'merged', wait_session: 'NAS' }, 'pull', 'until NAS is merged'],
   ['a pull request that is not one', { wait_for: 'merged', pull_request: 'the big one' }, 'pull', 'until the big one is merged'],
@@ -568,6 +571,14 @@ test('"no" typed is a no, and takes no call', async ($, on) => {
   const { sent } = app(on, { answers: [says({ ...TOMORROW, sessions: [], is_all: true })], replies: ['no'] })
   expect(await run($, 'everything until tomorrow')).toBe('Not snoozed: nothing was chosen.\n\nYou typed: `everything until tomorrow`')
   expect(sent.length).toBe(1)
+})
+
+test('a yes counts for the sessions it was asked about: one more, and it asks again', async ($, on) => {
+  const all = { ...TOMORROW, is_all: true, note: 'restart it' }
+  const { asked, tasks } = app(on, { answers: [says({ ...all, time: '09:00', sessions: ['NAS'] }), says({ ...all, time: '09:00', sessions: [] })], replies: ['Yes', 'make it 9am', 'no'] })
+  expect(await run($, 'everything but NAS until 8am: restart it')).toContain('Not snoozed: nothing was chosen.')
+  expect(asked.map(a => [a.question.slice(0, 27), a.question.includes('"NAS"')])).toEqual([['Do you mean these 7 session', false], ['That could mean two times. ', false], ['Do you mean these 8 session', true]])
+  expect(tasks).toEqual([])
 })
 
 test('"yes, but not NAS" is not a yes: Claude reads it, and it asks again without that one', async ($, on) => {
