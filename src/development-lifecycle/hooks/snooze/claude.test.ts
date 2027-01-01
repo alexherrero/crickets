@@ -231,6 +231,17 @@ for (const [picked, month] of [[JAN_1, 0], [FEB_1, 1]] as const) {
   })
 }
 
+test('an hour with no am or pm is the next one, or the one by day: no question, unless Claude reads the other', async ($, on) => {
+  const [tonight, afternoon] = [{ date: '2026-12-23', time: '21:30' }, { date: '2026-12-24', time: '14:30' }]
+  const night = { date: '2026-12-24', time: '02:30' }
+  const { asked, due } = app(on, { answers: [tonight, afternoon, night].map(when => says({ ...when, note: 'ask me about it' })) })
+  expect(await run($, 'ask me about it at 9:30')).toContain('Snoozed until Wednesday, December 23 at 9:30 PM:')
+  expect(await run($, 'ask me about it tomorrow at 2:30')).toContain('Snoozed until Thursday, December 24 at 2:30 PM:')
+  expect(asked).toEqual([])
+  expect(await run($, 'ask me about it tomorrow at 2:30')).toContain('Not snoozed')
+  expect([asked.map(a => a.labels), due().length]).toEqual([[['Thursday, December 24 at 2:30 AM', 'Thursday, December 24 at 2:30 PM']], 2])
+})
+
 test('two times, and the one you pick has gone by then', async ($, on) => {
   const { tasks } = app(on, { answers: [says({ date: '2026-12-23', time: '22:00' })], replies: ['Wednesday, December 23 at 10:00 PM'], thinksFor: 2 * HOUR })
   expect(await run($, 'overnight')).toContain('Not snoozed: that time has gone.')

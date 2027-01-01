@@ -187,7 +187,7 @@ The rest of the line works as it does with a time: `/snooze NAS in Later until P
 | `next month` | 8am on the 1st |
 | `January 5th`, `1/5`, `the 5th` | 8am that day |
 
-An hour you type wins, as in `tonight at 9pm`. The reply always names the day and the hour. If that hour has gone, `/snooze` asks for another.
+An hour you type wins, as in `tonight at 9pm`. Without am or pm, `4:15` is whichever comes next. On a day you name, an hour before 6 is in the afternoon and a later one in the morning, so `tomorrow at 2:30` is 2:30 PM and `tomorrow at 7:30` is 7:30 AM. Once that has gone today, `today at 9:30` is this evening. The reply always names the day and the hour. If that hour has gone, `/snooze` asks for another.
 
 ### When /snooze isn't sure
 
