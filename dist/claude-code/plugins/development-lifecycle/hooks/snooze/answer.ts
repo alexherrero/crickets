@@ -132,7 +132,7 @@ const WORD = new RegExp(String.raw`${UNSPACED}|(?:(?!${UNSPACED})[\p{L}\p{M}\p{N
 const placesOf = (text: string) => [...text.matchAll(WORD)].map(({ 0: word, index }) => ({ word: word.toLowerCase(), from: index, to: index + word.length }))
 const inRow = (words: { word: string }[]) => ` ${words.map(w => w.word).join(' ')} `
 /** Whether the words of `part` stand in a row in something that was typed. */
-const isTyped = (part: string, typed: string[]) => typed.some(text => inRow(placesOf(text)).includes(inRow(placesOf(part))))
+const isTyped = (part: string, typed: string[]) => placesOf(part).length > 0 && typed.some(text => inRow(placesOf(text)).includes(inRow(placesOf(part))))
 
 /** How many words a time in the middle of a note has at most. */
 const LONGEST_GAP = 12
@@ -230,7 +230,8 @@ export function readAnswer(answer: Answer, request: Request, { typed, picks }: S
   // With no time, a section is where it goes now.
   const to = when === undefined && !until && !given && !(into && section) ? into || section : undefined
   if (when === undefined && !until && !to) return askWhen('time')
-  const note = given && typed.map(text => noteIn(given, text, now, when)).find(found => found !== undefined)
+  // `check the logs`, and `tomorrow, and restart it` as the answer, are one note together.
+  const note = given && noteIn(given, typed.join(' '), now, when)
   if (note === undefined) return asks('note', 'What should the note say?', "It isn't clear what the note should say.", [{ id: 'no note', label: 'No note' }])
 
   if (answer.is_all && !picks[SURE]) return askSure(chosen)

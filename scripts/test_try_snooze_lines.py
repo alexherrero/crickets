@@ -100,6 +100,10 @@ class Scoring(unittest.TestCase):
         self.check(False, True, done(**RIGHT), want={"asks": True})
         self.check(True, False, NOTHING, want={"asks": True})
 
+    def test_a_line_that_needs_a_question_has_to_get_one(self):
+        self.check(True, False, done(["time"], **RIGHT), answers=["until 8am"])
+        self.check(False, True, done(**RIGHT), answers=["until 8am"])
+
     def test_it_has_to_ask_about_the_right_thing_when_the_list_says_what(self):
         self.check(True, False, NOTHING, want={"asks": "time"})
         self.check(False, False, NOTHING, want={"asks": "wait"})

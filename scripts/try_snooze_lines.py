@@ -59,6 +59,8 @@ def score(line: dict, result: dict) -> tuple[bool, bool, str]:
     sets = [whole(w) for w in wants if "asks" not in w]
     if got is None:
         return bool(asked) and (True in kinds or asked[0] in kinds), False, f"asks about {asked or 'nothing'}: {result.get('no')}"
+    if line.get("answers") and not asked:
+        return False, any(got[k] for k in WHEN), "sets it without asking"
     if got in sets:
         return "times" not in asked, False, "asks which time, and Claude had it right"
     is_wrong_time = "times" not in asked and any(got[k] for k in WHEN) and all([got[k] for k in WHEN] != [w[k] for k in WHEN] for w in sets)

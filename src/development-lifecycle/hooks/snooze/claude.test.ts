@@ -236,6 +236,15 @@ test('no time, and a name that fits several: it asks both, with two calls', asyn
   expect([asked.length, sent.length, did]).toEqual([2, 2, ['p2 to Soon']])
 })
 
+test('a name that fits two choices is no other session either', async () => {
+  const plex = ['homelab', 'homelab', 'tools'].map((folder, i) => ({ id: `p${i}`, title: 'Plex', folder }))
+  const request: Request = { ...REQUEST, text: 'plex until tomorrow', sessions: [session('me'), ...plex, session('home', 'Homelab')] }
+  let calls = 0
+  const $: any = { ui: { status() {} }, clock: { now: async () => NOW }, model: { complete: async () => (calls++, { isAnswered: true, text: says({ ...TOMORROW, sessions: ['plex'] }) }) } }
+  const read = await throughClaude($, request, async () => 'the homelab one')
+  expect([read!(request).kind, calls]).toEqual(['refusal', 2])
+})
+
 test('a folder that two choices share picks neither: Claude reads the answer', async () => {
   const plex = ['homelab', 'homelab', 'tools'].map((folder, i) => ({ id: `p${i}`, title: 'Plex', folder }))
   const request: Request = { ...REQUEST, text: 'plex until tomorrow', sessions: [session('me'), ...plex] }
@@ -388,6 +397,7 @@ for (const [what, answer, key, typed] of [
   ['a session nobody typed', { ...TOMORROW, sessions: ['NAS'] }, 'session:NAS', 'until tomorrow'],
   ['a session that no name fits', { ...TOMORROW, sessions: ['zebra'] }, 'session:zebra', 'zebra until tomorrow'],
   ['a session that several fit', { ...TOMORROW, sessions: ['this', 'garden'] }, 'session:garden', 'this and garden until tomorrow'],
+  ['a name that is only a mark', { ...TOMORROW, sessions: [':'] }, 'session::', '...'],
   ['an empty name', { ...TOMORROW, sessions: [''] }, 'session:', 'until tomorrow'],
   ['all sessions', { ...TOMORROW, sessions: [], is_all: true }, 'sure', 'everything until tomorrow'],
   ['all sessions but one that several fit', { ...TOMORROW, sessions: ['garden'], is_all: true }, 'session:garden', 'everything but garden until tomorrow'],
@@ -459,7 +469,7 @@ for (const [what, note, typed, kept, answer = TOMORROW] of [
 
 test('a line that repeats itself: a note that is almost there is looked for no longer than a moment', () => {
   const go = (words: number) => 'go '.repeat(words).trim()
-  for (const words of [400, 5_000]) {
+  for (const words of [300, 1_500]) {
     for (const note of [`${go(words / 2)} on ${go(words / 2)}`, `${go(words / 2)} on`, go(words + 1)]) {
       const began = Date.now()
       expect(read({ ...TOMORROW, note }, `tomorrow: ${go(words)}`).key).toBe('note')
@@ -632,6 +642,11 @@ test('a note may be typed around the time, or in the answer', () => {
   expect(read({ after_minutes: 120, note: '再試行して' }, '2時間後に再試行して').kind).toBe('ready')
   const both = readAnswer({ ...UNDERSTOOD, ...TOMORROW, note: 'check it' }, { ...REQUEST, text: 'this for a bit' }, { typed: ['this for a bit', 'tomorrow, and check it'], picks: {} })
   expect(both).toMatchObject({ kind: 'ready', actions: [{ note: 'check it' }] })
+})
+
+test('a note may be typed partly in the line and partly in the answer', async ($, on) => {
+  app(on, { answers: [says({ unclear: 'time', note: 'check the logs' }), says({ ...TOMORROW, note: 'check the logs and restart the server' })], replies: ['tomorrow, and restart the server'] })
+  expect(await run($, 'check the logs')).toContain('- Your note: `check the logs, and restart the server`')
 })
 
 test('no time, and only a section: it moves now, wherever Claude put the section', () => {

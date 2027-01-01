@@ -186,10 +186,7 @@ for (const seed of SEEDS) for (let n = 1; n <= PARTS; n++) test(`made-up lines $
     if (!made) continue
     i++
     const { reading, asked } = await snooze(line.typed, [{ ...line.means, ...made }])
-    // A note with words missing is sent the way it was typed.
-    const sent = made.note && reading.kind === 'ready' && reading.actions[0]!.note
-    const isTyped = !!sent && line.typed.includes(sent)
-    if (!isTyped && (!asked.length || reading.kind !== 'refusal')) wrong.push(`${line.typed} + ${JSON.stringify(made)} => ${JSON.stringify(inWords(reading))}`)
+    if (!asked.length || reading.kind !== 'refusal') wrong.push(`${line.typed} + ${JSON.stringify(made)} => ${JSON.stringify(inWords(reading))}`)
   }
   expect(show(wrong)).toEqual([0])
 })
@@ -220,9 +217,9 @@ for (const seed of SEEDS) test(`made-up answers ${seed} to a question: what you 
 test('"everything", with or without some of them: only a yes sets it', async () => {
   const pick = dice(152)
   for (let i = 0; i < 200; i++) {
-    const [when, without] = [pick(WHEN), pick(WHO.slice(2, 15))]
+    const [when, without] = [pick(WHEN), pick([part('', { sessions: [] }, []), pick(WHO.slice(2, 15))])]
     const means: Answer = { ...NOTHING, ...when.means, ...without.means, is_all: true }
-    const line = `${pick(['everything', 'all of it', 'the whole lot'])} but ${without.typed} ${when.typed}`
+    const line = `${pick(['everything', 'all of it', 'the whole lot'])}${without.typed && ` but ${without.typed}`} ${when.typed}`
     const all = meant(means, REQUEST.sessions.map(s => s.id).filter(id => !without.ids!.includes(id)))
     const yes = await snooze(line, [means], [pick(['yes', 'Yes', 'ok', 'yes please', 'all of them', 'sure'])])
     expect([line, yes.asked.length, inWords(yes.reading)]).toEqual([line, 1, all])

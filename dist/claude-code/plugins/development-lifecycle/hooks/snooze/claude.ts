@@ -154,8 +154,9 @@ function pickedBy({ key, choices, isAboutTime }: Question, reply: string, { self
   if (isAboutTime) return undefined
   if (isSession && HERE.test(reply)) return [self.id]
   if (isSession && ALL.test(reply) && shown.length === choices.length) return shown.map(c => c.id)
-  const found = [called(reply, byName(shown)), called(reply, isSession ? sessions : byName(sections))]
-  return found.find(some => some.length === 1)?.map(c => c.id)
+  const listed = called(reply, byName(shown))
+  const found = listed.length ? listed : called(reply, isSession ? sessions : byName(sections))
+  return found.length === 1 ? [found[0]!.id] : undefined
 }
 
 /** Said when a question is closed or left alone. */
