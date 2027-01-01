@@ -214,6 +214,9 @@
     {"typed": "check it every hour until 5pm", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
     {"typed": "until after my 3pm call", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
     {"typed": "monday or tuesday", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"asks": true}},
-    {"typed": "weekly notes until friday", "answers": ["2"], "part": "answered", "clock": "2026-12-23 09:00", "sidebar": "alike", "want": {"at": "2026-12-25 08:00", "sessions": [9]}}
+    {"typed": "weekly notes until friday", "answers": ["2"], "part": "answered", "clock": "2026-12-23 09:00", "sidebar": "alike", "want": {"at": "2026-12-25 08:00", "sessions": [9]}},
+    {"typed": "merge it tomorrow if Ana says yes", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "merge it if Ana says yes"}},
+    {"typed": "if Ana says yes, merge it tomorrow", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "if Ana says yes, merge it"}},
+    {"typed": "tomorrow: merge it, but only if Ana says yes", "part": "tune", "clock": "2026-12-31 22:55", "sidebar": "short", "want": {"at": "2027-01-01 08:00", "sessions": [1], "note": "merge it, but only if Ana says yes"}}
   ]
 }

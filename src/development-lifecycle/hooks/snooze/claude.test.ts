@@ -605,6 +605,49 @@ test('"don\'t forget to" leaves the note as it is', () => {
   expect(read({ ...TOMORROW, note: 'check the logs' }, "tomorrow: don't forget to check the logs")).toMatchObject({ kind: 'ready', actions: [{ note: 'check the logs' }] })
 })
 
+test('calling it off works for every question, and takes no second call', async ($, on) => {
+  const first = [says({ unclear: 'time' }), says({ ...TOMORROW, note: 'merge everything now' }), says({ ...TOMORROW, put_in: 'Garage' }), says({ wait_for: 'merged', pull_request: '9' }), says({ fits: [nth('p1'), nth('p2')], unclear: 'session' }), says({ ...TOMORROW, sessions: [nth('nas'), nth('h')] })]
+  const replies = ['cancel', 'Never mind.', 'stop', 'forget it', 'cancel', 'nevermind']
+  const { sent } = app(on, { answers: [...first], replies })
+  for (const line of ['hide this', 'tomorrow: please merge the thing', 'in Garage until tomorrow', 'once that is merged', 'plex until tomorrow', 'everything until tomorrow']) expect([line, await run($, line)]).toEqual([line, expect.stringMatching(/^Not snoozed/)])
+  expect(sent.length).toBe(first.length)
+})
+
+test('a yes covers only the sessions in its question, also when a time is asked after it', async ($, on) => {
+  const february = { date: '2027-02-01', time: '08:00' }
+  const { tasks } = app(on, { answers: [says({ ...february, sessions: [nth('nas'), nth('h')] }), says({ ...february, sessions: [nth('nas'), nth('h'), nth('a')] })], replies: ['yes', 'in february'] })
+  await run($, 'everything next month')
+  expect(tasks.length).toBe(0)
+})
+
+test('a session that was picked brings in none that nobody named', async ($, on) => {
+  const { tasks } = app(on, { answers: [says({ fits: [nth('p1'), nth('p2')], unclear: 'session' }), says({ ...TOMORROW, sessions: [nth('p1'), nth('nas')] })], replies: ['p1'] })
+  await run($, 'plex until tomorrow')
+  expect(tasks.length).toBe(0)
+})
+
+test('a section in front of a time, also when the two look like one time, or when it has the name of one', () => {
+  const sections = ['Friday', 'Later'].map(name => ({ id: name, name }))
+  const within = (answer: Partial<Answer>, text: string) => readAnswer({ ...UNDERSTOOD, ...answer }, { ...REQUEST, sections, text }, { typed: [text], meant: ['me'] })
+  expect(within({ date: '2026-12-24', time: '15:00', put_in: 'Later' }, 'in Later today at 3pm')).toMatchObject({ kind: 'ready', into: { name: 'Later' } })
+  expect(within({ ...TOMORROW, put_in: 'Later', note: 'check the logs' }, 'remind me to check the logs later today')).toMatchObject({ kind: 'question', key: 'section' })
+  expect(within({ ...TOMORROW, put_in: 'Friday' }, 'in Friday until tomorrow')).toMatchObject({ kind: 'ready', into: { name: 'Friday' } })
+})
+
+test('"or if" says when it comes back, and is no condition on the note', () => {
+  const wait = { ...TOMORROW, wait_for: 'merged', pull_request: '371', note: 'run the tests' } as const
+  expect(read(wait, 'run the tests tomorrow, or if PR 371 merges')).toMatchObject({ kind: 'ready' })
+  expect(read(wait, 'run the tests tomorrow if PR 371 merges')).toMatchObject({ kind: 'question', key: 'note' })
+})
+
+test('a section is not taken from a part of a word, nor a repository from far behind a number', () => {
+  for (const line of ['put this in houses until tomorrow', 'put this in the greenhouse until tomorrow', 'in farmhouse until tomorrow']) expect([line, read({ ...TOMORROW, put_in: 'House' }, line)]).toEqual([line, expect.objectContaining({ kind: 'question' })])
+  for (const [line, pull_request, note] of [['once PR 371 merges rerun the tests in src/app', 'src/app#371', 'rerun the tests in src/app'], ['once 371 lands rebase and/or squash', 'and/or#371', 'rebase and/or squash'], ['once 371 lands, then deploy to acme/site', 'acme/site#371', 'then deploy to']] as const)
+    expect([line, read({ wait_for: 'merged', pull_request, note }, line)]).toEqual([line, expect.objectContaining({ kind: 'question', key: 'pull' })])
+  const far = 'once PR 371 merges please have a good long look at the tests in src/app'
+  expect(read({ wait_for: 'merged', pull_request: 'src/app#371' }, far)).toMatchObject({ kind: 'question', key: 'pull' })
+})
+
 test('"mine" answers which pull request, and "the first" which section', async ($, on) => {
   const { asked } = app(on, { answers: [says({ wait_for: 'merged', pull_request: '9' }), says({ wait_for: 'merged', pull_request: 'own' }), says({ ...TOMORROW, put_in: 'Garage' }), says({ ...TOMORROW, put_in: 'House' })], replies: ['mine', 'the first'] })
   expect(await run($, 'once that is merged')).not.toContain("It isn't clear")

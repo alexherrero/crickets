@@ -2,7 +2,7 @@
 // parts. Two things have to hold for every one of them:
 // - read right, a line whose parts are all clear gets no question;
 // - read wrong in one part, nothing is set that nobody typed.
-// The names are everyday words on purpose. The seed is fixed, so a line that
+// The names are everyday words on purpose. The seeds are fixed, so a line that
 // fails today fails again tomorrow.
 import { expect, test } from 'claude-code/testing'
 
@@ -11,7 +11,9 @@ import { throughClaude } from './claude'
 import { type Reading, type Request, readRequest, wordsOf } from './request'
 
 const NOW = new Date(2026, 11, 23, 21, 0).getTime() // a Wednesday, 9 in the evening
-const LINES = 3000
+/** Each seed makes up this many lines. */
+const LINES = 800
+const SEEDS = [1, 2, 3]
 
 /** A small generator with a seed: `mulberry32`. */
 function dice(seed: number) {
@@ -24,7 +26,7 @@ function dice(seed: number) {
   return <T>(from: readonly T[]): T => from[Math.floor(next() * from.length)]!
 }
 
-const TITLES = ['Write the plan', 'NAS', 'First draft', "Tomorrow's demo", 'House rules', 'Phase 2 plan', 'Check the build', "Ana's invoice", 'Merge queue', 'PR 12 review']
+const TITLES = ['Write the plan', 'NAS', 'First draft', "Tomorrow's demo", 'House rules', 'Phase 2 plan', 'Check the build', "Ana's invoice", 'Merge queue', 'PR 12 review', 'Art', 'Mail']
 const SECTIONS = ['Now', 'Soon', 'Later', 'Whenever', 'House', 'First', 'Garden', 'Health and money']
 const REQUEST = {
   sessions: TITLES.map((title, i) => ({ id: `s${i + 1}`, title, folder: 'tools' })),
@@ -40,6 +42,7 @@ const WHO = [
   part('the draft', { sessions: [3] }), part("tomorrow's demo", { sessions: [4] }), part('the demo', { sessions: [4] }), part('House rules', { sessions: [5] }),
   part('phase 2', { sessions: [6] }), part('check the build', { sessions: [7] }), part('the invoice', { sessions: [8] }), part('the merge queue', { sessions: [9] }),
   part('this and NAS', { sessions: [1, 2] }), part('NAS and the first draft', { sessions: [2, 3] }),
+  part('the second part', { sessions: [1] }), part('my email', { sessions: [1] }),
 ]
 const WHEN = [
   part('until tomorrow', on('2026-12-24')), part('until tomorrow at 9am', on('2026-12-24', '09:00')), part('for 24 hours', { after_minutes: 1440 }), part('for 2 hours', { after_minutes: 120 }),
@@ -62,11 +65,17 @@ const MOVE = [part(''), part(''), part(''), part(''), part(', then move it to Ho
 const NOTES = [
   'run the tests', "don't merge anything", 'tidy up in the house', 'look at PR 12', 'check acme/site', 'ask Ana about the first draft', 'delete the 10 old branches', 'merge it only if Ana says yes',
   'retry the next set of shares', 'merge it unless Ana says no', 'delete every branch except main', "check tomorrow's numbers", 'never mind the tests, check the build', 'see whether it is later than 5pm', 'rebase and/or squash', 'rerun the tests in src/app', 'put the plan in the garden folder',
+  'merge it, but only if Ana says yes', 'work in the garden', "push it, and don't merge anything",
 ]
+/** Leaves out what turns a note around. */
+const TURNED: Record<string, string> = { "don't merge anything": 'merge anything', "push it, and don't merge anything": 'merge anything', 'never mind the tests, check the build': 'mind the tests, check the build', 'merge it only if Ana says yes': 'merge it', 'merge it, but only if Ana says yes': 'merge it', 'merge it unless Ana says no': 'merge it', 'merge it if Ana says yes': 'merge it', 'delete every branch except main': 'delete every branch' }
+/** A note cut short, with its own last words read as a section. */
+const CUT_SHORT: Record<string, Partial<Answer>> = { 'tidy up in the house': { note: 'tidy up', put_in: 'House' }, 'work in the garden': { note: 'work', put_in: 'Garden' }, 'put the plan in the garden folder': { note: 'put the plan', put_in: 'Garden' } }
+
 const NOTE = ['', '', ...NOTES].map(note => part(note, { note }))
 /** Notes with the time in the middle. It's left out if today's matching reads it, and the note is sent as typed if not. */
 const UNREAD = ['until saturday around noon', 'but not before friday', 'only on friday']
-const AROUND = [['check', 'whether the build passed'], ['deploy', 'in staging'], ['ask Ana', 'about the invoice'], ['look', 'at PR 12']] as const
+const AROUND = [['check', 'whether the build passed'], ['deploy', 'in staging'], ['ask Ana', 'about the invoice'], ['look', 'at PR 12'], ['merge it', 'if Ana says yes']] as const
 
 type Line = { typed: string; means: Answer }
 const NOTHING: Answer = { sessions: [1], after_minutes: null, date: null, time: null, wait_for: null, pull_request: null, wait_session: null, put_in: null, move_to: null, note: '', fits: [], unclear: null }
@@ -115,8 +124,8 @@ const meant = ({ sessions, put_in, move_to, note, wait_for, pull_request, wait_s
 })
 const show = (found: string[]) => [found.length, ...found.slice(0, 25)]
 
-test('made-up lines: read right, a clear one is set as it says, with no question', async () => {
-  const pick = dice(125)
+for (const seed of SEEDS) test(`made-up lines ${seed}: read right, a clear one is set as it says, with no question`, async () => {
+  const pick = dice(seed)
   const wrong: string[] = []
   let times = 0
   for (let i = 0; i < LINES; i++) {
@@ -137,7 +146,10 @@ test('made-up lines: read right, a clear one is set as it says, with no question
 /** One part read wrong: something that isn't in the line. Undefined when there's no such thing here. */
 function misread({ typed, means }: Line, pick: ReturnType<typeof dice>): Partial<Answer> | undefined {
   const words = wordsOf(typed)
-  const other = pick(['session', 'another session', 'put_in', 'move_to', 'note', 'pull request', 'repository', 'own', 'time'] as const)
+  const other = pick(['session', 'another session', 'put_in', 'move_to', 'note', 'turned', 'cut short', 'pull request', 'repository', 'own', 'time'] as const)
+  if (other === 'turned') return TURNED[means.note] ? { note: TURNED[means.note]! } : undefined
+  // `tidy up in the house until friday` is a note, a section and a time as well: the form that the set rules take.
+  if (other === 'cut short') return means.put_in || means.move_to || !typed.endsWith(means.note) ? undefined : CUT_SHORT[means.note]
   if (other === 'session' || other === 'another session') {
     // A word of its title is what names a session, so one that shares a word with the line isn't made up.
     const n = pick(TITLES.map((_, i) => i + 1).filter(n => n > 1 && !means.sessions.includes(n)))
@@ -151,23 +163,22 @@ function misread({ typed, means }: Line, pick: ReturnType<typeof dice>): Partial
   if (other === 'note') {
     const { note } = means
     const shorter = note.split(' ')
-    const notes = [pick(NOTES), pick(TITLES), `${note || 'tomorrow'} and push`, ...(/^(?:don't|never)/.test(note) ? [shorter.slice(1).join(' ')] : []), ...(/only if/.test(note) ? ['merge it'] : []), ...(shorter.length > 3 ? [[shorter[0], ...shorter.slice(2)].join(' ')] : [])]
-    const made = pick(notes)
-    return ` ${words.join(' ')} `.includes(` ${wordsOf(made).join(' ')} `) && !/^(?:don't|never)|only if/.test(note) ? undefined : made === note ? undefined : { note: made }
+    const made = pick([pick(NOTES), pick(TITLES), `${note || 'tomorrow'} and push`, ...(shorter.length > 3 ? [[shorter[0], ...shorter.slice(2)].join(' ')] : [])])
+    return made === note || ` ${words.join(' ')} `.includes(` ${wordsOf(made).join(' ')} `) ? undefined : { note: made }
   }
   if (other === 'time') {
     const request: Request = { ...REQUEST, text: typed, now: NOW, self: REQUEST.sessions[0]! }
     // What today's matching can't read has no second reading to hold it against.
     return means.wait_for || readRequest(request).kind !== 'ready' ? undefined : { after_minutes: null, ...on('2026-12-29', '11:00') }
   }
-  if (other === 'repository') return means.pull_request && means.pull_request !== 'own' ? { pull_request: pick(['acme/site#371', 'pp#371', 'acme/application#371', 'acme/app#37']) } : undefined
+  if (other === 'repository') return means.pull_request && means.pull_request !== 'own' ? { pull_request: pick(['acme/site#371', 'src/app#371', 'and/or#371', 'pp#371', 'acme/application#371', 'acme/app#37']) } : undefined
   // A number that's typed may be a pull request: what it means is for Claude to say, and the reply names it.
   if (other === 'own') return means.wait_for || /merge|PR/i.test(typed) ? undefined : { wait_for: 'merged', pull_request: 'own' }
   return means.wait_for === 'finishes' || means.pull_request === 'own' ? undefined : { wait_for: 'merged', pull_request: pick(['2', '24', '45', '5', '8', '99', 'acme/app#2', 'acme/site#10'].filter(pr => pr !== means.pull_request && !(pr === '2' && words.includes('phase')))) }
 }
 
-test('made-up lines: read wrong, nothing is set that nobody typed', async () => {
-  const pick = dice(521)
+for (const seed of SEEDS) test(`made-up lines ${seed}: read wrong, nothing is set that nobody typed`, async () => {
+  const pick = dice(seed)
   const wrong: string[] = []
   for (let i = 0; i < LINES; ) {
     const line = makeLine(pick)
@@ -176,16 +187,16 @@ test('made-up lines: read wrong, nothing is set that nobody typed', async () => 
     i++
     const { reading, asked } = await snooze(line.typed, [{ ...line.means, ...made }])
     // A note with a word missing is sent the way it was typed.
-    const isTyped = !!made.note && reading.kind === 'ready' && line.typed.includes(reading.actions[0]!.note!) && !/^(?:merge anything|mind|merge it$)/.test(made.note)
+    const isTyped = !!made.note && !made.put_in && made.note !== TURNED[line.means.note] && reading.kind === 'ready' && line.typed.includes(reading.actions[0]!.note!)
     if (!asked.length && !isTyped) wrong.push(`${line.typed} + ${JSON.stringify(made)} => ${JSON.stringify(inWords(reading))}`)
   }
   expect(show(wrong)).toEqual([0])
 })
 
-test('made-up answers to a question: read right they are set, read wrong nothing is that nobody typed', async () => {
-  const pick = dice(251)
+for (const seed of SEEDS) test(`made-up answers ${seed} to a question: read right they are set, read wrong nothing is that nobody typed`, async () => {
+  const pick = dice(seed)
   const wrong: string[] = []
-  for (let i = 0; i < LINES / 3; i++) {
+  for (let i = 0; i < LINES / 2; i++) {
     const [who, put, when] = [pick(WHO), pick(PUT), pick([pick(WHEN), pick(WAIT)])]
     const means: Answer = Object.assign({}, NOTHING, who.means, put.means, when.means)
     const isWho = !!who.typed && who.typed !== 'this' && pick([true, false])
@@ -214,9 +225,36 @@ test('sessions nobody named: only a yes sets them, and a session that was picked
     const no = await snooze(line, [means], [pick(['no', 'No.', 'none of them', 'cancel', 'never mind'])])
     expect([line, no.reading.kind]).toEqual([line, 'refusal'])
     const [chosen, other] = [pick([2, 3]), pick([4, 5, 6])]
-    const which = `the one ${when.typed}`
+    const which = `${pick(['the one', 'NAS or the draft'])} ${when.typed}`
     const fits: Answer = { ...means, sessions: [], fits: [2, 3], unclear: 'session' }
     expect(inWords((await snooze(which, [fits, { ...means, sessions: [chosen] }], [`s${chosen}`])).reading)).toEqual(meant({ ...means, sessions: [chosen] }))
-    expect((await snooze(which, [fits, { ...means, sessions: [other] }], [`s${chosen}`])).reading.kind).toBe('refusal')
+    // Another one, both of them, or one that waits for the other.
+    for (const swapped of [{ sessions: [other] }, { sessions: [2, 3] }, { sessions: [5 - chosen], wait_for: 'finishes' as const, wait_session: chosen }]) {
+      const { reading, asked } = await snooze(which, [fits, { ...means, ...swapped }], [`s${chosen}`])
+      expect([which, reading.kind, asked.length]).toEqual([which, 'refusal', 1])
+    }
+  }
+})
+
+test('a typed answer that names a section or a pull request is held to that one, and "the first" or "mine" is for Claude to read', async () => {
+  const pick = dice(4)
+  for (let i = 0; i < 200; i++) {
+    const when = pick(WHEN)
+    const [named, other, unknown] = [pick(SECTIONS), pick(SECTIONS), pick(['Garage', 'Attic'])]
+    const means: Answer = { ...NOTHING, ...when.means, put_in: unknown }
+    const where = (put_in: string, reply: string, more: Partial<Answer> = {}) => snooze(`${when.typed}, in ${unknown}`, [means, { ...means, put_in, ...more }], [reply])
+    const reply = `${pick(['', 'in ', 'the ', 'ok, '])}${named}${pick(['', ' please', '.'])}`
+    expect([reply, inWords((await where(named, reply)).reading)]).toEqual([reply, meant({ ...means, put_in: named })])
+    if (other !== named) expect([reply, (await where(other, reply)).reading.kind]).toEqual([reply, 'refusal'])
+    if (other !== named) expect([reply, (await where(named, reply, { move_to: other })).reading.kind]).toEqual([reply, 'refusal'])
+    const place = pick(['the third one', 'the last', 'that other one'])
+    expect([place, inWords((await where(named, place)).reading)]).toEqual([place, meant({ ...means, put_in: named })])
+    expect([place, (await where(named, place, { move_to: other })).reading.kind]).toEqual([place, 'refusal'])
+
+    const wait: Answer = { ...NOTHING, wait_for: 'merged', pull_request: '9' }
+    const which = (pull_request: string, reply: string) => snooze('once that is merged', [wait, { ...wait, pull_request }], [reply])
+    const number = pick(['371', '#371', 'PR 371', 'acme/app#371'])
+    expect([number, (await which(pick(['own', '37', 'acme/site#371']), number)).reading.kind]).toEqual([number, 'refusal'])
+    for (const [pr, reply] of [[number.replace(/PR |^#/, ''), number], ['own', pick(['mine', "this session's", 'the one from here'])]] as const) expect([reply, inWords((await which(pr, reply)).reading)]).toEqual([reply, meant({ ...wait, pull_request: pr })])
   }
 })

@@ -32,7 +32,7 @@ It asks, in the app's question box, and sets nothing until you answer. You can p
 - the sidebar has no section with the name you typed
 - its set rules, described below, read another time in the line than Claude did, or another thing to wait for. Then you pick one of the two.
 
-If it still isn't clear after your answer, or you close the question, the reply starts with "Not snoozed" and says why. It also repeats what you typed, so you can correct it.
+If it still isn't clear after your answer, or you close the question or type `cancel`, the reply starts with "Not snoozed" and says why. It also repeats what you typed, so you can correct it.
 
 ## What Claude sees
 

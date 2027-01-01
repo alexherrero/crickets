@@ -202,7 +202,7 @@ It asks one question in the app's question box, and sets nothing until you answe
 | A section your sidebar doesn't have | `/snooze in Garage until Friday` |
 | A time that could mean two things | The set rules below read another time than Claude did, or another thing to wait for |
 
-If it still isn't clear, or you close the question, the reply starts with "Not snoozed", gives the reason and repeats your line.
+If it still isn't clear, or you close the question or type `cancel`, the reply starts with "Not snoozed", gives the reason and repeats your line.
 
 - **What Claude sees:** the line you typed, the date and time, and the names of your sessions and sidebar sections. After a question, also that question, its choices and your answer. Never what's in a session, or which folder it works in.
 - **What is checked:** the sessions exist, the time is ahead, and you typed the section, the pull request and the note yourself. The note is sent just as you typed it, without the time if that stands in the middle. Claude can still get your own words wrong, so the reply repeats what was set.
