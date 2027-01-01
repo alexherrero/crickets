@@ -10,5 +10,5 @@
   ],
   "description": "Have a Claude session ready when something on GitHub needs you. It names six events, such as a failed workflow or a pull request from someone else, and the exact prompt a session gets for each. AgentM's watcher does the looking, and it stays off until you switch it on.",
   "name": "github-watch",
-  "version": "0.1.3"
+  "version": "0.1.4"
 }

@@ -40,6 +40,8 @@ Event 6 is the only one that wakes a session, and a woken session can change cod
 
 ### What a read-only session may run
 
+AgentM holds these sessions to reading until the operator types a message in one. What follows is about the time before that.
+
 The list names one script, `council.py`. A session chooses a script's arguments, so a script belongs in the list only when no argument can make it change something. No argument of `council.py` names a place to write. It writes beside its own note only, and runs none of the change's code. The watcher also lets a session put `bash` in front of a listed script, so `council.py` exits at once there. `cross-review.sh` must never be listed: an environment variable names the command it runs.
 
 ### The answer check is a hook
@@ -62,7 +64,7 @@ crickets installs as it always did. The installer ends with the line from `watch
 ## Dependencies
 
 - **`development-lifecycle`, `code-review`, `maintenance`** (hard): the prompts call `/developer-workflow --check --council`, `/bugfix` and `/dependabot-fixer`.
-- **AgentM 10.36.0** (hard, for watching): `agentmwatch`, its list format and its read-only hook. The limit on who may wake a session needs a release after 10.37.0. With an older one, anyone who can comment can.
+- **AgentM 10.36.0** (hard, for watching): `agentmwatch`, its list format and its read-only hook. The limit on who may wake a session needs a release after 10.37.0. With an older one, anyone who can comment can. Giving orders in a read-only session needs a release after 10.39.0. With an older one, it stays read-only for good.
 - **AgentM's `plain_check.py`** (soft): without it, only the length is checked.
 
 ## Risks
@@ -78,6 +80,8 @@ crickets installs as it always did. The installer ends with the line from `watch
 - [Code review](crickets-code-review), for the council
 
 ## Amendment log
+
+**2026-12-31 — the operator's first message makes a read-only session theirs (github-watch 0.1.4, task 123, step 14).** A session stayed read-only for as long as it existed, so the operator couldn't tell it to merge what it had just reviewed. AgentM now ends the limit at their first message in the app, for the session and the sub-agents it starts after that. The list and its prompts stay as they were. The answer check was already meant to stop at that message, but the app puts a reminder in front of it, and the check took the two for something Claude Code wrote. *Why the list can't set this:* it would let a list loosen the limit. *Re-audit trigger:* the app changes how it saves a message.
 
 **2026-12-31 — no daily limit on new sessions (github-watch 0.1.3, task 123, step 13).** The list asked for at most 3 a day. The user asked for the limit to go: each event is handled once anyway, so the limit only made real events wait for the next day. *Why not a larger number:* it would delay work in the same way, only less often. *Why an older AgentM still stops at 3:* it uses 3 when a list names no limit. *Re-audit trigger:* a day with more sessions than the user can read, or a seventh event.
 

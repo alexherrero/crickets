@@ -448,9 +448,25 @@ class AnswerCheck(unittest.TestCase):
     def test_your_own_question_afterwards_is_answered_as_you_like(self):
         self.assertEqual(self.stop(LONG, [self.prompt(), self.user("Explain that in full.")]), "")
 
+    def test_your_first_order_in_the_app_is_answered_as_you_like(self):
+        """The app puts its reminders in front of it, and a queued one is saved another way."""
+        reminder = "<system-reminder>\nThis conversation is now continuing in the Claude desktop app.\n</system-reminder>\n\n"
+        for said in (reminder + "Merge it if it's green.", reminder * 2 + "Merge it if it's green.",
+                     reminder + "Merge it if it's green.\n" + reminder, reminder + "What does </system-reminder> mean?"):
+            queued = {"type": "attachment", "attachment": {"type": "queued_command", "prompt": said}}
+            for row in (self.user(said), self.user([{"type": "text", "text": said}]), queued):
+                with self.subTest(row=row):
+                    self.assertEqual(self.stop(LONG, [self.prompt(), row]), "")
+                    self.assertNotEqual(self.stop(LONG, [self.prompt(), row, self.prompt()]), "")
+
     def test_what_claude_code_writes_itself_is_not_you(self):
         for row in (self.user("Base directory for this skill: x", isMeta=True),
                     self.user("<task-notification>done</task-notification>"),
+                    self.user("<system-reminder>Mind this.</system-reminder>"),
+                    self.user("<system-reminder>Mind this, with no end."),
+                    self.user("<system-reminder>Mind this.</system-reminder>\n<task-notification>x</task-notification>\n"
+                              "<system-reminder>And this.</system-reminder> done"),
+                    self.user("<system-reminder>Mind this.</system-reminder>\n<task-notification>done</task-notification>"),
                     self.user("[Request interrupted by user]"),
                     self.user("A summary of the conversation.", isCompactSummary=True)):
             with self.subTest(row["message"]["content"]):

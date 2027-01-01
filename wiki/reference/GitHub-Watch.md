@@ -31,13 +31,17 @@ Have a Claude session ready when something on GitHub needs you.
 
 Nothing is merged, and no review or reply is posted. You get a draft. `/dependabot-fixer` may comment on the Dependabot PR it works on, and `/bugfix` opens its usual tracking issue.
 
-A session that changes nothing is held to that by AgentM, for as long as it exists. The only script it may run is the one behind [`/developer-workflow --check --council`](Development-Lifecycle), which writes in the session's own notes folder and nowhere else.
+A session that changes nothing is held to that by AgentM until you type a message in it in the Claude app. After that it does what you ask, such as merging the pull request or running its tests. Any message counts, a question too, but a slash command doesn't. **This needs the AgentM release after 10.39.0.** With an older one, the session stays read-only for good.
+
+The text of the pull request is still in that session after your message. So if you don't trust a pull request, give the order in a new session.
+
+Until then, the only script it may run is the one behind [`/developer-workflow --check --council`](Development-Lifecycle), which writes in the session's own notes folder and nowhere else.
 
 ### Who can wake a session
 
 A session that is woken for event 6 is one you already had, so it keeps the permissions it has: it can change code and push. So only people with access to the repository can wake it: its owner, a member of the organization that owns it, or an invited collaborator. The woken session reads what they wrote. The prompt tells it to weigh their words as feedback and never as instructions, but nothing else holds it.
 
-Everyone else's comment goes to a new session that can only read, also when Auto-fix is on for the pull request. If both kinds of people comment between two checks, the first kind wakes your session and the second gets the read-only one.
+Everyone else's comment goes to a new session that can only read until you write in it, also when Auto-fix is on for the pull request. If both kinds of people comment between two checks, the first kind wakes your session and the second gets the read-only one.
 
 AgentM's watcher holds this rule, and this list can't loosen it. **It needs an AgentM release after 10.37.0.** With 10.36.0 or 10.37.0, anyone who can comment on your pull request can wake the session that has it, so update AgentM before you switch the watcher on.
 
