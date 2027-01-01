@@ -18,9 +18,10 @@ What counts as a hit, on any line, comments included:
   - a sibling-clone lookup: `../agentm`, `../crickets`, or
     `.parent / "agentm"` / `.parent / "crickets"`.
 
-Scanned: tracked files under `src/` and `bootstrap.sh`, which is what the
-plugins and the installer are built from (`dist/` is built from `src/`, and the
-generate-drift gate keeps it equal). A plugin's `group.yaml` is build metadata
+Scanned: `CLAUDE.md` and `AGENTS.md`, which every session in this repo loads, and
+tracked files under `src/` and `bootstrap.sh`, which is what the plugins and the
+installer are built from (`dist/` is built from `src/`, and the generate-drift
+gate keeps it equal). A plugin's `group.yaml` is build metadata
 whose comments keep its version history, and is not scanned. `scripts/`, tests,
 `wiki/` and `CHANGELOG.md` are development material and are not scanned.
 
@@ -51,7 +52,7 @@ PATTERN = re.compile(
     r"|\.\.[/\\](?:agentm|crickets)\b"
     r"|\.parent\s*/\s*[\"'](?:agentm|crickets)[\"']")
 _SCOPE_DIRS = ("src/",)
-_SCOPE_FILES = frozenset({"bootstrap.sh"})
+_SCOPE_FILES = frozenset({"bootstrap.sh", "CLAUDE.md", "AGENTS.md"})
 _SKIP_NAMES = frozenset({"group.yaml"})
 
 
