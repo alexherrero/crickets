@@ -265,9 +265,25 @@ class GeneratedFilesTests(Fixture):
         self.assertEqual(code, 0, err)
         artifact = out.split("\n=== CONTRACT ===\n", 1)[0]
         self.assertIn("diff --git a/src/commit_msg.py b/src/commit_msg.py", artifact)
-        self.assertNotIn("dist/commit_msg.py", artifact)
         self.assertIn("left out 1 generated file(s)", err)
         self.assertIn("dist/commit_msg.py", err)
+        # The text itself says so, first, or a reviewer reports the copy as missing.
+        head, first, diff = artifact.split("\n", 2)
+        self.assertEqual(first, "1 generated file(s) also changed and are left out of this text: dist/commit_msg.py")
+        self.assertNotIn("dist/commit_msg.py", diff)
+
+    def test_every_generated_file_is_named_and_none_left_out_adds_nothing(self):
+        names = [f"dist/part{n}.py" for n in range(7)]
+        for name in names:
+            (self.repo / name).write_text(AFTER, encoding="utf-8")
+        (self.repo / "src" / "commit_msg.py").write_text(AFTER + "# edited\n", encoding="utf-8")
+        _, out, _ = self.run_cli("--worktree")
+        self.assertIn(f"=== ARTIFACT ===\n7 generated file(s) also changed and are left out of this text: "
+                      f"{', '.join(names)}\ndiff --git ", out)
+        for name in names:
+            (self.repo / name).unlink()
+        _, out, _ = self.run_cli("--worktree")
+        self.assertTrue(out.startswith("=== ARTIFACT ===\ndiff --git "), out[:200])
 
     def test_a_change_to_generated_files_alone_is_refused_with_the_reason(self):
         (self.repo / "dist" / "commit_msg.py").write_text(AFTER, encoding="utf-8")

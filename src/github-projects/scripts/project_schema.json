@@ -73,7 +73,7 @@
     },
     "isolation": {
       "type": "object",
-      "description": "Controls whether the developer-workflows loop spawns a git worktree per plan and how it finalizes (PR vs direct push). Defaults to direct + pull-request when absent; a malformed or wrong-type block degrades safely to the default (R2.5 task 11: absent-config auto-spawn requires explicit operator authority, per the operator's worktree doctrine — ADR 0028 refining ADR 0022).",
+      "description": "Controls whether the development-lifecycle loop spawns a git worktree per plan and how it finalizes (PR vs direct push). Defaults to direct + pull-request when absent; a malformed or wrong-type block degrades safely to the default (R2.5 task 11: absent-config auto-spawn requires explicit operator authority, per the operator's worktree doctrine — ADR 0028 refining ADR 0022).",
       "additionalProperties": false,
       "properties": {
         "mode": {

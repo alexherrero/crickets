@@ -183,7 +183,11 @@ description: "Its reviewers assume your change has a bug and go looking for it. 
 # 3.2.0 = a tech-lead agent asks whether a change does what was asked, could be simpler, will be
 # easy to change, fits the code around it and has tests worth keeping, and has to show proof; in the council security-auditor also looks for lost saves and crashes on
 # bad input (task 124). Both are seats of the code council. tech-lead 0.1.0, security-auditor 0.2.0.
-version: 3.2.0
+# 3.3.0 = cross-review.sh checks whose code it is before Gemini sees anything, with the new
+# whose_code.py: a private repository that isn't yours, or one it can't tell about, gets no
+# Gemini review. A Git server of your own is named in crickets.ownServer. review_material.py
+# says which generated files it left out (task 124). adversarial-reviewer-cross 0.6.2.
+version: 3.3.0
 category: Coding
 requires: []
 standalone: true

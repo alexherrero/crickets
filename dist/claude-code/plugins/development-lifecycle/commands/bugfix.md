@@ -8,7 +8,7 @@ argument-hint: <bug report, issue link, or reproduction steps>
 opinions: [how-we-engineer]
 ---
 
-You are running the **bugfix** pipeline of the developer-workflows loop. Bugs have different failure modes than features — root cause vs. symptom, reproduction-is-half-the-work, mandatory regression tests — so they get a dedicated pipeline, **not** `/plan` + `/work` (which lets the discipline lapse).
+You are running the **bugfix** pipeline of the development-lifecycle loop. Bugs have different failure modes than features — root cause vs. symptom, reproduction-is-half-the-work, mandatory regression tests — so they get a dedicated pipeline, **not** `/plan` + `/work` (which lets the discipline lapse).
 
 **Bug report from user:** $ARGUMENTS
 

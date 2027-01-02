@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **Goal:** Review a change someone already made (a pull request, a range of commits or a diff file) and get a report of real findings, each with the line it is about. It never edits the code.
-> **Prereqs:** `git`, and the Development Lifecycle and Code Review plugins ([Install crickets](Install-Crickets-Plugins)). Optional: `gh`, to review a pull request by number, and `agy` (the Antigravity command line), for a second opinion from Gemini.
+> **Prereqs:** `git`, and the Development Lifecycle and Code Review plugins ([Install crickets](Install-Crickets-Plugins)). Optional: `agy` (the Antigravity command line), for a second opinion from Gemini, and `gh`, signed in, to review a pull request by number or to get that opinion on a repository on GitHub.
 
 `/developer-workflow --check` runs the same review passes `/work` runs on each step, on work that is already done. It reports, and the fixes are yours. Without the Code Review plugin it still runs, says so, and gives each pass to a plain read-only reviewer on Sonnet.
 
@@ -50,8 +50,8 @@ The same flag works while you build: `/developer-workflow <task> --council` give
 
 The second-opinion reviewer sends the review material (the diff, what the change should do, and the rules) to **Gemini, through `agy`, so it goes to Google**:
 
-- It runs whenever `agy` is on your PATH. Without `agy`, each pass falls back to a Sonnet reviewer and the material goes to no outside model.
-- It **tells you when it can't run**. If `agy` is missing, fails, or times out (300 seconds on the `default` tier, 480 on `high`; see [Code Review](Code-Review#cross-review-tiers)), or if the material exceeds `cross-review.sh`'s size ceiling, the script prints `CROSS-REVIEW-DEGRADED: <reason>`. `/developer-workflow` says so in one line and runs that pass on a Sonnet reviewer.
+- It runs when `agy` is on your PATH **and the code may go to Google**. A private repository that isn't yours is never sent, and neither is one that can't be told about. [Code Review](Code-Review#whose-code-gemini-may-see) says how that is decided, and how to count a Git server of your own. Check mode also skips Gemini for a diff file, or for another repository's pull request. Without `agy`, each pass falls back to a Sonnet reviewer and the material goes to no outside model.
+- It **tells you when it can't run**. If the code may not go to Google or that can't be checked, if `agy` is missing, fails, or times out (300 seconds on the `default` tier, 480 on `high`; see [Code Review](Code-Review#cross-review-tiers)), or if the material exceeds `cross-review.sh`'s size ceiling, the script prints `CROSS-REVIEW-DEGRADED: <reason>`. `/developer-workflow` says so in one line and runs that pass on a Sonnet reviewer.
 - It **stops for a sign-in**. If `agy` or the `claude` CLI is signed out, the script prints `CROSS-REVIEW-NEEDS-LOGIN: <which CLI> signed out: <what to run>` and `/developer-workflow` asks you to sign in, then runs the round again. Nothing falls back.
 
 ## Verify

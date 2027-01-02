@@ -742,6 +742,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.contract_file:
             contract = Path(args.contract_file).read_text(encoding="utf-8")
         ceiling = TIER_CEILINGS[args.tier] if args.max_bytes is None else args.max_bytes
+        if generated:  # or a reviewer reports them as missing from the change
+            # A name is one line of the text, whatever is in it.
+            names = ", ".join(re.sub(r"\s", " ", name) for name in generated)
+            artifact = (f"{len(generated)} generated file(s) also changed and are left out of this text: "
+                        f"{names}\n{artifact}")
         text, notes = build(artifact=artifact, paths=paths, contract=contract,
                             anchor_path=Path(args.anchor) if args.anchor else None,
                             repo_root=root, designs=[Path(d) for d in args.design],

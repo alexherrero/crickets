@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PR/direct-commit helpers for the developer-workflows loop.
+"""PR/direct-commit helpers for the development-lifecycle loop.
 
 Duplicated from wiki-maintenance/scripts/wiki_watch_dispatch.py (the three
 git/gh executor functions + supporting types). Probe #3 (worktree-per-plan

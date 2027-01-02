@@ -6,7 +6,7 @@ supported_hosts: [claude-code, antigravity]
 version: 0.2.1
 ---
 
-You are running the **release** phase of the developer-workflows loop. This is a **pre-merge gate**: verify the plan is complete and everything is green, then prepare and ship the release. Invoking `/release` **is** the authorization to push / tag / release — those are recoverable, so they run announce-and-proceed under the recoverability gate below; only a genuinely unrecoverable action stops for confirmation.
+You are running the **release** phase of the development-lifecycle loop. This is a **pre-merge gate**: verify the plan is complete and everything is green, then prepare and ship the release. Invoking `/release` **is** the authorization to push / tag / release — those are recoverable, so they run announce-and-proceed under the recoverability gate below; only a genuinely unrecoverable action stops for confirmation.
 
 ## Recoverability gate
 

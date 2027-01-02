@@ -933,7 +933,12 @@ standalone: true
 # 2.22.1 = a draft that's behind its base branch no longer counts as stuck for /snooze (task 122):
 # the snooze is set and waits. Once it's out of draft, being behind counts again.
 # 2.22.2 = visual-council.md says that naming who reported a finding is for round one only (task 124).
-version: 2.22.2
+# 2.23.0 = whose code it is gets checked before every Gemini review, not only with --council:
+# whose_code.py holds the rule, which council.py imports, and the voice pass runs it first.
+# asset_checks.py puts pictures of different heights side by side with ffmpeg, and the
+# commands no longer use the plugin's old name (task 124). developer-workflow 0.8.1,
+# creative-workflow 0.7.1.
+version: 2.23.0
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

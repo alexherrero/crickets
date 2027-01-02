@@ -21,7 +21,7 @@
       ],
       "name": "code-review",
       "source": "./plugins/code-review",
-      "version": "3.2.0"
+      "version": "3.3.0"
     },
     {
       "capabilities": [
@@ -80,7 +80,7 @@
       "description": "Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /developer-workflow and /creative-workflow run the same loop on a single task.",
       "name": "development-lifecycle",
       "source": "./plugins/development-lifecycle",
-      "version": "2.22.2"
+      "version": "2.23.0"
     },
     {
       "capabilities": [
@@ -111,7 +111,7 @@
       "description": "Show a project's plans on a GitHub project board. Roadmap, plans and progress copy one way onto the board, so your files stay the source and the board reflects them. A drift check tells you when the two disagree.",
       "name": "github-projects",
       "source": "./plugins/github-projects",
-      "version": "0.6.8"
+      "version": "0.6.9"
     },
     {
       "capabilities": [

@@ -29,9 +29,10 @@ run the council. Its guard lets it run a script named by path, with one of its o
 notes as input. No argument here names a place to write, so the script can't be made
 to change anything else. It never runs the change's code and never posts.
 
-Gemini never sees a private repository that isn't the operator's. `outside` works that
-out again, and builds the text again, instead of trusting the notes. In Antigravity the
-session is Gemini itself, so there every command stops on such a repository.
+Gemini never sees a private repository that isn't the operator's, by whose_code.py's
+rule. `outside` works that out again, and builds the text again, instead of trusting the
+notes. In Antigravity the session is Gemini itself, so there every command stops on such
+a repository.
 
 Exit codes: 0 done; 1 `outside`: no outside review, carry on without it, `check`: the
 answer has to change; 2 it can't be done, stderr says why; 3 a sign-in only the
@@ -49,7 +50,6 @@ import re
 import shlex
 import shutil
 import stat
-import subprocess
 import sys
 import tempfile
 import urllib.parse
@@ -60,6 +60,7 @@ sys.dont_write_bytecode = True  # a cache beside this file would be a write outs
 
 import sibling_plugin  # noqa: E402
 from loop_record import SEATS, SHOWS  # noqa: E402
+from whose_code import _REPO, CouncilError, ask, gh_json, not_for_gemini, run  # noqa: E402
 
 MATERIAL, STATE, PROOF = "council-material.txt", "council.json", "council-proof.md"
 FINDINGS, ANSWER = "council-findings.json", "council-answer.md"
@@ -72,18 +73,10 @@ ABSENT = {"outside": "{model} didn't review this", "bugs": "The bug reviewer did
 CONTRACT_CHARS = 20000
 LARGE_LINES, LARGE_FILES = 300, 8  # where /developer-workflow calls a change large, which gets the high tier
 
-_REPO = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+"
 _PR_LINK = re.compile(rf"^(?:https://github\.com/)?({_REPO})(?:/pull/|#)(\d+)(?:[/?#].*)?$")
-_REMOTE = re.compile(rf"^(?:(?:https?|git|ssh)://(?:[^@/]+@)?github\.com/|(?:[^@/:]+@)?github\.com:)({_REPO}?)(?:\.git)?/?$")
 _RANGE = re.compile(r"^([A-Za-z0-9_][^\s.]*(?:\.[^\s.]+)*)(\.{2,3})([A-Za-z0-9_][^\s]*)$")
 _DESIGN = re.compile(r"^wiki/designs/(?:[\w-][\w .-]*/)*[\w-][\w .-]*\.md\Z")
 _SHA = re.compile(r"^[0-9a-f]{40,64}$")
-
-
-class CouncilError(Exception):
-    def __init__(self, message: str, code: int = 2):
-        super().__init__(message)
-        self.code = code
 
 
 # ------------------------------------------------------------------ the note
@@ -158,38 +151,6 @@ def load_state(note: Path) -> Dict[str, Any]:
 
 # ---------------------------------------------------------------- the change
 
-def run(argv: Sequence[str], cwd: Optional[Path] = None, stdin: Optional[str] = None,
-        timeout: Optional[int] = 180, extra: Optional[Dict[str, str]] = None) -> "subprocess.CompletedProcess[str]":
-    env = {**os.environ, "GH_PROMPT_DISABLED": "1", "PYTHONDONTWRITEBYTECODE": "1", **(extra or {})}
-    try:
-        feed: Dict[str, Any] = {"stdin": subprocess.DEVNULL} if stdin is None else {"input": stdin.encode("utf-8")}
-        done = subprocess.run(list(argv), cwd=str(cwd) if cwd else None, env=env, capture_output=True,
-                              timeout=timeout, **feed)
-        # Read as bytes: Python's text mode would make a lone carriage return a new line.
-        # Windows can put a second one before a line's end, so all of those go.
-        return subprocess.CompletedProcess(done.args, done.returncode, *(
-            re.sub(r"\r+\n", "\n", raw.decode("utf-8", "replace")) for raw in (done.stdout, done.stderr)))
-    except FileNotFoundError:
-        raise CouncilError(f"{argv[0]} isn't installed")
-    except subprocess.TimeoutExpired:
-        raise CouncilError(f"{argv[0]} didn't answer in {timeout} seconds")
-
-
-def ask(argv: Sequence[str], cwd: Optional[Path] = None) -> str:
-    done = run(argv, cwd)
-    if done.returncode:
-        raise CouncilError(f"`{' '.join(argv[:4])} …` failed: {done.stderr.strip()[:300]}")
-    return done.stdout
-
-
-def gh_json(*args: str) -> Any:
-    out = ask(["gh", *args])
-    try:
-        return json.loads(out)
-    except ValueError:
-        raise CouncilError(f"`gh {' '.join(args[:2])}` gave no JSON")
-
-
 def find_change(first: str) -> Dict[str, Any]:
     """What the note asks for. A pull request's own words aren't read here."""
     link = _PR_LINK.match(first)
@@ -233,40 +194,6 @@ def absent(who: str) -> str:
 def stood_in() -> str:
     """What the answer says when this session's own model took the bugs seat."""
     return f"{'Gemini' if outside_model() == 'Claude' else 'Claude'} looked for bugs instead"
-
-
-def not_for_gemini(change: Dict[str, Any]) -> str:
-    """Why Gemini may not see this change, or nothing when it may: every repository it
-    is in, and those a fork was made from, are public or the operator's own. What
-    can't be told is a no."""
-    if change["kind"] == "file":
-        return "a diff file doesn't say whose code it is"
-    me = ""
-    try:
-        if change["kind"] == "pr":
-            repos = [change["repo"]]
-        else:
-            root = Path(change["root"])
-            urls = {line.split()[1] for line in ask(["git", "remote", "-v"], root).splitlines() if len(line.split()) > 1}
-            found = [_REMOTE.match(url) for url in urls]
-            if not found or not all(found):
-                return "this folder isn't a copy of a GitHub repository alone, so whose code it is can't be told"
-            repos = sorted({m[1] for m in found if m})
-            mine = run(["git", "config", "user.email"], root).stdout.strip()
-            theirs = ask(["git", "log", "--format=%ce", change["base"], change["head"], "--not", "--remotes"], root).split("\n")
-            if any(email != mine for email in theirs[:-1]):
-                return "some of its commits aren't yours or on this folder's GitHub remotes, so whose they are can't be told"
-        for repo in repos:
-            about = gh_json("api", f"repos/{repo}")
-            for one in (about, about.get("parent"), about.get("source")):
-                if one is None or one.get("private") is False:
-                    continue
-                me = me or ask(["gh", "api", "user", "--jq", ".login"]).strip().lower()
-                if not me or one["owner"]["login"].lower() != me:
-                    return "the repository is private and isn't yours, so its code isn't sent to Google"
-    except (CouncilError, OSError, KeyError, TypeError, AttributeError) as exc:
-        return f"whose code this is couldn't be checked ({' '.join(str(exc).split())[:160]})"
-    return ""
 
 
 def hold_antigravity(change: Dict[str, Any]) -> None:
@@ -506,7 +433,8 @@ def outside(note: Path, first: str) -> int:
         raise CouncilError("the change, or what its author wrote, isn't what the other reviewers were given: "
                            "run `council.py prepare` again and start all three again")
     done = run([bash(), code_review("cross-review.sh"), "--tier", tier(text), "--pass", "correctness"],
-               stdin=text, timeout=None)
+               stdin=text, timeout=None,
+               extra={"CROSS_REVIEW_CHECKED": "1"})  # checked above, for the change, which this folder may not hold
     said = done.stdout.strip()
     if done.returncode == 0:
         by = re.search(r"reviewed by (.+) in \d+s", done.stderr)
