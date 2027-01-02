@@ -98,6 +98,18 @@ class OwnServerTests(Checked):
                 self.git("remote", "set-url", "origin", url)
                 self.refused()
 
+    def test_a_host_in_square_brackets_cant_be_told(self):
+        self.own_server("homeserver")
+        self.world["repos"] = {"someone/photos": tc.repo(False, "someone")}
+        self.git("remote", "add", "origin", "homeserver:photos.git")
+        at, other = "@", "[other.example.invalid]"
+        for url in (f"ssh://{other}{at}github.com/someone/photos", f"{other}{at}github.com:someone/photos",
+                    f"{other}{at}homeserver:photos.git", f"ssh://{other}{at}homeserver/photos.git",
+                    f"homeserver:x{at}{other}:photos.git"):
+            with self.subTest(url=url):
+                self.git("remote", "set-url", "origin", url)
+                self.refused()
+
     def test_a_repositorys_own_configuration_cant_name_one(self):
         self.git("remote", "add", "origin", "homeserver:photos.git")
         self.git("config", "--add", "crickets.ownServer", "homeserver")
@@ -108,8 +120,9 @@ class OwnServerTests(Checked):
         self.git("remote", "add", "origin", GITHUB)
         self.allowed()
         for mark in ("?", "#", "\\"):
-            for url in (f"https://corp.example.invalid{mark}@github.com/someone/photos",
-                        f"corp.example.invalid{mark}@github.com:someone/photos"):
+            at = mark + "@"
+            for url in (f"https://corp.example.invalid{at}github.com/someone/photos",
+                        f"corp.example.invalid{at}github.com:someone/photos"):
                 with self.subTest(url=url):
                     self.git("remote", "set-url", "origin", url)
                     self.refused()

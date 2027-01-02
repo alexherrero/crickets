@@ -63,7 +63,7 @@ To count a server of your own, such as one at home, name it in your global Git c
 git config --global --add crickets.ownServer homeserver
 ```
 
-The name is the host exactly as it stands in the remote's address, in `homeserver:photos.git` or `ssh://me@homeserver/photos.git`. A repository's own configuration can't set it. A remote whose address is only a word, such as `DISABLED`, is ignored, unless the folder holds something git would fetch by that name, such as `DISABLED.git`.
+The name is the host exactly as it stands in the remote's address, in `homeserver:photos.git` or `ssh://me@homeserver/photos.git`. A repository's own configuration can't set it. An address that holds anything but letters, digits and `. _ ~ @ : / + -` can't be told. A remote whose address is only a word, such as `DISABLED`, is ignored, unless the folder holds something git would fetch by that name, such as `DISABLED.git`.
 
 On Antigravity the reviewer is Claude, so this check doesn't run there.
 

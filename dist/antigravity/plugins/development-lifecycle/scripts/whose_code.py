@@ -26,13 +26,15 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence, Set, Tuple
 
+# An address with any other character can't be told: git reads some, such as `[host]` and `%`
+# escapes, in ways that change which host it connects to.
+_PLAIN = re.compile(r"[A-Za-z0-9._~@:/+-]+")
 _REPO = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+"
-_REMOTE = re.compile(rf"^(?:(?:https?|git|ssh)://(?:[^@/\\?#%]+@)?github\.com/|(?:[^@/:\\?#%]+@)?github\.com:)({_REPO}?)(?:\.git)?/?$")
+_REMOTE = re.compile(rf"^(?:(?:https?|git|ssh)://(?:[^@/]+@)?github\.com/|(?:[^@/:]+@)?github\.com:)({_REPO}?)(?:\.git)?/?$")
 # The host in a remote's address: a URL, or scp's `name:path`. A single letter before a
-# colon is a Windows drive, and `name::address` runs a helper of git's. Git decodes a `%`
-# escape before it reads the host, so an address with one before its path can't be told.
-_SERVER_URL = re.compile(r"^(?:https?|git|ssh)://(?:[^@/\\?#%]*@)?([^@/\\:?#%]+)(?::\d*)?(?:/|$)")
-_SERVER_SCP = re.compile(r"^(?:[^@/\\:%]+@)?([^@/\\:%]{2,}):(?!:|//)")
+# colon is a Windows drive, and `name::address` runs a helper of git's.
+_SERVER_URL = re.compile(r"^(?:https?|git|ssh)://(?:[^@/]*@)?([^@/:]+)(?::\d*)?(?:/|$)")
+_SERVER_SCP = re.compile(r"^(?:[^@/:]+@)?([^@/:]{2,}):(?!:|//)")
 
 
 def _quotable(reason: str) -> str:
@@ -138,8 +140,8 @@ def not_for_gemini(change: Dict[str, Any]) -> str:
             root = Path(change["root"])
             urls, fetched = _remotes(root)
             mine_too = _own_servers(root)
-            found = {url: _REMOTE.match(url) for url in urls}
-            if not urls or any(not m and _server(url) not in mine_too for url, m in found.items()):
+            found = {url: _REMOTE.match(url) for url in urls if _PLAIN.fullmatch(url)}
+            if not urls or len(found) < len(urls) or any(not m and _server(url) not in mine_too for url, m in found.items()):
                 return ("this folder isn't a copy of a GitHub repository or one on your own server alone, "
                         "so whose code it is can't be told")
             repos = sorted({m[1] for m in found.values() if m})
