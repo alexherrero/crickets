@@ -26,6 +26,9 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence, Set, Tuple
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 # An address with any other character can't be told: git reads some, such as `[host]` and `%`
 # escapes, in ways that change which host it connects to.
 _PLAIN = re.compile(r"[A-Za-z0-9._~@:/+-]+")

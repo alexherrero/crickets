@@ -39,6 +39,9 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Optional
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))

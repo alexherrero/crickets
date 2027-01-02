@@ -36,9 +36,13 @@ from __future__ import annotations
 
 import argparse
 import enum
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 
 class Verdict(enum.Enum):

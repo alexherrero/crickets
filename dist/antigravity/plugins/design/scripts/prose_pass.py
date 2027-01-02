@@ -131,6 +131,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 # The model families this pass asks for, in order of preference, and the effort.
 # The full name is read from `agy models` before the first call (choose_model),
 # never written here: agy renames and retires models, and a name it no longer

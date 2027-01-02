@@ -165,7 +165,8 @@ class TestClaudeEmitter(unittest.TestCase):
         # 1.7.0 = the getting-started page mode and its template (task 109 step 6).
         # 1.8.0 = check-wiki.py has no word ceiling on reference pages (task 109 step 7).
         # 1.8.1 = the wiki-init publish workflow uses actions/checkout 7.0.1.
-        self.assertEqual(self._plugin_json("wiki")["version"], "1.8.1")
+        # 1.8.2 = on Windows, its scripts don't run a program that sits in the repository.
+        self.assertEqual(self._plugin_json("wiki")["version"], "1.8.2")
         # 0.3.0 = check-no-pii.sh + templates/hooks/pre-push moved into src/pii/
         # so they actually ship inside the plugin payload (R2.4 task 7).
         # 0.3.1 = check-no-pii.sh scan collapsed to one grep per file (fixes a

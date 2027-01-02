@@ -22,6 +22,9 @@ import os
 import subprocess
 from pathlib import Path
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 _DEFAULT_MODE = "direct"
 _DEFAULT_INTEGRATION = "pull-request"
 _ALLOWED_MODES = frozenset({"worktree-per-plan", "direct", "worktree-per-task"})

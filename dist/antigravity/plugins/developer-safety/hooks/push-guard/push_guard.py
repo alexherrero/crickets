@@ -26,6 +26,9 @@ import re
 import subprocess
 import sys
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 PROTECTED = ("main", "master", "stable", "rc")
 _MAX_DEPTH = 6
 

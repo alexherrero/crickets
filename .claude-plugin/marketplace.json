@@ -21,7 +21,7 @@
       ],
       "name": "code-review",
       "source": "./dist/claude-code/plugins/code-review",
-      "version": "3.3.0"
+      "version": "3.3.1"
     },
     {
       "capabilities": [
@@ -34,7 +34,7 @@
       "description": "This plugin provides rules for testing and releasing, plus a release skill. The rules are opinions: never skip a failing test, bump versions when shipping, and run full checks before committing. Antigravity loads a rule when it applies. On Claude Code they are pages to read, and the release skill links to two of them.",
       "name": "conventions",
       "source": "./dist/claude-code/plugins/conventions",
-      "version": "1.1.2"
+      "version": "1.1.3"
     },
     {
       "capabilities": [
@@ -48,7 +48,7 @@
       "description": "Write and keep a living design note for each part of a project. Each note covers its purpose, current design, open questions and change log. A prose pass lets a second model simplify a draft while Claude checks that every fact survives.",
       "name": "design",
       "source": "./dist/claude-code/plugins/design",
-      "version": "2.3.0"
+      "version": "2.3.1"
     },
     {
       "capabilities": [
@@ -63,7 +63,7 @@
       ],
       "name": "developer-safety",
       "source": "./dist/claude-code/plugins/developer-safety",
-      "version": "0.10.9"
+      "version": "0.10.10"
     },
     {
       "capabilities": [
@@ -80,7 +80,7 @@
       "description": "Build software step by step with an agent. Write a spec and turn it into a plan with a runnable check for every step. The agent works through the plan and reviews each step before marking it done. /developer-workflow and /creative-workflow run the same loop on a single task.",
       "name": "development-lifecycle",
       "source": "./dist/claude-code/plugins/development-lifecycle",
-      "version": "2.24.0"
+      "version": "2.24.1"
     },
     {
       "capabilities": [
@@ -111,7 +111,7 @@
       "description": "Show a project's plans on a GitHub project board. Roadmap, plans and progress copy one way onto the board, so your files stay the source and the board reflects them. A drift check tells you when the two disagree.",
       "name": "github-projects",
       "source": "./dist/claude-code/plugins/github-projects",
-      "version": "0.6.9"
+      "version": "0.6.10"
     },
     {
       "capabilities": [
@@ -148,7 +148,7 @@
       "description": "Keep AgentM's memory in an Obsidian vault, a folder of markdown notes you can read and edit yourself. A session-start check looks for conflict copies left by sync services like Google Drive. A read-only health check verifies the vault setup.",
       "name": "obsidian-vault",
       "source": "./dist/claude-code/plugins/obsidian-vault",
-      "version": "0.4.11"
+      "version": "0.4.12"
     },
     {
       "capabilities": [
@@ -198,7 +198,7 @@
       ],
       "name": "wiki",
       "source": "./dist/claude-code/plugins/wiki",
-      "version": "1.8.1"
+      "version": "1.8.2"
     }
   ],
   "renames": {

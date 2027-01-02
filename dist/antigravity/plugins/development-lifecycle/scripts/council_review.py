@@ -20,6 +20,9 @@ import os
 import subprocess
 import sys
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 sys.dont_write_bytecode = True
 
 import council  # noqa: E402

@@ -60,6 +60,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 # ── locate + import the shared voice rule-pack loader ───────────────────────
 # Resolved by asking git where it is rather than a fixed number of
 # `__file__.parent`s: a live end-to-end install test (CONS-8) found that a
