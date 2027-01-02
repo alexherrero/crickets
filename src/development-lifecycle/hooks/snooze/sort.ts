@@ -68,7 +68,7 @@ export async function takeTo($: EngineInterface, id: string, section: Section) {
 export type Placed = { session: Session; moved: boolean; said: string }
 
 /**
- * Moves a session to the section someone named, or else to Later if it may move
+ * Moves a session to the section someone named, or else to Soon if it may move
  * at all. It never throws: the snooze is set by then, so a failure is only told.
  */
 export async function setAside(
@@ -77,14 +77,14 @@ export async function setAside(
   sections: Section[],
   into?: Section,
 ): Promise<Placed> {
-  const to = into ?? sectionCalled('Later', sections)
+  const to = into ?? sectionCalled('Soon', sections)
   let session = known
   const stays = (said: string) => ({ session, moved: false, said })
   try {
     // Someone may have moved it while a question was open.
     session = { ...(await sessionBy($, known.id)), scheduled: known.scheduled }
   } catch (error) {
-    return stays(`wasn't moved. The app said: ${code(words(error))}`)
+    return stays(`wasn't moved, because the app said ${code(words(error).replace(/\.$/, ''))}.`)
   }
   const { id, nested, pinned, scheduled, section } = session
   if (nested) {
@@ -96,11 +96,11 @@ export async function setAside(
   if (scheduled) return stays('stays where it is, because a schedule started it.')
   if (!into && section === undefined) return stays("stays where it is, because the app doesn't say which section it's in.")
   if (section && ((!into && !mayMove(session)) || section === to?.name)) return stays(`stays in ${code(section)}.`)
-  if (!to) return stays('stays where it is, because the sidebar has no section called `Later`.')
+  if (!to) return stays('stays where it is, because the sidebar has no section called `Soon`.')
   try {
     await moveTo($, id, to)
   } catch (error) {
-    return stays(`wasn't moved to ${code(to.name)}. The app said: ${code(words(error))}`)
+    return stays(`wasn't moved to ${code(to.name)}, because the app said ${code(words(error).replace(/\.$/, ''))}.`)
   }
   return { session: { ...session, section: to.name }, moved: true, said: `went to ${code(to.name)}.` }
 }

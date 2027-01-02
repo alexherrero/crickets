@@ -5,6 +5,6 @@ description: "Set sessions aside until later. It only works in the Claude deskto
 
 Reply with exactly these two lines and stop. Use no tools, and don't set a timer or a reminder yourself:
 
-`/snooze` only works in the Claude desktop app. Nothing was snoozed.
+Not snoozed: `/snooze` only works in the Claude desktop app.
 
 To have this conversation pick something up later, use Antigravity's own `/schedule`, for example `/schedule in 2 hours, check whether the build finished`. Keep the conversation open until then.
