@@ -941,7 +941,8 @@ standalone: true
 # 2.24.0 = Claude reads what you type after /snooze (task 125): one small Sonnet call, checked by
 # code before anything is set, and a question when something is missing. The matching it had
 # reads the line when Claude can't be reached. Soon is the section used when none is named.
-version: 2.24.0
+# 2.24.1 = on Windows, its scripts don't run a program that sits in the repository.
+version: 2.24.1
 capabilities: [developer-workflows, development-lifecycle, setup, plan, work, review, release, bugfix, documentation]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

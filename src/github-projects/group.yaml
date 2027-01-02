@@ -194,7 +194,8 @@ standalone: false
 # 0.6.8 = report-board-drift names /planner-maintain, which ships, as the fixer (task 116).
 # 0.6.9 = the schema's description names the development-lifecycle loop, not the plugin's old
 # name (task 124).
-version: 0.6.9
+# 0.6.10 = on Windows, its scripts don't run a program that sits in the repository.
+version: 0.6.10
 capabilities: [board-sync]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

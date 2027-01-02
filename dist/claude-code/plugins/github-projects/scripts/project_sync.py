@@ -38,12 +38,16 @@ from __future__ import annotations
 import argparse
 import json
 import datetime
+import os
 import re
 import shlex
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 # Mirrors project_model.BODY_OWNER_GITHUB. Declared locally rather than imported
 # because project_model is loaded dynamically at call time (see

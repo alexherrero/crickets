@@ -27,10 +27,14 @@ Stdlib-only; matches the established skill/script convention.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass, field
 from typing import Callable, Optional
+
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 Runner = Callable[[list, str], tuple[int, str]]
 

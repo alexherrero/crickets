@@ -55,7 +55,8 @@ capabilities: [storage-backend]
 # 0.4.9 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
 # 0.4.10 = vault-doctor's commands use the plugin root (task 116).
 # 0.4.11 = Antigravity: the hook adapter stops a hook a second before its own time limit (agentm task 235).
-version: 0.4.11
+# 0.4.12 = on Windows, the Antigravity hook adapter doesn't run a program that sits in the repository.
+version: 0.4.12
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).
 adds:

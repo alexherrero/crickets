@@ -80,6 +80,9 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 # TEMPORARY (worktree-native-flow task 2): `spawn_worker.py` — the prior single
 # source of truth for this prefix — is retired. Inlined here as a stopgap so this
 # probe's import doesn't break mid-plan; task 5 rewrites this module's whole

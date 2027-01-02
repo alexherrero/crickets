@@ -67,6 +67,9 @@ import time
 import traceback
 from pathlib import Path
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 STARTED = time.monotonic()
 DEFAULT_LIMIT_SECONDS = 26  # for a hook registered with no `timeout` of its own
 ANSWER_SECONDS = 1  # kept back from the limit, to answer in

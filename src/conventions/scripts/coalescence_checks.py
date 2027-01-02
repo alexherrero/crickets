@@ -55,6 +55,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 # Where a project keeps its Completed-Features page, tried in order: agentm
 # moved its own to wiki/internals/ (it is not a user-facing page), and the
 # check found nothing and skipped on every release until this list named it.

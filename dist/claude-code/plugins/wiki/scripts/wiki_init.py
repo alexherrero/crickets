@@ -18,11 +18,15 @@ check-wiki.py gate (a near-no-op run on an already-built wiki is the smoke test)
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 # The plugin root bundling our sibling scripts (vendor_gate, check-wiki) + the
 # templates/ library — this file's dir's parent. Resolves correctly as the dist

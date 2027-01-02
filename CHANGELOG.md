@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`/snooze` puts a session in Soon when you name no section** (`development-lifecycle` 2.24.0; task 125). It was Later. Say `in Later` or `in Whenever` for the others.
 - **Shorter replies from `/snooze`** (`development-lifecycle` 2.24.0; task 125). Each one starts with "Snoozed until" and the time, or "Not snoozed" and the reason.
 
+### Fixed
+
+- **On Windows, a repository can no longer supply its own `git` or `gh`.** The plugins' scripts ran a `git.exe` or `gh.exe` that sat in the folder they worked in, so a hostile repository could run its own program. They now use the installed ones (`code-review` 3.3.1, `conventions` 1.1.3, `design` 2.3.1, `developer-safety` 0.10.10, `development-lifecycle` 2.24.1, `github-projects` 0.6.10, `obsidian-vault` 0.4.12, `wiki` 1.8.2).
+
 ## [v11.2.0] — 2027-01-01 — Minor: every Gemini review checks whose code it is
 
 In Claude Code, every review that goes to Gemini now checks whose code it is first, not only a `--council` run. A private repository that isn't yours is never sent, and neither is one crickets can't tell about: Claude does that review and the report says why. A session that was already open keeps the old plugins until it restarts.

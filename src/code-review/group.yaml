@@ -187,7 +187,8 @@ description: "Its reviewers assume your change has a bug and go looking for it. 
 # whose_code.py: a private repository that isn't yours, or one it can't tell about, gets no
 # Gemini review. A Git server of your own is named in crickets.ownServer. review_material.py
 # says which generated files it left out (task 124). adversarial-reviewer-cross 0.6.2.
-version: 3.3.0
+# 3.3.1 = on Windows, its scripts don't run a program that sits in the repository.
+version: 3.3.1
 category: Coding
 requires: []
 standalone: true

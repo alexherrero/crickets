@@ -66,6 +66,9 @@ import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 # Material ceilings per cross-review.sh tier. test_review_material.py pins these
 # to the table in cross-review.sh so the two cannot drift.
 TIER_CEILINGS: Dict[str, int] = {"default": 160000, "high": 160000, "wording": 160000}

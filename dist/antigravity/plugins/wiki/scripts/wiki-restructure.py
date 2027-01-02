@@ -50,6 +50,9 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
+if os.name == "nt":  # or Windows looks for git, or any program, in the repository first
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import wiki_config  # noqa: E402  (beside this script)
