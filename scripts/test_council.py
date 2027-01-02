@@ -881,7 +881,7 @@ class RangeAndFileTests(Repository):
         (self.cwd / "src" / "theirs.py").write_text("key = 1\n", encoding="utf-8")
         self.git("add", "-A")
         self.git("-c", "user.email=other@example.com", "commit", "-q", "-m", "From somewhere else")
-        self.assertIn("aren't yours or on this folder's GitHub remotes", self.must(0, "prepare"))
+        self.assertIn("aren't yours or on this folder's remotes", self.must(0, "prepare"))
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.assertNotIn("aren't yours", self.must(0, "prepare"))
 

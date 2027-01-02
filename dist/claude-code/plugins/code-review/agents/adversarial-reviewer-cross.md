@@ -1,9 +1,9 @@
 ---
 name: adversarial-reviewer-cross
-description: Cross-model adversarial reviewer. Shells out to `agy` (the Antigravity CLI, serving Gemini) via the bundled cross-review.sh for a second opinion from a different model. Same contract as adversarial-reviewer (a failing test or DEFECT file:line for each defect, or NO ISSUES FOUND — no prose). Falls back to a self-review under the adversarial-reviewer contract (this agent reviews the material itself) whenever the script returns no cross-model review (agy missing, failing or out of time, or material over its size ceiling), visibly — relays the script's CROSS-REVIEW-DEGRADED marker rather than degrading silently. A signed-out agy or claude CLI is never a fallback; it stops and asks the operator to sign in.
+description: Cross-model adversarial reviewer. Shells out to `agy` (the Antigravity CLI, serving Gemini) via the bundled cross-review.sh for a second opinion from a different model. Same contract as adversarial-reviewer (a failing test or DEFECT file:line for each defect, or NO ISSUES FOUND — no prose). Falls back to a self-review under the adversarial-reviewer contract (this agent reviews the material itself) whenever the script returns no cross-model review (code that may not go to Google, agy missing, failing or out of time, or material over its size ceiling), visibly — relays the script's CROSS-REVIEW-DEGRADED marker rather than degrading silently. A signed-out agy or claude CLI is never a fallback; it stops and asks the operator to sign in.
 kind: agent
 supported_hosts: [claude-code, antigravity]
-version: 0.6.1
+version: 0.6.2
 tools: Read, Glob, Grep, Bash
 ---
 
@@ -33,11 +33,13 @@ Add `--anchor <spec or plan>` when there is one. It writes three sections, and t
 
 ## Step 3 — invoke the bundled script
 
-- **Claude Code:** run in Bash:
+- **Claude Code:** run in Bash, from the repository's folder (the script checks whose code that folder holds). For a diff file, or a pull request of a repository that folder isn't a copy of, don't run it: whose code that is can't be told from there, so go to the self-review fallback and give that as the reason:
 
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/cross-review.sh" < /tmp/review-material.txt
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/cross-review.sh" --range <base>..HEAD < /tmp/review-material.txt
   ```
+
+  Whenever the material is a range of commits, give `--range` with the same `A..B` you gave `review_material.py`, so that the range's own commits are checked and not only this folder's `HEAD`. Leave it out only when the material isn't a range. Never drop it to get past an error.
 
   `--pass direction|correctness|likeness|craft` says what kind of review it is; correctness is the default.
 
@@ -49,6 +51,7 @@ Capture stdout and the exit code.
 
 - **Exit 0:** return the stdout **unchanged** as your findings. The output matches the three-form contract; pass it through. Name the model for the caller from the stderr line `cross-review: reviewed by <model> in <n>s`.
 - **Exit 1:** no cross-model review this time. Stdout is one `CROSS-REVIEW-DEGRADED: <reason>, using same-model reviewer` line, and the reason names the case:
+  - `the repository is private and isn't yours, so its code isn't sent to Google`, `this folder isn't a copy of a GitHub repository ... can't be told`, `some of its commits aren't yours ...`, `the range ... can't be read ...` or `whose code this is couldn't be checked (...)` — outside Antigravity, Gemini may not see this code, so agy was not called. Don't set `CROSS_REVIEW_CHECKED` or call `agy` yourself to get past it. A Git server of the operator's own counts once their global Git configuration names it in `crickets.ownServer`; only the operator sets that.
   - `agy CLI unavailable` — agy is not installed.
   - `agy does not serve model '<MODEL>' (see agy models; CROSS_REVIEW_MODEL names another)` — agy rejected the model the script asked for; agy's error line and the models it does serve follow on the script's stderr. Tell the caller that `CROSS_REVIEW_MODEL` set to a name from that list (or from `agy models`) restores cross-model review.
   - `agy returned no output (...)`, `agy returned partial output (...)` or `agy failed (...)` — agy ran and gave no finished answer. The parenthesis carries agy's exit code, the seconds it ran, and whether its print timeout fired; agy's own stderr follows on the script's stderr.

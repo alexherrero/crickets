@@ -46,11 +46,26 @@ Each primitive links to the source that implements it.
 | [`security-auditor`](https://github.com/alexherrero/crickets/blob/main/src/code-review/agents/security-auditor.md) | sub-agent | Finds the unvalidated boundary crossing. `/developer-workflow` runs it as the security pass when a change touches auth, secrets, shell execution or network input, and in the council, where it also looks for lost saves and crashes on bad input. |
 | [`tech-lead`](https://github.com/alexherrero/crickets/blob/main/src/code-review/agents/tech-lead.md) | sub-agent | Asks whether a change does what was asked, could be simpler, will be easy to change, fits the code around it and has tests worth keeping. Each finding has to show proof. Runs in the council. |
 | [`cross-review.sh`](https://github.com/alexherrero/crickets/blob/main/src/code-review/scripts/cross-review.sh) | script | The cross-model review itself: material in, a failing test, a `DEFECT` or `NO ISSUES FOUND` out. Picks its model by tier (below). |
+| [`whose_code.py`](https://github.com/alexherrero/crickets/blob/main/src/code-review/scripts/whose_code.py) | script | Says whether the code in this folder may go to Google: exit 0, or exit 1 with the reason. `cross-review.sh` runs it. |
 | [`review_material.py`](https://github.com/alexherrero/crickets/blob/main/src/code-review/scripts/review_material.py) | script | Builds the text a reviewer sees: `ARTIFACT`, `CONTRACT`, `RULES`. Pipe it into `cross-review.sh`. |
 
 ### Configuration
 
 You do not need to configure anything. The plugin works out of the box. The cross-model reviewer's model, timeout and size ceiling are tunable, as below.
+
+#### Whose code Gemini may see
+
+Gemini never sees a private repository that isn't yours. Before a review, `cross-review.sh` checks the repository in the folder you run it in, so run it from there. When the material is a range of commits, `--range A..B` has those commits checked in place of the folder's `HEAD`, and a range that can't be read counts as can't be told. It checks that folder, not where a change came from, so `/developer-workflow --check` on a diff file, or on another repository's pull request, doesn't call Gemini. Every remote has to be a public repository on GitHub, a private one of yours, or a server you named as your own. A fork's source counts too. Commits that are on no remote have to be yours. When that fails, or can't be told, Gemini isn't called: the script prints a `CROSS-REVIEW-DEGRADED` line with the reason, and Claude reviews the change instead. A repository on GitHub needs `gh`, signed in.
+
+To count a server of your own, such as one at home, name it in your global Git configuration:
+
+```bash
+git config --global --add crickets.ownServer homeserver
+```
+
+The name is the host exactly as it stands in the remote's address, in `homeserver:photos.git` or `ssh://me@homeserver/photos.git`. A repository's own configuration can't set it. An address that holds anything but letters, digits and `. _ ~ @ : / + -` can't be told. A remote whose address is only a word, such as `DISABLED`, is ignored, unless the folder holds something git would fetch by that name, such as `DISABLED.git`.
+
+On Antigravity the reviewer is Claude, so this check doesn't run there.
 
 #### Cross-review tiers
 
@@ -120,13 +135,14 @@ Each override applies on top of the chosen tier.
 |---|---|
 | `CROSS_REVIEW_MODEL` | Exact `agy models` display string; beats any tier's model. |
 | `CROSS_REVIEW_CLAUDE_MODEL` | On Antigravity, the model the `claude` CLI fallback asks for (`sonnet`, `opus` or a full id); beats the tier's. |
+| `CROSS_REVIEW_CHECKED` | `1` skips the check of whose code it is. `council.py` and `council_review.py` set it after their own check. Don't set it yourself. |
 | `CROSS_REVIEW_HOST` | `antigravity` or `claude-code`; beats the detected host. Any other value is ignored with a note on stderr. |
 | `CROSS_REVIEW_TIMEOUT_SECS` | Positive integer seconds; replaces the tier's print timeout. A malformed value is ignored with a note on stderr. |
 | `CROSS_REVIEW_MAX_BYTES` | Byte count; replaces the tier's material ceiling. `0` turns the check off, up to the most `agy` reads in one prompt. A malformed value is ignored with a note on stderr. |
 
 #### Review material
 
-`review_material.py` prints three blocks: `=== ARTIFACT ===` (the change), `=== CONTRACT ===` (what it was meant to do), and `=== RULES ===` (the rules it must follow, one per line). It reads no reasoning and takes no suspected bug. Standard library only; needs `git`, plus `gh` for `--pr`.
+`review_material.py` prints three blocks: `=== ARTIFACT ===` (the change), `=== CONTRACT ===` (what it was meant to do), and `=== RULES ===` (the rules it must follow, one per line). It reads no reasoning and takes no suspected bug. Standard library only; needs `git`, plus `gh` for `--pr`. Files your `.gitattributes` marks generated are left out of a diff. The text then starts by saying how many, and names them, so a reviewer knows they changed too.
 
 | Option | Effect |
 |---|---|

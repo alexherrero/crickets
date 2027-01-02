@@ -15,6 +15,7 @@ import importlib.util
 import io
 import json
 import math
+import os
 import shutil
 import struct
 import subprocess
@@ -488,6 +489,33 @@ class ToolTests(TmpCase):
         run = FakeRun()
         ac.check(self.a, self.r, which=lambda n: "/bin/magick", runner=run)
         self.assertEqual(run.calls, [])
+
+    def test_pictures_of_different_heights_are_put_side_by_side_unscaled(self):
+        # On Windows a bare `convert` is the system's disk tool, not ImageMagick's.
+        magick = shutil.which("magick") or (os.name != "nt" and shutil.which("convert"))
+        ffmpeg = shutil.which("ffmpeg")
+        if not (magick or ffmpeg):
+            self.skipTest("no picture tool installed")
+        short = self.png("short.png", png_bytes(2, 1, rgba_rows([[RED, BLUE]])))
+        tall = self.png("tall.png", png_bytes(3, 4, rgba_rows([[RED, BLUE, RED]] * 4)))
+        tools = [("magick", magick), ("ffmpeg", ffmpeg)]
+        for tool, path in ((t, p) for t, p in tools if p):
+            for made, ref in ((short, tall), (tall, short)):
+                with self.subTest(tool=tool, made=Path(made).name):
+                    got = ac.check(made, ref, str(self.dir / tool / Path(made).stem),
+                                   which=lambda n: path if n == tool else None)
+                    self.assertEqual(len(got["artifacts"]), 1, got["skipped"])
+                    picture = ac.read_png(got["artifacts"][0])
+                    self.assertEqual((picture["width"], picture["height"]), (5, 4))
+                    # The reference is on the left. The short picture is 2 wide and 1 high.
+                    left = 0 if ref == short else 3
+                    rows = [row[left:left + 2] for row in picture["pixels"]]
+                    self.assertEqual(rows[0], [RED, BLUE], "the short picture's own row, unchanged, at the top")
+                    for row in rows[1:]:  # ffmpeg leaves it see-through, ImageMagick white
+                        for pixel in row:
+                            self.assertTrue(pixel[3] == 0 or pixel == (255, 255, 255, 255), pixel)
+                    tall_at = 2 if left == 0 else 0
+                    self.assertEqual([row[tall_at:tall_at + 3] for row in picture["pixels"]], [[RED, BLUE, RED]] * 4)
 
     def test_a_png_with_no_reference_has_no_side_by_side(self):
         run = FakeRun()

@@ -28,13 +28,22 @@
 # stdin contract with its caller; only the internal agy invocation stopped
 # using stdin.
 #
+# Before a Gemini review, whose_code.py beside this script says whether the
+# repository in the folder this runs in may go to Google: run it from that
+# folder, and give --range A..B when the material is a range of commits, so that
+# those commits are the ones looked at. A no, or a check that can't run, is the
+# marker and exit 1, and nothing is read or sent. Not on Antigravity, where the reviewer is Claude.
+# CROSS_REVIEW_CHECKED=1 skips the check: council.py and council_review.py set
+# it, having checked already.
+#
 # --pass direction|correctness|likeness|craft says what kind of review this is,
 # and picks the reviewer's opening and check list (set_framing). Correctness is
 # the default.
 #
 # Exit codes:
 #   0 — review produced, output on stdout matches the contract
-#   1 — no cross-model review this time — caller should fall back: agy is
+#   1 — no cross-model review this time — caller should fall back: the code may
+#       not go to Google or that can't be told, agy is
 #       not installed; agy failed, returned nothing, or ran out of its print
 #       timeout; or the material is over MAX_MATERIAL_BYTES, or the whole
 #       prompt over AGY_PROMPT_MAX_BYTES, so agy was never called
@@ -564,6 +573,26 @@ resolve_model() {
   fi
 }
 
+# check_whose_code [<range>] -- degrades unless whose_code.py, beside this
+# script, says the code in this folder may go to Google. Python runs it with -I,
+# so that nothing in the repository or in PYTHONPATH can stand in for a module.
+check_whose_code() {
+  local here py why
+  here=$(dirname "${BASH_SOURCE[0]}")
+  for py in python3 python; do
+    "$py" -I -c '' >/dev/null 2>&1 && break
+    py=""
+  done
+  [[ -n "$py" ]] \
+    || degrade 1 "whose code this is couldn't be checked (no Python)" \
+         "cross-review: no python3 or python to run whose_code.py with; agy not called"
+  if ! why=$("$py" -I "$here/whose_code.py" "$@"); then
+    why=${why//$'\r'/}  # Windows ends the line with one
+    degrade 1 "${why:-whose code this is could not be checked}" \
+      "cross-review: agy not called (whose_code.py, run in $(pwd))"
+  fi
+}
+
 # degrade <exit-code> <reason> [<stderr line>...] -- the one way this script
 # gives up on a cross-model review. The marker is the only line it prints on
 # stdout; the remaining arguments go to stderr, one per line, verbatim.
@@ -744,6 +773,7 @@ review_agy() {
 }
 
 main() {
+  local range="" has_range=""
   # --tier <name> / --tier=<name> beats CROSS_REVIEW_TIER. An unknown tier or
   # argument exits 2 before agy is touched: the caller asked for something
   # this script does not do, which is not a reason to fall back to another
@@ -758,8 +788,12 @@ main() {
         [[ $# -ge 2 ]] || { echo "cross-review: --pass needs a name (direction, correctness, likeness or craft)" >&2; exit 2; }
         PASS="$2"; shift 2 ;;
       --pass=*) PASS="${1#--pass=}"; shift ;;
+      --range)
+        [[ $# -ge 2 ]] || { echo "cross-review: --range needs commits, A..B" >&2; exit 2; }
+        range="$2"; has_range=1; shift 2 ;;
+      --range=*) range="${1#--range=}"; has_range=1; shift ;;
       --tiers) print_tiers; exit 0 ;;
-      *) echo "cross-review: unknown argument '$1' (usage: cross-review.sh [--tier default|high|wording] [--pass direction|correctness|likeness|craft] < material, or cross-review.sh --tiers)" >&2; exit 2 ;;
+      *) echo "cross-review: unknown argument '$1' (usage: cross-review.sh [--tier default|high|wording] [--pass direction|correctness|likeness|craft] [--range A..B] < material, or cross-review.sh --tiers)" >&2; exit 2 ;;
     esac
   done
   tier_settings "$TIER" \
@@ -767,6 +801,8 @@ main() {
   set_framing "$PASS" \
     || { echo "cross-review: unknown pass '${PASS}' (use direction, correctness, likeness or craft)" >&2; exit 2; }
   [[ "$HOST" == antigravity ]] && claude_models "$TIER"
+
+  [[ "$HOST" == antigravity || "${CROSS_REVIEW_CHECKED:-}" == 1 ]] || check_whose_code ${has_range:+"$range"}
 
   [[ "$HOST" == antigravity ]] || command -v agy >/dev/null 2>&1 \
     || degrade 1 "agy CLI unavailable" "cross-review: agy CLI not found — caller should fall back"

@@ -391,15 +391,21 @@ Which = Callable[[str], Optional[str]]
 Runner = Callable[..., Any]
 
 
-def side_by_side(made: str, ref: str, out: str, which: Which = shutil.which,
+def side_by_side(made: str, ref: str, out: str, heights: Tuple[int, int], which: Which = shutil.which,
                  runner: Runner = subprocess.run) -> Optional[str]:
-    """Write reference | made as one PNG. Returns None on success, else why it was skipped."""
+    """Write reference | made as one PNG. Returns None on success, else why it was skipped.
+    `heights` are the two pictures' own."""
     magick = which("magick") or which("convert")
     if magick:
         cmd = [magick, ref, made, "+append", out]
     elif which("ffmpeg"):
+        graph = "hstack=inputs=2"
+        if heights[0] != heights[1]:
+            # hstack takes only equal heights: the shorter picture gets empty space below, unscaled.
+            pad = "format=rgba,pad=iw:%d:0:0:color=black@0" % max(heights)
+            graph = "[0:v]%s[a];[1:v]%s[b];[a][b]hstack=inputs=2" % (pad, pad)
         cmd = [which("ffmpeg"), "-y", "-v", "error", "-i", ref, "-i", made,
-               "-filter_complex", "hstack=inputs=2", "-frames:v", "1", out]
+               "-filter_complex", graph, "-frames:v", "1", out]
     else:
         return "side-by-side image skipped: neither ImageMagick (magick, convert) nor ffmpeg is installed"
     return _run(cmd, out, "side-by-side image", runner)
@@ -458,7 +464,8 @@ def check(made: str, reference: Optional[str] = None, out_dir: Optional[str] = N
         stem = os.path.splitext(os.path.basename(made))[0]
         if ext == ".png" and reference:
             out = os.path.join(out_dir, stem + ".side-by-side.png")
-            why = side_by_side(made, reference, out, which, runner)
+            heights = result["metrics"]["height"], result["reference_metrics"]["height"]
+            why = side_by_side(made, reference, out, heights, which, runner)
             (result["skipped"].append(why) if why else result["artifacts"].append(out))
         if ext == ".wav":
             for label, src in (("made", made), ("reference", reference)):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isolation-mode reader and worktree-detection helpers for the developer-workflows loop.
+"""Isolation-mode reader and worktree-detection helpers for the development-lifecycle loop.
 
 Mirrors the graceful-reader pattern established by _read_vault_project():
 any IO/parse error collapses to the safe default — never raises.

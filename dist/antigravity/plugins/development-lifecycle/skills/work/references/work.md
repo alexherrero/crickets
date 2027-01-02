@@ -1,6 +1,6 @@
 **Usage:** `/work ['optional — "--name <plan-name>" to target a named plan or task', 'and/or "step N" (or "task N") to pick a specific step']`
 
-You are running the **work** phase of the developer-workflows loop. Work through `.harness/PLAN.md`'s steps **autonomously** — one step at a time, in sequence, assuming the full list — and keep the plan's tracker current as you go. Each step passes the safety pre-check (step 2) first; **stop and ask the operator only when it fails or an important clarification is needed.** Otherwise run to the end of the plan, gates green before each `[x]`.
+You are running the **work** phase of the development-lifecycle loop. Work through `.harness/PLAN.md`'s steps **autonomously** — one step at a time, in sequence, assuming the full list — and keep the plan's tracker current as you go. Each step passes the safety pre-check (step 2) first; **stop and ask the operator only when it fails or an important clarification is needed.** Otherwise run to the end of the plan, gates green before each `[x]`.
 
 **Argument (if any):** <what the user typed after /work>
 

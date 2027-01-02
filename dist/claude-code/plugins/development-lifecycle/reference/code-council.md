@@ -18,13 +18,13 @@ This is the main session's side of `--council`. Three reviewers with different j
 
 ## Cross-model calls
 
-With `--council`, every `cross-review.sh` call of the run goes through `council_review.py`, in this plugin's `scripts/` folder. The direction check is the first: `council_review.py --tier high --pass direction`. The arguments, input and output are `cross-review.sh`'s, and so are the exit codes, with one more. It calls nothing when Gemini may not see the repository. **Exit 4**, on any of these calls, means this session may not see the code: stop the whole loop and tell the operator what it printed. In Antigravity, run it by itself with `BypassSandbox: true`.
+With `--council`, every `cross-review.sh` call of the run goes through `council_review.py`, in this plugin's `scripts/` folder. The direction check is the first: `council_review.py --tier high --pass direction`. The arguments, input and output are `cross-review.sh`'s, except `--range`, which it refuses. The exit codes are that script's too, with one more. It calls nothing when Gemini may not see the repository. **Exit 4**, on any of these calls, means this session may not see the code: stop the whole loop and tell the operator what it printed. In Antigravity, run it by itself with `BypassSandbox: true`.
 
 ## Without the code-review plugin
 
 When `sibling_plugin.py` says `code-review` isn't installed, as step 0 asks it, this applies from the direction check on:
 
-- **Before any reviewer of the run, the direction check's included,** call `python3 <this plugin's scripts folder>/council_review.py < /dev/null` once. It checks who owns the repository before it looks for the plugin, so it needs no material. In Antigravity, run it by itself with `BypassSandbox: true`. **Exit 4** stops the whole loop, as above. **Exit 2** means carry on as below. Don't call it again in this run: later rounds use the same plain agent, one reviewer.
+- **Before any reviewer of the run, the direction check's included,** call `python3 <this plugin's scripts folder>/council_review.py < /dev/null` once. Only Antigravity's stop is checked then: without the plugin nothing in Claude Code checks whose code it is, and no code goes to Gemini. It needs no material. In Antigravity, run it by itself with `BypassSandbox: true`. **Exit 4** stops the whole loop, as above. **Exit 2** means carry on as below. Don't call it again in this run: later rounds use the same plain agent, one reviewer.
 - In round one, write the material file yourself: the change under `=== ARTIFACT ===`, the spec under `=== CONTRACT ===` and the repo's rules under `=== RULES ===`.
 - A plain agent takes the `bugs` seat as a `stand-in` (`general-purpose` in Claude Code). Name no model: it runs on the session's. Give it the text under [The material](#the-material) and add this, word for word:
 

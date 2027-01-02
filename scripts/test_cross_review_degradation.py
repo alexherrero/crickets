@@ -114,6 +114,8 @@ def _run_cross_review(material: str, *, path_prefix: "Path | None" = None,
     # pin must not change what a test asserts.
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("CROSS_REVIEW_") and k != "ANTIGRAVITY_AGENT"}
+    # Whose code it is belongs to test_whose_code.py; these tests are about what comes after.
+    env["CROSS_REVIEW_CHECKED"] = "1"
     if path_prefix is not None:
         env["PATH"] = f"{path_prefix}{os.pathsep}{env.get('PATH', '')}"
     else:
@@ -146,6 +148,7 @@ def _run_main_with(material: str, prelude: str, *, path_prefix: Path) -> subproc
     stand-in tier table (_TINY_TIER) is the prelude for those."""
     env = {k: v for k, v in os.environ.items() if k != "ANTIGRAVITY_AGENT"}
     env["PATH"] = f"{path_prefix}{os.pathsep}{env.get('PATH', '')}"
+    env["CROSS_REVIEW_CHECKED"] = "1"
     script = f'source "{_SCRIPT.as_posix()}"\n{prelude}\nmain\n'
     return subprocess.run(
         [_BASH, "-c", script],
@@ -1070,6 +1073,7 @@ class AntigravityHostTests(unittest.TestCase):
         # Only the fakes, never a real agy or claude on this machine.
         base["PATH"] = os.pathsep.join([str(self.bin), *(p for p in ("/usr/bin", "/bin") if Path(p).is_dir())])
         base["ANTIGRAVITY_AGENT"] = "1"
+        base["CROSS_REVIEW_CHECKED"] = "1"  # for the runs that name Claude Code; whose code it is isn't tested here
         base.update(env or {})
         script = f'source "{_SCRIPT.as_posix()}"\n{prelude}\nmain {" ".join(args)}\n'
         return subprocess.run([_BASH, "-c", script], input="=== DIFF ===\nthe material\n",
@@ -1243,6 +1247,7 @@ class SignedOutTests(unittest.TestCase):
                if not k.startswith(("CROSS_REVIEW_", "ANTIGRAVITY_")) and k != "CLAUDECODE"}
         env["PATH"] = os.pathsep.join([str(self.bin), *(p for p in ("/usr/bin", "/bin") if Path(p).is_dir())])
         env["CROSS_REVIEW_HOST"] = "antigravity" if antigravity else "claude-code"
+        env["CROSS_REVIEW_CHECKED"] = "1"  # whose code it is isn't tested here
         return subprocess.run([_BASH, str(_SCRIPT)], input="=== DIFF ===\nthe material\n",
                               capture_output=True, text=True, timeout=20, env=env)
 

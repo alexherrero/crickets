@@ -124,17 +124,17 @@ class PageTests(unittest.TestCase):
         calls = part("## Cross-model calls")
         for words in ("the direction check first, the later craft pass too", "**Exit 4**",
                       "stop the whole loop", "This holds for writing and sound too",
-                      "run `council_review.py < /dev/null`",
-                      "**Exit 1** means Gemini may not see it: do the voice pass yourself",
-                      "**Exit 2** means go on only when the `code-review` plugin is installed; without it, do the voice "
-                      "pass yourself"):
+                      "run `python3 -I <this plugin's scripts folder>/whose_code.py`",
+                      "**On a non-zero exit** Gemini may not see it: do the voice pass yourself",
+                      "In Antigravity, run `council_review.py < /dev/null` instead: **Exit 4** stops the whole loop"):
             self.assertIn(words, calls)
 
     def test_without_the_code_review_plugin(self):
         without = part("## Without the code-review plugin")
         for words in ("**Exit 4** is Antigravity's, and still stops", "**Exit 2** means the plugin isn't there",
                       "In Claude Code nothing then checks who owns the repository", "direction check is then yours",
-                      "a stand-in takes the `craft` seat", "=== ARTIFACT ===", "=== CONTRACT ===", "=== RULES ==="):
+                      "a stand-in takes the `craft` seat", "`whose_code.py` check above", "you still run it",
+                      "=== ARTIFACT ===", "=== CONTRACT ===", "=== RULES ==="):
             self.assertIn(words, without)
         self.assertNotIn("voice", without)  # said once, under Cross-model calls
 

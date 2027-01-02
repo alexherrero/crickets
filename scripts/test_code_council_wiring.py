@@ -132,6 +132,7 @@ class SeatTests(unittest.TestCase):
         first = next(x for x in without.splitlines() if x.startswith("- "))
         for words in ("Before any reviewer of the run, the direction check's included", "council_review.py < /dev/null`",
                       "`BypassSandbox: true`", "**Exit 4** stops the whole loop", "**Exit 2** means carry on",
+                      "Only Antigravity's stop is checked then",
                       "Don't call it again"):
             self.assertIn(words, first)
         self.assertNotIn("already went through it", REFERENCE)

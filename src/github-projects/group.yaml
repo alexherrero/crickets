@@ -16,7 +16,7 @@ standalone: false
 # 0.1.2 = isolation block added to project_schema.json — two-field `isolation`
 # object (`mode` ∈ {worktree-per-plan, direct, worktree-per-task}; `integration`
 # ∈ {pull-request, direct-push}) with `additionalProperties: false`. Consumed by
-# the developer-workflows loop's `isolation_config.py` reader.
+# the development-lifecycle loop's `isolation_config.py` reader.
 # 0.1.3 = worktree-per-task mode active — schema description updated from
 # "reserved for a future conditional per-task isolation mode" to the live contract:
 # per-task spawning for operator-declared-isolated tasks (Isolated: true in PLAN.md).
@@ -192,7 +192,9 @@ standalone: false
 # 0.6.6 = a plain-English description, plus adds/needs/docs: generate.py writes this plugin's README and its catalog entry from them (task 108 step 3).
 # 0.6.7 = needs: says what happens without AgentM, in words a newcomer follows (task 108 step 6).
 # 0.6.8 = report-board-drift names /planner-maintain, which ships, as the fixer (task 116).
-version: 0.6.8
+# 0.6.9 = the schema's description names the development-lifecycle loop, not the plugin's old
+# name (task 124).
+version: 0.6.9
 capabilities: [board-sync]
 # What the plugin gives you and what it needs; the README and the wiki's
 # plugin catalog are generated from these (see src/SCHEMA.md).

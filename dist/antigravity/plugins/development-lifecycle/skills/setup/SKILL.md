@@ -3,7 +3,7 @@ name: setup
 description: "First-time project scaffold — write the repo's .harness/ tools, populate init.sh / AGENTS.md with real commands, and seed a plan only where agentm gives a path back. Run once per project."
 ---
 
-You are running the **setup** phase of the developer-workflows loop. First-time initialization in a project: produce the repo's `.harness/` tools populated with **real, project-specific values — not templates**, and seed a plan where agentm says one goes. Run once per project (or after a major restructure).
+You are running the **setup** phase of the development-lifecycle loop. First-time initialization in a project: produce the repo's `.harness/` tools populated with **real, project-specific values — not templates**, and seed a plan where agentm says one goes. Run once per project (or after a major restructure).
 
 > **Plans through agentm.** development-lifecycle keeps a project's plans where agentm puts them: numbered tasks in the project's vault home, or, for a repo with no vault, a repo-local `PLAN.md` in `.harness/`. `/setup` writes the repo's own tools (`init.sh`, `verify.sh`) in `.harness/` itself, and seeds a plan only at a path agentm gives back. Steps that depend on an optional layer are marked **graceful-skip** — do them if the layer is present, silently skip otherwise.
 

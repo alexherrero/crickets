@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # harness-context-session-start — on SessionStart, if this repo uses the
-# developer-workflows loop (`.harness/PLAN.md` + `.harness/progress.md` present),
+# development-lifecycle loop (`.harness/PLAN.md` + `.harness/progress.md` present),
 # inject their paths into session context so the agent reads PLAN.md before
 # answering plan-status questions or running /work or /release. Silent
 # no-op otherwise.

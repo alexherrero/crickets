@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Every review that goes to Gemini now checks whose code it is first, not only a `--council` run. A private repository that isn't yours is never sent, and neither is one crickets can't tell about: Claude does that review and the report says why.
+
+### Added
+
+- **You can name Git servers of your own** (task 124). Run `git config --global --add crickets.ownServer homeserver`, and a copy on that server counts as yours. Without it, a server other than GitHub still means crickets can't tell, and Gemini isn't called.
+
+### Changed
+
+- **`/developer-workflow`, `/creative-workflow` and `/work` check whose code it is before every Gemini review** (`code-review` 3.3.0, `development-lifecycle` 2.23.0; task 124). The `adversarial-reviewer-cross` agent and the voice pass check too. For a range of commits, the range's own commits are checked (`cross-review.sh --range A..B`). This needs git, and `gh` signed in for a repository on GitHub. A review without `--council` in Antigravity runs as before.
+- **A remote whose address is only a word, such as `DISABLED`, is ignored** (task 124).
+
+### Fixed
+
+- **Reviewers no longer report generated files as missing** (task 124). Their text says which generated files also changed and are left out.
+- **Pictures of different heights can be put side by side with ffmpeg** (task 124). Neither is scaled; the shorter one has empty space below it.
+- **The commands name the `development-lifecycle` plugin** where they still used its old name (`github-projects` 0.6.9; task 124).
+
 ## [v11.1.1] — 2027-01-01 — Patch: current versions of the build steps
 
 Four of the tools that run crickets' checks and publish its wiki moved to newer versions. One of them also reaches you: the wiki publishing file that `wiki-init` writes into your project now uses the current checkout step. A project that already has the file keeps the old one until you change it.

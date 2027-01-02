@@ -21,6 +21,8 @@ Judgment is yours: what the task needs, how big it is, what a finding means, wha
 
 Reach the `code-review` scripts with `python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/development-lifecycle}/scripts/sibling_plugin.py" code-review scripts/review_material.py` and the same call for `scripts/cross-review.sh`; each prints the path to run. **Exit 1** means `code-review` is not installed: carry on with the fallback in step 6, and say so. None of this needs agentm or a vault.
 
+**Whose code it is.** `cross-review.sh` checks it (not in Antigravity): **run it from the repository's folder.** When the repository is private and isn't yours, or that can't be told, Gemini isn't called and the `CROSS-REVIEW-DEGRADED:` line says why.
+
 ## Process
 
 ### 0. Set up
@@ -113,7 +115,7 @@ Reviews a change someone already made. It never edits the code and never fixes: 
 1. **Anchor.** A spec beside the plan if one exists; else the PR description or commit messages are the contract and the anchor is the repo's own `AGENTS.md` rules. Say which. A missing anchor gives an empty RULES block with the reason, and that is stated in the report.
 2. **Size** from the diff, as in step 2, then `loop_record.py init`.
 3. **Free checks.** Run what can be run at that revision; what cannot goes in `not-checked`.
-4. **Passes**, one round each, material from `review_material.py --pr <N>`, `--range <A..B>` or `--files <diff file>`. Sort and record every finding. No fix loop: a real finding stays OPEN in the report.
+4. **Passes**, one round each, material from `review_material.py --pr <N>`, `--range <A..B>` or `--files <diff file>`. Sort and record every finding. No fix loop: a real finding stays OPEN in the report. `cross-review.sh` checks the folder, not the change. For a range, give it `--range <A..B>` and never drop that. For a diff file, or a pull request of a repository this folder isn't a copy of, don't call it in Claude Code: use step 6's same-model reviewer and say why.
 5. **Report** (step 7's `report`; the done-check is optional here).
 
 ## Council: `--check <PR | A..B | diff file> --council`

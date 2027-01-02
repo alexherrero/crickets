@@ -7,7 +7,7 @@ version: 0.6.0
 argument-hint: <brief>  |  --name <slug> <brief> (active named)  |  --stage <slug> <brief> (inactive)  |  --activate <slug> (promote staged→active)
 ---
 
-You are running the **plan** phase of the developer-workflows loop. Turn a brief into `.harness/PLAN.md` — a structured, executable plan with per-step verification criteria, and open its tracker. **No code is written in this phase.**
+You are running the **plan** phase of the development-lifecycle loop. Turn a brief into `.harness/PLAN.md` — a structured, executable plan with per-step verification criteria, and open its tracker. **No code is written in this phase.**
 
 **Brief from the user:** $ARGUMENTS
 

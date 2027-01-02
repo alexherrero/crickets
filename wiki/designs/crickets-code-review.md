@@ -65,6 +65,12 @@ Plus the `cross-review.sh` script and the `security-review` + `testing-strategy`
 
 **In a council.** With `--council`, `/developer-workflow` gives one text to `cross-review.sh` (bugs), `tech-lead` and `security-auditor` at the same time, and none is given what another found. `adversarial-reviewer` takes the bugs seat when the other model can't. The calling session judges them. See the [development-lifecycle design](crickets-development-lifecycle.md).
 
+### Whose code Gemini may see
+
+Gemini never sees a private repository that isn't the operator's, and what can't be told is a no. `whose_code.py` holds that rule. Outside Antigravity, `cross-review.sh` runs it from the folder it was started in, before it reads the material or looks for `agy`, so every caller is covered. A caller whose material is a range gives it with `--range`, and that range's commits are the ones looked at. A no, or a check that can't run, is the `CROSS-REVIEW-DEGRADED` line with the reason, and a same-model reviewer takes over. A server of the operator's own is named in `crickets.ownServer` in the global Git configuration; a repository's own configuration can't name one. A remote whose address is only a word, with nothing git would fetch by that name, is ignored. `council.py` imports the same file, checks the repository the change is in, which may not be the folder, and tells the script so (`CROSS_REVIEW_CHECKED=1`). `council_review.py` checks for itself and says so too, because the plugins update separately and an older script has no check. code-review and development-lifecycle each ship an identical copy, because each works without the other.
+
+`review_material.py` leaves generated files out of what a reviewer reads, and says so at the top of that text, with every name, so that they aren't reported as missing.
+
 ### The contract — falsifiable findings only
 
 Every reviewer returns one of three forms: **a failing test · a `DEFECT` / `VULNERABILITY` / `MISSING-TEST` at `file:line` · `NO ISSUES FOUND`.** **Prose-only critiques are rejected.** This is the discipline that makes the review trustworthy — it forces a finding you can act on or reproduce, not an opinion. It is also what `good` *means*, concretely.
@@ -150,3 +156,5 @@ crickets plan 104 (development-lifecycle 1.0.0–1.5.0, code-review 1.0.0) retir
 **2026-11-22 — pieces retired by plan 105; body not yet reconciled.**
 
 crickets plan 105 (`code-review` 2.0.0) retired the `security-review` and `testing-strategy` skills this page lists. `security-auditor` stays the security pass, and `testing-strategy`'s Prove-It, regression-proof and DAMP checks are now the "unproven tests" category in `cross-review.sh` and `adversarial-reviewer`'s checklist, which is `/build-it`'s correctness pass. Where the body above says otherwise, the CHANGELOG's plan 105 entries are current. Why not reconcile the body now: these pages wait for the planned wiki migration, which rewrites them whole. Re-audit trigger: that migration.
+
+**2027-01-01 — every cross-model review checks whose code it is (task 124; `code-review` 3.3.0).** The check was `--council`'s alone; it is now `cross-review.sh`'s, as the body's new section says, and reviewers are told which generated files they aren't shown. Why in the script and not in each command: no caller can forget it. Why does the council's loop script still check for itself: with an older code-review beside it, the script's check isn't there. *Re-audit trigger:* a new caller that reviews code from another folder than the repository's.

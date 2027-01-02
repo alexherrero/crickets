@@ -20,13 +20,13 @@ The agents run on Gemini in Antigravity, and no picture is sent to Gemini. Recor
 
 ## Cross-model calls
 
-With `--council`, every `cross-review.sh` call of the run goes through `council_review.py`, in this plugin's `scripts/` folder: the direction check first, the later craft pass too. The arguments, input and output are `cross-review.sh`'s, and so are the exit codes, with one more. It calls nothing when Gemini may not see the repository. **Exit 4**, on any of these calls, means this session may not see the work: stop the whole loop and tell the operator what it printed. In Antigravity, run it by itself with `BypassSandbox: true`. This holds for writing and sound too.
+With `--council`, every `cross-review.sh` call of the run goes through `council_review.py`, in this plugin's `scripts/` folder: the direction check first, the later craft pass too. The arguments, input and output are `cross-review.sh`'s, except `--range`, which it refuses. The exit codes are that script's too, with one more. It calls nothing when Gemini may not see the repository. **Exit 4**, on any of these calls, means this session may not see the work: stop the whole loop and tell the operator what it printed. In Antigravity, run it by itself with `BypassSandbox: true`. This holds for writing and sound too.
 
-The voice pass calls the other model with `prose_pass.py`, which doesn't check who owns the repository. Before it, run `council_review.py < /dev/null`. **Exit 1** means Gemini may not see it: do the voice pass yourself, as the command says for a missing `design` plugin. **Exit 2** means go on only when the `code-review` plugin is installed; without it, do the voice pass yourself.
+The voice pass calls the other model with `prose_pass.py`, which doesn't check who owns the repository. In Claude Code, before it, run `python3 -I <this plugin's scripts folder>/whose_code.py` from the repository's folder. **On a non-zero exit** Gemini may not see it: do the voice pass yourself, as the command says for a missing `design` plugin, and record what it printed as the reason. In Antigravity, run `council_review.py < /dev/null` instead: **Exit 4** stops the whole loop, and any other exit means go on.
 
 ## Without the code-review plugin
 
-Run each call anyway. **Exit 4** is Antigravity's, and still stops. **Exit 2** means the plugin isn't there. In Claude Code nothing then checks who owns the repository. The direction check is then yours, and a stand-in takes the `craft` seat. You write the material file yourself, under `=== ARTIFACT ===`, `=== CONTRACT ===` and `=== RULES ===`.
+Run each call anyway. **Exit 4** is Antigravity's, and still stops. **Exit 2** means the plugin isn't there. In Claude Code nothing then checks who owns the repository for the calls in this section. The `whose_code.py` check above comes with this plugin: it still works, and you still run it. The direction check is then yours, and a stand-in takes the `craft` seat. You write the material file yourself, under `=== ARTIFACT ===`, `=== CONTRACT ===` and `=== RULES ===`.
 
 ## The material
 
