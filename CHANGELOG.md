@@ -19,7 +19,7 @@ In the Claude desktop app, `/snooze` now understands your own words. Type it as 
 
 ### Fixed
 
-- **On Windows, a repository can no longer supply its own `git` or `gh`.** The plugins' scripts ran a `git.exe` or `gh.exe` that sat in the folder they worked in, so a hostile repository could run its own program. They now use the installed ones (`code-review` 3.3.1, `conventions` 1.1.3, `design` 2.3.1, `developer-safety` 0.10.10, `development-lifecycle` 2.24.1, `github-projects` 0.6.10, `obsidian-vault` 0.4.12, `wiki` 1.8.2).
+- **On Windows, a repository can no longer supply its own `git` or `gh`.** The plugins' scripts ran a `git.exe` or `gh.exe` that sat in the folder they worked in, so a hostile repository could run its own program. They now use the installed ones (`code-review` 3.3.1, `conventions` 1.1.3, `design` 2.3.1, `developer-safety` 0.10.10, `development-lifecycle` 2.24.1, `github-projects` 0.6.10, `obsidian-vault` 0.4.12, `wiki` 1.8.2). One limit: with Python older than 3.12, `agy`, `magick` and `ffmpeg` can still be picked up from the repository.
 
 ### Internal
 
