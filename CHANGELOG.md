@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v11.3.0] — 2027-01-01 — Minor: /snooze understands your own words
+
+In the Claude desktop app, `/snooze` now understands your own words. Type it as you'd say it, and Claude reads the line before anything is set. If you name no section, the session now goes to Soon; it was Later. On Windows, the plugins' scripts also no longer run a `git` or `gh` that sits in the repository they work in. A session that was already open keeps the old plugins until it restarts.
+
 ### Changed
 
 - **`/snooze` understands your own words** (`development-lifecycle` 2.24.0; task 125). Type it as you'd say it, such as `/snooze here for 24 hours, and when you wake up run the tests again`. Claude reads the line with one small call, and code checks the sessions, the section, the time and the note before anything is set. If something is missing or unclear, it asks, one question at a time, and you can answer in your own words too. If Claude can't be reached within 10 seconds, the old matching reads the line. Claude sees only the line you type, and the date and time. If it asks you something, it may also get that question and your answer. It never sees the names of your sessions or sections: code finds the ones you typed.
@@ -16,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **On Windows, a repository can no longer supply its own `git` or `gh`.** The plugins' scripts ran a `git.exe` or `gh.exe` that sat in the folder they worked in, so a hostile repository could run its own program. They now use the installed ones (`code-review` 3.3.1, `conventions` 1.1.3, `design` 2.3.1, `developer-safety` 0.10.10, `development-lifecycle` 2.24.1, `github-projects` 0.6.10, `obsidian-vault` 0.4.12, `wiki` 1.8.2).
+
+### Internal
+
+- **CI uses `actions/setup-go` 7.1.0** (#407).
 
 ## [v11.2.0] — 2027-01-01 — Minor: every Gemini review checks whose code it is
 
