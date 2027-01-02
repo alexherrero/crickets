@@ -9,7 +9,7 @@ import { type Outcome, hasFinished, hasNews, isMerged, isReady } from './happene
 import { doing } from './left'
 import type { Session } from './request'
 import { code } from './text'
-import type { Until } from './until'
+import { HAPPENS, type Until } from './until'
 
 /** `since`: when it was first looked at. What's older doesn't count. */
 export type Wait = { since: number } & (
@@ -17,10 +17,9 @@ export type Wait = { since: number } & (
   | { what: 'finishes'; id: string; title: string; wasWorking: boolean }
 )
 
-const GOALS = { ready: 'is ready to merge', merged: 'is merged', news: 'has news', finishes: 'finishes' }
 const nameOf = (wait: Wait) => (wait.what === 'finishes' ? code(wait.title) : `PR ${wait.number}`)
 /** What has to happen, as it's said after "until". */
-export const goalOf = (wait: Wait) => `${nameOf(wait)}${wait.what === 'finishes' ? '' : ` in ${code(wait.repo)}`} ${GOALS[wait.what]}`
+export const goalOf = (wait: Wait) => `${nameOf(wait)}${wait.what === 'finishes' ? '' : ` in ${code(wait.repo)}`} ${HAPPENS[wait.what]}`
 
 /** How it stands now. `pull`: GitHub's answer, for a pull request. `workedAt`: what a session says itself. */
 export async function howItStands($: EngineInterface, wait: Wait, pull?: Pull | Problem, workedAt?: number): Promise<Outcome> {

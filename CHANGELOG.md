@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`/snooze` understands your own words** (`development-lifecycle` 2.24.0; task 125). Type it as you'd say it, such as `/snooze here for 24 hours, and when you wake up run the tests again`. Claude reads the line with one small call, and code checks the sessions, the section, the time and the note before anything is set. If something is missing or unclear, it asks, one question at a time, and you can answer in your own words too. If Claude can't be reached within 10 seconds, the old matching reads the line. Claude sees only the line you type, and the date and time. If it asks you something, it may also get that question and your answer. It never sees the names of your sessions or sections: code finds the ones you typed.
+- **`/snooze` puts a session in Soon when you name no section** (`development-lifecycle` 2.24.0; task 125). It was Later. Say `in Later` or `in Whenever` for the others.
+- **Shorter replies from `/snooze`** (`development-lifecycle` 2.24.0; task 125). Each one starts with "Snoozed until" and the time, or "Not snoozed" and the reason.
+
 ## [v11.2.0] — 2027-01-01 — Minor: every Gemini review checks whose code it is
 
 In Claude Code, every review that goes to Gemini now checks whose code it is first, not only a `--council` run. A private repository that isn't yours is never sent, and neither is one crickets can't tell about: Claude does that review and the report says why. A session that was already open keeps the old plugins until it restarts.

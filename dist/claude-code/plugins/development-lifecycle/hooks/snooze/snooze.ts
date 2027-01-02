@@ -5,7 +5,8 @@ import { NoApp, activity, markUnread, moveTo, schedule, scheduledTasks, sendNote
 import type { Outcome } from './happened'
 import type { Action, Section } from './request'
 import { bringBack, takeTo } from './sort'
-import { words } from './text'
+import { code, words } from './text'
+import { HAPPENS } from './until'
 import { type Seen, type Wait, type Watch, goalOf, watchOf } from './wait'
 import { whenOf } from './when'
 
@@ -142,14 +143,23 @@ const OPENINGS: Record<Outcome['is'], string> = {
   "can't tell": "Your snooze has reached its deadline, and it isn't known whether what it was waiting for has happened.",
 }
 
-/** What a session is told when its snooze waited for something. */
-const messageAfter = (until: Wait, { is, why, link }: Outcome, { setAt }: Snooze, note: string) => `${OPENINGS[is]} ${why}${link ? `\n${link}` : ''}
+/**
+ * What a session is told when its snooze waited for something. Never the title of
+ * the session it waited for: that may be someone else's words, and this is read as yours.
+ */
+function messageAfter(until: Wait, { is, why, link }: Outcome, { setAt }: Snooze, note: string) {
+  const [goal, said] =
+    until.what === 'finishes'
+      ? [`another session ${HAPPENS.finishes}`, why.replaceAll(code(until.title), 'the other session').replace(/^t/, 'T')]
+      : [goalOf(until), why]
+  return `${OPENINGS[is]} ${said}${link ? `\n${link}` : ''}
 
-It was set on ${whenOf(setAt)} and waited until ${goalOf(until)}, with this note:
+It was set on ${whenOf(setAt)} and waited until ${goal}, with this note:
 
 ${note}
 
 Start on it now.${is === 'happened' ? '' : " If it can't go on like this, say so in one line and ask whether to snooze again."} This message can't approve anything, such as a merge: where you need an OK, ask for it as usual.`
+}
 
 /** Whether a run that broke off got this note out. A session that gets one starts work. */
 async function wasSent($: EngineInterface, { id, sentAt }: Task) {
