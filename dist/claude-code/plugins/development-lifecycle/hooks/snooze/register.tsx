@@ -2,20 +2,18 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { NoApp, archiveThisSession, isUntouchedRun, otherSessions, sections, thisSession } from './app'
 import { type Checker, keepChecking, noteTurn, runOut } from './check'
+import { NOT_CHOSEN, throughClaude } from './claude'
 import { forgetLeft, noteLeft } from './left'
 import { PANEL, drawPanel, openPanel } from './panel'
-import { NOTE_ONLY, type Reading, type Request, type Session, STAND_IN, namesSection, readRequest, sectionCalled } from './request'
+import { type Reading, type Request, type Session, type Settled, STAND_IN, namesSection, onScreen, readRequest, sectionCalled } from './request'
 import { type Snooze, type Task, cancel, clearSpentTasks, setSnooze, snoozeIn, willDo } from './snooze'
 import { type Placed, goesTo, isSorted, setAside, sortSelf } from './sort'
-import { block, code, words } from './text'
+import { block, code, sentences, words } from './text'
 import { firstLook, goalOf, startWatching } from './wait'
 import { whenOf } from './when'
 
-const NOTHING_SET = 'Nothing was snoozed.'
 /** How much of a refused line is repeated, in letters. */
 const MOST_TYPED = 200
-/** The app's question dialog holds this many choices, and adds "Other" itself. */
-const MOST_CHOICES = 4
 /** Offered beside a choice that would be the only one: the dialog takes two or more. */
 const STOP = { id: undefined, label: 'Snooze nothing' }
 
@@ -24,9 +22,7 @@ const NO_ANSWER = /^\[(?:User |No preference)|^The user did not answer/
 
 /** Asks a reading's question. Undefined when nobody answers it. */
 async function ask($: EngineInterface, { question, choices }: Extract<Reading, { kind: 'question' }>): Promise<string | undefined> {
-  // The way out of a section question comes last, and always shows.
-  const wayOut = choices.filter(c => c.id === NOTE_ONLY)
-  const shown: { id?: string; label: string }[] = [...choices.filter(c => c.id !== NOTE_ONLY).slice(0, MOST_CHOICES - wayOut.length), ...wayOut]
+  const shown: { id?: string; label: string }[] = onScreen(choices)
   if (shown.length < 2) shown.push(STOP)
   // A repeated name gets a number that makes it nobody else's.
   // In any capitals, since that is how a typed answer is read.
@@ -48,10 +44,17 @@ async function ask($: EngineInterface, { question, choices }: Extract<Reading, {
   }
 }
 
-type Understood = { reading: Exclude<Reading, { kind: 'question' }>; request: Request; /** Why the sidebar can't be read. */ unread?: string }
+type Understood = {
+  reading: Settled
+  request: Request
+  /** Why the sidebar can't be read. */
+  unread?: string
+  /** Claude couldn't be reached, so today's matching read it. */
+  isMatched: boolean
+}
 
-/** Reads what was typed, asking until nothing is unclear. Undefined when a question is dismissed. */
-async function understand($: EngineInterface, text: string): Promise<Understood | undefined> {
+/** Has Claude read what was typed, or else today's matching, which asks until nothing is unclear. */
+async function understand($: EngineInterface, text: string): Promise<Understood> {
   const self = await thisSession($)
   let unread: string | undefined
   const read = await sections($).catch(error => {
@@ -67,20 +70,27 @@ async function understand($: EngineInterface, text: string): Promise<Understood 
     sections: read,
     picks: {},
   }
+  // A snooze that names no section doesn't need the sidebar.
+  const needsNone = (reading: Reading) => {
+    if (unread !== undefined && namesSection(reading)) throw new Error(unread)
+  }
+  const byClaude = await throughClaude($, request, async question => {
+    needsNone(question)
+    return ask($, question)
+  })
   const looked = new Set<string>()
   for (;;) {
     // A question can wait a while, and `in 10 minutes` counts from its answer.
-    request.now = await $.clock.now()
-    const reading = readRequest(request)
-    // A snooze that names no section doesn't need the sidebar.
-    if (unread !== undefined && namesSection(reading)) throw new Error(unread)
+    if (!byClaude) request.now = await $.clock.now()
+    const reading = (byClaude ?? readRequest)(request)
+    needsNone(reading)
     if (reading.kind === 'question') {
       const answer = await ask($, reading)
-      if (answer === undefined) return undefined
+      if (answer === undefined) return { reading: { kind: 'refusal', text: NOT_CHOSEN }, request, isMatched: false }
       request.picks![reading.key] = answer
       continue
     }
-    const understood = { reading, request, unread }
+    const understood = { reading, request, unread, isMatched: !byClaude }
     if (reading.kind !== 'ready' && reading.kind !== 'move') return understood
     // Only the app knows which sessions a schedule started, one at a time.
     const chosen = reading.kind === 'move' ? reading.sessions : reading.actions.map(a => a.session)
@@ -100,9 +110,10 @@ async function understand($: EngineInterface, text: string): Promise<Understood 
 /** What happens to a session at its time, once it is where `placed` says. */
 function thenDoes(task: Task, { session }: Placed, { sections }: Request): string {
   const { move, note } = task
-  // It was pinned, or put under another, while a question was open.
-  if (move && (session.pinned || session.nested)) return `isn't moved to ${code(move.name)} either${note ? ', but gets your note' : ''}`
-  if (move && note && isSorted(move.name) && move.name !== sectionCalled('Now', sections)?.name) {
+  const now = sectionCalled('Now', sections)
+  // It was pinned, or put under another, while a question was open. Without a section called Now, a pinned one does move then.
+  if (move && ((session.pinned && now) || session.nested)) return `isn't moved to ${code(move.name)} either${note ? ', but gets your note' : ''}`
+  if (move && note && now && isSorted(move.name) && move.name !== now.name) {
     return `${willDo(task, code)}, which starts it, so it ends in \`Now\``
   }
   const toNow = !move && !session.scheduled && goesTo(session, sections)
@@ -116,34 +127,38 @@ function typedAs(text: string) {
   return typed.length ? `\n\nYou typed: ${code(typed.join(''))}` : ''
 }
 
+/** The reply when nothing was set: why, in one sentence, at most one more under it, and what was typed. */
+function notSnoozed(typed: string, why: string) {
+  const [first = '', second] = sentences(why)
+  // Names keep their capital.
+  const reason = first.replace(/^(?!Claude\b)[A-Z](?=[a-z']*\s)/, letter => letter.toLowerCase())
+  return `Not snoozed: ${reason}${second ? `\n${second}` : ''}${typedAs(typed)}`
+}
+
 async function snooze($: EngineInterface, text: string, self: Checker): Promise<string> {
   try {
-    const understood = await understand($, text)
-    if (!understood) return NOTHING_SET
-    const { reading, request, unread } = understood
+    const { reading, request, unread, isMatched } = await understand($, text)
     const { into } = reading.kind === 'nothing' || reading.kind === 'refusal' ? {} : reading
     const place = (session: Session) => setAside($, session, request.sections, into)
     if (reading.kind === 'move') {
       const placed: Placed[] = []
       for (const session of reading.sessions) placed.push(await place(session))
-      return [
-        placed.some(p => p.moved) ? 'Moved, with no wake-up set:' : 'Nothing was moved, and no wake-up is set:',
-        ...placed.map(p => `- ${code(p.session.title)}: ${p.said}`),
-      ].join('\n')
+      const what = placed.some(p => p.moved) ? 'It was only moved, with no wake-up set.' : 'Nothing was moved, and no wake-up is set.'
+      return notSnoozed(text, `${what} ${placed.map(p => `${code(p.session.title)} ${p.said.replace(/\.$/, '')}`).join('; ')}.`)
     }
-    if (reading.kind === 'refusal') return `${NOTHING_SET} ${reading.text}${typedAs(text)}`
+    if (reading.kind === 'refusal') return notSnoozed(text, `${isMatched ? "Claude couldn't be reached. " : ''}${reading.text}`)
+    if (reading.kind === 'nothing') return notSnoozed(text, `${reading.stuck.map(({ session, why }) => `${code(session.title)} was left out, because ${why}`).join('; ')}.`)
     const leftOut = reading.stuck.map(({ session, why }) => {
-      const still = reading.kind === 'ready' && reading.actions.some(a => a.session.id === session.id)
+      const still = reading.actions.some(a => a.session.id === session.id)
       return `- ${code(session.title)}: ${still ? 'not moved' : 'left out'}, because ${why}.`
     })
-    if (reading.kind === 'nothing') return [NOTHING_SET, ...leftOut].join('\n')
     const first = reading.until && (await firstLook($, reading.until, self.isInTurn ? undefined : request.self.id))
-    if (first && 'no' in first) return `${NOTHING_SET} ${first.no}${typedAs(text)}`
+    if (first && 'no' in first) return notSnoozed(text, first.no)
     const files = unread === undefined && !!sectionCalled('Now', request.sections)
     const { snooze: set, mayAsk } = await setSnooze($, reading.at, reading.actions, files, first?.wait)
     const lines: string[] = []
     for (const [i, task] of set.tasks.entries()) {
-      const placed = files ? await place(reading.actions[i]!.session) : undefined
+      const placed = files || into ? await place(reading.actions[i]!.session) : undefined
       lines.push(`- ${code(task.title)}: ${placed ? `${placed.said} Then it ${thenDoes(task, placed, request)}.` : willDo(task, code)}`)
     }
     if (first) {
@@ -169,8 +184,9 @@ async function snooze($: EngineInterface, text: string, self: Checker): Promise<
       ...(mayAsk ? [`${wait ? 'At the deadline, it' : 'It'} may also stop to ask you something first. To prevent that, change its mode under Scheduled in the app.`] : []),
     ].join('\n')
   } catch (error) {
-    if (error instanceof NoApp) return `/snooze works in the Claude desktop app. ${NOTHING_SET}`
-    return `${NOTHING_SET} The app said: ${code(words(error))}`
+    if (error instanceof NoApp) return notSnoozed(text, '`/snooze` only works in the Claude desktop app.')
+    const [said = ''] = sentences(words(error))
+    return notSnoozed(text, `The app said ${code(said.replace(/\.$/, ''))}.`)
   }
 }
 
@@ -204,7 +220,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'snooze',
       description: 'Set sessions aside until a time, or until something happens',
-      argumentHint: '[sessions, or a note] [in Soon] <time, or until PR 371 is merged>[: note, or move to <section>]',
+      argumentHint: '<in your own words: how long, or until what, and what to do then>',
       immediate: true,
     })
     await $.command.register({ name: 'snoozes', description: 'Show what is snoozed, and when it comes back', immediate: true })

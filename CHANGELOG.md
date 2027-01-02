@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Every review that goes to Gemini now checks whose code it is first, not only a `--council` run. A private repository that isn't yours is never sent, and neither is one crickets can't tell about: Claude does that review and the report says why.
+Every review that goes to Gemini now checks whose code it is first, not only a `--council` run. A private repository that isn't yours is never sent, and neither is one crickets can't tell about: Claude does that review and the report says why. And `/snooze` understands what you type in your own words.
 
 ### Added
 
@@ -17,6 +17,9 @@ Every review that goes to Gemini now checks whose code it is first, not only a `
 
 - **`/developer-workflow`, `/creative-workflow` and `/work` check whose code it is before every Gemini review** (`code-review` 3.3.0, `development-lifecycle` 2.23.0; task 124). The `adversarial-reviewer-cross` agent and the voice pass check too. For a range of commits, the range's own commits are checked (`cross-review.sh --range A..B`). This needs git, and `gh` signed in for a repository on GitHub. A review without `--council` in Antigravity runs as before.
 - **A remote whose address is only a word, such as `DISABLED`, is ignored** (task 124).
+- **`/snooze` understands your own words** (`development-lifecycle` 2.24.0; task 125). Type it as you'd say it, such as `/snooze here for 24 hours, and when you wake up run the tests again`. Claude reads the line with one small call, and code checks the sessions, the section, the time and the note before anything is set. If something is missing or unclear, it asks, one question at a time, and you can answer in your own words too. If Claude can't be reached within 10 seconds, the old matching reads the line. Claude sees only the line you type, and the date and time. If it asks you something, it may also get that question and your answer. It never sees the names of your sessions or sections: code finds the ones you typed.
+- **`/snooze` puts a session in Soon when you name no section** (`development-lifecycle` 2.24.0; task 125). It was Later. Say `in Later` or `in Whenever` for the others.
+- **Shorter replies from `/snooze`** (`development-lifecycle` 2.24.0; task 125). Each one starts with "Snoozed until" and the time, or "Not snoozed" and the reason.
 
 ### Fixed
 
