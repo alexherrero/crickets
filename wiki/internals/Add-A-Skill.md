@@ -42,7 +42,7 @@ A skill lives **inside a plugin group** — `src/<group>/skills/<name>/SKILL.md`
 
 ## Anatomy Patterns
 
-Two optional sections make mandatory steps harder to skip and observable failures harder to ignore; add them when a skill has either property.
+Two optional sections make mandatory steps harder to skip and observable failures harder to ignore; add them when a skill has either property. Leave them out when they would only repeat rules the body already states.
 
 ### Common Rationalizations table
 
@@ -58,11 +58,11 @@ Format:
 | "<excuse the agent tells itself>" | "<why the excuse is wrong>" |
 ```
 
-Example row (from `/work`):
+Example row (from the [`version-bump-required`](https://github.com/alexherrero/crickets/blob/main/src/conventions/rules/version-bump-required.md) rule):
 
 | Excuse | Why it's wrong |
 |---|---|
-| "This task is small enough to skip the pre-check" | The pre-check exists precisely for tasks you're confident about — confidence is when blind spots hide. |
+| "It's just a wording change" | A substantive wording change to a skill body changes the behavior of every installation of that primitive. Bump the patch version. |
 
 The table fires at invocation time, in context — stronger than always-load conventions because it's read in the same turn as the step it guards.
 
@@ -77,10 +77,6 @@ Format:
 
 - <Observable sign that the skill is being violated.>
 ```
-
-Example bullet (from `/work`'s `## Failure modes to avoid`, the section this pattern generalizes from):
-
-- **Skipping failed gates** ("I'll fix it next session"). Green before `[x]`.
 
 Red Flags serve a different purpose than Rationalizations: they help reviewers and operators catch violations after the fact, not prevent them in-context.
 
