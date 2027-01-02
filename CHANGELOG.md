@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Every review that goes to Gemini now checks whose code it is first, not only a `--council` run. A private repository that isn't yours is never sent, and neither is one crickets can't tell about: Claude does that review and the report says why.
+## [v11.2.0] — 2027-01-01 — Minor: every Gemini review checks whose code it is
+
+In Claude Code, every review that goes to Gemini now checks whose code it is first, not only a `--council` run. A private repository that isn't yours is never sent, and neither is one crickets can't tell about: Claude does that review and the report says why. A session that was already open keeps the old plugins until it restarts.
 
 ### Added
 
